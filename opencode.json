@@ -1,0 +1,18 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "mc-ai-coding": {
+      "type": "local",
+      "command": [
+        "node",
+        "D:\\AGSLGame\\tools\\mc-ai-coding-assistant\\mcp-server\\dist\\index.js"
+      ],
+      "environment": {
+        "MC_SKILL_DATA": "D:\\AGSLGame\\tools\\mc-ai-coding-assistant\\data",
+        "MC_SKILL_CACHE": "D:\\AGSLGame\\tools\\mc-ai-coding-assistant\\cache"
+      },
+      "enabled": true,
+      "timeout": 60000
+    }
+  }
+}

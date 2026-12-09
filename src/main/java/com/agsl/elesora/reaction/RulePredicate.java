@@ -198,7 +198,7 @@ public sealed interface RulePredicate {
 
         @Override
         public boolean test(ReactionContext context) {
-            return context.catalyst() == value;
+            return context.hasCatalyst() == value;
         }
     }
 

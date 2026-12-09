@@ -1,7 +1,7 @@
 {
   "standard_temperature": 293.0,
   "standard_pressure": 1.0,
-  "gas_constant": 8.314,
+  "gas_constant": 0.012,
   "rate_prefactor": 1000.0,
   "enthalpy_terms": [
     { "id": "energy", "weight": 2.4 },
@@ -40,6 +40,8 @@
     "stability_strain": -2.0,
     "stability_delocalized": 1.2,
     "stability_crowding": -1.5,
-    "stability_branch": -0.6
+    "stability_branch": -0.6,
+    "stability_bond_energy": 0.55,
+    "entropy_scale": 0.45
   }
 }

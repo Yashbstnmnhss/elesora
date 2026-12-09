@@ -25,7 +25,10 @@ public final class FreeEnergy {
     }
 
     public static double gibbs(Compound compound, Phase phase, double temperature, ThermoRules rules) {
-        return round(enthalpy(compound, phase, rules) - temperature * entropy(compound, phase, rules));
+        double enthalpy = enthalpy(compound, phase, rules);
+        double entropy = entropy(compound, phase, rules);
+        double ratio = temperature / Math.max(1.0, rules.standardTemperature());
+        return round(enthalpy - ratio * entropy * rules.weight("entropy_scale"));
     }
 
     public static double equilibriumConstant(double deltaG, double temperature, ThermoRules rules) {

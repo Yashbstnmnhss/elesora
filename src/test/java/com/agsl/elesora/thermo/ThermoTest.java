@@ -37,7 +37,7 @@ class ThermoTest {
             assertNotNull(stream);
             JsonElement json = GsonHelper.parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
             ThermoRules rules = ThermoRules.CODEC.parse(JsonOps.INSTANCE, json).result().orElseThrow();
-            assertEquals(8.314, rules.gasConstant());
+            assertEquals(0.012, rules.gasConstant());
             assertTrue(TermRegistry.has("energy"));
         }
     }

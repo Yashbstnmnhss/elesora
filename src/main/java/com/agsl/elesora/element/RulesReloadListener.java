@@ -22,8 +22,8 @@ import net.minecraft.util.profiling.ProfilerFiller;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.lang.LanguageRules;
 import com.agsl.elesora.lang.LocalizedNames;
-import com.agsl.elesora.reaction.TransformRegistry;
-import com.agsl.elesora.reaction.TransformRules;
+import com.agsl.elesora.reaction.KineticsHolder;
+import com.agsl.elesora.reaction.KineticsRules;
 import com.agsl.elesora.thermo.ThermoHolder;
 import com.agsl.elesora.thermo.ThermoRules;
 
@@ -48,8 +48,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                         Codec.unboundedMap(Codec.STRING, Codec.STRING), Map.of()));
             }
             ThermoRules thermo = load(manager, "rules/thermodynamics.json", ThermoRules.CODEC, ThermoRules.DEFAULT);
-            TransformRules transforms = load(manager, "rules/transforms.json", TransformRules.CODEC, TransformRules.DEFAULT);
-            return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, transforms);
+            KineticsRules kinetics = load(manager, "rules/kinetics.json", KineticsRules.CODEC, KineticsRules.DEFAULT);
+            return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics);
         }, prepareExecutor);
 
         CompletableFuture<?> waited = barrier.wait(prepared);
@@ -59,13 +59,13 @@ public final class RulesReloadListener implements PreparableReloadListener {
             TagRegistry.set(snapshot.tags());
             LocalizedNames.set(snapshot.localized());
             ThermoHolder.set(snapshot.thermo());
-            TransformRegistry.set(snapshot.transforms());
+            KineticsHolder.set(snapshot.kinetics());
         }, applyExecutor);
     }
 
     private record RulesSnapshot(PeriodicLaw law, MarkovNames names, TagRules tags,
                                  Map<String, Map<String, String>> localized,
-                                 ThermoRules thermo, TransformRules transforms) {
+                                 ThermoRules thermo, KineticsRules kinetics) {
     }
 
     private static <T> T load(ResourceManager manager, String path, Codec<T> codec, T fallback) {

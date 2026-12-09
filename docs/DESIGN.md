@@ -922,9 +922,96 @@ MVP 阶段：**完全不依赖 JEI**（无 compileOnly、无运行时依赖）�
 - 元素引用文本组件先走"约定式"：普通 `Component` + Hover/Click 事件，ID 编码在点击命令中；真自定义 Component 序列化等到需要跨存档持久化时再做。
 
 ### 15.7 图层的当前实现状态
-- 已落地 `Atom` / `Bond(order)` / `MoleculeGraph` / `MoleculeGraphBuilder` / `StructureHash`。
+- 已落地 `Atom` / `Bond(order)` / `MoleculeGraph` / `MoleculeGraphBuilder` / `StructureHash` / `GraphDescriptors`。
 - `Compound` 携带图与结构哈希，`key = formula@structureHash`；同组成不同结构算不同化合物。
 - 结构哈希用 WL 颜色细化 + 颜色类内回溯的规范标记（≤12 原子、有探索上限），同组成不同结构可区分。
 - `ring/network/molecular` 热力学项改为从图推导，不再写死结构类型。
 - 反应算子在图层面产生新结构哈希；`ElementTable` 携带世界种子，图构造与热力学都从它派生。
 - `CompoundLibrary` 惰性构造 + LRU 缓存；开服不再预生成全量化合物，命令与健康检查只取有限样本。
+
+### 15.8 结构生成的"三条独立规则 + 两候选竞争"（涌现核心）
+结构不是一次算出来的，而是**三套最小规则各自约束、互相否决**：
+
+| 规则 | 只负责 | 越界时 |
+|---|---|---|
+| 连通性 | 用一条生成树保证每个原子至少一键、分子不断裂 | 无（硬约束） |
+| 化学饱和 | 按 `共价本底 + |Δχ|` × 不饱和度 ÷ (1+键级) 花掉剩余价键，含配位成本 | 无（只花价键预算） |
+| 几何位阻 | 硬球接触排斥 + 键长上限 + 1–3 距离容差判重叠 | **否决化学**：拆除最弱的键 |
+
+- **两候选竞争**：同一组成生成"链式候选"（只升键级、不加邻居）与"成环候选"（可加邻居），用结构代价
+  `环张力 + 配位拥挤 − 键级收益` 择优。链多、笼少是竞争结果，不是规则硬编码。
+- **键级吸收不饱和度**：真实有机分子靠双/三键花掉价键，而不是无限加邻居；`COORDINATION_COST` 让原子优先升键级。
+- 组成合法性也是化学推导：`容量 ≥ 原子数−1` 且 `一价原子 ≤ 2`（否则无法连成一条分子），不合法的组成不进入化合物集合。
+- 同位素键级、环张力、拥挤度、键级平均值进入 `GraphDescriptors`，再影响 `polarity / stability / energy` —— **同组成不同结构 → 性质不同**，异构成真。
+- 证据：`EmergentReportTest` 输出 30 个样本，链 30 / 环 0（小分子），稳定性 9.58–12.09 有分布；`EmergentStructureTest` 验证连通性、价键不溢出、异构体性质不同、拥挤随半径增长。
+
+### 15.9 反应层的涌现化（已完成）
+- **删除固定算子表**：`transforms.json`、`TransformDefinition/TransformRules/TransformRegistry/RuleOperator` 全部移除。反应不再是"遍历 6 个配方模板"。
+- **通道由分子图实际位点枚举**，只有三类生成器，且都只读图：
+  | 通道 | 枚举来源 |
+  |---|---|
+  | `formation` | A 的空价键原子 × B 的空价键原子；产物 = 两图并集 + 该位点新键 |
+  | `saturation` | 单体内空价键原子对：已成键则升键级，未成键且间距 ≥2 则闭环 |
+  | `cleavage` | 单体每条键；产物 = 沿该键断开的两个连通分量 |
+- **产物拓扑来自真实图编辑**，不是"把原子并成一个 blob"；因此同组成不同位点会得到不同产物与不同 ΔG。
+- `kinetics.json` 只提供能量参数（形成/断裂/饱和/转移基数、键能标度、位阻惩罚、转移阈值、通道上限），datapack 可改；`KineticsHolder` 加载。
+- `ReactionChannel` 携带 `reactantAtoms / productAtoms`，守恒可验证；`ReactionTest` 断言每个通道原子守恒。
+- **温度归一化修正**：`G = H − (T/T₀)·S·entropy_scale`。此前 `T·S` 让熵项（~1200）淹没焓项（~10），所有反应都自发；现在 ΔG 落在 ±21 且随温度变化（证据：300K `-10.06` → 900K `-19.27`；混合体系 8 通道中有 `21.48` 非自发与 `-20.97` 自发并存）。
+- 证据：`ReactionReportTest` 输出不同分子对的通道数 `1 / 8 / 1`（位点数量驱动），三类 kind 同时出现。
+
+### 15.10 化反的机理与催化剂（已完成，§11.5 落地）
+- **机理 = 基元步骤序列**。`ReactionChannel` 现在携带 `List<ElementaryStep>`，每步是 `(kind, detail, Ea_step)`；通道 `Ea = max(各步 Ea)`（决速步），由 `rateDeterminingEnergy()` 复核。
+- 三类通道的基元步骤：
+  | 通道 | 步骤 |
+  |---|---|
+  | formation | `approach`（前沿接触、位阻与极性决定）+ `bond`（成 σ 键） |
+  | saturation | `approach`（π 重叠）+ `order`（键级 +1）或 `close`（闭环） |
+  | cleavage | `activate`（键振动到极限）+ `break`（断键） |
+- **催化剂 = 机理的涌现结果**：`ReactionContext.catalyst` 是真实化合物；存在时 formation 改走两步路径
+  `adsorb(催化剂结合) → transfer(表面转移并释放催化剂)`，净方程不含催化剂（`ReactionTest` 断言）。
+  实测：直接路径 `Ea=17.22`，催化路径 `Ea=9.47`（吸附步决速）。
+- **对抗性现在是三重的**（同一对数同一条件下）：
+  | 对抗 | 证据（600 K） |
+  |---|---|
+  | 焓 vs 熵 | `saturation` ΔG=+9.6（非自发），`cleavage` ΔG=−14.86（自发） |
+  | 热力学 vs 动力学 | `cleavage` ΔG 最负但 Ea=29.79 → rate 仅 15.96；`formation` ΔG=−3.35 但 Ea=17.22 → rate 91.48 |
+  | 平衡 vs 速率 | K 分布 0.26 / 1.59 / 7.88，产率与速度不同向 |
+- **`R·T` 单位修正**：`gas_constant` 由 8.314 改为 0.012（本世界能量单位）。此前 `R·T` 过大导致 `K≡1.0`、产率永不分化；现在同一温度下 K 出现 0.26–7.88 的真实分布。
+- 证据：`MechanismReportTest` 打印 direct/catalyzed 两栏通道与 `formation barrier direct=17.22 catalyzed=9.47`。
+
+### 15.11 热力学 system / 区域量 / 区域物质（已落地）
+三个层级，强度量（T、P）与广延量（气体库存）分开处理：
+
+| 层级 | 类型 | 归属 |
+|---|---|---|
+| 世界/群系 | 开放大系统 | T/P 基线，**不因局部泄漏改写** |
+| 方块容器 | 可控系统 | 按 `ContainerKind` 给边界与热源 |
+| 密闭体积（enclosure） | 系统 | 扫描判定质量边界；壁材判定热量边界 |
+
+**双轴边界**（把"封闭"与"隔离"拆开）：
+- 质量边界 `Boundary`：OPEN / SEMI / SEALED（物质交换，`leakRate` 0 / 参数 / 1）
+- 热量边界 `ThermalBoundary`：CONDUCTIVE / INSULATING（弛豫速率 ×0.15）
+- **SEALED 的 P 必须推导**：`P = n_total·R·T/V`（`recomputeSealedPressure`），开放/半封闭取环境 P
+
+**热扩散 = 解析核，不跑网格**：
+`T(x) = T_ambient + Σ P_s·exp(−d/λ_s)`（`HeatSource`/`HeatField`，O(热源数)，同 tick 缓存）
+λ 与源强度进 config/规则，不逐格传导。
+
+**气体 = 三种形态，无逐格场**：
+1. 系统内 = 整数物种库存（守恒）
+2. 开放空气 = 释放瞬间的云实体（§12.3）
+3. 近似场 = `FlockField` 稀疏粒子（群鸟规则：分离 + 聚合 + 漂移 + 衰减 + 源注入 + 预算裁剪）
+   - 粒子只做"场长什么样"与局部查询，不记账；真正守恒在 `ThermoSystem`
+   - 预算、衰减、λ 全部进 `Config`（`particleBudget` / `particleDecay` / `heatFireFalloff` / `heatLavaFalloff` / `sealedPressureConstant`）
+
+**反特判**：容器与密闭结构只提供"边界 + 热源 + 体积"，不定义反应；扩散与平衡都由上述模型推导。
+
+- 证据：`FieldModelTest` 7 项——热核随距离衰减、源可叠加、粒子受预算约束并衰减/降温、封闭 P 随 n·T 增长、绝热弛豫更慢、泄漏率随质量边界变化；`SystemTest` 8 项——密闭盒体积 27、单孔即开放、库存守恒与 vent、溶剂确定性与湿度随活性、容器解析、反应釜边界。
+- 服务器冒烟：`Done (2.786s)!`，config 首次生成正常（`elesora-common.toml` correcting 属正常初始化）。
+
+### 15.12 资源与素材分工（已落地）
+- **原版域覆盖** `assets/minecraft/textures/block/`：`water_still/water_flow/water_overlay/lava_still/lava_flow/fire_0` 及对应 `.mcmeta`（动画帧描述。原始素材里 4 个 mcmeta 是 0 字节，会解析失败，已按帧数补全：water_still/lava_flow frametime 2、water_flow/fire_0 frametime 1）。
+  - 注意：这是覆盖原版贴图，作用于所有世界；删除对应文件即可回退。玩家只提供 `fire_0`，因此副手/侧面火仍用原版 `fire_1`。
+- **mod 域暂存**（后面"物化"用，暂不接玩法）：`assets/elesora/textures/item/codex.png`（图鉴物品已注册）、`codex_written.png`、`gui/book.png`、`gui/widgets.png`、`gui/stats_icons.png`、`gui/bubble.png`、`gui/checkmark.png`、`gui/phase/{solid,liquid,gas,plasam}.png`。
+  - `plasam.png` 文件名拼写保留原样，正式启用前需确认是否改名 `plasma`。
+- UI 约定：**不新开页面**；debug 信息只在世界内叠加显示；图鉴复用 `gui/book.png` 的左右两页版式。

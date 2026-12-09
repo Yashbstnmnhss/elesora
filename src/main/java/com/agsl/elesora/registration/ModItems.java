@@ -10,6 +10,8 @@ import com.agsl.elesora.Elesora;
 public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Elesora.MODID);
     public static final DeferredItem<Item> DEBUG_ANALYZER = ITEMS.registerSimpleItem("debug_analyzer", new Item.Properties());
+    public static final DeferredItem<Item> ELEBOOK = ITEMS.registerItem("elebook", ElebookItem::new,
+            new Item.Properties().stacksTo(1));
 
     private ModItems() {
     }

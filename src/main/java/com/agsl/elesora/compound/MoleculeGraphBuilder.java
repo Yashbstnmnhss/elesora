@@ -10,7 +10,7 @@ public final class MoleculeGraphBuilder {
     private static final int MAX_BOND_ORDER = 3;
     private static final double RADIUS_BASE = 0.55;
     private static final double RADIUS_SPAN = 0.90;
-    private static final double MAX_STRETCH = 1.05;
+    private static final double MAX_STRETCH = 2.0;
     private static final double CLASH_LIMIT = 0.30;
     private static final double COVALENT_BASE = 0.55;
     private static final double ANGLE_TOLERANCE = 0.80;
@@ -39,8 +39,16 @@ public final class MoleculeGraphBuilder {
             return new MoleculeGraph(List.of(), List.of());
         }
 
-        List<Bond> bonds = connectAll(affinity, capacity);
-        saturate(bonds, affinity, capacity);
+        List<Integer> treeCap = new ArrayList<>(capacity);
+        List<Bond> tree = connectAll(affinity, treeCap);
+        upgradeOnly(tree, affinity, treeCap);
+
+        List<Integer> richCap = new ArrayList<>(capacity);
+        List<Bond> rich = connectAll(affinity, richCap);
+        saturate(rich, affinity, richCap);
+
+        List<Bond> bonds = structuralCost(tree, affinity) <= structuralCost(rich, affinity) ? tree : rich;
+
         List<Atom> atoms = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             atoms.add(new Atom(i, elementOf.get(i), 0.0F, 0.0F, 0.0F));
@@ -183,47 +191,84 @@ public final class MoleculeGraphBuilder {
         return RADIUS_BASE + RADIUS_SPAN * (1.0 - density) + valenceLift;
     }
 
+    private static List<Integer> capacity0(List<Integer> capacity) {
+        return new ArrayList<>(capacity);
+    }
+
+    private static void upgradeOnly(List<Bond> bonds, List<Double> affinity, List<Integer> capacity) {
+        while (true) {
+            int best = -1;
+            double bestScore = -1.0;
+            for (int index = 0; index < bonds.size(); index++) {
+                Bond bond = bonds.get(index);
+                if (bond.order() >= MAX_BOND_ORDER) {
+                    continue;
+                }
+                if (capacity.get(bond.a()) <= 0 || capacity.get(bond.b()) <= 0) {
+                    continue;
+                }
+                double gap = Math.abs(affinity.get(bond.a()) - affinity.get(bond.b()));
+                double score = (COVALENT_BASE + gap) / (1.0 + bond.order());
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = index;
+                }
+            }
+            if (best < 0) {
+                break;
+            }
+            Bond bond = bonds.get(best);
+            bonds.set(best, new Bond(bond.a(), bond.b(), bond.order() + 1));
+            capacity.set(bond.a(), capacity.get(bond.a()) - 1);
+            capacity.set(bond.b(), capacity.get(bond.b()) - 1);
+        }
+    }
+
+    private static double structuralCost(List<Bond> bonds, List<Double> affinity) {
+        int n = affinity.size();
+        int[] degree = new int[n];
+        double orderSum = 0.0;
+        for (Bond bond : bonds) {
+            degree[bond.a()]++;
+            degree[bond.b()]++;
+            orderSum += bond.order();
+        }
+        double coordination = 0.0;
+        for (int i = 0; i < n; i++) {
+            coordination += Math.max(0, degree[i] - 2) * 0.55;
+        }
+        double orderBonus = (orderSum - bonds.size()) * 0.40;
+        List<Atom> atoms = new ArrayList<>(n);
+        List<Double> unit = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            atoms.add(new Atom(i, 0, i, 0, 0));
+            unit.add(1.0);
+        }
+        double strain = GraphDescriptors.of(new MoleculeGraph(atoms, bonds), unit).ringStrain() * 3.0;
+        return strain + coordination - orderBonus;
+    }
+
     private static List<Bond> connectAll(List<Double> affinity, List<Integer> capacity) {
         List<Bond> bonds = new ArrayList<>();
         int n = affinity.size();
         if (n <= 1) {
             return bonds;
         }
-        boolean[] linked = new boolean[n];
-        linked[0] = true;
-        int linkedCount = 1;
-        while (linkedCount < n) {
-            int bestA = -1;
-            int bestB = -1;
-            double bestGap = -1.0;
-            for (int i = 0; i < n; i++) {
-                if (!linked[i]) {
-                    continue;
-                }
-                for (int j = 0; j < n; j++) {
-                    if (linked[j]) {
-                        continue;
-                    }
-                    double gap = Math.abs(affinity.get(i) - affinity.get(j));
-                    if (gap > bestGap) {
-                        bestGap = gap;
-                        bestA = i;
-                        bestB = j;
-                    }
-                }
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            order.add(i);
+        }
+        order.sort(java.util.Comparator.comparingInt(i -> capacity.get(i)));
+        for (int i = 0; i + 1 < order.size(); i++) {
+            int a = order.get(i);
+            int b = order.get(i + 1);
+            bonds.add(new Bond(Math.min(a, b), Math.max(a, b), 1.0));
+            if (capacity.get(a) > 0) {
+                capacity.set(a, capacity.get(a) - 1);
             }
-            if (bestA < 0) {
-                break;
+            if (capacity.get(b) > 0) {
+                capacity.set(b, capacity.get(b) - 1);
             }
-            bonds.add(new Bond(Math.min(bestA, bestB), Math.max(bestA, bestB), 1.0));
-            if (capacity.get(bestA) > 0) {
-                capacity.set(bestA, capacity.get(bestA) - 1);
-            }
-            if (capacity.get(bestB) > 0) {
-                capacity.set(bestB, capacity.get(bestB) - 1);
-            }
-            linked[bestB] = true;
-            linkedCount++;
         }
         return bonds;
     }
@@ -235,54 +280,6 @@ public final class MoleculeGraphBuilder {
             neighbors[bond.a()]++;
             neighbors[bond.b()]++;
         }
-        while (true) {
-            int bestA = -1;
-            int bestB = -1;
-            double bestScore = -1.0;
-            for (int i = 0; i < n; i++) {
-                if (capacity.get(i) <= 0) {
-                    continue;
-                }
-                for (int j = i + 1; j < n; j++) {
-                    if (capacity.get(j) <= 0) {
-                        continue;
-                    }
-                    int index = findBond(bonds, i, j);
-                    double order = index < 0 ? 0.0 : bonds.get(index).order();
-                    if (order >= MAX_BOND_ORDER) {
-                        continue;
-                    }
-                    double gap = Math.abs(affinity.get(i) - affinity.get(j));
-                    double driving = COVALENT_BASE + gap;
-                    double unsaturation = 1.0 + capacity.get(i) + capacity.get(j);
-                    double coordination = index < 0 ? COORDINATION_COST * (neighbors[i] + neighbors[j]) : 0.0;
-                    double score = driving * unsaturation / (1.0 + order) - coordination;
-                    if (score > bestScore) {
-                        bestScore = score;
-                        bestA = i;
-                        bestB = j;
-                    }
-                }
-            }
-            if (bestA < 0) {
-                break;
-            }
-            int existing = findBond(bonds, bestA, bestB);
-            if (existing < 0) {
-                bonds.add(new Bond(bestA, bestB, 1.0));
-                neighbors[bestA]++;
-                neighbors[bestB]++;
-            } else {
-                Bond bond = bonds.get(existing);
-                bonds.set(existing, new Bond(bond.a(), bond.b(), bond.order() + 1));
-            }
-            capacity.set(bestA, capacity.get(bestA) - 1);
-            capacity.set(bestB, capacity.get(bestB) - 1);
-        }
-    }
-        List<Bond> bonds = new ArrayList<>();
-        int n = affinity.size();
-        int[] neighbors = new int[n];
         while (true) {
             int bestA = -1;
             int bestB = -1;

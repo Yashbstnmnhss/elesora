@@ -3,8 +3,8 @@ package com.agsl.elesora.client;
 import com.agsl.elesora.element.Element;
 
 public final class AtomRadius {
-    private static final double MIN = 0.55;
-    private static final double MAX = 1.45;
+    private static final double MIN = 0.42;
+    private static final double MAX = 1.10;
 
     private AtomRadius() {
     }

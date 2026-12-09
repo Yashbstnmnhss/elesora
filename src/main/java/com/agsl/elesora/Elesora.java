@@ -10,6 +10,7 @@ import com.mojang.logging.LogUtils;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -24,6 +25,11 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import com.agsl.elesora.compound.Compound;
 import com.agsl.elesora.compound.CompoundGenerator;
 import com.agsl.elesora.compound.CompoundHolder;
+import com.agsl.elesora.container.Ambient;
+import com.agsl.elesora.container.AmbientSampler;
+import com.agsl.elesora.container.Enclosure;
+import com.agsl.elesora.container.EnclosureScanner;
+import com.agsl.elesora.container.SolventModel;
 import com.agsl.elesora.registration.ModItems;
 import com.agsl.elesora.element.Element;
 import com.agsl.elesora.element.ElementTable;
@@ -46,6 +52,7 @@ public class Elesora {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public Elesora(IEventBus modEventBus, ModContainer modContainer) {
+        modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, Config.SPEC);
         ModItems.register(modEventBus);
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RulesReloadListener.INSTANCE));
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> registerCommands(event.getDispatcher()));
@@ -90,6 +97,42 @@ public class Elesora {
                                     ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
                                     return printThermo(context.getSource(), preview);
                                 })))
+                .then(Commands.literal("ambient")
+                        .executes(context -> {
+                            ServerLevel level = context.getSource().getLevel();
+                            BlockPos pos = BlockPos.containing(context.getSource().getPosition());
+                            Ambient ambient = AmbientSampler.sample(level, pos);
+                            SolventModel solvent = SolventModel.of(ElementTableHolder.get());
+                            context.getSource().sendSuccess(() -> Component.literal(
+                                    "ambient T=" + ambient.temperature() + "K P=" + ambient.pressure()
+                                            + " humidity=" + ambient.humidity()
+                                            + " atm=" + ambient.atmosphere()
+                                            + " light=" + ambient.light()), false);
+                            context.getSource().sendSuccess(() -> Component.literal(
+                                    "solvent " + solvent.solvent().formula()
+                                            + " melt=" + solvent.meltingPoint() + "K boil=" + solvent.boilingPoint()
+                                            + "K activity=" + solvent.activity(ambient.temperature())), false);
+                            return 1;
+                        }))
+                .then(Commands.literal("enclosure")
+                        .executes(context -> {
+                            ServerLevel level = context.getSource().getLevel();
+                            BlockPos pos = BlockPos.containing(context.getSource().getPosition());
+                            Enclosure enclosure = EnclosureScanner.scan(
+                                    candidate -> !level.getBlockState(candidate).isAir()
+                                            && level.getBlockState(candidate).isSolidRender(level, candidate),
+                                    pos, Enclosure.MAX_REACTOR_VOLUME, 12);
+                            context.getSource().sendSuccess(() -> Component.literal(
+                                    "enclosure sealed=" + enclosure.sealed()
+                                            + " volume=" + enclosure.volume()
+                                            + " size=" + enclosure.width() + "x" + enclosure.height() + "x" + enclosure.depth()
+                                            + " reactorSuitable=" + enclosure.suitableAsReactor()), false);
+                            if (!enclosure.sealed()) {
+                                context.getSource().sendSuccess(() -> Component.literal(
+                                        "leaks>0: not a closed system (open to ambient)"), false);
+                            }
+                            return 1;
+                        }))
                 .then(Commands.literal("react")
                         .executes(context -> printReactions(context.getSource(), ElementTableHolder.get()))
                         .then(Commands.argument("seed", LongArgumentType.longArg())
@@ -180,15 +223,23 @@ public class Elesora {
             Compound a = compounds.get(i);
             Compound b = compounds.get(i + 1);
             ReactionContext context = new ReactionContext(table, a, b,
-                    thermo.standardTemperature(), thermo.standardPressure(), false);
+                    thermo.standardTemperature(), thermo.standardPressure());
             var channels = ReactionEngine.evaluate(context);
             source.sendSuccess(() -> Component.literal(a.formula() + " + " + b.formula()
                     + " -> " + channels.size() + " channels"), false);
             for (var channel : channels) {
                 String equation = formatStoich(channel.reactants()) + " -> " + formatStoich(channel.products());
-                source.sendSuccess(() -> Component.literal("  " + channel.templateId() + " | " + equation
+                StringBuilder steps = new StringBuilder();
+                for (var step : channel.steps()) {
+                    if (!steps.isEmpty()) {
+                        steps.append(" + ");
+                    }
+                    steps.append(step.kind()).append('(').append(step.activationEnergy()).append(')');
+                }
+                source.sendSuccess(() -> Component.literal("  " + channel.kind() + " | " + equation
                         + " dG=" + channel.deltaG() + " Ea=" + channel.activationEnergy()
-                        + " K=" + channel.equilibrium() + " rate=" + channel.rate()
+                        + " steps=" + steps + " K=" + channel.equilibrium()
+                        + " rate=" + channel.rate()
                         + (channel.spontaneous() ? " SPONTANEOUS" : "")), false);
             }
         }

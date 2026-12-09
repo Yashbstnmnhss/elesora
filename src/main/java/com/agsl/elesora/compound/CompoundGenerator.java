@@ -72,6 +72,24 @@ public final class CompoundGenerator {
         return CompoundLibrary.get(table, List.of(new ElementCount(element.index(), saturatedSize(element.valence()))));
     }
 
+    public static boolean validComposition(ElementTable table, List<ElementCount> composition) {
+        int atoms = 0;
+        int capacity = 0;
+        int terminals = 0;
+        for (ElementCount entry : composition) {
+            int valence = Math.max(0, table.at(entry.elementIndex()).valence());
+            atoms += entry.count();
+            capacity += valence * entry.count();
+            if (valence <= 1) {
+                terminals += entry.count();
+            }
+        }
+        if (atoms <= 1) {
+            return true;
+        }
+        return capacity >= atoms - 1 && terminals <= 2;
+    }
+
     public static List<Compound> sample(ElementTable table, int limit) {
         List<Compound> result = new ArrayList<>();
         List<Element> elements = table.elements();
@@ -94,9 +112,12 @@ public final class CompoundGenerator {
                 int a = Math.max(1, second.valence());
                 int b = Math.max(1, first.valence());
                 int divisor = gcd(a, b);
-                result.add(CompoundLibrary.get(table, List.of(
+                List<ElementCount> composition = List.of(
                         new ElementCount(first.index(), a / divisor),
-                        new ElementCount(second.index(), b / divisor))));
+                        new ElementCount(second.index(), b / divisor));
+                if (validComposition(table, composition)) {
+                    result.add(CompoundLibrary.get(table, composition));
+                }
             }
         }
         for (int i = 0; i < elements.size(); i++) {
@@ -116,10 +137,13 @@ public final class CompoundGenerator {
                     int b = common / vb;
                     int c = common / vc;
                     if (a + b + c <= 12) {
-                        result.add(CompoundLibrary.get(table, List.of(
+                        List<ElementCount> composition = List.of(
                                 new ElementCount(first.index(), a),
                                 new ElementCount(second.index(), b),
-                                new ElementCount(third.index(), c))));
+                                new ElementCount(third.index(), c));
+                        if (validComposition(table, composition)) {
+                            result.add(CompoundLibrary.get(table, composition));
+                        }
                     }
                 }
             }
@@ -141,7 +165,7 @@ public final class CompoundGenerator {
 
         for (ElementCount entry : composition) {
             Element element = table.at(entry.elementIndex());
-            formula.append(element.key());
+            formula.append(element.symbol());
             if (entry.count() > 1) {
                 formula.append(entry.count());
             }
@@ -181,7 +205,7 @@ public final class CompoundGenerator {
 
         for (ElementCount entry : composition) {
             Element element = table.at(entry.elementIndex());
-            formula.append(element.key());
+            formula.append(element.symbol());
             if (entry.count() > 1) {
                 formula.append(entry.count());
             }
@@ -224,7 +248,8 @@ public final class CompoundGenerator {
                 + shape.delocalizedRings() * weights.weight("stability_delocalized")
                 + shape.ringStrain() * weights.weight("stability_strain")
                 - shape.crowding() * weights.weight("stability_crowding")
-                - shape.branchAtoms() * weights.weight("stability_branch");
+                - shape.branchAtoms() * weights.weight("stability_branch")
+                + shape.averageBondOrder() * weights.weight("stability_bond_energy");
 
         double extent = 0.0;
         for (Atom atom : graph.atoms()) {

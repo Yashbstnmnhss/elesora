@@ -1,9 +1,5 @@
 package com.agsl.elesora.reaction;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
 import com.agsl.elesora.compound.Compound;
 import com.agsl.elesora.compound.ElementCount;
 import com.agsl.elesora.element.ElementTable;
@@ -13,19 +9,28 @@ public record ReactionContext(
         ElementTable table,
         Compound a,
         Compound b,
+        Compound catalyst,
         double temperature,
-        double pressure,
-        boolean catalyst
+        double pressure
 ) {
+    public ReactionContext(ElementTable table, Compound a, Compound b,
+                           double temperature, double pressure) {
+        this(table, a, b, null, temperature, pressure);
+    }
+
     public Compound compound(String slot) {
         return "b".equals(slot) ? b : a;
     }
 
-    public List<String> tags(Compound compound) {
+    public boolean hasCatalyst() {
+        return catalyst != null;
+    }
+
+    public java.util.List<String> tags(Compound compound) {
         return TagRegistry.compoundTags(table, compound);
     }
 
-    public Set<String> tagSet(Compound compound) {
-        return new HashSet<>(tags(compound));
+    public java.util.Set<String> tagSet(Compound compound) {
+        return new java.util.HashSet<>(tags(compound));
     }
 }

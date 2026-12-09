@@ -28,7 +28,7 @@ public record ThermoRules(
     ).apply(instance, ThermoRules::new));
 
     public static final ThermoRules DEFAULT = new ThermoRules(
-            293.0, 1.0, 8.314, 1000.0,
+            293.0, 1.0, 0.012, 1000.0,
             List.of(
                     new EnergyTerm("energy", 2.4),
                     new EnergyTerm("cohesion", 0.6),
@@ -66,6 +66,8 @@ public record ThermoRules(
         weights.put("stability_delocalized", 1.2);
         weights.put("stability_crowding", -1.5);
         weights.put("stability_branch", -0.6);
+        weights.put("stability_bond_energy", 0.55);
+        weights.put("entropy_scale", 0.45);
         return Map.copyOf(weights);
     }
 

@@ -4,9 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class MoleculeLayout3D {
-    private static final int ITERATIONS = 120;
+    private static final int ITERATIONS = 160;
     private static final double REPULSION = 3.0;
     private static final double SPRING = 0.6;
+    private static final double REST_PADDING = 1.55;
     private static final double REST_LENGTH = 4.0;
     private static final double STEP = 0.08;
     private static final double BOUND = 8.0;
@@ -55,7 +56,7 @@ public final class MoleculeLayout3D {
             a[i] = bond.a();
             b[i] = bond.b();
             double sum = radius.get(bond.a()) + radius.get(bond.b());
-            rest[i] = 1.0 + sum;
+            rest[i] = REST_PADDING + sum;
         }
 
         double[][] force = new double[n][3];

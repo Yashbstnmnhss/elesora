@@ -3,9 +3,17 @@ package com.agsl.elesora.element;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import net.minecraft.util.RandomSource;
+
+import com.agsl.elesora.compound.Compound;
+import com.agsl.elesora.compound.CompoundGenerator;
+import com.agsl.elesora.thermo.Phase;
+import com.agsl.elesora.thermo.PhaseResolver;
+import com.agsl.elesora.thermo.ThermoHolder;
+import com.agsl.elesora.thermo.ThermoRules;
 
 public final class ElementTableGenerator {
     private ElementTableGenerator() {
@@ -54,7 +62,25 @@ public final class ElementTableGenerator {
                 index++;
             }
         }
-        return new ElementTable(seed, List.copyOf(elements));
+        return decorate(new ElementTable(seed, List.copyOf(elements)), nameData);
+    }
+
+    private static ElementTable decorate(ElementTable table, MarkovNames names) {
+        if (names.phaseSuffixes().isEmpty()) {
+            return table;
+        }
+        ThermoRules rules = ThermoHolder.get();
+        List<Element> decorated = new ArrayList<>(table.elements().size());
+        for (Element element : table.elements()) {
+            Compound substance = CompoundGenerator.simpleSubstance(table, element);
+            Phase phase = PhaseResolver.resolve(substance,
+                    rules.standardTemperature(), rules.standardPressure(), rules);
+            String suffix = names.suffixFor(phase.name().toLowerCase(Locale.ROOT));
+            decorated.add(new Element(element.index(), element.period(), element.group(), element.symbol(),
+                    element.key() + suffix, element.valence(), element.affinity(), element.cohesion(),
+                    element.reactivity(), element.energy(), element.tags(), element.anomalous()));
+        }
+        return new ElementTable(table.seed(), List.copyOf(decorated));
     }
 
     private static double trend(Trend trend, long seed, String key, int period, int group) {

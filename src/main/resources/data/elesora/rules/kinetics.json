@@ -1,0 +1,10 @@
+{
+  "formation_base": 14.0,
+  "cleavage_base": 26.0,
+  "saturation_base": 10.0,
+  "transfer_base": 6.0,
+  "bond_energy_scale": 3.2,
+  "steric_penalty": 1.4,
+  "transfer_threshold": 2.0,
+  "max_channels": 24
+}
