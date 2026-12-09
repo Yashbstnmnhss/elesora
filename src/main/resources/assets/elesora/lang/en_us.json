@@ -1,13 +1,3 @@
 {
-    "itemGroup.elesora": "Elesora",
-    "block.elesora.example_block": "Example Block",
-    "item.elesora.example_item": "Example Item",
-
-    "elesora.configuration.title": "Elesora Configs",
-    "elesora.configuration.section.elesora.common.toml": "Elesora Configs",
-    "elesora.configuration.section.elesora.common.toml.title": "Elesora Configs",
-    "elesora.configuration.items": "Item List",
-    "elesora.configuration.logDirtBlock": "Log Dirt Block",
-    "elesora.configuration.magicNumberIntroduction": "Magic Number Text",
-    "elesora.configuration.magicNumber": "Magic Number"
+  "item.elesora.debug_analyzer": "Elesora Analyzer (Debug)"
 }

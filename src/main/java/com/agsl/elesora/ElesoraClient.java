@@ -3,29 +3,22 @@ package com.agsl.elesora;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
-// This class will not load on dedicated servers. Accessing client side code from here is safe.
-@Mod(value = Elesora.MODID, dist = Dist.CLIENT)
-// You can use EventBusSubscriber to automatically register all static methods in the class annotated with @SubscribeEvent
+import com.agsl.elesora.client.PeriodicTableDebugScreen;
+import com.agsl.elesora.registration.ModItems;
+
 @EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT)
-public class ElesoraClient {
-    public ElesoraClient(ModContainer container) {
-        // Allows NeoForge to create a config screen for this mod's configs.
-        // The config screen is accessed by going to the Mods screen > clicking on your mod > clicking on config.
-        // Do not forget to add translations for your config options to the en_us.json file.
-        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+public final class ElesoraClient {
+    private ElesoraClient() {
     }
 
     @SubscribeEvent
-    static void onClientSetup(FMLClientSetupEvent event) {
-        // Some client setup code
-        Elesora.LOGGER.info("HELLO FROM CLIENT SETUP");
-        Elesora.LOGGER.info("MINECRAFT NAME >> {}", Minecraft.getInstance().getUser().getName());
+    static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (event.getItemStack().is(ModItems.DEBUG_ANALYZER.get())) {
+            event.setCanceled(true);
+            Minecraft.getInstance().setScreen(new PeriodicTableDebugScreen());
+        }
     }
 }

@@ -2,7 +2,6 @@ plugins {
     id 'java-library'
     id 'maven-publish'
     id 'net.neoforged.moddev' version '2.0.115'
-    id 'org.jetbrains.kotlin.jvm'
     id 'idea'
 }
 
@@ -28,12 +27,6 @@ base {
 
 // Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
-
-// Kotlin is optional: existing Java sources stay as they are, new packages can
-// be written under src/main/kotlin and compiled into the same mod.
-kotlin {
-    jvmToolchain(21)
-}
 
 neoForge {
     // Specify the version of NeoForge to use.
@@ -93,7 +86,7 @@ neoForge {
             // Recommended logging level for the console
             // You can set various levels here.
             // Please read: https://stackoverflow.com/questions/2031163/when-to-use-the-different-log-levels
-            logLevel = org.slf4j.event.Level.DEBUG
+            logLevel = org.slf4j.event.Level.INFO
         }
     }
 
@@ -119,9 +112,8 @@ configurations {
 }
 
 dependencies {
-    // Kotlin stdlib is not shipped by NeoForge, so bundle it via jarJar.
-    implementation "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
-    jarJar "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
@@ -186,8 +178,15 @@ publishing {
     }
 }
 
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+
+tasks.named('test') {
+    useJUnitPlatform()
+    classpath += sourceSets.main.compileClasspath
+}
+
 tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+    options.encoding = 'UTF-8'
 }
 
 // IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.

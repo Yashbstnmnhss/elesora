@@ -1,117 +1,210 @@
 package com.agsl.elesora;
 
+import java.util.List;
+
 import org.slf4j.Logger;
 
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.logging.LogUtils;
 
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.food.FoodProperties;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.CreativeModeTabs;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.material.MapColor;
-import net.neoforged.api.distmarker.Dist;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
-import net.neoforged.neoforge.event.server.ServerStartingEvent;
-import net.neoforged.neoforge.registries.DeferredBlock;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
-// The value here should match an entry in the META-INF/neoforge.mods.toml file
+import com.agsl.elesora.compound.Compound;
+import com.agsl.elesora.compound.CompoundGenerator;
+import com.agsl.elesora.compound.CompoundHolder;
+import com.agsl.elesora.registration.ModItems;
+import com.agsl.elesora.element.Element;
+import com.agsl.elesora.element.ElementTable;
+import com.agsl.elesora.element.ElementTableGenerator;
+import com.agsl.elesora.element.WorldTableFactory;
+import com.agsl.elesora.element.ElementTableHolder;
+import com.agsl.elesora.element.ElementTableSavedData;
+import com.agsl.elesora.element.ElesoraRules;
+import com.agsl.elesora.element.RulesReloadListener;
+import com.agsl.elesora.thermo.FreeEnergy;
+import com.agsl.elesora.thermo.PhaseResolver;
+import com.agsl.elesora.thermo.ThermoHolder;
+import com.agsl.elesora.reaction.ReactionContext;
+import com.agsl.elesora.reaction.ReactionEngine;
+import com.agsl.elesora.reaction.ReactionHolder;
+
 @Mod(Elesora.MODID)
 public class Elesora {
-    // Define mod id in a common place for everything to reference
     public static final String MODID = "elesora";
-    // Directly reference a slf4j logger
     public static final Logger LOGGER = LogUtils.getLogger();
-    // Create a Deferred Register to hold Blocks which will all be registered under the "elesora" namespace
-    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
-    // Create a Deferred Register to hold Items which will all be registered under the "elesora" namespace
-    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
-    // Create a Deferred Register to hold CreativeModeTabs which will all be registered under the "elesora" namespace
-    public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 
-    // Creates a new Block with the id "elesora:example_block", combining the namespace and path
-    public static final DeferredBlock<Block> EXAMPLE_BLOCK = BLOCKS.registerSimpleBlock("example_block", BlockBehaviour.Properties.of().mapColor(MapColor.STONE));
-    // Creates a new BlockItem with the id "elesora:example_block", combining the namespace and path
-    public static final DeferredItem<BlockItem> EXAMPLE_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("example_block", EXAMPLE_BLOCK);
-
-    // Creates a new food item with the id "elesora:example_id", nutrition 1 and saturation 2
-    public static final DeferredItem<Item> EXAMPLE_ITEM = ITEMS.registerSimpleItem("example_item", new Item.Properties().food(new FoodProperties.Builder()
-            .alwaysEdible().nutrition(1).saturationModifier(2f).build()));
-
-    // Creates a creative tab with the id "elesora:example_tab" for the example item, that is placed after the combat tab
-    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> EXAMPLE_TAB = CREATIVE_MODE_TABS.register("example_tab", () -> CreativeModeTab.builder()
-            .title(Component.translatable("itemGroup.elesora")) //The language key for the title of your CreativeModeTab
-            .withTabsBefore(CreativeModeTabs.COMBAT)
-            .icon(() -> EXAMPLE_ITEM.get().getDefaultInstance())
-            .displayItems((parameters, output) -> {
-                output.accept(EXAMPLE_ITEM.get()); // Add the example item to the tab. For your own tabs, this method is preferred over the event
-            }).build());
-
-    // The constructor for the mod class is the first code that is run when your mod is loaded.
-    // FML will recognize some parameter types like IEventBus or ModContainer and pass them in automatically.
     public Elesora(IEventBus modEventBus, ModContainer modContainer) {
-        // Register the commonSetup method for modloading
-        modEventBus.addListener(this::commonSetup);
-
-        // Register the Deferred Register to the mod event bus so blocks get registered
-        BLOCKS.register(modEventBus);
-        // Register the Deferred Register to the mod event bus so items get registered
-        ITEMS.register(modEventBus);
-        // Register the Deferred Register to the mod event bus so tabs get registered
-        CREATIVE_MODE_TABS.register(modEventBus);
-
-        // Register ourselves for server and other game events we are interested in.
-        // Note that this is necessary if and only if we want *this* class (Elesora) to respond directly to events.
-        // Do not add this line if there are no @SubscribeEvent-annotated functions in this class, like onServerStarting() below.
-        NeoForge.EVENT_BUS.register(this);
-
-        // Register the item to a creative tab
-        modEventBus.addListener(this::addCreative);
-
-        // Register our mod's ModConfigSpec so that FML can create and load the config file for us
-        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        ModItems.register(modEventBus);
+        NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RulesReloadListener.INSTANCE));
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> registerCommands(event.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> {
+            ServerLevel level = event.getServer().getLevel(Level.OVERWORLD);
+            if (level != null) {
+                ElementTable generated = WorldTableFactory.generateHealthy(level.getSeed(),
+                        ElesoraRules.law(), ElesoraRules.names(), ThermoHolder.get());
+                ElementTable table = ElementTableSavedData.getOrCreate(level, generated).table();
+                ElementTableHolder.set(table);
+                CompoundHolder.set(CompoundGenerator.generate(table));
+                LOGGER.info("Elesora element table generated: {} elements, {} compounds",
+                        table.elements().size(), CompoundHolder.get().size());
+            }
+        });
     }
 
-    private void commonSetup(FMLCommonSetupEvent event) {
-        // Some common setup code
-        LOGGER.info("HELLO FROM COMMON SETUP");
+    private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("elesora")
+                .then(Commands.literal("table")
+                        .executes(context -> printTable(context.getSource(), ElementTableHolder.get()))
+                        .then(Commands.argument("seed", LongArgumentType.longArg())
+                                .executes(context -> {
+                                    long seed = LongArgumentType.getLong(context, "seed");
+                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
+                                    return printTable(context.getSource(), preview);
+                                })))
+                .then(Commands.literal("compounds")
+                        .executes(context -> printCompounds(context.getSource(), ElementTableHolder.get()))
+                        .then(Commands.argument("seed", LongArgumentType.longArg())
+                                .executes(context -> {
+                                    long seed = LongArgumentType.getLong(context, "seed");
+                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
+                                    return printCompounds(context.getSource(), preview);
+                                })))
+                .then(Commands.literal("thermo")
+                        .executes(context -> printThermo(context.getSource(), ElementTableHolder.get()))
+                        .then(Commands.argument("seed", LongArgumentType.longArg())
+                                .executes(context -> {
+                                    long seed = LongArgumentType.getLong(context, "seed");
+                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
+                                    return printThermo(context.getSource(), preview);
+                                })))
+                .then(Commands.literal("react")
+                        .executes(context -> printReactions(context.getSource(), ElementTableHolder.get()))
+                        .then(Commands.argument("seed", LongArgumentType.longArg())
+                                .executes(context -> {
+                                    long seed = LongArgumentType.getLong(context, "seed");
+                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
+                                    return printReactions(context.getSource(), preview);
+                                }))));
+    }
 
-        if (Config.LOG_DIRT_BLOCK.getAsBoolean()) {
-            LOGGER.info("DIRT BLOCK >> {}", BuiltInRegistries.BLOCK.getKey(Blocks.DIRT));
+    private static int printTable(CommandSourceStack source, ElementTable table) {
+        if (table == null) {
+            source.sendFailure(Component.literal("Element table is not available"));
+            return 0;
         }
-
-        LOGGER.info("{}{}", Config.MAGIC_NUMBER_INTRODUCTION.get(), Config.MAGIC_NUMBER.getAsInt());
-
-        Config.ITEM_STRINGS.get().forEach((item) -> LOGGER.info("ITEM >> {}", item));
-    }
-
-    // Add the example block item to the building blocks tab
-    private void addCreative(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
-            event.accept(EXAMPLE_BLOCK_ITEM);
+        source.sendSuccess(() -> Component.literal("Elesora elements: " + table.elements().size()), false);
+        for (int p = 1; p <= table.periods(); p++) {
+            StringBuilder builder = new StringBuilder("P").append(p).append(": ");
+            for (Element element : table.period(p)) {
+                builder.append(element.symbol()).append(" ")
+                        .append(element.key())
+                        .append(" v").append(element.valence())
+                        .append(" A").append(element.affinity())
+                        .append(" C").append(element.cohesion())
+                        .append(" R").append(element.reactivity())
+                        .append(" E").append(element.energy())
+                        .append(element.anomalous() ? " *" : "")
+                        .append("  ");
+            }
+            source.sendSuccess(() -> Component.literal(builder.toString()), false);
         }
+        return 1;
     }
 
-    // You can use SubscribeEvent and let the Event Bus discover methods to call
-    @SubscribeEvent
-    public void onServerStarting(ServerStartingEvent event) {
-        // Do something when the server starts
-        LOGGER.info("HELLO from server starting");
+    private static int printCompounds(CommandSourceStack source, ElementTable table) {
+        if (table == null) {
+            source.sendFailure(Component.literal("Element table is not available"));
+            return 0;
+        }
+        List<Compound> compounds = CompoundGenerator.generate(table);
+        source.sendSuccess(() -> Component.literal("Elesora compounds: " + compounds.size()), false);
+        int limit = Math.min(compounds.size(), 40);
+        for (int i = 0; i < limit; i++) {
+            Compound compound = compounds.get(i);
+            source.sendSuccess(() -> Component.literal(compound.formula()
+                    + " [" + compound.structure() + "]"
+                    + " P" + compound.polarity()
+                    + " C" + compound.cohesion()
+                    + " E" + compound.energy()
+                    + " M" + compound.mass()), false);
+        }
+        if (compounds.size() > limit) {
+            int remaining = compounds.size() - limit;
+            source.sendSuccess(() -> Component.literal("... and " + remaining + " more"), false);
+        }
+        return 1;
+    }
+
+    private static int printThermo(CommandSourceStack source, ElementTable table) {
+        if (table == null) {
+            source.sendFailure(Component.literal("Element table is not available"));
+            return 0;
+        }
+        var rules = ThermoHolder.get();
+        List<Compound> compounds = CompoundGenerator.generate(table);
+        source.sendSuccess(() -> Component.literal("Thermo at T0=" + rules.standardTemperature() + " K"), false);
+        int limit = Math.min(compounds.size(), 20);
+        for (int i = 0; i < limit; i++) {
+            Compound compound = compounds.get(i);
+            var phase = PhaseResolver.resolve(compound, rules.standardTemperature(), rules.standardPressure(), rules);
+            double g = FreeEnergy.gibbs(compound, phase, rules.standardTemperature(), rules);
+            source.sendSuccess(() -> Component.literal(compound.formula() + " " + phase
+                    + " G=" + g + " H=" + FreeEnergy.enthalpy(compound, phase, rules)
+                    + " S=" + FreeEnergy.entropy(compound, phase, rules)), false);
+        }
+        return 1;
+    }
+
+    private static int printReactions(CommandSourceStack source, ElementTable table) {
+        if (table == null) {
+            source.sendFailure(Component.literal("Element table is not available"));
+            return 0;
+        }
+        var thermo = ThermoHolder.get();
+        List<Compound> compounds = CompoundGenerator.generate(table);
+        int limit = Math.min(4, compounds.size() - 1);
+        for (int i = 0; i < limit; i++) {
+            Compound a = compounds.get(i);
+            Compound b = compounds.get(i + 1);
+            ReactionContext context = new ReactionContext(table, a, b,
+                    thermo.standardTemperature(), thermo.standardPressure(), thermo.standardPh(), false);
+            var channels = ReactionEngine.evaluate(ReactionHolder.get(), context);
+            source.sendSuccess(() -> Component.literal(a.formula() + " + " + b.formula()
+                    + " -> " + channels.size() + " channels"), false);
+            for (var channel : channels) {
+                String equation = formatStoich(channel.reactants()) + " -> " + formatStoich(channel.products());
+                source.sendSuccess(() -> Component.literal("  " + channel.templateId() + " | " + equation
+                        + " dG=" + channel.deltaG() + " Ea=" + channel.activationEnergy()
+                        + " K=" + channel.equilibrium() + " rate=" + channel.rate()
+                        + (channel.spontaneous() ? " SPONTANEOUS" : "")), false);
+            }
+        }
+        return 1;
+    }
+
+    private static String formatStoich(List<com.agsl.elesora.reaction.StoichEntry> entries) {
+        StringBuilder builder = new StringBuilder();
+        for (com.agsl.elesora.reaction.StoichEntry entry : entries) {
+            if (!builder.isEmpty()) {
+                builder.append(" + ");
+            }
+            if (entry.coefficient() > 1) {
+                builder.append(entry.coefficient()).append(" ");
+            }
+            builder.append(entry.formula());
+        }
+        return builder.toString();
     }
 }
