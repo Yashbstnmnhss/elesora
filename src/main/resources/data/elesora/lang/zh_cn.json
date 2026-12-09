@@ -1,0 +1,12 @@
+{
+  "tag.conductive": "导电",
+  "tag.insulating": "绝缘",
+  "tag.hard": "坚硬",
+  "tag.catalytic": "催化",
+  "tag.skeletal": "骨架",
+  "tag.toxic": "毒性",
+  "tag.antidote": "解毒",
+  "tag.luminescent": "发光",
+  "tag.volatile": "挥发",
+  "tag.inert": "惰性"
+}

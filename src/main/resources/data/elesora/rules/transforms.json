@@ -1,0 +1,10 @@
+{
+  "transforms": [
+    { "operator": { "type": "combine" }, "ea_base": 24.0, "catalyst_reduction": 9.0, "observables": ["color_shift"] },
+    { "operator": { "type": "split" }, "ea_base": 40.0, "catalyst_reduction": 12.0, "observables": ["gas_release"] },
+    { "operator": { "type": "add" }, "ea_base": 14.0, "catalyst_reduction": 6.0, "observables": ["color_shift"] },
+    { "operator": { "type": "eliminate" }, "ea_base": 28.0, "catalyst_reduction": 10.0, "observables": ["gas_release"] },
+    { "operator": { "type": "polymerize" }, "ea_base": 35.0, "catalyst_reduction": 14.0, "observables": ["precipitation"] },
+    { "operator": { "type": "ionize" }, "ea_base": 80.0, "catalyst_reduction": 20.0, "observables": ["glow"] }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "standard_temperature": 293.0,
+  "standard_pressure": 1.0,
+  "gas_constant": 8.314,
+  "rate_prefactor": 1000.0,
+  "enthalpy_terms": [
+    { "id": "energy", "weight": 2.4 },
+    { "id": "cohesion", "weight": 0.6 },
+    { "id": "polarity", "weight": -1.1 },
+    { "id": "ring", "weight": 1.8 },
+    { "id": "network", "weight": 2.2 }
+  ],
+  "entropy_terms": [
+    { "id": "atom_count", "weight": 1.2 },
+    { "id": "molecular", "weight": 2.0 },
+    { "id": "ring", "weight": -1.5 },
+    { "id": "phase", "weight": 1.0 }
+  ],
+  "phase_entropy": {
+    "solid": 0.0,
+    "liquid": 2.0,
+    "gas": 6.0,
+    "plasma": 12.0
+  },
+  "phase_weights": {
+    "melt_base": 150.0,
+    "melt_cohesion": 40.0,
+    "melt_polarity": 12.0,
+    "boil_base": 240.0,
+    "boil_cohesion": 70.0,
+    "boil_mass": 0.4,
+    "boil_pressure": 100.0,
+    "plasma_base": 1800.0,
+    "plasma_energy": 220.0,
+    "stability_base": 10.0,
+    "stability_polarity": 0.6,
+    "stability_cohesion_dev": 0.3,
+    "stability_ring": 1.0,
+    "stability_network": -0.5,
+    "stability_strain": -2.0,
+    "stability_delocalized": 1.2,
+    "stability_crowding": -1.5,
+    "stability_branch": -0.6
+  }
+}

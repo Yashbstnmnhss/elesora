@@ -38,7 +38,7 @@ import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;
 import com.agsl.elesora.reaction.ReactionContext;
 import com.agsl.elesora.reaction.ReactionEngine;
-import com.agsl.elesora.reaction.ReactionHolder;
+import com.agsl.elesora.text.FormulaText;
 
 @Mod(Elesora.MODID)
 public class Elesora {
@@ -56,7 +56,8 @@ public class Elesora {
                         ElesoraRules.law(), ElesoraRules.names(), ThermoHolder.get());
                 ElementTable table = ElementTableSavedData.getOrCreate(level, generated).table();
                 ElementTableHolder.set(table);
-                CompoundHolder.set(CompoundGenerator.generate(table));
+                com.agsl.elesora.compound.CompoundLibrary.clear();
+                CompoundHolder.set(List.of());
                 LOGGER.info("Elesora element table generated: {} elements, {} compounds",
                         table.elements().size(), CompoundHolder.get().size());
             }
@@ -128,13 +129,13 @@ public class Elesora {
             source.sendFailure(Component.literal("Element table is not available"));
             return 0;
         }
-        List<Compound> compounds = CompoundGenerator.generate(table);
-        source.sendSuccess(() -> Component.literal("Elesora compounds: " + compounds.size()), false);
-        int limit = Math.min(compounds.size(), 40);
+        List<Compound> compounds = CompoundGenerator.sample(table, 40);
+        source.sendSuccess(() -> Component.literal("Elesora compounds (sample): " + compounds.size()), false);
+        int limit = compounds.size();
         for (int i = 0; i < limit; i++) {
             Compound compound = compounds.get(i);
-            source.sendSuccess(() -> Component.literal(compound.formula()
-                    + " [" + compound.structure() + "]"
+            source.sendSuccess(() -> Component.literal(FormulaText.of(table, compound).getString()
+                    + " [" + compound.graph().size() + "a/" + compound.graph().bonds().size() + "b]"
                     + " P" + compound.polarity()
                     + " C" + compound.cohesion()
                     + " E" + compound.energy()
@@ -153,14 +154,14 @@ public class Elesora {
             return 0;
         }
         var rules = ThermoHolder.get();
-        List<Compound> compounds = CompoundGenerator.generate(table);
+        List<Compound> compounds = CompoundGenerator.sample(table, 20);
         source.sendSuccess(() -> Component.literal("Thermo at T0=" + rules.standardTemperature() + " K"), false);
-        int limit = Math.min(compounds.size(), 20);
+        int limit = compounds.size();
         for (int i = 0; i < limit; i++) {
             Compound compound = compounds.get(i);
             var phase = PhaseResolver.resolve(compound, rules.standardTemperature(), rules.standardPressure(), rules);
             double g = FreeEnergy.gibbs(compound, phase, rules.standardTemperature(), rules);
-            source.sendSuccess(() -> Component.literal(compound.formula() + " " + phase
+            source.sendSuccess(() -> Component.literal(FormulaText.of(table, compound).getString() + " " + phase
                     + " G=" + g + " H=" + FreeEnergy.enthalpy(compound, phase, rules)
                     + " S=" + FreeEnergy.entropy(compound, phase, rules)), false);
         }
@@ -173,14 +174,14 @@ public class Elesora {
             return 0;
         }
         var thermo = ThermoHolder.get();
-        List<Compound> compounds = CompoundGenerator.generate(table);
+        List<Compound> compounds = CompoundGenerator.sample(table, 8);
         int limit = Math.min(4, compounds.size() - 1);
         for (int i = 0; i < limit; i++) {
             Compound a = compounds.get(i);
             Compound b = compounds.get(i + 1);
             ReactionContext context = new ReactionContext(table, a, b,
-                    thermo.standardTemperature(), thermo.standardPressure(), thermo.standardPh(), false);
-            var channels = ReactionEngine.evaluate(ReactionHolder.get(), context);
+                    thermo.standardTemperature(), thermo.standardPressure(), false);
+            var channels = ReactionEngine.evaluate(context);
             source.sendSuccess(() -> Component.literal(a.formula() + " + " + b.formula()
                     + " -> " + channels.size() + " channels"), false);
             for (var channel : channels) {

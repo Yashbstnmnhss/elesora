@@ -1,0 +1,13 @@
+{
+  "row_lengths": [2, 8, 8, 18, 18],
+  "row_jitter": 1,
+  "valence_sequence": [1, 2, 3, 4, 3, 2, 1, 0],
+  "affinity":   { "base": 2.0, "per_group": 0.35, "per_period": 0.25, "wave_amp": 0.30, "noise": 0.20 },
+  "cohesion":   { "base": 2.0, "per_group": 0.00, "per_period": 0.45, "wave_amp": 0.00, "noise": 0.30 },
+  "reactivity": { "base": 5.0, "per_group": -0.40, "per_period": 0.00, "wave_amp": 0.20, "noise": 0.30 },
+  "energy":     { "base": 1.5, "per_group": 0.15, "per_period": 0.30, "wave_amp": 0.10, "noise": 0.20 },
+  "valence_match_chance": 0.7,
+  "tag_match_chance": 0.75,
+  "minor_tag_chance": 0.2,
+  "exception_rate": 0.06
+}

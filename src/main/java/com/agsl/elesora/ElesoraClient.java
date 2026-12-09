@@ -18,7 +18,8 @@ public final class ElesoraClient {
     static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         if (event.getItemStack().is(ModItems.DEBUG_ANALYZER.get())) {
             event.setCanceled(true);
-            Minecraft.getInstance().setScreen(new PeriodicTableDebugScreen());
+            Minecraft.getInstance().execute(() ->
+                    Minecraft.getInstance().setScreen(new PeriodicTableDebugScreen()));
         }
     }
 }

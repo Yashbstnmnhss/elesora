@@ -1,0 +1,25 @@
+package com.agsl.elesora.element;
+
+import java.util.List;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+public record ElementTable(long seed, List<Element> elements) {
+    public static final Codec<ElementTable> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.LONG.optionalFieldOf("seed", 0L).forGetter(ElementTable::seed),
+            Element.CODEC.listOf().fieldOf("elements").forGetter(ElementTable::elements)
+    ).apply(instance, ElementTable::new));
+
+    public int periods() {
+        return elements.stream().mapToInt(Element::period).max().orElse(0);
+    }
+
+    public List<Element> period(int period) {
+        return elements.stream().filter(e -> e.period() == period).toList();
+    }
+
+    public Element at(int index) {
+        return elements.get(index);
+    }
+}

@@ -877,3 +877,54 @@ MVP 阶段：**完全不依赖 JEI**（无 compileOnly、无运行时依赖）�
 ### 14.5 当前状态
 
 概念已定；实现排在反应引擎之后。MVP 阶段暂时保留单变体（coreCount 由元素索引派生）。
+
+---
+
+## 15. 已确认决定（更新于 2026-12-09）
+
+### 15.1 语言与构建
+- **回退到 Java**。NeoForge 的 dev 运行 classpath 不含 `kotlin-stdlib`；`implementation` / `localRuntime` / `jarJar` 三种方式都无法让 `kotlin.jvm.internal.Intrinsics` 进入 mod 类加载器。正规方案是 `kotlinforforge` 库 mod，但本项目决定全 Java。
+- Gradle 家目录 `D:\AGSLGame\gradle-home`；NeoForge 官方 maven 重写到 `neoforged.forgecdn.net`。
+
+### 15.2 Tag 系统（基础已完成）
+- 最小基本集 10 个：`hard / skeletal / conductive / insulating / luminescent / toxic / antidote / catalytic / inert / volatile`。
+- 判据：tag 对应**独立游戏机制**，不重复数值轴；tag 是**一组系数**，属性按公式按需计算，不是"soft/middle/hard"等级值。
+- `tags.json` 定义 `id / category / group_weights / effects / antagonists / synergies`；效果 key 与 thermo 术语注册表共用；`PropertyCalculator = 基础项 + tag 系数`。
+- 显示名放独立 `data/elesora/lang/<code>.json`，不与规则混在一起。
+- 植物 / 食物 / 药水的建模与命名**暂不实现**，只做过讨论。
+
+### 15.3 反应全动态（已完成）
+- 删除固定 `reactions.json` 与模板类；`transforms.json` 只定义原子算子的能量参数：`combine / split / add / eliminate / polymerize / ionize`。
+- `ReactionEngine.evaluate(context)` 对任意化合物对跑所有算子，产出通道：ΔG / Ea / K / rate / 自发标记 / 守恒校验 / 配平系数。
+- MC 风格 codec 分派 DSL：`RulePredicate` 与 `RuleOperator` 都是 sealed interface + type 注册表；引擎不写字符串比较。递归谓词用 `Codec.lazyInitialized`。
+- **移除 standard pH**：pH 与 H 元素高度绑定，T/P 是不得不规定的边界条件，pH 应从组成涌现，不能特判。
+
+### 15.4 化合物与结构粒度契约（已定，待实现）
+- **图是唯一真相**；组成 key、片段包、命名都是视图或缓存，不能反向定义化学。
+- 化合物身份 = `(CompositionKey, StructureHash)`；取消预生成，改为惰性构造 + LRU 缓存。
+- 结构来源：**历史驱动** —— 反应算子修改连接图；单质用确定性价键构造（亲和度配对 + 种子破平局）。先生成图，后检测模式并打包。
+- 键只有一种原语：`Bond(a, b, order)`。`共价/离子` 是 Δχ 连续量越过 datapack 阈值后的 regime 质变，不是两种边；离域是环上交替键序的图性质；位阻是原子半径 AABB 重叠惩罚，进能量函数。
+- 片段包：datapack 只定义**关系约束**（大小、价键模式、Δχ 区间、是否成环），具体子图由引擎检测出来后才打包；固定词缀只绑定到约束类，不绑定到具体元素组合。
+- 最小可发现单元 **M1 = 2 原子 + 1 键（键对）**；层级 M1 键对 → M2 三原子角 → M3 四元环 → M4+ 复合模式。
+- 玩家命名的对象：**抽象 motif 类为主**（键级桶 / Δχ regime / 端点价键类 / 标签集合），具体实例命名作为玩家主动下钻的可选覆盖。命名只是视图，不参与规则计算。
+
+### 15.5 其他已落地
+- 周期表排版：s/p/d/f 分块对称；周期长度 >18 触发"内过渡系"detached 行。
+- 符号规范：优先单字母大写，冲突取前两字母/其他组合；首字母大写其余小写；同位素 `-number`。
+- 生成多样性自检 + 按上下文哈希重掷（`WorldTableFactory`）；元素表存 `SavedData` 快照。
+
+### 15.6 渲染与文本（方向已定）
+- 渲染分四类：(1) 文本化学式（tooltip/聊天栏/书）；(2) 3D 分子结构展示；(3) 特色文本设计（待用户提供样例）；(4) 元素引用的自定义文本组件（聊天栏/告示牌）。
+- **先从文本化学式入手**：`FormulaText.of(Compound)` 生成 `Component`，用 Unicode 下标数字（MC 位图字体渲染，保持像素风格），需要时再换自定义 bitmap 字体提供器。
+- **颜色不是写死字段**：由元素生成因素推导 —— 色相来自亲和度/能焓并受种子基准色相约束，饱和度来自活泼度，亮度来自内聚度，标签做局部偏移；datapack 只定义权重与约束。
+- 物品/方块外观色 = 组成元素颜色按原子数混合；"外观反映化学组成"，不需要逐物品写颜色。
+- 3D 渲染用 MC 风格几何要素（像素化小方块原子 + 细方块键），做成独立模块以便 JEI/手册复用；主色调倾向待用户进一步明确。
+- 元素引用文本组件先走"约定式"：普通 `Component` + Hover/Click 事件，ID 编码在点击命令中；真自定义 Component 序列化等到需要跨存档持久化时再做。
+
+### 15.7 图层的当前实现状态
+- 已落地 `Atom` / `Bond(order)` / `MoleculeGraph` / `MoleculeGraphBuilder` / `StructureHash`。
+- `Compound` 携带图与结构哈希，`key = formula@structureHash`；同组成不同结构算不同化合物。
+- 结构哈希用 WL 颜色细化 + 颜色类内回溯的规范标记（≤12 原子、有探索上限），同组成不同结构可区分。
+- `ring/network/molecular` 热力学项改为从图推导，不再写死结构类型。
+- 反应算子在图层面产生新结构哈希；`ElementTable` 携带世界种子，图构造与热力学都从它派生。
+- `CompoundLibrary` 惰性构造 + LRU 缓存；开服不再预生成全量化合物，命令与健康检查只取有限样本。

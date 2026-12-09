@@ -1,0 +1,12 @@
+{
+  "tag.conductive": "Conductive",
+  "tag.insulating": "Insulating",
+  "tag.hard": "Hard",
+  "tag.catalytic": "Catalytic",
+  "tag.skeletal": "Skeletal",
+  "tag.toxic": "Toxic",
+  "tag.antidote": "Antidote",
+  "tag.luminescent": "Luminescent",
+  "tag.volatile": "Volatile",
+  "tag.inert": "Inert"
+}
