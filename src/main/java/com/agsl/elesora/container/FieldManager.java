@@ -1,0 +1,67 @@
+package com.agsl.elesora.container;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+
+import com.agsl.elesora.Config;
+
+public final class FieldManager {
+    private static final Map<ResourceKey<Level>, FieldState> STATES = new HashMap<>();
+
+    private static int particleBudget = 48;
+    private static double particleDecay = 0.012;
+
+    private FieldManager() {
+    }
+
+    public static void applyConfig() {
+        particleBudget = Config.PARTICLE_BUDGET.get();
+        particleDecay = Config.PARTICLE_DECAY.get();
+    }
+
+    static int particleBudget() {
+        return particleBudget;
+    }
+
+    static double particleDecay() {
+        return particleDecay;
+    }
+
+    public static FieldState state(ServerLevel level) {
+        return STATES.computeIfAbsent(level.dimension(), key -> new FieldState(level));
+    }
+
+    public static void tick(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            state(level).tick();
+        }
+    }
+
+    public static double temperatureAt(ServerLevel level, BlockPos pos) {
+        return state(level).temperatureAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+    }
+
+    public static void vent(ServerLevel level, BlockPos pos, double amount, double temperature) {
+        state(level).inject(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, amount, temperature);
+    }
+
+    public static void pushSystemHeat(ServerLevel level, BlockPos pos, double temperature,
+                                      double ambientTemperature, double conductance) {
+        double excess = temperature - ambientTemperature;
+        if (excess <= 0.0) {
+            return;
+        }
+        state(level).addSystemHeat(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                excess * Math.max(0.0, conductance), 2.0);
+    }
+
+    public static void clear() {
+        STATES.clear();
+    }
+}

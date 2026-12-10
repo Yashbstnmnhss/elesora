@@ -106,7 +106,8 @@ class SystemTest {
     }
 
     @Test
-    void containersResolveFromVanillaBlocks() {
+    void containersResolveFromVanillaBlocks() throws Exception {
+        ContainerRulesHolder.set(ContainerRulesTest.shipped());
         assertEquals(ContainerKind.FURNACE, ContainerResolver.resolve("furnace").orElseThrow());
         assertEquals(ContainerKind.BLAST_FURNACE, ContainerResolver.resolve("blast_furnace").orElseThrow());
         assertEquals(ContainerKind.CAULDRON, ContainerResolver.resolve("cauldron").orElseThrow());

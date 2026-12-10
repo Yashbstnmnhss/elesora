@@ -1,0 +1,19 @@
+{
+  "containers": {
+    "minecraft:furnace": { "kind": "FURNACE", "conductance": 0.8 },
+    "minecraft:blast_furnace": { "kind": "BLAST_FURNACE", "conductance": 0.5 },
+    "minecraft:smoker": { "kind": "SMOKER", "conductance": 1.1 },
+    "minecraft:cauldron": { "kind": "CAULDRON", "conductance": 1.0 },
+    "minecraft:water_cauldron": { "kind": "CAULDRON", "conductance": 1.0 },
+    "minecraft:lava_cauldron": { "kind": "CAULDRON", "conductance": 1.0 },
+    "minecraft:powder_snow_cauldron": { "kind": "CAULDRON", "conductance": 1.0 },
+    "minecraft:brewing_stand": { "kind": "BREWING_STAND", "conductance": 0.6 },
+    "minecraft:anvil": { "kind": "ANVIL", "conductance": 1.0 },
+    "minecraft:chipped_anvil": { "kind": "ANVIL", "conductance": 1.0 },
+    "minecraft:damaged_anvil": { "kind": "ANVIL", "conductance": 1.0 },
+    "minecraft:barrel": { "kind": "BARREL", "conductance": 0.2 },
+    "minecraft:composter": { "kind": "COMPOSTER", "conductance": 0.4 },
+    "minecraft:campfire": { "kind": "CAMPFIRE", "conductance": 1.2 },
+    "minecraft:soul_campfire": { "kind": "CAMPFIRE", "conductance": 1.2 }
+  }
+}

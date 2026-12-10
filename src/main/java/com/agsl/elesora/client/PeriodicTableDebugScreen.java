@@ -26,10 +26,6 @@ import com.agsl.elesora.thermo.ThermoHolder;
 public class PeriodicTableDebugScreen extends Screen {
     private static final int CELL = 40;
     private static final int GAP = 2;
-    private static final int PHASE_SOLID = 0xFF3E5C76;
-    private static final int PHASE_LIQUID = 0xFF2E6F95;
-    private static final int PHASE_GAS = 0xFF356B6B;
-    private static final int PHASE_PLASMA = 0xFF6B3E8E;
 
     private final ElementTable table;
     private final List<PeriodicCell> cells;
@@ -87,12 +83,7 @@ public class PeriodicTableDebugScreen extends Screen {
             Phase phase = PhaseResolver.resolve(
                     CompoundGenerator.simpleSubstance(table, element),
                     ThermoHolder.get().standardTemperature(), ThermoHolder.get().standardPressure(), ThermoHolder.get());
-            int color = switch (phase) {
-                case SOLID -> PHASE_SOLID;
-                case LIQUID -> PHASE_LIQUID;
-                case GAS -> PHASE_GAS;
-                case PLASMA -> PHASE_PLASMA;
-            };
+            int color = PhasePalette.color(phase);
             graphics.fill(x, y, x + CELL, y + CELL, color);
             if (element.anomalous()) {
                 graphics.renderOutline(x, y, CELL, CELL, 0xFFFF5555);

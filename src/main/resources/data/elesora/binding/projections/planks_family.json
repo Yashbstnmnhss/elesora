@@ -1,0 +1,7 @@
+{
+  "id": "elesora:planks_family",
+  "type": "elesora:item_tag",
+  "tag": "#minecraft:planks",
+  "share_binding": true,
+  "profile": { "cohesion": 3.0, "reactivity": 6.5 }
+}

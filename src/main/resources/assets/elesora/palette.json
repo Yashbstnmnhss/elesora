@@ -1,0 +1,40 @@
+{
+  "phase_colors": {
+    "solid": "#3E5C76",
+    "liquid": "#2E6F95",
+    "gas": "#356B6B",
+    "plasma": "#6B3E8E"
+  },
+  "element": {
+    "hue_affinity": 0.137,
+    "hue_energy": 0.089,
+    "hue_reactivity": 0.053,
+    "hue_cohesion": 0.031,
+    "saturation_base": 0.32,
+    "saturation_scale": 0.045,
+    "saturation_max": 0.45,
+    "brightness_base": 0.52,
+    "brightness_scale": 0.038,
+    "brightness_max": 0.38
+  },
+  "bond": {
+    "hue_base": 0.52,
+    "hue_delta": 0.041,
+    "hue_order": 0.037,
+    "hue_energy": 0.011,
+    "saturation_base": 0.20,
+    "saturation_delta": 0.035,
+    "saturation_order": 0.06,
+    "saturation_max": 0.62,
+    "brightness_base": 0.40,
+    "brightness_order": 0.05,
+    "brightness_delta": 0.012,
+    "brightness_max": 0.80
+  },
+  "atom": {
+    "min": 0.42,
+    "max": 1.10,
+    "valence_lift": 0.06,
+    "valence_lift_max": 0.25
+  }
+}

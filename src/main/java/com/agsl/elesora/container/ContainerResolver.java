@@ -1,41 +1,36 @@
 package com.agsl.elesora.container;
 
-import java.util.Map;
 import java.util.Optional;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class ContainerResolver {
-    private static final Map<String, ContainerKind> BY_NAME = Map.ofEntries(
-            Map.entry("furnace", ContainerKind.FURNACE),
-            Map.entry("blast_furnace", ContainerKind.BLAST_FURNACE),
-            Map.entry("smoker", ContainerKind.SMOKER),
-            Map.entry("cauldron", ContainerKind.CAULDRON),
-            Map.entry("brewing_stand", ContainerKind.BREWING_STAND),
-            Map.entry("anvil", ContainerKind.ANVIL),
-            Map.entry("chipped_anvil", ContainerKind.ANVIL),
-            Map.entry("damaged_anvil", ContainerKind.ANVIL),
-            Map.entry("barrel", ContainerKind.BARREL),
-            Map.entry("composter", ContainerKind.COMPOSTER),
-            Map.entry("campfire", ContainerKind.CAMPFIRE),
-            Map.entry("soul_campfire", ContainerKind.CAMPFIRE)
-    );
-
     private ContainerResolver() {
     }
 
     public static Optional<ContainerKind> resolve(String blockName) {
-        return Optional.ofNullable(BY_NAME.get(blockName));
+        ResourceLocation id = blockName.contains(":")
+                ? ResourceLocation.tryParse(blockName)
+                : ResourceLocation.tryParse("minecraft:" + blockName);
+        return resolve(id);
+    }
+
+    public static Optional<ContainerKind> resolve(ResourceLocation id) {
+        if (id == null) {
+            return Optional.empty();
+        }
+        return ContainerRulesHolder.get().kindOf(id);
     }
 
     public static Optional<ContainerKind> resolve(BlockState state) {
-        return resolve(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath());
+        return resolve(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
     }
 
     public static Optional<ContainerKind> resolve(Block block) {
-        return resolve(BuiltInRegistries.BLOCK.getKey(block).getPath());
+        return resolve(BuiltInRegistries.BLOCK.getKey(block));
     }
 
     public static ThermoSystem systemFor(ContainerKind kind, Ambient ambient) {

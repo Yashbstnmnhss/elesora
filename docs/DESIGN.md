@@ -421,7 +421,7 @@ com.<modid>/
                  GrindstoneIntegration, StonecutterIntegration, BarrelIntegration, ComposterIntegration
   network/       ModPackets, SyncRulesPacket, SyncDiscoveryPacket, SyncElementTablePacket
   client/        ClientSetup,
-                 gui/ PeriodicTableScreen, ReactionCodexScreen, StructureDiagramWidget, PhaseDiagramWidget, ProbeHud
+                 gui/ PeriodicTableScreen, ElebookScreen, StructureDiagramWidget, PhaseDiagramWidget, ProbeHud
 ```
 
 ### 启动顺序（关键）
@@ -986,7 +986,7 @@ MVP 阶段：**完全不依赖 JEI**（无 compileOnly、无运行时依赖）�
 |---|---|---|
 | 世界/群系 | 开放大系统 | T/P 基线，**不因局部泄漏改写** |
 | 方块容器 | 可控系统 | 按 `ContainerKind` 给边界与热源 |
-| 密闭体积（enclosure） | 系统 | 扫描判定质量边界；壁材判定热量边界 |
+| 密闭体积（enclosure） | 系统 | 扫描判定质量边界；壁材判定热量边界（`#elesora:insulating` tag） |
 
 **双轴边界**（把"封闭"与"隔离"拆开）：
 - 质量边界 `Boundary`：OPEN / SEMI / SEALED（物质交换，`leakRate` 0 / 参数 / 1）
@@ -1012,6 +1012,734 @@ MVP 阶段：**完全不依赖 JEI**（无 compileOnly、无运行时依赖）�
 ### 15.12 资源与素材分工（已落地）
 - **原版域覆盖** `assets/minecraft/textures/block/`：`water_still/water_flow/water_overlay/lava_still/lava_flow/fire_0` 及对应 `.mcmeta`（动画帧描述。原始素材里 4 个 mcmeta 是 0 字节，会解析失败，已按帧数补全：water_still/lava_flow frametime 2、water_flow/fire_0 frametime 1）。
   - 注意：这是覆盖原版贴图，作用于所有世界；删除对应文件即可回退。玩家只提供 `fire_0`，因此副手/侧面火仍用原版 `fire_1`。
-- **mod 域暂存**（后面"物化"用，暂不接玩法）：`assets/elesora/textures/item/codex.png`（图鉴物品已注册）、`codex_written.png`、`gui/book.png`、`gui/widgets.png`、`gui/stats_icons.png`、`gui/bubble.png`、`gui/checkmark.png`、`gui/phase/{solid,liquid,gas,plasam}.png`。
+- **mod 域暂存**（后面"物化"用，暂不接玩法）：`assets/elesora/textures/item/elebook.png`（图鉴物品已注册，id `elesora:elebook`）、`elebook_written.png`、`gui/book.png`、`gui/widgets.png`、`gui/stats_icons.png`、`gui/bubble.png`、`gui/checkmark.png`、`gui/phase/{solid,liquid,gas,plasam}.png`。
   - `plasam.png` 文件名拼写保留原样，正式启用前需确认是否改名 `plasma`。
 - UI 约定：**不新开页面**；debug 信息只在世界内叠加显示；图鉴复用 `gui/book.png` 的左右两页版式。
+
+### 15.13 场层：热场与气场（已落地）
+
+**结构**：场不是逐格网格，而是"每维度一个对象 + 稀疏元素"。
+
+```
+ServerTickEvent → FieldManager.tick(server)
+                    └─ Map<dimension, FieldState> → tick()
+                         ├─ HeatField   （解析热源集合）
+                         └─ FlockField  （稀疏气体粒子）
+```
+
+**热场 = 解析核叠加**，成本 O(热源数)，与体积无关：
+
+```
+T(x) = T_ambient + Σ P_s · exp(−d_s / λ_s)
+```
+
+- 热源**完全数据驱动**：`data/elesora/binding/contributions/heat.json` 把方块/状态映射到 `(power, falloff)`，代码里没有"火=热"的分支
+  - `mode: reservoir`：物质本身是热库（岩浆、岩浆块），放置即热
+  - `mode: process`：**必须处于工作状态**才发热（炉子 `lit=true`、营火 `lit=true`），熄灭即停
+  - `state` 是必需字段：`process` 贡献不声明活动状态会被校验器拒绝
+- 扫描：每 40 tick、围绕每个玩家半径 8 重建源列表（17³≈4900 次读取 / 2 秒）
+- 远处精确回落到环境温度（测试：400 格外误差 < 0.5 K）
+
+**气场 = 群鸟规则 + 预算裁剪**：
+
+| 行为 | 参数 |
+|---|---|
+| 分离 | 半径 0.8 互推 |
+| 聚合 | 半径 2.4 取平均位置 |
+| 漂移 | 时间函数（确定性），**不是**压力梯度 |
+| 衰减 | 每 tick ×(1−decay) |
+| 预算 | 超出按离玩家远近丢弃 |
+
+**Config 接线**（修复此前的死配置）：`ServerStartedEvent → FieldManager.applyConfig()` 读取 `particleBudget` / `particleDecay`，`FieldState.tick()` 每 tick 下发到 `FlockField`。
+
+**对外 API**：`FieldManager.temperatureAt(level,pos)`、`FieldManager.vent(level,pos,amount,temp)`、`FieldState.gasAmountAt(...)`；调试命令 `/elesora field` 输出 `T / ambient / sources / gas / particles`。
+
+- 证据：`FieldRulesTest` 3 项——随包 JSON 可解析且岩浆是最强常见源、衰减率可配、场内温度回落环境。
+- **未接线**：`vent()` 尚无真实调用方（缺 BlockEntity 宿主）；粒子无物种身份；无气压梯度；`AreaEffectCloud` 未接。
+
+### 15.14 气体物质与压力（概念已定，待实现）
+
+**结论：P 不是独立量，是 n 的另一种写法。**
+
+```
+P     = (Σ n_i)·R·T / V
+P_i   = n_i·R·T / V        ← 分压 = 该物种摩尔数换算单位
+```
+
+原始量只有三个：`n_i`（物种库存，携带身份）、`T`（能量）、`V`（几何）。系统 P 是派生读数；环境 P 是外生边界条件（维度/高度给定）。
+
+**推论（必须改）**：
+- 删除 `ThermoSystem` 的可写 `pressure` 与 `setPressure`，改为派生属性
+  - `SEALED`：`P = Σn·R·T/V`
+  - `OPEN`：`P = ambient`
+  - `SEMI`：向 ambient 过渡
+- 场里也不存 P：`P_local = P_ambient + Σ k·n_i`（由粒子的量派生）
+- 出现"存着的 P"与"算得的 P"不一致时，错误会沿 ΔG / K / 相变扩散，这是必须消除的双真相
+
+**三种边界语义**（守恒的作用域是系统边界内，不是全宇宙）：
+
+| 边界 | 质量 | 逸散后能否回收 | P |
+|---|---|---|---|
+| SEALED | 严格守恒 | 不适用于（不逸散） | 派生 |
+| SEMI | 按 `leakRate` 缓慢流失 | **不能** | 趋于环境 |
+| OPEN | 立即全逸散 | **不能** | = 环境 |
+
+**唯一的不可逆汇 = 衰减**；其余每一步可追溯：
+
+```
+系统库存 --vent--> 场粒子 --decay--> 大气（汇）
+                       └--bottle--> 瓶（可回收，从粒子扣量）
+```
+
+任一时刻：`系统 + 场 + 瓶 + 已衰变量 = 常数`。
+
+**空气模型**：
+- 现在按 **A：无限汇**——只有 `T / P / 气氛标签`，无组成、不可采集
+- 接口按 **B** 预留：`Atmosphere.composition()` 现在返回空列表；以后填上，"能不能采空气"由数据决定，代码不写 `if (canHarvestAir)`
+- 禁止把空气写成现实映射（"空气=氮氧"属特判）；若启用 B，组成应**每存档生成**
+
+**已定（2026-12-09）**：逸散前**允许短时抢收**（瓶装，量从粒子扣，仍守恒）；空气按 **A 起步**，接口留成 **B** 的形状。
+
+### 15.15 命名后缀（已落地）
+
+- Markov 只产词根；物态后缀是叠加的一层：`data/elesora/rules/markov_en.json` 的 `phase_suffix`
+- 键为 `Phase` 小写名（`solid/liquid/gas/plasma`），当前 `-ite / -ine / -on / -ex`
+- 应用点在 `ElementTableGenerator.decorate()`：**建表后**二次遍历（物态需要完整表）
+- 符号在加后缀**之前**确定，不受影响；化学式改用符号 `symbol()`，不随改名漂移
+- 代价：`decorate()` 会对每个元素调一次 `simpleSubstance()`，即启动时预建 55 个单质图，**与 §15.4「取消预生成」冲突**（待定：改由元素属性直接推物态，或明确接受该启动成本）
+
+### 15.16 已知偏离与待办（审计 2026-12-09）
+
+**违反涌现原则（待修）**
+
+| # | 位置 | 问题 |
+|---|---|---|
+| 1 | `container/SolventModel` | 按 `valence==1/2` 挑给体受体、2:1 配比、活性幂 0.6、降水 +0.25——纯特判，且供 `AmbientSampler` 算湿度（**用户明确暂缓**） |
+
+**已修**：`EnclosureThermal` 的隔热方块名单 → `#elesora:insulating` 方块 tag；`AmbientSampler` 的维度名 → `world/ambient.json`；热源表 → `binding/contributions/heat.json`；`ContainerResolver` 的方块名映射 → `world/containers.json`（含 `conductance`）；`ElementColor` / `AtomRadius` 系数与相态颜色 → `assets/elesora/palette.json`（客户端 reload listener）。
+
+**已知缺口**：`containers.json` 目前只有解析与测试，**还没有 BlockEntity 消费者**（`systemFor` / `pushSystemHeat` 无调用方），所以容器系统仍处于"能查、没人查"的状态。
+
+**空转（模型有、载体无）**
+
+| # | 问题 |
+|---|---|
+| 5 | 缺 BlockEntity 宿主，`ThermoSystem` / `vent()` 无真实调用方 |
+| 6 | 发现系统（§4.5）、多相分离（§5）、MVP 四个注册项（§13.2）均未实现 |
+
+**文档漂移**
+
+| 位置 | 应为 |
+|---|---|
+| §8 / §15.12 的 `codex` | `elebook`（`ElebookScreen` / `elebook.png`） |
+| §1.3 的 `affixes.json` 方案 | 实际是 Markov + 物态后缀（见 §15.15） |
+| §8 的 `worldgen/ discovery/ network/` | 尚不存在 |
+| §15.12 素材清单 | 缺 tab 切片：常态 `47,193 30×26`、选中 `81,193 32×26`、图标 `0/27/54/81,221 27×18`、箭头 `2,194` / `2,207` `20×10` |
+
+**已定（2026-12-09）**
+
+1. 逸散前**允许短时抢收**（瓶），量从粒子扣，仍守恒
+2. 空气按 **A 起步**（无限汇 + 无组成），接口预留 **B**（有组成的储库、每存档生成）
+
+---
+
+## 16. predefine 阶段：原版世界的约束求解
+
+> 定位：predefine 不是一张"原版物 → 化学式"的表，而是**世界生成时执行的一次约束满足求解**。
+> 输入是"原版世界的事实"，输出是"每份原版物的化学绑定"，结果落存档。
+
+### 16.1 三种输入
+
+```
+元素表（本存档生成） + 约束（datapack） + 锚点（世界必须为真的事实）
+        ↓  BindingSolver（仅 worldgen 执行一次）
+    绑定快照（SavedData + versionHash）
+        ↓
+运行时只问：binding(blockItem) → ChemicalBinding
+```
+
+代码里**不得出现** `if (block == WATER)`，只允许 `binding(block).composition()`。
+
+### 16.2 四类信息的分工
+
+| 类别 | 是否进求解 | 说明 |
+|---|---|---|
+| **A 硬约束** | ✅ | 配方组成方程、世界特性锚点 |
+| **B 信息提供** | ❌ | DataComponent、F3、声音、光照：只影响运行时，不影响"是什么" |
+| **C 功能匹配** | ✅（软） | 食物/药水/植物的角色原型 |
+| **D 返回契约** | — | 求解的输出，必须一次提交完整，禁止二次推导 |
+| **E 不灾难** | ✅（事后审计） | 求解后的世界代谢体检 |
+| **F 额外机制** | ❌ | 能量通道，只影响动力学 |
+
+**红线**：B 类永远不参与求解。信息影响"发生什么"，不影响"是什么"。
+
+### 16.3 A 硬约束：配方按类型分类，不逐条配置
+
+| 配方类型 | 化学语义 | 约束 |
+|---|---|---|
+| `crafting_shaped/shapeless` | **纯拓扑装配**（不改元素） | 组成严格守恒，只允许重排 |
+| `smelting / blasting / smoking / campfire_cooking` | 热转化 | 守恒 + 允许挥发损失（进大气=汇） |
+| `stonecutting` | 机械分割 | 组成按比例缩放 |
+| `smithing_transform / smithing_trim` | 固相重排 / 表面处理 | 组成守恒（trim 只改外观，不参与化学） |
+| `crafting_special_*` | **硬编码逻辑**（盔甲染色、旗帜复制、书复制、烟花、地图、修复、盾牌纹饰、 tipped arrow） | 不作为组成约束来源，按 **opaque** 处理 |
+| anvil / loom / grindstone / cartography | **不走配方系统**（硬编码） | 同理 opaque，除非另做 adapter |
+
+**合成台因此不再是难点**：它被定义为"组成不变的拓扑操作"。
+
+**注意**：上表中 `crafting_transmute / crafting_imbue / crafting_dye` 与 `brewing` 配方类型属于更高版本；1.21.1 尚未提供（见 §16.15）。
+
+### 16.4 锚点（Anchors）：世界必须为真的事实
+
+锚点约束的**主体是性质，不是物质**，所以每个世界的水不同，但"水灭火"永远成立。
+
+| 锚点 | 约束形式 |
+|---|---|
+| 水能灭火 | 存在常见液体 W：吸热 / 高比热 / 非可燃 |
+| 岩浆能点燃 | 存在常见高温相 M：能向可燃物注入 thermal ≥ 阈值 |
+| 雷击是高能通道 | electrical 通道单 tick 可注入 ≥ X |
+| 铜会氧化 | ΔG < 0 且 Ea > 常温 kT·N（允许但缓慢） |
+| 铜可被雷击还原 | electrical 注入可越过逆反应 Ea |
+| 打蜡可抑制 | 存在"覆盖层"使 Ea 抬升到常温不可越 |
+| 冰会融 | 相变阈值与环境温度映射一致 |
+
+**优先级**：锚点 > 配方 > 偏好。冲突必须记日志，不静默。
+
+### 16.5 B 信息通道（只读，用于动力学与观测）
+
+| 信息 | 用途 |
+|---|---|
+| DataComponent（`food` / `potion_contents` / `tool` / `max_damage` / `repairable` / `compostable` / `cooking_fuel`…） | 运行时识别物质与行为 |
+| F3（群系温度、湿度、光照、坐标、维度） | 边界条件 |
+| 振动频率（1–15，羊毛遮挡，紫水晶中继） | 🎯 **免费光谱仪**：反应可带频率签名，校准传感器+比较器即可"听"出反应类型 |
+| 音符盒音色（由下方方块材质决定） | 材质族的免费分类器 |
+| 天气 / 雷暴 | 能量注入与水循环 |
+
+**由此得到的一条一致性**：羊毛既遮挡振动又隔热——**隔音材料即隔热材料**，不需要额外规定。
+
+### 16.6 C 功能匹配：原型 + 必要条件
+
+```
+archetype: edible      requires [nutrient, non-toxic, soluble]   ranges energy ∈ [2,6]
+archetype: medicine    requires [antidote] or [regenerative]
+archetype: fiber       requires [skeletal] or [insulating]
+```
+
+- 求解成功 → 绑定；失败 → **opaque**（原版行为保留，但化学上惰性）
+- 植物不是一种物质，而是"掉落物集合的约束"
+
+### 16.7 D 返回契约
+
+```
+Binding {
+  composition, compoundKey
+  mass, meltingPoint, boilingPoint
+  gibbs(T0), tags[], archetypes[]
+  versionHash
+}
+```
+
+**反查**（玩家合成的新物质能否成为原版物品）：仅在约束**唯一满足**时给物品形态，否则只存在于化学系统中。
+
+### 16.8 E 不灾难：事后体检 + 修复回路
+
+只靠公式设计压不住，必须在求解后检查世界代谢：
+
+```
+activityIndex = 「常见物质两两之间 ΔG<0 且 Ea < 常温阈值」的比例
+target        = [0.02, 0.15]
+```
+
+- 过高（什么都会自发）→ 抬高 `Ea` 基座 / 降低活泼物质丰度 → 重解（有界迭代）
+- 过低（死寂）→ 降低 `Ea` 基座 → 重解
+
+**调系数，不改结论**——与 §15.5 的 `WorldTableFactory.generateHealthy` 是同一模式。
+
+三道结构性保险：
+
+1. **动力学冻结**：`Ea` 基座按世界温度阶梯标定 → 常温下大多数反应被冻住
+2. **能量守恒的外泵**：只有火/雷/岩浆/光能抬 μ → 无外泵则梯度自然衰减
+3. **产物移出**：逸散是汇（§15.14），开放系统不积压
+
+**校准物**：铜氧化（4 阶段 / 打蜡抑制 / 斧刮可逆 / 雷击重置 + 连锁）是现成的"允许但缓慢且可逆"样本，用它锚定全世界的 `Ea` 与可逆性，比拍阈值可靠。
+
+### 16.9 F 能量通道（统一，不逐机制特判）
+
+```
+Channel { id, unit, conversion, decay }
+  thermal / kinetic / acoustic / radiant / electrical
+```
+
+反应只声明"需要某通道注入 ≥ 阈值"。于是"雷击/落地冲击/超声波/光照"都是同一个入口，新增机制只加通道。
+
+### 16.10 求解流程
+
+1. 由元素表构造候选化合物池（限量：单质 + 二元 + 少量三元）
+2. 对每个 binding：先过硬约束（比例/区间/相态），命中集合为空则**降级 opaque**
+3. 命中多个 → 按确定性排序取一（丰度 → 稳定性 → 索引）
+4. 跑世界代谢体检；超区间则调全局标量重解（迭代上限，如 3 次）
+5. 提交绑定 + `versionHash` 到 `SavedData`
+
+**确定性**：所有采样用"上下文键哈希的独立 PRNG 流"，禁止顺序抽取（见 §12.5 #42）。
+
+### 16.11 原版机制清单（24 条，编号固定）
+
+**A 硬约束 / 锚点**
+
+| # | 机制 | 我们拿到什么 |
+|---|---|---|
+| 1 | 配方类型（合成/熔炼/烟熏/切石/锻造/酿造） | 组成方程，按类型分类 |
+| 2 | 熔炉燃料（burn time） | 能量密度 `eps` 的排序约束 |
+| 3 | 水/岩浆互作用（黑曜石/圆石/玄武岩/刷石） | 淬冷相变锚点 |
+| 4 | 铜氧化（4 阶段 + 打蜡 + 斧刮 + 雷击） | **全世界的 Ea 校准物** |
+| 5 | 火焰蔓延（flammable / catches fire） | 可燃性 ⇒ `volatile` + `eps` |
+| 6 | 硬度 / 爆炸抗性 | 材料强度 = 内聚度 + 键级 |
+| 7 | 雪/冰/细雪 融化与冻结 | 相变阈值与环境温度对齐 |
+| 8 | 堆肥（compostable 0–1） | 生物催化通道 + 时间 |
+
+**B 信息 / 观测**
+
+| # | 机制 | 我们拿到什么 |
+|---|---|---|
+| 9 | 振动系统（15 频率，羊毛遮挡，紫水晶中继） | 免费光谱仪 + 隔音=隔热的一致性 |
+| 10 | 光照（方块/天空） | 辐射通道 + 植物生长 |
+| 11 | 音符盒音色（由下方材质决定） | 材质族分类器 |
+| 12 | 比较器信号 | 仪器读数输出，不做新 UI |
+| 13 | F3 群系温度/湿度/高度 | 已用（环境 T/P/humidity） |
+| 14 | 天气（雨灭火、炼药锅积水、雷暴） | 边界条件 + 水循环 |
+
+**C 功能匹配**
+
+| # | 机制 | 我们拿到什么 |
+|---|---|---|
+| 15 | 食物（nutrition/saturation/effect） | `edible` 原型约束 |
+| 16 | 药水（`potion_contents` + 酿造链） | 效果 → tag 反向映射 |
+| 17 | 植物 / 骨粉 | 营养循环；植物绑定"掉落物集合" |
+| 18 | 生物掉落 | 有机化学原料来源 |
+| 19 | 附魔 / 经验 / 青金石 | "催化剂 + 能量 + 载体"的现成隐喻 |
+
+**D 动力 / 能量通道**
+
+| # | 机制 | 通道 |
+|---|---|---|
+| 20 | 雷击 / 避雷针 | electrical（＋铜去氧化） |
+| 21 | 坠落 / 铁砧 / 三叉戟 | kinetic |
+| 22 | 爆炸 | kinetic + thermal |
+| 23 | 岩浆 / 火 / 灵魂火 | thermal（已有热场） |
+| 24 | 红石 / 信标 / 潮涌核心 | electrical / radiant |
+
+### 16.12 1.21.1 的两个坑
+
+- **燃料表**：1.21.1 仍由 `AbstractFurnaceBlockEntity` 硬编码，没有 `cooking_fuel` 组件。数据化需要 mixin 读取，或维护 datapack 等价表并做版本校验。
+- **酿造配方**：需确认 1.21.1 是否已完全数据驱动；否则同样维护等价表。
+
+### 16.13 推进顺序
+
+1. **#9 振动**（发现通道，白送，且验证 `insulating` 一致性）
+2. **#4 铜氧化**（E 的校准参照物）
+3. **#1 配方分类**（硬约束骨架，决定合成台定义）
+4. **#2 燃料表**（能量输入来源，先解决 1.21.1 的坑）
+
+**待定**：合成台是否正式定义为"组成不变的拓扑操作"（当前倾向：是）。
+
+### 16.14 酿造：现成的 C 类功能数据集
+
+酿造是**唯一自带"物品 → 效果"映射表**的原版机制，正好用于校准 C 类功能匹配。
+
+| 角色 | 物品 | 作用 |
+|---|---|---|
+| 基液 | 水瓶 + 下界疣 | → 粗制药水（一切效果的入口） |
+| 修正（时长） | 红石 | 延长持续时间 |
+| 修正（强度） | 荧石粉 | 提升等级 |
+| 修正（腐化） | 发酵蜘蛛眼 | 反转/改写效果 |
+| 相态 | 火药 / 龙息 | 喷溅 / 滞留 |
+| 效果剂 | 糖→速度、蛛眼→中毒、恶魂之泪→再生、岩浆膏→抗火、河豚→水下呼吸… | 直接给效果 |
+
+其他事实：每次 400 tick，烈焰粉可支撑 20 次；**原版不提供酿造配方书**（天然不泄题）。
+
+**一致性校验（可写成测试）**：
+
+```
+∀ 原版药水配方 (ingredient → effect):
+    effect ∈ effects(binding(ingredient).tags())
+```
+
+即"中毒"必须来自绑定物的 `toxic` 标签，"再生"来自 `regenerative/nutrient`，"抗火"来自 `insulating/inert`。**推不出来就说明绑定或标签系统有问题**，这是免费的回归测试。
+
+### 16.15 版本事实：wiki 当前版 ≠ 1.21.1
+
+wiki 已到 26.x，以下差异必须在实现前确认，否则会照抄不存在的 API：
+
+| 能力 | 1.21.1 | 更高版本 |
+|---|---|---|
+| 配方类型 | `crafting_shaped/shapeless`、`crafting_special_*`、`smelting/blasting/smoking/campfire_cooking`、`stonecutting`、`smithing_transform/trim`、`crafting_decorated_pot` | 新增 `crafting_transmute / crafting_imbue / crafting_dye`，移除部分 `crafting_special_*` |
+| 酿造 | **硬编码**（`PotionBrewing`），无 `minecraft:brewing` 配方类型 | 有 `minecraft:brewing` 配方类型 |
+| 燃料 | **硬编码**（`AbstractFurnaceBlockEntity`），无 `cooking_fuel` 组件 | 有 `cooking_fuel` / `brewing_fuel` 组件 |
+| 配方书 | 酿造无配方书；合成/熔炉有 | 同 |
+
+**含义**：predefine 的"约束来源"在 1.21.1 上有三块必须自建等价表（燃料、酿造、special 配方），并加**版本校验**：版本不匹配时拒绝加载等价表，而不是静默用错数据。
+
+### 16.16 铜氧化：现成的"慢反应"数学结构
+
+原版给出的是一套完整参数，不需要我们发明：
+
+| 项 | 值 |
+|---|---|
+| 随机 tick 进入"预氧化"的概率 | `64/1125`（≈ 每分钟 5%，平均 20 分钟） |
+| 判定半径 | 4 格（曼哈顿距离） |
+| 邻居规则 | 附近有更低氧化阶段 → 本 tick 不氧化 |
+| 传播概率 | `m·c²`，其中 `c=(b+1)/(a+1)`，`a`=附近未打蜡铜总数，`b`=其中阶段更高者 |
+| 修正 `m` | 未氧化 0.75，其余 1.0 |
+| 打蜡 | 完全冻结 |
+| 斧刮 | 每次降一级（先去蜡） |
+| 雷击 | 被击中的直接清零；额外 3–5 条随机游走，每步 1–8 段、每段在 3×3×3 里取 10 块，最多影响 40 块 |
+| 铜灯亮度 | 15 / 12 / 8 / 4（按阶段） |
+
+**三个可复用的结构**：
+
+1. **阶段化**：反应不是一次完成，而是 4 级慢变量 → 天然对应我们的"亚稳态 + 缓慢演化"
+2. **邻居比例阈值**：`(b+1)/(a+1)` 的平方 → 这是标准的**成核/传播**模型，可直接搬到结晶、聚合、腐蚀
+3. **抑制 / 逆转 / 能量重置**：打蜡（抑制）、斧刮（逆转）、雷击（能量重置）→ 正好对应我们 Ea 抬升、逆反应通道、electrical 通道
+
+**结论**：把"铜氧化曲线"作为世界生成后的**校准物**——求解器只需保证"氧化类反应"落在这条曲线的邻域，而不是凭空定阈值。
+
+### 16.17 音符盒：材质分类器 + 频率→颜色坡
+
+| 事实 | 数值 |
+|---|---|
+| 乐器（由**下方方块材质**决定） | 16 种：bass / snare / hat / bell / flute / chime / guitar / xylophone / iron / … |
+| 音高 | 每乐器 25 级（0–24），共 400 个音 |
+| 音高公式 | `pitch = 2^((n−12)/12)` |
+| 传播距离 | 48 格 |
+| 粒子颜色 | 音高对应一条完整色带（`#59E800 → #5900E8 → …`） |
+
+**用法**：反应签名 = `(instrument, pitch)`。
+
+- `instrument` 来自**材质族**（金属 / 木 / 沙 / 玻璃 / 石 / 羊毛…）→ 天然的"物质类别"分类器
+- `pitch` 是**连续量**（0–24）→ 可直接映射 ΔG 或 Ea 的强度
+- 粒子颜色坡 → 不需要新 UI 就能"看见"反应强弱
+
+这把"发现"变成原版物理解谜：**在样品下方放音符盒，敲一下，听音色 + 看颜色**。
+
+### 16.18 三个可直接借用的原版数学结构
+
+| 结构 | 出处 | 复用到 |
+|---|---|---|
+| 邻居比例阈值 `m·((b+1)/(a+1))²` | 铜氧化 | 成核 / 结晶 / 聚合 / 腐蚀传播 |
+| 离散频率 1–15 + 羊毛遮挡 | 振动 | 反应签名；隔音=隔热的天然一致性 |
+| 25 级音高 + 颜色坡 | 音符盒 | ΔG / Ea 的连续可视读数 |
+
+### 16.19 绑定 = 多投影合成的固定点
+
+不给物品配"总表"，而是让**多个独立投影**各自给出约束与分数，绑定是它们的合成结果。
+
+| 投影 | 数据来源 | 提供什么 |
+|---|---|---|
+| P1 材质族 | item/block tag（`#minecraft:logs`、`#c:ingots`…） | 同族共享绑定，避免逐物品爆炸 |
+| P2 功能组件 | DataComponent（`food` / `tool` / `cooking_fuel` / `potion_contents` / `max_damage` / `repairable`…） | 功能必要条件（可食、可燃、可锻） |
+| P3 配方图 | 配方 JSON（组成方程） | 组成守恒与相对比例 |
+| P4 方块属性 | hardness / blast resistance / flammable / light | 物理性质区间 |
+| P5 世界事实 | 水、岩浆、雷击、铜氧化 | 锚点（见 §16.20） |
+| P6 贡献 | `binding/contributions/*.json` | 物理输出（热、光、声、电），分 reservoir / process |
+
+**合成规则**：
+
+```
+候选集  = ∩ 各投影的硬约束
+得分    = Σ 各投影的软偏好 + 稳定性先验
+binding = argmax(得分)，平局按确定性排序
+```
+
+**涌现点**：没有"物品 → 物质"的总表；只有若干投影。新增一个投影（datapack 加一个 tag、一条配方、一个组件）会自动改变所有相关绑定，不改代码。
+
+### 16.20 锚点 = 惊喜最小化（不是硬规则）
+
+"以游戏为主"意味着目标不是"化学绝对自洽"，而是**玩家不觉得违和**。
+
+| 可观测轴 | 玩家感知来源 | 绑定物预测值 |
+|---|---|---|
+| 相态 | 方块/流体/物品形态 | 标准态相态 |
+| 可燃 | `flammable` tag、能否被点燃 | `volatile` + `eps` |
+| 可食 | `food` 组件 | `edible` 原型 |
+| 导电 | 红石相关、`conductive` | `conductive` tag |
+| 硬度 | 挖掘时间、`hardness` | 内聚度 + 键级 |
+| 毒性 | 药水效果、伤害 | `toxic` tag |
+| 发光 | `light` 等级 | `luminescent` |
+
+```
+surprise(binding) = Σ_i  w_i · |predicted_i(binding) − perceived_i(vanilla)|
+```
+
+求解目标：**min(约束违反) + λ·surprise**。
+
+于是"水灭火"不需要写成规则：水的 perceived 是**不可燃的一般液体**，求解器自然会给它不可燃、高比热、液相的绑定——**锚点从感知里长出来，不是贴上去**。
+
+**硬锚点**（仍需少量，防玩家彻底失去锚感）——建议只保留 4 条：
+
+1. 水不可燃（不能被点燃）
+2. 岩浆能点燃可燃物
+3. 雷击是 electrical 高能通道
+4. 冰的相变阈值与环境温度一致
+
+### 16.21 每个物质都有 tooltip（GT 式）
+
+物质不需要"物品"形态，但**绑定物与玩家合成的化合物都要能看**。
+
+| 字段 | 未发现时 |
+|---|---|
+| 组成 / 式 | 银河字母 |
+| 相态、质量、熔沸点 | 银河字母 |
+| tags / 原型 | 银河字母 |
+| 已确认读数（ΔG、Ea） | 只显示测过的，未测显示 `?` |
+
+发现状态门控属 predefine 之后的话题（Q3），见 §17。
+
+### 16.22 原子化与特例：引擎不认名字
+
+**原则**：求解器里没有"水"、"岩浆"、"可燃"这些词，只有**原语类型**。规律与特例都是 datapack 里的原子条目。
+
+引擎提供的原语（注册表，写死但极简）：
+
+| 类别 | 原语 |
+|---|---|
+| 投影类型 | `tag_projection` / `component_projection` / `recipe_projection` / `block_property_projection` / `world_fact_projection` |
+| 约束类型 | `has_tag` / `lacks_tag` / `ratio` / `range` / `phase_is` / `mass_order` / `not` / `all_of` / `any_of` |
+| 评分项 | `observable`（轴 + 权重）/ `stability_prior` / `abundance` |
+| 贡献类型 | `heat` / `light` / `acoustic` / `electrical`（每个都可 `reservoir` 或 `process`） |
+
+数据文件（全部可改，代码不感知内容）：
+
+```jsonc
+// data/elesora/binding/observables.json   —— 规律：哪些轴影响"惊喜"
+{
+  "observables": {
+    "phase":     { "weight": 1.0 },
+    "flammable": { "weight": 1.4 },
+    "edible":    { "weight": 1.2 },
+    "hardness":  { "weight": 0.6 }
+  }
+}
+```
+
+```jsonc
+// data/elesora/binding/anchors/water_not_flammable.json   —— 特例：一条原子锚点
+{
+  "id": "elesora:water_not_flammable",
+  "mode": "hard",
+  "when":    { "type": "elesora:target_tag", "tag": "#minecraft:water" },
+  "require": [ { "type": "elesora:lacks_tag", "tag": "volatile" } ]
+}
+```
+
+```jsonc
+// data/elesora/binding/projections/planks_family.json   —— 一条原子投影
+{
+  "id": "elesora:planks_family",
+  "type": "elesora:item_tag",
+  "tag": "#minecraft:planks",
+  "share_binding": true
+}
+```
+
+规则：
+
+- **代码里不出现任何具体方块/物品/物质名**，只出现类型注册表
+- **硬锚点不是代码里的常量**，是 `mode: "hard"` 的数据条目
+- **权重不是代码里的魔法数**，是 `observables.json` 的一行
+- 删掉一条 JSON = 删掉一条规律/特例，不需要重新编译
+
+**由此得到的自检**：新增一个群系、一种材料、一条反应，只应该新增 JSON；如果必须改 Java，说明原语不够原子，回来补原语而不是加分支。
+
+### 16.23 贡献：reservoir vs process
+
+"把方块放在那里"不等于"它在反应"。贡献必须区分两类：
+
+| 类型 | 含义 | 例子 |
+|---|---|---|
+| `reservoir` | 物质本身是热/能库，放置即生效 | 岩浆、岩浆块 |
+| `process` | **只有处于活动状态才输出**，停止即归零 | 熔炉 `lit=true`、营火 `lit=true`、燃烧中的火 |
+
+```jsonc
+{
+  "id": "elesora:heat_blast_furnace",
+  "type": "elesora:heat",
+  "mode": "process",
+  "blocks": ["minecraft:blast_furnace"],
+  "state": { "lit": "true" },
+  "outputs": { "power": 55.0, "falloff": 2.0 }
+}
+```
+
+校验器强制：`process` 贡献**必须**声明它所依赖的活动状态（`state` 非空），否则拒绝加载。
+合并语义：同类型多条目命中时取 `max(power)`、`max(falloff)`，保证确定性。
+
+### 16.24 环境档案也进数据
+
+`AmbientSampler` 原本按维度名写死（下界 1.45 / 末地 0.60 / "reducing"），已移出：
+
+```jsonc
+// data/elesora/world/ambient.json
+{
+  "altitude_factor": 0.35,
+  "min_pressure": 0.15,
+  "fallback": { "pressure": 1.0, "atmosphere": "oxidizing" },
+  "dimensions": {
+    "minecraft:the_nether": { "pressure": 1.45, "atmosphere": "reducing" },
+    "minecraft:the_end":    { "pressure": 0.60, "atmosphere": "delocalized" }
+  }
+}
+```
+
+代码里不再出现任何维度名；新增维度只加一行 JSON。
+
+- 容器归属同样数据化：
+
+```jsonc
+// data/elesora/world/containers.json
+{ "containers": { "minecraft:furnace": "FURNACE", "minecraft:soul_campfire": "CAMPFIRE" } }
+```
+
+  `ContainerResolver` 现在只做"查表 → `ContainerKind`"，代码里没有任何方块名；未知 id 返回空（降级为普通方块），未知 kind 名由 `validate()` 报错。
+  `ContainerKind` 枚举本身仍是引擎原语（边界参数、温度系数），但**哪个方块是哪个容器**完全由数据决定。
+
+**顺带审计结论**：等离子体阈值本来就是规则驱动的（`plasma_base + energy·plasma_energy`，来自 `thermodynamics.json`），四相集合是引擎原语，不算特判。
+
+### 16.25 渲染调色板也外置
+
+`assets/elesora/palette.json`（客户端资源，不是 datapack）：
+
+```jsonc
+{
+  "phase_colors": { "solid": "#3E5C76", "liquid": "#2E6F95", "gas": "#356B6B", "plasma": "#6B3E8E" },
+  "element": { "hue_affinity": 0.137, "saturation_base": 0.32, ... },
+  "bond": { "hue_base": 0.52, ... },
+  "atom": { "min": 0.42, "max": 1.10, "valence_lift": 0.06 }
+}
+```
+
+- `PaletteReloadListener`（`RegisterClientReloadListenersEvent`）加载；缺失或解析失败回落 `Palette.DEFAULT`
+- `ElementColor` / `AtomRadius` 只读系数，不再有魔法数
+- 两个 Screen 的相态颜色统一走 `PhasePalette.color(phase)` → **单一来源**，不再各写一份
+- 证据：`PaletteTest` 4 项——随包调色板解析、`PhasePalette` 与调色板同源、改系数确实改变颜色、半径落在配置区间
+
+### 16.26 隔热：结构决定，密度与熔点是旁证
+
+物理上真正决定隔热的是**孔隙率** `φ` 与固体骨架导热，不是质量：
+
+```
+k_eff = k_solid · (1 − φ)^1.5 + k_gas · φ
+```
+
+| 量 | 关系 | 说明 |
+|---|---|---|
+| 孔隙率 φ | **主因** | 同样物质、不同结构 → 隔热性相反（雪 vs 压实冰） |
+| 密度 | 旁证 | 与 φ 反向相关但不等价 |
+| 熔点 | **同源不同果** | 两者都来自晶格强度，所以相关，但不能互作输入 |
+| 晶格/键型 | 底层量 | 决定 `k_solid`；离域、强键 → 高导热 |
+
+实现：
+
+- `InsulationModel.effectiveConductivity(k_solid, φ)` 是引擎原语（纯函数，可测）
+- 数据只提供 `k_solid` 与 `φ`（材质事实）；未接材质绑定前，`φ` 按方块 tag 给近似值
+- `#elesora:insulating` tag 是 **MVP 代理**，等 material binding 落地后改为由结构推导（孔隙、环/网比例）
+- 证据：`InsulationModelTest` 4 项——致密体保持导热、孔隙降低导热、同物质不同结构结果不同、孔隙率被夹紧
+
+### 16.27 组成分配：每个物品先有一个"化学身份"
+
+`CompositionSolver` 现在真的给每个 family 分配组成，不再全是 opaque。
+
+```
+family = 命中的第一条投影 id（如 elesora:planks_family），否则目标 id 本身
+seed   = worldSeed ⊕ hash(family)
+候选   = 单元素 1..4 原子 ∪ 双元素 a,b∈1..3 且总数 ≤4
+过滤   = CompoundGenerator.validComposition（价键可行性）
+选择   = 从 hash 起点轮转，取第一个可行候选
+```
+
+性质：
+
+- **确定性**：同 world、同 family 永远同一组成（缓存于 `CompositionSolver`）
+- **family 共享**：`#minecraft:planks` 里的所有木板共用一份组成
+- **可验证**：候选必须通过价键可行性，不会分配出"连不起来"的组成
+- **被投影驱动**：投影可带 `profile`（目标轴值），选择改为
+  `score = Σ |mean(axis) − target|`，同分用 hash 抖动打破 -->
+  例：`#minecraft:planks` 目标 `reactivity 6.5`，`#minecraft:wool` 目标 `reactivity 2.0`，
+  所以两种材质拿到的是"活泼"和"惰性"两类组成，而不是随机撞出来的
+
+标准质量直接由组成推出：
+
+```
+mass = Σ count_i × (10 + 2·cohesion_i)
+```
+
+命令输出：
+
+```
+binding minecraft:oak_planks family=elesora:planks_family formula=E2F mass=41.80 opaque=false
+```
+
+**已知局限**（下一层才做）：
+
+- `profile` 目前只能表达 `cohesion / reactivity / energy / affinity / valence` 五个轴的**目标均值**
+- 组件（P2）、配方（P3）、方块属性（P4）还没有转成约束项，只是被 tag 近似
+- 质量单位沿用 `CompoundGenerator` 的任意单位（10 + 2·cohesion），不是克
+
+- 证据：`CompositionSolverTest` 7 项——每个 family 都有组成、确定性、不同 family 不塌缩、质量为正、空表安全、**profile 确实改变选择**、带 profile 仍保持可行
+
+### 16.28 绑定数据的语义：对齐原版 datapack
+
+**目录结构**（与 `recipe/`、`loot_table/` 同构：一个条目一个文件）：
+
+```
+data/elesora/binding/projections/<id>.json
+data/elesora/binding/anchors/<id>.json
+data/elesora/binding/contributions/<id>.json
+```
+
+**覆盖规则**（已实现）：加载走 `ResourceManager.listResourceStacks`，同一路径取**栈顶**资源，即高优先级数据包覆盖低优先级。
+玩家把同名文件丢进自己的 datapack，就替换掉 mod 默认条目——与原版配方/战利品表一致。
+
+**单件配置（复刻 blockstate/model 约定：路径 = id）**：
+
+```
+data/elesora/binding/items/<namespace>/<path>.json
+  例：binding/items/minecraft/stone.json  →  minecraft:stone
+```
+
+```jsonc
+{ "family": "elesora:stone_family", "profile": { "cohesion": 8.0, "reactivity": 2.0 } }
+```
+
+**优先级链**：
+
+```
+1. binding/items/<id>.json     ← 单件覆盖，玩家可直接加
+2. 命中的投影（tag → profile）
+3. 没有任何证据                → opaque（不给组成）
+```
+
+文件里不写 `id`，id 由路径决定；同名文件按包优先级覆盖，天然支持 merge/replace。
+
+**复杂逻辑不进 JSON**：JSON 只写 `"type": "elesora:xxx"` 引用内建原语，算法在 codec 后面：
+
+```jsonc
+{ "id": "elesora:recipe_graph", "type": "elesora:recipe_projection", "root": "#minecraft:logs" }
+```
+
+**待实现**：列表型文件（`contributions`）内部的 `"replace": true` 合并语义（当前是包级覆盖 + 全部追加）。
+
+### 16.29 深度融合的数据源清单
+
+| 源 | 用途 | 状态 |
+|---|---|---|
+| item / block tag | family 归属 + profile | 已用（3 条投影） |
+| **block properties**（hardness / blast / flammable / light） | L3：无 tag 方块的 profile 约束 | 待接 |
+| **data components**（`food` / `tool` / `max_damage` / `potion_contents` / `compostable` …） | P2：功能必要条件 | 待接 |
+| **recipes**（shaped / shapeless / smelting / stonecutting / smithing） | L2：组成沿配方图传播 | 待接（Phase A） |
+| 酿造（1.21.1 硬编码） | 功能一致性校验 | 待接 |
+
+**覆盖率度量**：`/elesora binding stats` 遍历全部物品，输出 `已绑定/总数 + 耗时`，作为 Phase A 的验收基线。
+
+### 16.30 调试绘制（独立系统，暂缓）
+
+世界内可视化（enclosure / 温度 / 压力 / system / gas）属于**另一个系统**，用户会单独要求做 debug draw，当前不实现。
+

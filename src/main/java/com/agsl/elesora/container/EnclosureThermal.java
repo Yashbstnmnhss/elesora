@@ -1,11 +1,17 @@
 package com.agsl.elesora.container;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class EnclosureThermal {
+    private static final TagKey<Block> INSULATING = TagKey.create(Registries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath("elesora", "insulating"));
+
     private EnclosureThermal() {
     }
 
@@ -34,13 +40,6 @@ public final class EnclosureThermal {
     }
 
     public static boolean isInsulating(BlockState state) {
-        var block = state.getBlock();
-        return block == Blocks.WHITE_WOOL
-                || block == Blocks.HAY_BLOCK
-                || block == Blocks.DIRT
-                || block == Blocks.GRASS_BLOCK
-                || block == Blocks.SNOW_BLOCK
-                || block == Blocks.PACKED_ICE
-                || block == Blocks.BLUE_ICE;
+        return state.is(INSULATING);
     }
 }

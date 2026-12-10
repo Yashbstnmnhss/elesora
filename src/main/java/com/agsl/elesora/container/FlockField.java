@@ -9,14 +9,18 @@ public final class FlockField {
     private static final double COHESION_RADIUS = 2.4;
     private static final double SEPARATION_WEIGHT = 0.45;
     private static final double COHESION_WEIGHT = 0.18;
-    private static final double DECAY_PER_TICK = 0.012;
     private static final double MIN_AMOUNT = 0.01;
 
     private final List<FieldAgent> agents = new ArrayList<>();
     private int budget = 48;
+    private double decayPerTick = 0.012;
 
     public void setBudget(int budget) {
         this.budget = Math.max(1, budget);
+    }
+
+    public void setDecay(double decayPerTick) {
+        this.decayPerTick = Math.max(0.0, Math.min(0.5, decayPerTick));
     }
 
     public int budget() {
@@ -90,7 +94,7 @@ public final class FlockField {
                 targetTemperature = (agent.temperature() * 0.6 + neighborTemperature / neighbors * 0.4 + ambientTemperature * 0.2) / 1.2;
             }
             double temperature = agent.temperature() + (targetTemperature - agent.temperature()) * 0.15;
-            double amount = agent.amount() * (1.0 - DECAY_PER_TICK);
+            double amount = agent.amount() * (1.0 - decayPerTick);
 
             if (amount <= MIN_AMOUNT) {
                 continue;

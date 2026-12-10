@@ -10,8 +10,10 @@ import com.mojang.logging.LogUtils;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.IEventBus;
@@ -21,14 +23,22 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import com.agsl.elesora.compound.Compound;
 import com.agsl.elesora.compound.CompoundGenerator;
 import com.agsl.elesora.compound.CompoundHolder;
+import com.agsl.elesora.binding.Binding;
+import com.agsl.elesora.binding.BindingRules;
+import com.agsl.elesora.binding.BindingRulesHolder;
+import com.agsl.elesora.binding.BindingSolver;
 import com.agsl.elesora.container.Ambient;
 import com.agsl.elesora.container.AmbientSampler;
 import com.agsl.elesora.container.Enclosure;
 import com.agsl.elesora.container.EnclosureScanner;
+import com.agsl.elesora.container.FieldManager;
+import com.agsl.elesora.container.FieldState;
 import com.agsl.elesora.container.SolventModel;
 import com.agsl.elesora.registration.ModItems;
 import com.agsl.elesora.element.Element;
@@ -56,7 +66,10 @@ public class Elesora {
         ModItems.register(modEventBus);
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RulesReloadListener.INSTANCE));
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> registerCommands(event.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> FieldManager.tick(event.getServer()));
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> FieldManager.clear());
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> {
+            FieldManager.applyConfig();
             ServerLevel level = event.getServer().getLevel(Level.OVERWORLD);
             if (level != null) {
                 ElementTable generated = WorldTableFactory.generateHealthy(level.getSeed(),
@@ -65,6 +78,19 @@ public class Elesora {
                 ElementTableHolder.set(table);
                 com.agsl.elesora.compound.CompoundLibrary.clear();
                 CompoundHolder.set(List.of());
+                long coverageStart = System.nanoTime();
+                int totalItems = 0;
+                int boundItems = 0;
+                for (ResourceLocation id : net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet()) {
+                    totalItems++;
+                    if (!BindingSolver.resolve(id).opaque()) {
+                        boundItems++;
+                    }
+                }
+                long coverageMillis = (System.nanoTime() - coverageStart) / 1_000_000L;
+                LOGGER.info("binding coverage: {}/{} items ({}%) in {}ms",
+                        boundItems, totalItems, totalItems == 0 ? 0 : boundItems * 100 / totalItems,
+                        coverageMillis);
                 LOGGER.info("Elesora element table generated: {} elements, {} compounds",
                         table.elements().size(), CompoundHolder.get().size());
             }
@@ -133,6 +159,71 @@ public class Elesora {
                             }
                             return 1;
                         }))
+                .then(Commands.literal("field")
+                        .executes(context -> {
+                            ServerLevel level = context.getSource().getLevel();
+                            BlockPos pos = BlockPos.containing(context.getSource().getPosition());
+                            FieldState field = FieldManager.state(level);
+                            double x = pos.getX() + 0.5;
+                            double y = pos.getY() + 0.5;
+                            double z = pos.getZ() + 0.5;
+                            context.getSource().sendSuccess(() -> Component.literal(
+                                    "field T=" + field.temperatureAt(x, y, z)
+                                            + "K ambient=" + field.ambientTemperature()
+                                            + "K sources=" + field.sourceCount()
+                                            + " gas=" + field.gasAmountAt(x, y, z, 4.0)
+                                            + " particles=" + field.particleCount()), false);
+                            return 1;
+                        }))
+                .then(Commands.literal("binding")
+                        .then(Commands.literal("stats")
+                                .executes(context -> {
+                                    long start = System.nanoTime();
+                                    int total = 0;
+                                    int bound = 0;
+                                    for (ResourceLocation id : net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet()) {
+                                        total++;
+                                        if (!BindingSolver.resolve(id).opaque()) {
+                                            bound++;
+                                        }
+                                    }
+                                    long millis = (System.nanoTime() - start) / 1_000_000L;
+                                    int finalBound = bound;
+                                    int finalTotal = total;
+                                    context.getSource().sendSuccess(() -> Component.literal(
+                                            "binding coverage: " + finalBound + "/" + finalTotal
+                                                    + " items (" + (finalTotal == 0 ? 0
+                                                    : finalBound * 100 / finalTotal) + "%) in "
+                                                    + millis + "ms"), false);
+                                    return 1;
+                                }))
+                        .then(Commands.argument("id", ResourceLocationArgument.id())
+                                .executes(context -> {
+                                    ResourceLocation id = ResourceLocationArgument.getId(context, "id");
+                                    if (!BindingSolver.known(id)) {
+                                        context.getSource().sendFailure(Component.literal(
+                                                "unknown id: " + id));
+                                        return 0;
+                                    }
+                                    Binding binding = BindingSolver.resolve(id);
+                                    BindingRules rules = BindingRulesHolder.get();
+                                    context.getSource().sendSuccess(() -> Component.literal(
+                                            "binding " + binding.target() + " family=" + binding.family()
+                                                    + " formula=" + binding.formula()
+                                                    + " mass=" + binding.mass()
+                                                    + " opaque=" + binding.opaque()
+                                                    + (binding.opaque() ? " (no matching projection)" : "")), false);
+                                    for (String projection : binding.projections()) {
+                                        context.getSource().sendSuccess(
+                                                () -> Component.literal("  matched " + projection), false);
+                                    }
+                                    context.getSource().sendSuccess(() -> Component.literal(
+                                            "rules: projections=" + rules.projections().size()
+                                                    + " anchors=" + rules.anchors().size()
+                                                    + " observables=" + rules.observables().weights().size()
+                                                    + " errors=" + rules.validate().size()), false);
+                                    return 1;
+                                })))
                 .then(Commands.literal("react")
                         .executes(context -> printReactions(context.getSource(), ElementTableHolder.get()))
                         .then(Commands.argument("seed", LongArgumentType.longArg())

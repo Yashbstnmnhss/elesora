@@ -1,6 +1,7 @@
 package com.agsl.elesora;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -16,10 +17,15 @@ public final class ElesoraClient {
 
     @SubscribeEvent
     static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
-        if (event.getItemStack().is(ModItems.DEBUG_ANALYZER.get())) {
-            event.setCanceled(true);
-            Minecraft.getInstance().execute(() ->
-                    Minecraft.getInstance().setScreen(new PeriodicTableDebugScreen()));
+        if (!event.getLevel().isClientSide()) {
+            return;
         }
+        if (!event.getItemStack().is(ModItems.DEBUG_ANALYZER.get())) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        minecraft.execute(() -> minecraft.setScreen(new PeriodicTableDebugScreen()));
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        event.setCanceled(true);
     }
 }

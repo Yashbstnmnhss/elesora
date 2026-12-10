@@ -111,7 +111,7 @@ public class ElebookScreen extends Screen {
     private int originY;
 
     public ElebookScreen() {
-        super(Component.literal("Elesora Elebook"));
+        super(Component.literal("Elesora Book"));
         var singleplayer = Minecraft.getInstance().getSingleplayerServer();
         long seed = singleplayer != null && singleplayer.getLevel(Level.OVERWORLD) != null
                 ? singleplayer.getLevel(Level.OVERWORLD).getSeed() : 0L;
@@ -124,12 +124,7 @@ public class ElebookScreen extends Screen {
             Compound substance = CompoundGenerator.simpleSubstance(table, table.at(i));
             Phase phase = PhaseResolver.resolve(substance, ThermoHolder.get().standardTemperature(),
                     ThermoHolder.get().standardPressure(), ThermoHolder.get());
-            phaseColors[i] = switch (phase) {
-                case SOLID -> 0xFF3E5C76;
-                case LIQUID -> 0xFF2E6F95;
-                case GAS -> 0xFF356B6B;
-                case PLASMA -> 0xFF6B3E8E;
-            };
+            phaseColors[i] = PhasePalette.color(phase);
         }
     }
 
@@ -181,7 +176,10 @@ public class ElebookScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        if (minecraft == null) {
+            return;
+        }
+        graphics.fill(0, 0, width, height, 0x90000000);
         graphics.blit(BOOK, originX, originY, SHEET_U, SHEET_V, SHEET_W, SHEET_H, 512, 256);
         switch (board) {
             case BOARD_COMPOUND -> renderSubstancePage(graphics);

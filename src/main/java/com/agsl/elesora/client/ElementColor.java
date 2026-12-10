@@ -9,22 +9,29 @@ public final class ElementColor {
     }
 
     public static int of(Element element) {
-        float hue = (float) frac(element.affinity() * 0.137
-                + element.energy() * 0.089
-                + element.reactivity() * 0.053
-                + element.cohesion() * 0.031);
-        float saturation = 0.32F + (float) Math.min(0.45, element.reactivity() * 0.045);
-        float brightness = 0.52F + (float) Math.min(0.38, element.cohesion() * 0.038);
+        Palette.ElementTint tint = PaletteHolder.get().element();
+        float hue = (float) frac(element.affinity() * tint.hueAffinity()
+                + element.energy() * tint.hueEnergy()
+                + element.reactivity() * tint.hueReactivity()
+                + element.cohesion() * tint.hueCohesion());
+        float saturation = (float) (tint.saturationBase()
+                + Math.min(tint.saturationMax(), element.reactivity() * tint.saturationScale()));
+        float brightness = (float) (tint.brightnessBase()
+                + Math.min(tint.brightnessMax(), element.cohesion() * tint.brightnessScale()));
         return 0xFF000000 | Mth.hsvToRgb(hue, saturation, brightness);
     }
 
     public static int ofBond(Element first, Element second, double bondOrder) {
+        Palette.BondTint tint = PaletteHolder.get().bond();
         double delta = Math.abs(first.affinity() - second.affinity());
         double energy = (first.energy() + second.energy()) * 0.5;
         double order = Math.max(1.0, bondOrder);
-        float hue = (float) frac(0.52 + delta * 0.041 + order * 0.037 + energy * 0.011);
-        float saturation = (float) Math.min(0.62, 0.20 + delta * 0.035 + order * 0.06);
-        float brightness = (float) Math.min(0.80, 0.40 + order * 0.05 + delta * 0.012);
+        float hue = (float) frac(tint.hueBase() + delta * tint.hueDelta()
+                + order * tint.hueOrder() + energy * tint.hueEnergy());
+        float saturation = (float) Math.min(tint.saturationMax(),
+                tint.saturationBase() + delta * tint.saturationDelta() + order * tint.saturationOrder());
+        float brightness = (float) Math.min(tint.brightnessMax(),
+                tint.brightnessBase() + order * tint.brightnessOrder() + delta * tint.brightnessDelta());
         return 0xFF000000 | Mth.hsvToRgb(hue, saturation, brightness);
     }
 

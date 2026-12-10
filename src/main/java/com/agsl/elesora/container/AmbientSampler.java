@@ -49,21 +49,15 @@ public final class AmbientSampler {
     }
 
     public static double pressureFor(ServerLevel level, BlockPos pos) {
-        double base = switch (level.dimension().location().getPath()) {
-            case "the_nether" -> 1.45;
-            case "the_end" -> 0.60;
-            default -> 1.00;
-        };
+        AmbientProfile profile = AmbientProfileHolder.get();
+        AmbientProfile.DimensionAmbient ambient = profile.of(level.dimension().location());
         double altitude = pos.getY() / 320.0;
-        return round(Math.max(0.15, base * (1.0 - altitude * 0.35)));
+        return round(Math.max(profile.minPressure(),
+                ambient.pressure() * (1.0 - altitude * profile.altitudeFactor())));
     }
 
     public static String atmosphereFor(ServerLevel level) {
-        return switch (level.dimension().location().getPath()) {
-            case "the_nether" -> "reducing";
-            case "the_end" -> "delocalized";
-            default -> "oxidizing";
-        };
+        return AmbientProfileHolder.get().of(level.dimension().location()).atmosphere();
     }
 
     public static double temperatureOfBiome(float baseTemperature) {
