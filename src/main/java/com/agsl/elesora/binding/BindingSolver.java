@@ -3,6 +3,9 @@ package com.agsl.elesora.binding;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -10,56 +13,192 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
-import com.agsl.elesora.container.HeatSpec;
+import com.agsl.elesora.compound.ElementCount;import com.agsl.elesora.container.HeatSpec;
 import com.agsl.elesora.element.ElementTable;
 import com.agsl.elesora.element.ElementTableHolder;
 
 public final class BindingSolver {
+    private static final TagKey<Item> IGNORED = TagKey.create(Registries.ITEM,
+            ResourceLocation.fromNamespaceAndPath("elesora", "binding_ignored"));
+
     private BindingSolver() {
     }
 
     public static Binding resolve(ResourceLocation target) {
         BindingRules rules = BindingRulesHolder.get();
+        if (ignored(target)) {
+            return new Binding(target, target.toString(), Bundle.EMPTY, "", 0.0, 0.0, true, List.of());
+        }
         ItemBindingSpec direct = rules.items().get(target);
         if (direct != null) {
             String family = direct.family().isBlank() ? target.toString() : direct.family();
             return compose(target, family, direct.profile(), List.of());
         }
-        List<String> matched = new ArrayList<>();
-        for (ProjectionSpec projection : rules.projections()) {
+        String tagged = projectionFamily(target);
+        if (tagged != null) {
+            return compose(target, tagged, profileOf(tagged), List.of(tagged));
+        }
+        Bundle bundle = BundleHolder.bundleOf(target);
+        if (bundle != null && !bundle.fractions().isEmpty()) {
+            String family = bundle.single() ? bundle.dominant() : target.toString();
+            return compose(target, family, Map.of(), List.of());
+        }
+        ResourceLocation root = FamilyGraphHolder.rootOf(target);
+        if (root != null) {
+            String fromRoot = projectionFamily(root);
+            String family = fromRoot == null ? root.toString() : fromRoot;
+            Map<String, Double> targets = profileOf(family);
+            return compose(target, family, targets, fromRoot == null ? List.of() : List.of(fromRoot));
+        }
+        Map<String, Double> propertyProfile = propertyProfile(target);
+        if (propertyProfile != null) {
+            return compose(target, target.toString(), propertyProfile,
+                    List.of("elesora:block_property"));
+        }
+        if (LootSourceHolder.isEntityDrop(target)) {
+            return compose(target, target.toString(), ProfileHolder.profileOf(target),
+                    List.of("elesora:entity_drop"));
+        }
+        if (LootSourceHolder.isWorldObtainable(target)) {
+            return compose(target, target.toString(), ProfileHolder.profileOf(target),
+                    List.of("elesora:world_loot"));
+        }
+        return new Binding(target, target.toString(), Bundle.EMPTY, "", 0.0, 0.0, true, List.of());
+    }
+
+    public static boolean ignoreTagBound() {
+        return BuiltInRegistries.ITEM.getTag(IGNORED).isPresent();
+    }
+
+    public static boolean ignored(ResourceLocation id) {
+        return !ignoredReason(id).isEmpty();
+    }
+
+    public static String ignoredReason(ResourceLocation id) {
+        try {
+            if (!BuiltInRegistries.ITEM.containsKey(id)) {
+                return "unknown";
+            }
+            if (BuiltInRegistries.ITEM.get(id).builtInRegistryHolder().is(IGNORED)) {
+                return "tag";
+            }
+            return unobtainable(id) ? "unobtainable" : "";
+        } catch (RuntimeException | ExceptionInInitializerError e) {
+            return "";
+        }
+    }
+
+    private static boolean unobtainable(ResourceLocation id) {
+        if (RecipeIndexHolder.isOutput(id) || RecipeIndexHolder.isInput(id)) {
+            return false;
+        }
+        if (LootSourceHolder.isWorldObtainable(id)) {
+            return false;
+        }
+        return Block.byItem(BuiltInRegistries.ITEM.get(id)) == Blocks.AIR;
+    }
+
+    private static Map<String, Double> propertyProfile(ResourceLocation id) {
+        try {
+            if (!BuiltInRegistries.ITEM.containsKey(id)) {
+                return null;
+            }
+            Block block = Block.byItem(BuiltInRegistries.ITEM.get(id));
+            if (block == Blocks.AIR) {
+                return null;
+            }
+            BlockState state = block.defaultBlockState();
+            PropertyRules rules = PropertyRulesHolder.get();
+            double hardness = block.defaultDestroyTime();
+            double light = state.getLightEmission();
+            return Map.of(
+                    "cohesion", rules.cohesionOf(hardness),
+                    "energy", rules.energyOf(light),
+                    "reactivity", rules.baseReactivity()
+            );
+        } catch (RuntimeException | ExceptionInInitializerError e) {
+            return null;
+        }
+    }
+
+    public static String projectionFamilyOf(ResourceLocation target) {
+        return projectionFamily(target);
+    }
+
+    public static Map<String, Double> propertyProfileOf(ResourceLocation target) {
+        return propertyProfile(target);
+    }
+
+    private static String projectionFamily(ResourceLocation target) {
+        for (ProjectionSpec projection : BindingRulesHolder.get().projections()) {
             if (matches(projection, target)) {
-                matched.add(projection.id());
+                return projection.id();
             }
         }
-        String family = matched.isEmpty() ? target.toString() : matched.get(0);
-        if (matched.isEmpty()) {
-            return new Binding(target, family, "", 0.0, 0.0, true, List.of());
-        }
-        Map<String, Double> targets = Map.of();
-        for (ProjectionSpec projection : rules.projections()) {
+        return null;
+    }
+
+    private static Map<String, Double> profileOf(String family) {
+        for (ProjectionSpec projection : BindingRulesHolder.get().projections()) {
             if (projection.id().equals(family)) {
-                targets = projection.profile();
-                break;
+                return projection.profile();
             }
         }
-        return compose(target, family, targets, matched);
+        ResourceLocation id = ResourceLocation.tryParse(family);
+        if (id != null) {
+            Map<String, Double> synthetic = ProfileHolder.profileOf(id);
+            if (!synthetic.isEmpty()) {
+                return synthetic;
+            }
+        }
+        return Map.of();
     }
 
     private static Binding compose(ResourceLocation target, String family, Map<String, Double> targets,
                                    List<String> matched) {
         ElementTable table = ElementTableHolder.get();
-        java.util.Optional<List<com.agsl.elesora.compound.ElementCount>> composition =
-                CompositionSolver.solve(table, family, targets);
-        if (composition.isEmpty()) {
-            return new Binding(target, family, "", 0.0, 0.0, true, List.copyOf(matched));
+        Bundle bundle = BundleHolder.bundleOf(target);
+        if (bundle == null || bundle.fractions().isEmpty()) {
+            Optional<List<ElementCount>> single = CompositionSolver.solve(table, family, targets);
+            if (single.isEmpty()) {
+                return new Binding(target, family, Bundle.EMPTY, "", 0.0, 0.0, true, List.copyOf(matched));
+            }
+            bundle = Bundle.of(family, 1.0);
         }
-        return Binding.of(target, family,
-                CompositionSolver.formula(table, composition.get()),
-                CompositionSolver.mass(table, composition.get()),
-                matched);
+        String formula = formulaFor(table, bundle);
+        if (formula.isEmpty()) {
+            return new Binding(target, family, Bundle.EMPTY, "", 0.0, 0.0, true, List.copyOf(matched));
+        }
+        double mass = Math.round(weightedMass(table, bundle)
+                * MassFactorHolder.factorOf(target) * 100.0) / 100.0;
+        return Binding.of(target, family, bundle, formula, mass, matched);
+    }
+
+    private static double weightedMass(ElementTable table, Bundle bundle) {
+        double total = 0.0;
+        for (Map.Entry<String, Double> entry : bundle.fractions().entrySet()) {
+            Optional<List<ElementCount>> composition =
+                    CompositionSolver.solve(table, entry.getKey(), profileOf(entry.getKey()));
+            if (composition.isPresent()) {
+                total += entry.getValue() * CompositionSolver.mass(table, composition.get());
+            }
+        }
+        return total;
+    }
+
+    private static String formulaFor(ElementTable table, Bundle bundle) {
+        if (bundle.fractions().isEmpty()) {
+            return "";
+        }
+        String dominant = bundle.dominant();
+        Optional<List<ElementCount>> composition =
+                CompositionSolver.solve(table, dominant, profileOf(dominant));
+        String base = composition.map(value -> CompositionSolver.formula(table, value)).orElse(dominant);
+        return bundle.single() ? base : base + "+" + (bundle.fractions().size() - 1);
     }
 
     public static boolean known(ResourceLocation id) {
@@ -76,8 +215,8 @@ public final class BindingSolver {
     }
 
     static HeatSpec heatFrom(List<ContributionSpec> contributions, String blockId,
-                             java.util.function.Predicate<String> tagMatcher,
-                             java.util.function.Function<String, String> stateLookup) {
+                             Predicate<String> tagMatcher,
+                             Function<String, String> stateLookup) {
         double power = 0.0;
         double falloff = 0.0;
         for (ContributionSpec contribution : contributions) {
@@ -100,7 +239,7 @@ public final class BindingSolver {
     }
 
     private static boolean matchesTarget(ContributionSpec contribution, String blockId,
-                                         java.util.function.Predicate<String> tagMatcher) {
+                                         Predicate<String> tagMatcher) {
         for (String block : contribution.blocks()) {
             if (blockId.equals(block)) {
                 return true;
@@ -114,7 +253,7 @@ public final class BindingSolver {
     }
 
     private static boolean matchesState(ContributionSpec contribution,
-                                        java.util.function.Function<String, String> stateLookup) {
+                                        Function<String, String> stateLookup) {
         if (contribution.alwaysActive()) {
             return true;
         }

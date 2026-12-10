@@ -7,6 +7,8 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 
+import com.agsl.elesora.element.ElementTableHolder;
+
 public final class AmbientSampler {
     private static final double STANDARD_TEMPERATURE = 293.0;
     private static final double TEMPERATURE_SLOPE = 40.0;
@@ -34,7 +36,7 @@ public final class AmbientSampler {
             temperature -= 2.0;
         }
 
-        SolventModel solvent = SolventModel.of(com.agsl.elesora.element.ElementTableHolder.get());
+        SolventModel solvent = SolventModel.of(ElementTableHolder.get());
         double localSolvent = biome.hasPrecipitation() ? 0.35 : 0.05;
         double humidity = SolventModel.humidity(solvent.activity(temperature), localSolvent, precipitating);
 

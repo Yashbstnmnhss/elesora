@@ -6,6 +6,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import org.lwjgl.glfw.GLFW;
+
 import com.agsl.elesora.compound.Compound;
 import com.agsl.elesora.compound.CrystalRepeat;
 import com.agsl.elesora.compound.MoleculeGraph;
@@ -91,23 +93,23 @@ public class CompoundViewerScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_D) {
+        if (keyCode == GLFW.GLFW_KEY_RIGHT || keyCode == GLFW.GLFW_KEY_D) {
             if (!compounds.isEmpty()) {
                 index = (index + 1) % compounds.size();
             }
             return true;
         }
-        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_A) {
+        if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_A) {
             if (!compounds.isEmpty()) {
                 index = (index - 1 + compounds.size()) % compounds.size();
             }
             return true;
         }
-        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_C) {
+        if (keyCode == GLFW.GLFW_KEY_C) {
             crystal = !crystal;
             return true;
         }
-        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_R) {
+        if (keyCode == GLFW.GLFW_KEY_R) {
             yaw = 0.7F;
             pitch = 0.45F;
             zoom = 1.0F;

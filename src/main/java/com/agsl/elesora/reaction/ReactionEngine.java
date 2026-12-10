@@ -1,7 +1,11 @@
 package com.agsl.elesora.reaction;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import com.agsl.elesora.compound.Atom;
 import com.agsl.elesora.compound.Bond;
@@ -9,10 +13,12 @@ import com.agsl.elesora.compound.Compound;
 import com.agsl.elesora.compound.CompoundGenerator;
 import com.agsl.elesora.compound.ElementCount;
 import com.agsl.elesora.compound.MoleculeGraph;
+import com.agsl.elesora.compound.MoleculeGraphBuilder;
 import com.agsl.elesora.element.Element;
 import com.agsl.elesora.element.ElementTable;
 import com.agsl.elesora.thermo.FreeEnergy;
 import com.agsl.elesora.thermo.PhaseResolver;
+import com.agsl.elesora.thermo.ThermoHolder;
 import com.agsl.elesora.thermo.ThermoRules;
 
 public final class ReactionEngine {
@@ -163,7 +169,7 @@ public final class ReactionEngine {
     private static void emit(ReactionContext context, List<ReactionChannel> out, String kind,
                              List<Compound> reactants, List<Compound> products,
                              List<ElementaryStep> steps, List<String> observables) {
-        ThermoRules rules = com.agsl.elesora.thermo.ThermoHolder.get();
+        ThermoRules rules = ThermoHolder.get();
         double reactantG = 0.0;
         for (Compound compound : reactants) {
             reactantG += gibbs(compound, context);
@@ -198,13 +204,13 @@ public final class ReactionEngine {
     }
 
     private static double gibbs(Compound compound, ReactionContext context) {
-        ThermoRules rules = com.agsl.elesora.thermo.ThermoHolder.get();
+        ThermoRules rules = ThermoHolder.get();
         var phase = PhaseResolver.resolve(compound, context.temperature(), context.pressure(), rules);
         return FreeEnergy.gibbs(compound, phase, context.temperature(), rules);
     }
 
     private static double radius(ElementTable table, int elementIndex) {
-        return com.agsl.elesora.compound.MoleculeGraphBuilder.radiusOf(table.at(elementIndex));
+        return MoleculeGraphBuilder.radiusOf(table.at(elementIndex));
     }
 
     private static int freeValence(ElementTable table, MoleculeGraph graph, int atomIndex) {
@@ -345,7 +351,7 @@ public final class ReactionEngine {
         for (int i = 0; i < n; i++) {
             distance[i] = -1;
         }
-        java.util.Deque<Integer> queue = new java.util.ArrayDeque<>();
+        Deque<Integer> queue = new ArrayDeque<>();
         distance[from] = 0;
         queue.add(from);
         while (!queue.isEmpty()) {
@@ -369,38 +375,38 @@ public final class ReactionEngine {
     }
 
     private static List<ElementCount> compositionOf(MoleculeGraph graph) {
-        java.util.Map<Integer, Integer> counts = new java.util.TreeMap<>();
+        Map<Integer, Integer> counts = new TreeMap<>();
         for (Atom atom : graph.atoms()) {
             counts.merge(atom.elementIndex(), 1, Integer::sum);
         }
         List<ElementCount> composition = new ArrayList<>();
-        for (java.util.Map.Entry<Integer, Integer> entry : counts.entrySet()) {
+        for (Map.Entry<Integer, Integer> entry : counts.entrySet()) {
             composition.add(new ElementCount(entry.getKey(), entry.getValue()));
         }
         return List.copyOf(composition);
     }
 
     private static List<StoichEntry> stoich(List<Compound> compounds) {
-        java.util.Map<String, Integer> counts = new java.util.TreeMap<>();
+        Map<String, Integer> counts = new TreeMap<>();
         for (Compound compound : compounds) {
             counts.merge(compound.formula(), 1, Integer::sum);
         }
         List<StoichEntry> entries = new ArrayList<>();
-        for (java.util.Map.Entry<String, Integer> entry : counts.entrySet()) {
+        for (Map.Entry<String, Integer> entry : counts.entrySet()) {
             entries.add(new StoichEntry(entry.getKey(), entry.getValue()));
         }
         return List.copyOf(entries);
     }
 
     private static List<ElementCount> atoms(List<Compound> compounds) {
-        java.util.Map<Integer, Integer> counts = new java.util.TreeMap<>();
+        Map<Integer, Integer> counts = new TreeMap<>();
         for (Compound compound : compounds) {
             for (ElementCount entry : compound.composition()) {
                 counts.merge(entry.elementIndex(), entry.count(), Integer::sum);
             }
         }
         List<ElementCount> result = new ArrayList<>();
-        for (java.util.Map.Entry<Integer, Integer> entry : counts.entrySet()) {
+        for (Map.Entry<Integer, Integer> entry : counts.entrySet()) {
             result.add(new ElementCount(entry.getKey(), entry.getValue()));
         }
         return List.copyOf(result);

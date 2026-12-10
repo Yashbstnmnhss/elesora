@@ -1,0 +1,11 @@
+{
+  "alpha": 0.6,
+  "kappa": 1.0,
+  "fallback_retention": 1.0,
+  "retention": {
+    "minecraft:smelting": 0.55,
+    "minecraft:blasting": 0.5,
+    "minecraft:smoking": 0.9,
+    "minecraft:campfire_cooking": 0.85
+  }
+}

@@ -1,5 +1,6 @@
 package com.agsl.elesora.thermo;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -47,7 +48,7 @@ public record ThermoRules(
     );
 
     private static Map<String, Double> defaultPhaseWeights() {
-        Map<String, Double> weights = new java.util.HashMap<>();
+        Map<String, Double> weights = new HashMap<>();
         weights.put("melt_base", 150.0);
         weights.put("melt_cohesion", 40.0);
         weights.put("melt_polarity", 12.0);

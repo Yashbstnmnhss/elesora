@@ -1,5 +1,6 @@
 package com.agsl.elesora.container;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class ThermoSystem {
@@ -8,7 +9,7 @@ public final class ThermoSystem {
     private double temperature;
     private double pressure;
     private final int volume;
-    private final Map<String, Integer> contents = new java.util.LinkedHashMap<>();
+    private final Map<String, Integer> contents = new LinkedHashMap<>();
 
     public ThermoSystem(Boundary boundary, double temperature, double pressure, int volume) {
         this(boundary, ThermalBoundary.CONDUCTIVE, temperature, pressure, volume);

@@ -5,13 +5,16 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
@@ -36,6 +39,18 @@ import com.agsl.elesora.container.AmbientProfile;
 import com.agsl.elesora.container.AmbientProfileHolder;
 import com.agsl.elesora.container.ContainerRules;
 import com.agsl.elesora.container.ContainerRulesHolder;
+import com.agsl.elesora.binding.BiologyRules;
+import com.agsl.elesora.binding.BiologyRulesHolder;
+import com.agsl.elesora.binding.ItemBindingSpec;
+import com.agsl.elesora.binding.LootSourceHolder;
+import com.agsl.elesora.binding.ObjectRules;
+import com.agsl.elesora.binding.ObjectRulesHolder;
+import com.agsl.elesora.binding.LootTagCollector;
+import com.agsl.elesora.binding.RecipeJsonHolder;
+import com.agsl.elesora.binding.MassRules;
+import com.agsl.elesora.binding.MassRulesHolder;
+import com.agsl.elesora.binding.PropertyRules;
+import com.agsl.elesora.binding.PropertyRulesHolder;
 import com.agsl.elesora.lang.LanguageRules;
 import com.agsl.elesora.lang.LocalizedNames;
 import com.agsl.elesora.reaction.KineticsHolder;
@@ -79,8 +94,23 @@ public final class RulesReloadListener implements PreparableReloadListener {
             AmbientProfile ambient = load(manager, "world/ambient.json", AmbientProfile.CODEC, AmbientProfile.EMPTY);
             ContainerRules containers = load(manager, "world/containers.json",
                     ContainerRules.CODEC, ContainerRules.EMPTY);
+            MassRules mass = load(manager, "world/mass.json", MassRules.CODEC, MassRules.DEFAULT);
+            PropertyRules properties = load(manager, "binding/properties.json",
+                    PropertyRules.CODEC, PropertyRules.DEFAULT);
+            BiologyRules biology = load(manager, "binding/biology.json",
+                    BiologyRules.CODEC, BiologyRules.DEFAULT);
+            ObjectRules objects = load(manager, "binding/objects.json",
+                    ObjectRules.CODEC, ObjectRules.DEFAULT);
+            Set<ResourceLocation> lootEntityDrops = new HashSet<>();
+            Set<ResourceLocation> lootItems = loadLootItems(manager, lootEntityDrops);
+            Set<ResourceLocation> recipeOutputsJson = new HashSet<>();
+            Set<ResourceLocation> recipeInputsJson = new HashSet<>();
+            List<RecipeJsonHolder.JsonRecipe> jsonRecipes = new ArrayList<>();
+            loadRecipeJson(manager, recipeOutputsJson, recipeInputsJson, jsonRecipes);
+            RecipeJsonHolder.set(recipeOutputsJson, recipeInputsJson, jsonRecipes);
             return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
-                    ambient, containers);
+                    ambient, containers, mass, properties, biology, objects,
+                    lootItems, lootEntityDrops);
         }, prepareExecutor);
 
         CompletableFuture<?> waited = barrier.wait(prepared);
@@ -94,6 +124,13 @@ public final class RulesReloadListener implements PreparableReloadListener {
             BindingRulesHolder.set(snapshot.binding());
             AmbientProfileHolder.set(snapshot.ambient());
             ContainerRulesHolder.set(snapshot.containers());
+            MassRulesHolder.set(snapshot.mass());
+            PropertyRulesHolder.set(snapshot.properties());
+            BiologyRulesHolder.set(snapshot.biology());
+            ObjectRulesHolder.set(snapshot.objects());
+            LootSourceHolder.set(snapshot.entityDrops(), snapshot.lootItems());
+            Elesora.LOGGER.info("loot items: {} world, {} entity", snapshot.lootItems().size(),
+                    snapshot.entityDrops().size());
             for (String error : snapshot.containers().validate()) {
                 Elesora.LOGGER.warn("container rules: {}", error);
             }
@@ -112,10 +149,15 @@ public final class RulesReloadListener implements PreparableReloadListener {
     private record RulesSnapshot(PeriodicLaw law, MarkovNames names, TagRules tags,
                                  Map<String, Map<String, String>> localized,
                                  ThermoRules thermo, KineticsRules kinetics, BindingRules binding,
-                                 AmbientProfile ambient, ContainerRules containers) {
+                                 AmbientProfile ambient, ContainerRules containers,
+                                 MassRules mass, PropertyRules properties,
+                                 BiologyRules biology, ObjectRules objects,
+                                 Set<ResourceLocation> lootItems,
+                                 Set<ResourceLocation> entityDrops) {
     }
 
-    private static <T> List<T> loadAll(ResourceManager manager, String directory,                                       Function<JsonElement, DataResult<T>> decoder) {
+    private static <T> List<T> loadAll(ResourceManager manager, String directory,
+                                       Function<JsonElement, DataResult<T>> decoder) {
         List<T> result = new ArrayList<>();
         manager.listResourceStacks(directory, id -> id.getPath().endsWith(".json"))
                 .forEach((id, stack) -> {
@@ -134,9 +176,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
         return List.copyOf(result);
     }
 
-    private static java.util.Map<ResourceLocation, com.agsl.elesora.binding.ItemBindingSpec> loadItems(
-            ResourceManager manager) {
-        java.util.Map<ResourceLocation, com.agsl.elesora.binding.ItemBindingSpec> result = new HashMap<>();
+    private static Map<ResourceLocation, ItemBindingSpec> loadItems(ResourceManager manager) {
+        Map<ResourceLocation, ItemBindingSpec> result = new HashMap<>();
         manager.listResourceStacks("binding/items", id -> id.getPath().endsWith(".json"))
                 .forEach((file, stack) -> {
                     if (stack.isEmpty()) {
@@ -149,7 +190,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     }
                     try (InputStream stream = stack.get(stack.size() - 1).open()) {
                         JsonElement json = GsonHelper.parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
-                        com.agsl.elesora.binding.ItemBindingSpec.CODEC.parse(JsonOps.INSTANCE, json)
+                        ItemBindingSpec.CODEC.parse(JsonOps.INSTANCE, json)
                                 .result()
                                 .ifPresentOrElse(spec -> result.put(itemId, spec),
                                         () -> Elesora.LOGGER.warn("Failed to parse {}", file));
@@ -157,7 +198,149 @@ public final class RulesReloadListener implements PreparableReloadListener {
                         Elesora.LOGGER.warn("Failed to load {}: {}", file, e.getMessage());
                     }
                 });
-        return java.util.Map.copyOf(result);
+        return Map.copyOf(result);
+    }
+
+    private static void loadRecipeJson(ResourceManager manager, Set<ResourceLocation> outputs,
+                                       Set<ResourceLocation> inputs,
+                                       List<RecipeJsonHolder.JsonRecipe> recipes) {
+        manager.listResourceStacks("recipe", id -> id.getPath().endsWith(".json"))
+                .forEach((id, stack) -> {
+                    if (stack.isEmpty()) {
+                        return;
+                    }
+                    try (InputStream stream = stack.get(stack.size() - 1).open()) {
+                        JsonElement json = GsonHelper.parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
+                        if (!json.isJsonObject()) {
+                            return;
+                        }
+                        Set<ResourceLocation> outs = new HashSet<>();
+                        Set<ResourceLocation> ins = new HashSet<>();
+                        collectRecipe(json.getAsJsonObject(), outs, ins);
+                        inputs.addAll(ins);
+                        for (ResourceLocation out : outs) {
+                            outputs.add(out);
+                            if (!ins.isEmpty()) {
+                                recipes.add(new RecipeJsonHolder.JsonRecipe(out, List.copyOf(ins)));
+                            }
+                        }
+                    } catch (Exception e) {
+                        Elesora.LOGGER.warn("Failed to load recipe {}: {}", id, e.getMessage());
+                    }
+                });
+    }
+
+    private static void collectRecipe(JsonObject object, Set<ResourceLocation> outputs,
+                                      Set<ResourceLocation> inputs) {
+        for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+            String key = entry.getKey();
+            if ("result".equals(key) || "output".equals(key)) {
+                collectItemIds(entry.getValue(), outputs);
+            } else if ("ingredient".equals(key) || "ingredients".equals(key) || "key".equals(key)
+                    || "template".equals(key) || "base".equals(key) || "addition".equals(key)) {
+                collectItemIds(entry.getValue(), inputs);
+            } else if (entry.getValue().isJsonObject()) {
+                collectRecipe(entry.getValue().getAsJsonObject(), outputs, inputs);
+            }
+        }
+    }
+
+    private static void collectItemIds(JsonElement element, Set<ResourceLocation> out) {
+        if (element == null) {
+            return;
+        }
+        if (element.isJsonArray()) {
+            for (JsonElement child : element.getAsJsonArray()) {
+                collectItemIds(child, out);
+            }
+            return;
+        }
+        if (element.isJsonObject()) {
+            JsonObject object = element.getAsJsonObject();
+            for (String idKey : new String[]{"id", "item"}) {
+                if (object.has(idKey) && object.get(idKey).isJsonPrimitive()) {
+                    addItem(object.get(idKey).getAsString(), out);
+                }
+            }
+            for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+                if (entry.getValue().isJsonArray() || entry.getValue().isJsonObject()) {
+                    collectItemIds(entry.getValue(), out);
+                }
+            }
+            return;
+        }
+        if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()) {
+            addItem(element.getAsString(), out);
+        }
+    }
+
+    private static void addItem(String name, Set<ResourceLocation> out) {
+        if (name.startsWith("#")) {
+            return;
+        }
+        ResourceLocation parsed = ResourceLocation.tryParse(name);
+        if (parsed != null) {
+            out.add(parsed);
+        }
+    }
+
+    private static Set<ResourceLocation> loadLootItems(ResourceManager manager, Set<ResourceLocation> entityDrops) {
+        Set<ResourceLocation> result = new HashSet<>();
+        manager.listResourceStacks("loot_table", id -> id.getPath().endsWith(".json"))
+                .forEach((id, stack) -> {
+                    if (stack.isEmpty()) {
+                        return;
+                    }
+                    Set<ResourceLocation> found = new HashSet<>();
+                    try (InputStream stream = stack.get(stack.size() - 1).open()) {
+                        JsonElement json = GsonHelper.parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
+                        collectNames(json, found, id.getPath().startsWith("loot_table/entities/"));
+                    } catch (Exception e) {
+                        Elesora.LOGGER.warn("Failed to load loot {}: {}", id, e.getMessage());
+                        return;
+                    }
+                    result.addAll(found);
+                    if (id.getPath().startsWith("loot_table/entities/")) {
+                        entityDrops.addAll(found);
+                    }
+                });
+        return Set.copyOf(result);
+    }
+
+    private static void collectNames(JsonElement element, Set<ResourceLocation> out, boolean entityTable) {
+        if (element == null) {
+            return;
+        }
+        if (element.isJsonArray()) {
+            for (JsonElement child : element.getAsJsonArray()) {
+                collectNames(child, out, entityTable);
+            }
+            return;
+        }
+        if (!element.isJsonObject()) {
+            return;
+        }
+        JsonObject object = element.getAsJsonObject();
+        if (object.has("name") && object.get("name").isJsonPrimitive()) {
+            String name = object.get("name").getAsString();
+            boolean tagEntry = object.has("type")
+                    && "minecraft:tag".equals(object.get("type").getAsString());
+            if (tagEntry || name.startsWith("#")) {
+                ResourceLocation tag = ResourceLocation.tryParse(
+                        name.startsWith("#") ? name.substring(1) : name);
+                if (tag != null) {
+                    LootTagCollector.add(tag, entityTable);
+                }
+            } else {
+                ResourceLocation parsed = ResourceLocation.tryParse(name);
+                if (parsed != null) {
+                    out.add(parsed);
+                }
+            }
+        }
+        for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+            collectNames(entry.getValue(), out, entityTable);
+        }
     }
 
     private static ResourceLocation itemIdOf(ResourceLocation file) {

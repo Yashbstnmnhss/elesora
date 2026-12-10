@@ -1,5 +1,6 @@
 package com.agsl.elesora.element;
 
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerLevel;
@@ -21,7 +22,7 @@ public final class ElementTableSavedData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider provider) {
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         ElementTable.CODEC.encodeStart(NbtOps.INSTANCE, table).result()
                 .ifPresent(value -> tag.put("table", value));
         return tag;

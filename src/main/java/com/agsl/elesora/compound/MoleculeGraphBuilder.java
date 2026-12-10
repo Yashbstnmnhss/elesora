@@ -1,6 +1,7 @@
 package com.agsl.elesora.compound;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import com.agsl.elesora.element.Element;
@@ -258,7 +259,7 @@ public final class MoleculeGraphBuilder {
         for (int i = 0; i < n; i++) {
             order.add(i);
         }
-        order.sort(java.util.Comparator.comparingInt(i -> capacity.get(i)));
+        order.sort(Comparator.comparingInt(i -> capacity.get(i)));
         for (int i = 0; i + 1 < order.size(); i++) {
             int a = order.get(i);
             int b = order.get(i + 1);

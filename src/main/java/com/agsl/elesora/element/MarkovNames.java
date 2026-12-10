@@ -1,5 +1,6 @@
 package com.agsl.elesora.element;
 
+import java.util.Locale;
 import java.util.Map;
 
 import com.mojang.serialization.Codec;
@@ -21,7 +22,7 @@ public record MarkovNames(
     ).apply(instance, MarkovNames::new));
 
     public String suffixFor(String phaseKey) {
-        return phaseSuffixes.getOrDefault(phaseKey.toLowerCase(java.util.Locale.ROOT), "");
+        return phaseSuffixes.getOrDefault(phaseKey.toLowerCase(Locale.ROOT), "");
     }
 
     public static final MarkovNames DEFAULT = new MarkovNames(

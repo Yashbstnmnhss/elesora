@@ -1,5 +1,6 @@
 package com.agsl.elesora.client;
 
+import java.util.Locale;
 import java.util.Map;
 
 import com.mojang.serialization.Codec;
@@ -83,7 +84,7 @@ public record Palette(Map<String, String> phaseColors, ElementTint element, Bond
     );
 
     public int phaseColor(Phase phase) {
-        String hex = phaseColors.getOrDefault(phase.name().toLowerCase(java.util.Locale.ROOT), "#FFFFFF");
+        String hex = phaseColors.getOrDefault(phase.name().toLowerCase(Locale.ROOT), "#FFFFFF");
         return parse(hex);
     }
 

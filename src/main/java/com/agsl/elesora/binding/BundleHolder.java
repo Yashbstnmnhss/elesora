@@ -1,0 +1,20 @@
+package com.agsl.elesora.binding;
+
+import java.util.Map;
+
+import net.minecraft.resources.ResourceLocation;
+
+public final class BundleHolder {
+    private static volatile Map<ResourceLocation, Bundle> bundles = Map.of();
+
+    private BundleHolder() {
+    }
+
+    public static void set(Map<ResourceLocation, Bundle> value) {
+        bundles = value == null ? Map.of() : value;
+    }
+
+    public static Bundle bundleOf(ResourceLocation id) {
+        return bundles.get(id);
+    }
+}
