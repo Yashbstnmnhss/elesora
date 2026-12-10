@@ -9,6 +9,7 @@ public record Compound(
         MoleculeGraph graph,
         long structureHash,
         double polarity,
+        double valence,
         double cohesion,
         double energy,
         double mass,

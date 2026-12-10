@@ -61,10 +61,12 @@ public final class EnclosureScanner {
 
         BlockPos min = new BlockPos(minX, minY, minZ);
         BlockPos max = new BlockPos(maxX, maxY, maxZ);
+        List<BlockPos> interior = List.copyOf(visited);
         if (!escapes.isEmpty()) {
-            return new Enclosure(false, visited.size(), visited.size(), List.copyOf(escapes), min, max);
+            return new Enclosure(false, visited.size(), visited.size(), List.copyOf(escapes), min, max,
+                    interior);
         }
-        return Enclosure.of(visited.size(), visited.size(), min, max);
+        return Enclosure.of(visited.size(), visited.size(), min, max, interior);
     }
 
     private static List<BlockPos> neighbors(BlockPos pos) {

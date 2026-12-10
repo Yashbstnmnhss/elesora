@@ -156,87 +156,27 @@ public final class CompoundGenerator {
     }
 
     public static Compound create(ElementTable table, List<ElementCount> composition) {
-        StringBuilder formula = new StringBuilder();
-        double mass = 0.0;
-        double cohesion = 0.0;
-        double energy = 0.0;
-        double polarity = 0.0;
-        int total = 0;
-
-        for (ElementCount entry : composition) {
-            Element element = table.at(entry.elementIndex());
-            formula.append(element.symbol());
-            if (entry.count() > 1) {
-                formula.append(entry.count());
-            }
-            mass += entry.count() * (10.0 + element.cohesion() * 2.0);
-            cohesion += entry.count() * element.cohesion();
-            energy += entry.count() * element.energy();
-            total += entry.count();
-        }
-        if (composition.size() == 2) {
-            Element first = table.at(composition.get(0).elementIndex());
-            Element second = table.at(composition.get(1).elementIndex());
-            polarity = Math.abs(first.affinity() - second.affinity())
-                    * Math.min(composition.get(0).count(), composition.get(1).count());
-        } else if (composition.size() > 2) {
-            double low = Double.MAX_VALUE;
-            double high = Double.MIN_VALUE;
-            for (ElementCount entry : composition) {
-                double affinity = table.at(entry.elementIndex()).affinity();
-                low = Math.min(low, affinity);
-                high = Math.max(high, affinity);
-            }
-            polarity = high - low;
-        }
-
         MoleculeGraph graph = MoleculeGraphBuilder.build(table, composition, table.seed());
         return createWithGraph(table, composition, graph);
     }
 
     public static Compound createWithGraph(ElementTable table, List<ElementCount> composition, MoleculeGraph graph) {
-        StringBuilder formula = new StringBuilder();
-        double mass = 0.0;
-        double cohesion = 0.0;
-        double energy = 0.0;
-        double polarity = 0.0;
-        int total = 0;
+        CompoundMetrics metrics = CompoundMetrics.of(table, composition);
+        double mass = metrics.mass();
+        double energy = metrics.energy();
+        double polarity = metrics.polarity();
         List<Double> radius = new ArrayList<>();
-
         for (ElementCount entry : composition) {
             Element element = table.at(entry.elementIndex());
-            formula.append(element.symbol());
-            if (entry.count() > 1) {
-                formula.append(entry.count());
-            }
-            mass += entry.count() * (10.0 + element.cohesion() * 2.0);
-            cohesion += entry.count() * element.cohesion();
-            energy += entry.count() * element.energy();
-            total += entry.count();
             for (int i = 0; i < entry.count(); i++) {
                 radius.add(MoleculeGraphBuilder.radiusOf(element));
             }
-        }
-        if (composition.size() == 2) {
-            Element first = table.at(composition.get(0).elementIndex());
-            Element second = table.at(composition.get(1).elementIndex());
-            polarity = Math.abs(first.affinity() - second.affinity())
-                    * Math.min(composition.get(0).count(), composition.get(1).count());
-        } else if (composition.size() > 2) {
-            double low = Double.MAX_VALUE;
-            double high = Double.MIN_VALUE;
-            for (ElementCount entry : composition) {
-                double affinity = table.at(entry.elementIndex()).affinity();
-                low = Math.min(low, affinity);
-                high = Math.max(high, affinity);
-            }
-            polarity = high - low;
         }
 
         GraphDescriptors shape = GraphDescriptors.of(graph, radius);
         long structureHash = StructureHash.hash(graph);
 
-        double meanCohesion = cohesion / Math.max(1, total);
+        double meanCohesion = metrics.cohesion();
         double topologyPolarity = polarity * (1.0 - 0.18 * shape.delocalizedRings());
         double topologyEnergy = energy + shape.ringStrain() * 8.0 + shape.averageBondOrder() * 2.0;
 
@@ -256,10 +196,10 @@ public final class CompoundGenerator {
             extent = Math.max(extent, Math.max(Math.abs(atom.x()), Math.max(Math.abs(atom.y()), Math.abs(atom.z()))));
         }
         double cellSize = shape.ringCount() > 0 ? round(2.0 * (extent + 1.5)) : 0.0;
-        String key = formula + "@" + Long.toHexString(structureHash);
-        return new Compound(key, formula.toString(), List.copyOf(composition), graph, structureHash,
-                round(topologyPolarity), round(meanCohesion), round(topologyEnergy), round(mass),
-                round(stability), cellSize);
+        String key = metrics.formula() + "@" + Long.toHexString(structureHash);
+        return new Compound(key, metrics.formula(), List.copyOf(composition), graph, structureHash,
+                round(topologyPolarity), round(metrics.valence()), round(meanCohesion),
+                round(topologyEnergy), round(mass), round(stability), cellSize);
     }
 
     private static boolean isRing(MoleculeGraph graph) {

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -123,8 +124,8 @@ class SystemTest {
     @Test
     void reactorSystemUsesEnclosureBoundary() {
         Ambient ambient = new Ambient(300, 1.0, 0.5, "oxidizing", 15);
-        Enclosure sealed = Enclosure.of(64, 64, BlockPos.ZERO, new BlockPos(3, 3, 3));
-        Enclosure open = Enclosure.open(64, java.util.List.of(BlockPos.ZERO), BlockPos.ZERO);
+        Enclosure sealed = Enclosure.of(64, 64, BlockPos.ZERO, new BlockPos(3, 3, 3), List.of());
+        Enclosure open = Enclosure.open(64, List.of(BlockPos.ZERO), BlockPos.ZERO, List.of());
         assertEquals(Boundary.SEALED,
                 ContainerResolver.reactorSystem(sealed, ambient, ThermalBoundary.INSULATING).boundary());
         assertEquals(ThermalBoundary.INSULATING,
@@ -134,9 +135,12 @@ class SystemTest {
     }
 
     @Test
-    void compoundIdentityIsStableForSolvent() {
-        Compound solvent = SolventModel.of(table()).solvent();
-        assertTrue(solvent.composition().size() >= 2, "solvent needs at least two elements");
-        assertTrue(solvent.key().contains("@"), "solvent carries a structure hash");
+    void mobilePhaseIsDeterministicAndHasAPhaseWindow() {
+        SolventModel first = SolventModel.of(table());
+        SolventModel second = SolventModel.of(table());
+        assertEquals(first.solvent().key(), second.solvent().key(),
+                "the mobile phase must be derived deterministically");
+        assertTrue(first.boilingPoint() > first.meltingPoint(),
+                "the mobile phase needs a positive liquid window");
     }
 }

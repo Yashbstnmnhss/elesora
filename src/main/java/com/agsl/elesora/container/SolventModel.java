@@ -1,10 +1,10 @@
 package com.agsl.elesora.container;
 
 import com.agsl.elesora.compound.Compound;
-import com.agsl.elesora.compound.CompoundLibrary;
-import com.agsl.elesora.compound.ElementCount;
+import com.agsl.elesora.compound.CompoundGenerator;
 import com.agsl.elesora.element.Element;
 import com.agsl.elesora.element.ElementTable;
+import com.agsl.elesora.thermo.Phase;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;
 import com.agsl.elesora.thermo.ThermoRules;
@@ -28,28 +28,37 @@ public final class SolventModel {
 
     public static SolventModel of(ElementTable table) {
         ThermoRules rules = ThermoHolder.get();
-        Element donor = table.elements().stream()
-                .filter(element -> element.valence() == 1)
-                .min(Comparator.comparingDouble(Element::cohesion).thenComparingInt(Element::index))
-                .orElse(table.elements().get(0));
-        Element acceptor = table.elements().stream()
-                .filter(element -> element.valence() == 2)
-                .max(Comparator.comparingDouble(Element::affinity).thenComparingInt(Element::index))
-                .orElse(table.elements().get(table.elements().size() - 1));
-        if (donor.index() == acceptor.index()) {
-            acceptor = table.elements().stream()
-                    .filter(element -> element.valence() >= 2 && element.index() != donor.index())
-                    .max(Comparator.comparingDouble(Element::affinity))
-                    .orElse(acceptor);
+        Compound best = null;
+        double bestMelting = Double.MAX_VALUE;
+        for (Element element : table.elements()) {
+            if (element.valence() <= 0) {
+                continue;
+            }
+            Compound candidate = CompoundGenerator.simpleSubstance(table, element);
+            double melting = PhaseResolver.meltingPoint(candidate, rules);
+            boolean liquid = PhaseResolver.resolve(candidate, rules.standardTemperature(),
+                    rules.standardPressure(), rules) == Phase.LIQUID;
+            if (liquid && melting < bestMelting) {
+                bestMelting = melting;
+                best = candidate;
+            }
         }
-
-        List<ElementCount> composition = new ArrayList<>();
-        composition.add(new ElementCount(donor.index(), 2));
-        composition.add(new ElementCount(acceptor.index(), 1));
-        Compound solvent = CompoundLibrary.get(table, composition);
-        return new SolventModel(solvent,
-                PhaseResolver.meltingPoint(solvent, rules),
-                PhaseResolver.boilingPoint(solvent, rules));
+        if (best == null) {
+            for (Element element : table.elements()) {
+                Compound candidate = CompoundGenerator.simpleSubstance(table, element);
+                double melting = PhaseResolver.meltingPoint(candidate, rules);
+                if (melting < bestMelting) {
+                    bestMelting = melting;
+                    best = candidate;
+                }
+            }
+        }
+        if (best == null) {
+            best = CompoundGenerator.simpleSubstance(table, table.elements().get(0));
+        }
+        return new SolventModel(best,
+                PhaseResolver.meltingPoint(best, rules),
+                PhaseResolver.boilingPoint(best, rules));
     }
 
     public Compound solvent() {

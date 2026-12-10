@@ -17,6 +17,18 @@ public final class AmbientSampler {
     private AmbientSampler() {
     }
 
+    public static double temperatureFor(double biomeTemperature, boolean precipitating, boolean solid) {
+        double temperature = STANDARD_TEMPERATURE
+                + TEMPERATURE_SLOPE * (biomeTemperature - REFERENCE_BIOME_TEMPERATURE);
+        if (precipitating) {
+            temperature -= 6.0;
+        }
+        if (solid) {
+            temperature -= 2.0;
+        }
+        return temperature;
+    }
+
     public static Ambient sample(ServerLevel level, BlockPos pos) {
         var biomeHolder = level.getBiome(pos);
         Biome biome = biomeHolder.value();

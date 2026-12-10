@@ -1,0 +1,7 @@
+{
+  "lambda": 0.02,
+  "neighbors": 2,
+  "max_distance": 0.15,
+  "tie_epsilon": 0.0,
+  "refine_epsilon": 0.02
+}

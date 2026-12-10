@@ -25,6 +25,28 @@ public final class Config {
             .comment("R used by P = n*R*T/V inside sealed systems")
             .defineInRange("sealedPressureConstant", 0.012, 0.0001, 1.0);
 
+    public static final ModConfigSpec.IntValue BINDING_DETAIL = BUILDER
+            .comment("Quantization levels for item features (higher = more distinct materials)",
+                    "1 disables quantization; 8 is coarse, 16 is the tuned default, 32+ is fine")
+            .defineInRange("bindingDetail", 16, 1, 64);
+
+    public static final ModConfigSpec.IntValue BINDING_MATERIAL_TARGET = BUILDER
+            .comment("Approximate number of materials to aim for (0 = let the data decide)",
+                    "When set, binding detail is adjusted automatically at world start")
+            .defineInRange("bindingMaterialTarget", 0, 0, 4096);
+
+    public static final ModConfigSpec.IntValue BINDING_TARGET_TOLERANCE = BUILDER
+            .comment("Allowed relative deviation from bindingMaterialTarget (percent)")
+            .defineInRange("bindingTargetTolerance", 20, 0, 100);
+
+    public static final ModConfigSpec.IntValue FIELD_CELL_SIZE = BUILDER
+            .comment("Smallest region unit for gas/heat fields, in blocks (1 = one block volume)")
+            .defineInRange("fieldCellSize", 1, 1, 16);
+
+    public static final ModConfigSpec.IntValue FIELD_DEBUG_RADIUS = BUILDER
+            .comment("Default radius for the field debug draw")
+            .defineInRange("fieldDebugRadius", 6, 1, 24);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config() {

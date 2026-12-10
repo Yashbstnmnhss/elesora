@@ -1,13 +1,15 @@
 package com.agsl.elesora.binding;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.TreeMap;
 
 public record Bundle(Map<String, Double> fractions) {
     public static final Bundle EMPTY = new Bundle(Map.of());
 
     public static Bundle of(String substance, double fraction) {
-        return new Bundle(Map.of(substance, fraction));
+        return new Bundle(Collections.singletonMap(substance, fraction));
     }
 
     public static Bundle normalize(Map<String, Double> raw) {
@@ -20,13 +22,13 @@ public record Bundle(Map<String, Double> fractions) {
         if (total <= 0.0) {
             return EMPTY;
         }
-        Map<String, Double> result = new LinkedHashMap<>();
+        Map<String, Double> sorted = new TreeMap<>();
         for (Map.Entry<String, Double> entry : raw.entrySet()) {
             if (entry.getValue() > 0.0) {
-                result.put(entry.getKey(), entry.getValue() / total);
+                sorted.put(entry.getKey(), entry.getValue() / total);
             }
         }
-        return new Bundle(Map.copyOf(result));
+        return new Bundle(Collections.unmodifiableMap(new LinkedHashMap<>(sorted)));
     }
 
     public Bundle merge(Bundle other, double weight) {

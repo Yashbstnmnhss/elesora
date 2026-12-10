@@ -1,0 +1,13 @@
+{
+  "default": 0.1,
+  "tags": {
+    "#c:ingots": 0.111,
+    "#c:nuggets": 0.0123,
+    "#c:dusts": 0.111,
+    "#c:gems": 0.111,
+    "#c:raw_materials": 0.111,
+    "#c:rods": 0.055,
+    "#c:plates": 0.055,
+    "#c:storage_blocks": 1.0
+  }
+}

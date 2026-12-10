@@ -39,14 +39,23 @@ import com.agsl.elesora.container.AmbientProfile;
 import com.agsl.elesora.container.AmbientProfileHolder;
 import com.agsl.elesora.container.ContainerRules;
 import com.agsl.elesora.container.ContainerRulesHolder;
+import com.agsl.elesora.binding.AxisMap;
+import com.agsl.elesora.binding.AxisMapHolder;
 import com.agsl.elesora.binding.BiologyRules;
 import com.agsl.elesora.binding.BiologyRulesHolder;
+import com.agsl.elesora.binding.ContinuityHolder;
+import com.agsl.elesora.binding.ContinuityRules;
 import com.agsl.elesora.binding.ItemBindingSpec;
 import com.agsl.elesora.binding.LootSourceHolder;
+import com.agsl.elesora.binding.NicheHolder;
+import com.agsl.elesora.binding.NicheRules;
+import com.agsl.elesora.binding.NicheSpec;
 import com.agsl.elesora.binding.ObjectRules;
 import com.agsl.elesora.binding.ObjectRulesHolder;
 import com.agsl.elesora.binding.LootTagCollector;
 import com.agsl.elesora.binding.RecipeJsonHolder;
+import com.agsl.elesora.binding.VolumeHolder;
+import com.agsl.elesora.binding.VolumeRules;
 import com.agsl.elesora.binding.MassRules;
 import com.agsl.elesora.binding.MassRulesHolder;
 import com.agsl.elesora.binding.PropertyRules;
@@ -101,6 +110,14 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     BiologyRules.CODEC, BiologyRules.DEFAULT);
             ObjectRules objects = load(manager, "binding/objects.json",
                     ObjectRules.CODEC, ObjectRules.DEFAULT);
+            ContinuityRules continuity = load(manager, "binding/continuity.json",
+                    ContinuityRules.CODEC, ContinuityRules.DEFAULT);
+            AxisMap axes = load(manager, "binding/axes.json",
+                    AxisMap.CODEC, AxisMap.EMPTY);
+            List<NicheSpec> niches = load(manager, "binding/niches.json",
+                    NicheRules.CODEC, NicheRules.EMPTY).niches();
+            VolumeRules volumes = load(manager, "binding/volumes.json",
+                    VolumeRules.CODEC, VolumeRules.DEFAULT);
             Set<ResourceLocation> lootEntityDrops = new HashSet<>();
             Set<ResourceLocation> lootItems = loadLootItems(manager, lootEntityDrops);
             Set<ResourceLocation> recipeOutputsJson = new HashSet<>();
@@ -109,7 +126,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             loadRecipeJson(manager, recipeOutputsJson, recipeInputsJson, jsonRecipes);
             RecipeJsonHolder.set(recipeOutputsJson, recipeInputsJson, jsonRecipes);
             return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
-                    ambient, containers, mass, properties, biology, objects,
+                    ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes,
                     lootItems, lootEntityDrops);
         }, prepareExecutor);
 
@@ -128,6 +145,10 @@ public final class RulesReloadListener implements PreparableReloadListener {
             PropertyRulesHolder.set(snapshot.properties());
             BiologyRulesHolder.set(snapshot.biology());
             ObjectRulesHolder.set(snapshot.objects());
+            ContinuityHolder.set(snapshot.continuity());
+            AxisMapHolder.set(snapshot.axes());
+            NicheHolder.set(snapshot.niches());
+            VolumeHolder.set(snapshot.volumes());
             LootSourceHolder.set(snapshot.entityDrops(), snapshot.lootItems());
             Elesora.LOGGER.info("loot items: {} world, {} entity", snapshot.lootItems().size(),
                     snapshot.entityDrops().size());
@@ -152,6 +173,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                                  AmbientProfile ambient, ContainerRules containers,
                                  MassRules mass, PropertyRules properties,
                                  BiologyRules biology, ObjectRules objects,
+                                 ContinuityRules continuity, AxisMap axes, List<NicheSpec> niches,
+                                 VolumeRules volumes,
                                  Set<ResourceLocation> lootItems,
                                  Set<ResourceLocation> entityDrops) {
     }

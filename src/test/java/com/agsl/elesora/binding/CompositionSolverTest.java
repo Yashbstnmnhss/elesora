@@ -1,6 +1,7 @@
 package com.agsl.elesora.binding;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -43,14 +44,16 @@ class CompositionSolverTest {
     }
 
     @Test
-    void differentFamiliesUsuallyDiffer() {
+    void differentTargetsDifferWhileSameTargetsAgree() {
         ElementTable table = table();
-        List<String> families = List.of("a", "b", "c", "d", "e", "f", "g", "h");
-        long distinct = families.stream()
-                .map(f -> CompositionSolver.solve(table, f).orElseThrow())
-                .distinct()
-                .count();
-        assertTrue(distinct >= 3, "families must not all collapse to one substance: " + distinct);
+        List<ElementCount> cold = CompositionSolver.solve(table, "probe",
+                Map.of("reactivity", 0.5, "cohesion", 1.0)).orElseThrow();
+        List<ElementCount> hot = CompositionSolver.solve(table, "probe",
+                Map.of("reactivity", 9.0, "cohesion", 8.0)).orElseThrow();
+        List<ElementCount> same = CompositionSolver.solve(table, "probe",
+                Map.of("reactivity", 9.0, "cohesion", 8.0)).orElseThrow();
+        assertEquals(hot, same, "same targets must give the same composition");
+        assertNotEquals(cold, hot, "different targets must not collapse to one composition");
     }
 
     @Test
