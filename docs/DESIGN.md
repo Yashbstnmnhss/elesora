@@ -2544,6 +2544,568 @@ evidence（投影 / 方块属性 / 战利品 / 特征）
 
 **验收**：任意物品 hover 的式/质量与 `/elesora binding` 完全一致；关闭 config 后不产生任何包。
 
+**已定案（2026-12-10）**：
+
+- **默认档位**：所有物品都显示**化学式**（命名系统落地后再决定是否替换/隐藏）
+- **展开**：按住 Shift 显示 `质量 / 熔点 / 沸点 / 相态`，不再多（避免提示框爆炸）
+- **门控**：`Config.tooltipEnabled`（默认 true）；关闭后不发包
+- **同步时机**：`OnDatapackSyncEvent`（登录与 datapack 重载都会触发）
+- **文案**：全部走 `elesora.tooltip.*` / `elesora.phase.*` lang key，代码里只有 key
+- **数据**：`Binding` 增加 `melting` / `boiling`（由 `CompositionSolver` 用同一套 `PhaseResolver` 算出），快照字段为 `id / formula / phase / mass / volume / melting / boiling`
+- **验证**：`BindingSnapshotPayloadTest` 验证序列化往返；137 tests 全绿
+
+**修正（同日）**：化学式里的 `+1` / `+2` 已删除——那是"混合物里还有几种物质"的占位符，不是化学式的一部分。现在：
+
+- `formula` 只表示**主导物质**的式
+- 混合物在快照里另带 `parts`（最多 4 项），格式 `式 百分比`，例如 `H2Ac2 70%`
+- tooltip 默认只显示主导式；按住 Shift 才显示 `组分：…`
+- 物质式由 `BindingSolver.substanceFormula(substance)` 统一解析，保证同物质同式
+
+### 16.68 绑定自洽性修复：同物质同式（2026-12-10）
+
+**用户报告的三个缺陷**：铜四态互不相干、木棍/船/红石与本体无关、食物几乎全一样。
+
+**根因**：`compose` 把**物品特征**（颜色、形状、堆叠）与物质 profile 平均后再求解，等于让"形状"改写"组成"。铜的四种风化态颜色不同 → 四种不同化合物；木棍没有方块形态 → 与木板无关。
+
+**修法**：
+
+1. 组成只取**物质 profile**（`profileOf(matrixName)`）；物品特征仅在物质没有证据时兜底
+2. 非方块物品统一视为**固相**（`holdsFluid` 只对药水放行），否则同一物质会因为形态不同走不同相位约束
+3. 基础材料（无配方产出者）的 profile 改为**特征投影**，不再用常数 `ObjectRulesHolder`
+4. `bindingDetail` 提到 64，并在**建族之前**设置（否则播种时用的是默认 16）
+5. `MaterialKey.itemKey` 增加营养/饱和度/耐久/标签签名，食物不再整块合并
+6. demand 兜底加距离上限（`DEMAND_MAX_DISTANCE = 1.5`），够不着就报 missing，不再把木板强绑成耐火材
+
+**修复后实测（2026-12-10 18:26）**：
+
+```
+binding spread: [block_pickaxe...solid_2 n=113 f=1 [ORy],
+                 planks_family n=112 f=1 [DS],
+                 logs_family n=41 f=1 [S],
+                 wool_family n=31 f=1 [O3Et], ...]
+binding foods: 42 items (23 base, 19 derived), 5 formulas, base 2 [PEe2, VEe]
+niches: 39 materials, coverage {...}, demand-filled [], missing []
+binding coverage: 1224/1224 (100%), phase violations=0, relaxed=0
+```
+
+**结论**：单物质族已做到 `f=1`（同物质同式），幻影强绑消失。**仍有两个未解决**：
+
+1. `distinct 34 / targets 58`：432 个材料键只投影出 58 个目标向量，目标空间太薄
+2. 23 个基础食物只有 2 种式：食物落在"低 cohesion / 低 valence"角落，该区域的组成格点稀疏
+
+两处都是**目标空间 → 组成格点**的单射率问题，不是族划分问题。
+
+### 16.69 矿石视图：从配方结构推导（2026-12-10，已实现）
+
+**判据（全部结构化，无物品名）**：
+
+```
+输入是方块 + 输出不是方块 + 输入可用镐开采 + 输入不是任何配方的产物 + 质量比 < 0.9
+```
+
+- "方块/非方块" → `Block.byItem`
+- "可用镐开采" → `BlockTags.MINEABLE_WITH_PICKAXE`
+- "世界生成" → 不是配方产物（排除工具熔炼、可合成方块）
+- "有损耗" → `输出质量 / 输入质量` = 品位 g
+
+**实测**：
+
+```
+ores: 18 extracted, average grade 0.11,
+e.g. [iron_ore->iron_ingot g=0.11, emerald_ore->emerald g=0.11,
+      copper_ore->copper_ingot g=0.11, lapis_ore->lapis_lazuli g=0.11,
+      deepslate_emerald_ore->emerald g=0.11, deepslate_copper_ore->copper_ingot g=0.11]
+```
+
+18 个全部是真矿（含深板岩变种）。误判清零：`potato->baked_potato`、`iron_pickaxe->iron_nugget`、`cactus->green_dye` 都被四条判据排除。
+
+**已知局限**：所有矿的 g 都是 0.11——品位取的是质量比，而当前矿石方块质量接近。真实品位应来自**矿物相占比**（Bundle 里矿物/脉石的比例），需要两相 Bundle 落地，是下一步。
+
+**两相 Bundle 已落地（同日）**：
+
+- 品位改为 **掉落质量 / 矿石质量**：用 `LootTable.getRandomItems` 对矿石表采样 16 次取期望，掉落量随矿种变化（青金石一次掉多个，钻石只掉一个）
+- 两阶段回填：`ore = (1−g)·脉石 + g·矿物`，脉石 = 矿石自身材料键，矿物 = 熔炼产物的材料键；跑两轮让 g 收敛
+- 需要补 `LootContextParams.BLOCK_STATE`（否则 loot 采样直接崩服，已修）
+
+**实测**：
+
+```
+ore phases pass 0: applied 7
+ore phases pass 1: applied 6
+ores: 18 extracted, average grade 0.31
+  ancient_debris g=0.95, netherrack g=0.95, lapis_ore g=0.89,
+  deepslate_lapis_ore g=0.71, copper_ore g=0.44, deepslate_copper_ore g=0.36,
+  emerald_ore g=0.12, deepslate_diamond_ore g=0.12, nether_quartz_ore g=0.11
+ore bundles: [lapis_ore=Bundle{gangue=0.324, mineral=0.676}]
+binding coverage: 1224/1224 (100%), phase violations=0, relaxed=0
+niches: 54 materials, demand-filled [], missing []
+tests: 137, failures: 0
+```
+
+品位不再均匀（0.11–0.95），青金石矿的 Bundle 已是两相（脉石 0.324 / 矿物 0.676）。
+
+**仍不完美**：`ancient_debris` / `netherrack` 的 Bundle 仍是单相（矿物键与脉石键相同 → 跳过）；`netherrack→nether_brick` 属于"窑炉类"误入（它确实是方块→非方块+损耗），暂按可熔炼矿物处理。
+
+**修复（同日）**：
+
+1. 矿物的键改用 `MaterialKey.of(产物).id()`，不再取产物 Bundle 的 dominant → 矿物键与脉石键相同时也能建两相
+2. 品位**只计算一次**（两轮回填复用），避免回填后质量变化导致品位被反复抬高
+3. 新增 `binding/ores.json`：矿物必须落在 `#c:ingots / #c:gems / #c:raw_materials / #c:nuggets / #c:dusts / #minecraft:coals` 之一，或**本身是能熔炼成上述矿物的中间物**（如 netherite_scrap → 锭）
+
+**实测**：
+
+```
+ore phases pass 0: applied 18
+ore phases pass 1: applied 14
+ores: 16 extracted, average grade 0.28
+  deepslate_lapis_ore g=0.95, lapis_ore g=0.95,
+  deepslate_copper_ore g=0.57, copper_ore g=0.54,
+  emerald_ore g=0.12, diamond_ore g=0.12, nether_quartz_ore g=0.12, gold_ore g=0.12
+ore bundles: [lapis_ore=Bundle{gangue=0.325, mineral=0.675},
+              deepslate_copper_ore=Bundle{gangue=0.576, mineral=0.424}]
+```
+
+`netherrack→nether_brick` 已被排出（16 个矿，比之前少 2 个），两相 Bundle 对青金石/铜矿成立。
+
+**遗留**：`ancient_debris` 也被一并排除了——它的产物 `netherite_scrap` 不在矿物标签里，而"中间物"规则没命中（疑似 `RecipeIndexHolder.isOutput` 把 ancient_debris 误判为配方产物）。待查。
+
+**定位与修复（同日）**：日志 `ore rejected` 直接给出原因：
+
+```
+ancient_debris->netherite_scrap not-mineral
+redstone_ore->redstone output-is-block
+```
+
+两处都是判据过窄：
+
+1. **`netherite_scrap` 不是"熔炼成矿物"，而是"合成成矿物"**（碎屑 ×4 + 金锭 → 下界合金锭）。把 `smeltsToMineral` 从"只看 cooking 配方"改成"扫全部配方"，中间物规则即命中
+2. **`redstone` 是 `BlockItem`（红石线）**，被"输出是方块"误杀。改成只在输出是**实体方块**（有硬度或可被工具开采）时才算方块，红石粉放行
+
+**实测**：
+
+```
+ores: 19 extracted, average grade 0.29
+  lapis_ore g=0.95, deepslate_lapis_ore g=0.95, ancient_debris g=0.95,
+  deepslate_copper_ore g=0.57, copper_ore g=0.54,
+  emerald_ore g=0.12, diamond_ore g=0.12, gold_ore g=0.12
+ore bundles: ancient_debris=Bundle{gangue=0.05, mineral=0.95}
+ore rejected: [dark_oak_log->charcoal not-pickaxe, rabbit->cooked_rabbit not-block,
+               sand->glass output-is-block, ...]
+```
+
+`ancient_debris` 恢复且为两相；`netherrack→nether_brick` 保持排除（`not-mineral`）。
+
+### 16.72 药水视图：溶液 + 浓度（2026-12-10，已实现）
+
+**状态向量**：
+
+```
+Solution { solvent（可动相公式）, effects（效果数）, concentration（剂量浓度） }
+```
+
+- `solvent` 不是写死的"水"，而是 `SolventModel` 推导出的**可动相**（标准温度下熔点最低的液相），与 §16.60 一致
+- `concentration = 1 + amplifier + duration/3600`，对多效果取均值（单剂量 = 1.0）
+- 效果数直接读 `PotionContents.getAllEffects()`
+
+**实测**：
+
+```
+potions: 4 solutions, average concentration 1.06
+  tipped_arrow solvent=D effects=1 c=1.25
+  potion solvent=D effects=0 c=1.0
+  lingering_potion solvent=D effects=0 c=1.0
+  splash_potion solvent=D effects=0 c=1.0
+```
+
+**已知边界**：默认 `potion` 条目没有效果（效果来自 NBT/组件实例，不在默认栈上），所以 `effects=0`；`tipped_arrow` 有 1 个效果，浓度 1.25。真正的"配方→效果"映射要等药水配方系统。
+
+**改为枚举药水注册表（同日）**：不再读默认 `ItemStack`，而是遍历 `BuiltInRegistries.POTION`：
+
+```
+Variant { id, effects（MobEffectInstance 数）, concentration, water }
+concentration = mean(1 + amplifier + duration/3600)，水瓶固定 1.0
+```
+
+**实测**：
+
+```
+potions: 46 variants {water=4, effects=1=39, effects=2=3}, average concentration 2.42
+  strong_turtle_master effects=2 c=5.11
+  strong_slowness effects=1 c=4.11
+  long_turtle_master effects=2 c=3.72
+  long_water_breathing effects=1 c=3.67
+  long_swiftness effects=1 c=3.67
+binding coverage: 1224/1224 (100%), phase violations=0
+niches: 83 materials, demand-filled [], missing []
+```
+
+新增命令 `/elesora potion` 打印同一份摘要，便于客户端核验。
+
+### 16.77 组成式改为"轴分配"，不再元素汤（2026-12-10）
+
+**用户报告**：红石块组成 `BeWvVRtYo2LTh`（7 个元素）、铜的各风化态看着不像同一种物质。
+
+**根因**：分配器按"特征槽位"逐个选元素（最多 8 个），于是一个物品被拆成 8 个不同元素——形式上像化学式，读起来是元素汤。
+
+**改法**：
+
+```
+1. 先按轴算强度比例 ratio ∈ [0,1]（5 条轴）
+2. 只取 |ratio − 0.5| 最大的 3 条轴（信息量最大的轴）
+3. 每条轴选一个元素，数量 = 1 + round(ratio × 3)（1–4）
+4. 总原子数 ≤ 8，按元素索引排序
+```
+
+于是式长最多 3 种元素、带计数，例如 `R2V3Ye2`、`Do3Et3Ar2`、`An3On5`。
+
+**实测**：
+
+```
+binding samples: [flow_banner_pattern ... U2Do2Er2 m=9.6,
+                  music_disc_creator_music_box ... U2Do2Er2,
+                  charcoal [logs_family] Do3Et3Ar2 m=7.48]
+binding spread: [planks_family n=112 f=1 [An3G3Ta2],
+                 block_pickaxe...solid_2 n=103 f=1 [R2V3Ye2],   ← 铜的全部风化/涂蜡态
+                 logs_family n=41 f=1 [Do3Et3Ar2],
+                 wool_family n=31 f=1 [An3Se2Ar3]]
+binding continuity: distinct 81
+niches: 82 materials, demand-filled [], missing []
+binding coverage: 1224/1224 (100%), phase violations=0
+binding foods: base 13 / 25 formulas
+tests: 138, failures: 0
+```
+
+铜的 103 个方块（含氧化/涂蜡）现在共享**同一个式子** `R2V3Ye2`，不再是 8 元素汤。
+
+**仍待查**：`block_axe...open_0` 族 `f=5`（36 个物品 5 种式），应是树叶/树苗类混入，待定位。
+
+### 16.78 物品 = 部件装配（2026-12-10，第一片已实现）
+
+**模型**：
+
+```
+Assembly { parts: [ Part { role, substance, fraction, formula } ] }
+```
+
+| 物品类 | parts |
+|---|---|
+| 武器/工具 | `head`（硬度最高）+ `handle`（硬度最低） |
+| 混合物/合金 | `mixture`（不拆） |
+| 方块/材料 | `bulk` |
+| 碗/桶/药水 | `shell` + `content`（待做） |
+
+**角色分配（谓词，无名字）**：只有"工具类"（`TOOL` 组件或 `maxDamage > 0`）才拆 head/handle；head = 平均 cohesion 最高，handle = 最低。非工具的多组分记 `mixture`。
+
+**实测**：
+
+```
+assemblies: 1224 items
+  kinds {bulk=847, mixture=310, head=25, head+handle=19, handle+head=23}
+  e.g. [iron_sword [head:IRa, handle:H2G],
+        diamond_pickaxe [head:ErRy, handle:H2G],
+        netherite_axe [handle:ELe, head:OtRy]]
+binding coverage: 1224/1224 (100%), phase violations=0
+niches: 82 materials, demand-filled [], missing []
+tests: 138, failures: 0
+```
+
+**第一次尝试的错误**：对所有多组分都套 head/handle → 350 个物品变成 `part+handle+head+part` 四段，蜡烛被标成"柄+头"。加 `TOOL`/耐久判据后收敛为 5 类。
+
+**下一步**：`shell`/`content`、工具属性从 parts 派生、合金数值。
+
+### 16.79 部件装配：完整设计（提案，仅第一片已实现）
+
+**核心命题**：物品不是"一个物质"，是**有角色的部件集合**。
+
+```
+Assembly {
+  parts:   [ Part { role, substance, bundle, form } ]
+  merged:  Bundle                 // 所有 part 元素合并 → 化学式
+}
+```
+
+**角色表**
+
+| 角色 | 判据（谓词） | 出现在 |
+|---|---|---|
+| `head` | 平均 cohesion 最高 | 工具/武器 |
+| `handle` | 平均 cohesion 最低 | 工具/武器 |
+| `binding` | 体积最小、柔性最高 | 弓箭、绑扎 |
+| `shell` | `use_remainder` 的剩余物 / 配方里的容器项 | 碗、桶、瓶 |
+| `content` | 物品自身 / 配方里的内容物 | 食物、药水、液体 |
+| `shaft` | 细长件（体积 ≤ 杆阈值） | 火把、箭 |
+| `fuel` | 高 energy、可氧化 | 火把、灯笼 |
+| `mixture` | 非工具的多元组分 | 合金、混合物 |
+| `bulk` | 单组分 | 方块、锭、粉 |
+
+**推导链（全部无物品名）**
+
+```
+配方输入 + use_remainder  → parts
+部件性质（cohesion/energy/体积）→ 角色
+Σ parts 的元素计数          → 化学式
+Ω（互溶度）                 → 合金 vs 复合的显示差异
+```
+
+**显示规则**（用户已定）
+
+```
+化学式 = 按元素计数，如 C2O5V3
+合金/溶液（Ω<0） → 详情：组分 A 70% / B 30%
+复合/装配（Ω>0） → 详情：部件 head R2V3Ye2 / handle Do3Et3Ar2
+```
+
+**性质派生**（后续会牵动数值）
+
+| 性质 | 公式 |
+|---|---|
+| 硬度 | `head.cohesion` 主导，`handle` 韧性次之 |
+| 耐久 | `head.mass × handle.toughness` |
+| 附魔性 | `handle` 的缺陷容量（§16.74） |
+| 质量 | Σ part 质量 |
+| 热容 | Σ part 质量 × 比热 |
+
+**按部件反应**
+
+| 部件 | 参与 |
+|---|---|
+| `content` | 氧化、腐败、药水效果 |
+| `shell` | 腐蚀、导热、耐压 |
+| `head` | 磨损、卷刃 |
+| `handle` | 疲劳、断裂 |
+
+**与已有系统的对应**
+
+- 矿石 `(1−g)·脉石 + g·矿物` = `Assembly{gangue, mineral}`
+- §16.59 的 `shell ⊕ content` = `Assembly{shell, content}`
+- §16.60 的连续相 = `content` 的溶剂视图
+- §16.69 的品位 = 两个 part 的相分数
+
+**落地顺序**：部件提取 → 角色分配（已完成）→ shell/content → 合并式验证 → 属性派生 → 按部件反应 → 合金数值。
+
+**开放问题**
+
+1. 部件上限：工具 3（head/handle/binding），容器 2（shell/content）
+2. 角色是否允许数据覆盖：默认派生，数据可覆盖特例
+3. 属性派生是否改原版数值：会牵动战斗平衡与合金系统，建议单独一期
+
+### 16.73 品位改为矿物相原子占比（2026-12-10）
+
+**问题**：原来的 `g = 掉落质量 / 矿石质量` 在 0.95 处截断聚集，且不是"矿物相占比"。
+
+**改法**：
+
+```
+g = 矿石组成中属于"矿物元素"的原子数 / 总原子数
+矿物元素 = 熔炼产物组成的元素集合
+若两者无交集 → 回退到"金属性前 1/3 元素的原子占比"
+截断只保留 [0.02, 0.98] 的安全边界，不再压到 0.95
+```
+
+同时把分配槽位从 6 提到 8（矿物与脉石的原子分数因此细到 1/8）。
+
+**实测**：
+
+```
+ores: 19 extracted, average grade 0.53
+  redstone_ore g=0.75, deepslate_redstone_ore g=0.75,
+  ancient_debris g=0.63, iron_ore g=0.63, deepslate_iron_ore g=0.63,
+  diamond_ore g=0.5, coal_ore g=0.5, gold_ore g=0.5, copper_ore g=0.5,
+binding continuity: distinct 77, ratio 0.512
+niches: 80 materials, demand-filled [], missing []
+binding foods: base 13 / 23 formulas
+binding coverage: 1224/1224 (100%), phase violations=0
+tests: 137, failures: 0
+```
+
+品位不再是 0.95 一刀切，而是按矿物相原子占比落在 0.5 / 0.63 / 0.75 三档（= 4/8、5/8、6/8）。**仍受组成原子数限制**：分配组成是 8 原子，所以品位只能取 1/8 的倍数；要更细需要更长组成或更细的矿物拆分。
+
+### 16.74 缺陷/附魔视图（2026-12-10，已实现）
+
+**定位**（§16.49）：附魔不改变组成，只改变**结构缺陷**。所以它是一个派生视图，不进 `Binding`。
+
+**派生**：
+
+```
+latticeOrder = 1 − normalize(mean(reactivity))     归一化用元素表实际范围，不用常数
+defectCapacity = 1 − latticeOrder
+defectLevels(stack) = Σ 附魔等级（读取 ENCHANTMENTS 组件）
+```
+
+**实测**：
+
+```
+defects: lattice order distribution {ordered=41, mixed=798, defective=385},
+  e.g. [flow_banner_pattern order=0.26, music_disc_creator_music_box order=0.26,
+        charcoal order=0.33, dark_oak_button order=0.48, netherite_axe order=0.47]
+```
+
+分布不再退化（此前用 `/10` 归一，1224 个全落在 ordered）。
+
+**同材料附魔不变式**：绑定只以物品 id 为输入（`resolve(ResourceLocation)`），**不接受 ItemStack**，所以同物品不同附魔的组成天然相同；`DefectView` 只读取附魔等级做展示/玩法，不参与身份。测试 `DefectViewTest` 覆盖"opaque 绑定无晶格序"。
+
+**未实现**：真正的附魔→缺陷注入、铁砧转移、砂轮退火；当前只有"缺陷容量"这个派生量与分布统计。
+
+### 16.75 品位：原子占比 + 掉落质量的合成（2026-12-10）
+
+**问题**：纯原子占比受 8 原子组成量化（0.5/0.63/0.75 三档）；纯掉落质量比被 0.95 截断；掉落数量比又因各矿都掉 1 个而全等。
+
+**做法**：两条独立信号各占一半，再做安全截断：
+
+```
+atomShare = 矿石原子到矿物质心的相似度加权平均（连续，非 n/8）
+massShare = 期望掉落质量 / 矿石质量
+g = 0.5·atomShare + 0.5·massShare,  clamp [0.02, 0.98]
+```
+
+**实测**：
+
+```
+ores: 19 extracted, average grade 0.39
+  ancient_debris g=0.75
+  lapis_ore g=0.65, deepslate_lapis_ore g=0.65
+  copper_ore g=0.54, deepslate_copper_ore g=0.54
+  diamond_ore g=0.32, emerald_ore g=0.32, gold_ore g=0.32,
+  nether_quartz_ore g=0.32, iron_ore g=0.31
+binding continuity: distinct 76
+niches: 79 materials, demand-filled [], missing []
+binding coverage: 1224/1224 (100%), phase violations=0
+binding foods: base 13
+```
+
+品位从"18 个 0.49"变成 **0.31–0.75 的多档分布**，且不再撞 0.95 上限。
+
+**尝试过并回滚的**：把多相 Bundle 的组成做加权混合（`(1−g)·脉石 + g·矿物` 的元素加权）——会让 11 个方块违反固相约束（`relaxed=0, violations=11`），已回滚，Bundle 保持"多相但组成取主导相"。
+
+**两相组成已落地（同日，带相态修复）**：
+
+```
+反复: blend = Σ fraction_i · (组成_i 缩放到 10 原子)
+      若 phase(blend) != 目标相 → 把最小的"solute"分数 ×0.6 归一化，重试
+      最多 6 次；仍不通过则退回主导相组成
+```
+
+**实测**：
+
+```
+ore bundles: [ancient_debris=Bundle{gangue=0.268, mineral=0.732} f=E4OtRyLe4,
+              lapis_ore=Bundle{gangue=0.419, mineral=0.581} f=D6Er2Ry2,
+              deepslate_lapis_ore=Bundle{gangue=0.409, mineral=0.591} f=D6I2Ra2]
+ores: 19 extracted, average grade 0.29
+  ancient_debris g=0.58, lapis_ore g=0.55, deepslate_lapis_ore g=0.51,
+  copper_ore g=0.40, deepslate_copper_ore g=0.36, redstone_ore g=0.30,
+  iron_ore g=0.26, gold_ore g=0.23, nether_quartz_ore g=0.23
+binding phase: violations=0 relaxed=0
+binding continuity: distinct 80
+niches: 83 materials, demand-filled [], missing []
+binding foods: base 13
+```
+
+矿石的式子现在是**多元素混合式**（10 原子），不再是单一主导相；相态违规回到 0。
+
+### 16.76 缺陷玩法的落地方式：不存组件，走原版机制（2026-12-10）
+
+**决定**：缺陷**不新增持久组件**，而是定义为 `ItemStack` 的派生量：
+
+```
+defect = enchantLevels(附魔等级和) + fatigueLevels(耐久损耗 × 3)
+```
+
+于是三种玩法**自动成立**，不需要拦截任何事件：
+
+| 玩法 | 对应原版机制 | 派生结果 |
+|---|---|---|
+| **注入** | 附魔台附魔 / 使用磨损 | 附魔等级↑、fatigue↑ → defect↑ |
+| **转移** | 铁砧合并（原版会转移附魔与耐久） | defect 随物品状态一起转移 |
+| **退火** | 砂轮祛魔 / 修复耐久 | 附魔清空、耐久回满 → defect↓ |
+
+这样做的理由：附魔本来就是"结构缺陷"，而原版已经把缺陷的两个可观测量（附魔、磨损）都放在物品上了。再存一份会与它们不同步——违反"自洽"。
+
+**新命令**：`/elesora defect`（主手物品）→ 打印 `enchant / fatigue / order / capacity`。
+
+**实测**：
+
+```
+defects: lattice order distribution {ordered=36, mixed=822, defective=366}
+defects: injection=enchant+wear, transfer=anvil, anneal=grindstone/repair
+binding coverage: 1224/1224 (100%), phase violations=0
+niches: 83 materials, demand-filled [], missing []
+ores: 19 extracted (0.23–0.58), potions: 4 solutions
+tests: 138, failures: 0
+```
+
+**仍然需要客户端**：附魔/铁砧/砂轮的实机行为只能在客户端验证；服务端冒烟只能证明派生量与分派逻辑不变。
+
+### 16.70 食物特征拆分与材料数达标（2026-12-10）
+
+**改动**：把聚合的 `food` 特征拆成 `nutrition` 与 `saturation` 两条独立维度，接入：
+
+- `ItemFeatures`：分别归一（营养/20、饱和度/20）
+- `binding/axes.json`：`energy` / `reactivity` / `affinity` 三轴分别给两者权重
+- `FeatureAllocator`：`nutrition → affinity`、`saturation → energy`
+- 分配槽位上限从 4 提到 **6**（每槽 1 原子，总原子 ≤ 6）
+
+**实测**：
+
+```
+binding continuity: kNN 0.247 -> 0.2381 (random 0.4901), ratio 0.504 -> 0.486
+                    distinct 62 -> 62, targets 25
+niches: 65 materials, coverage {structural=59, tool=29, blade=5, refractory=1,
+        conductor=3, insulator=6, fuel=12, abrasive=1, explosive=4}
+        demand-filled [], missing []
+binding foods: 42 items (23 base, 19 derived), 9 formulas, base 6
+   [SwSh2YeE2, SwOlEtYeE2, SwShEtYeE2, TSwOlEtE2, SwShOlYeE2, TSwEEtYeNg]
+binding coverage: 1224/1224 (100%), phase violations=0, relaxed=0
+tests: 137, failures: 0
+```
+
+**对照**：
+
+| 指标 | 拆分前 | 拆分后 |
+|---|---|---|
+| distinct | 53 | **62** |
+| 材料数（niche 口径） | 54 | **65** |
+| 食物式数 | 7 | **9** |
+| 基础食物式数 | 4 | **6** |
+
+**失败尝试（记录）**：把"每槽原子数随特征值放大（1–3）"加上后 distinct 反而掉到 53、食物式仍是 9——因为计数放大让不同食物落到同一组高计数元素上。已回滚，保持"每槽 1 原子"。
+
+### 16.71 食物系统：营养向量 → 组成（2026-12-10，已实现）
+
+**问题**：食物之前靠"特征分位点选元素"，23 个基础食物只有 4–6 种式。
+
+**做法**：给食物一条**专用派生链**（不是特判，是独立系统），把原版 `food` 组件映射成营养向量，再由营养向量直接决定原子数：
+
+```
+C = 1 + round(nutrition × 0.6)        // 碳水骨架
+H = 2 + round(saturation × 0.5)       // 水/还原度
+O = 1 + round(saturation × 0.35) + variant
+N = nutrition ≥ 12 ? 3 : ≥ 8 ? 2 : 1  // 蛋白
+```
+
+- 元素用**坐标规则**挑选，不用名字：H = valence 1 且 cohesion 最小；O = valence 2 且 affinity 最高；C = valence ≥3 且 energy 最高；N = valence ≥3 且 affinity 最高
+- `variant` = 物品标签集合哈希 mod 3，用来区分"同样的营养但不同生物来源"（鱼/肉/菜）
+
+**实测**：
+
+```
+binding foods: 42 items (23 base, 19 derived), 23 formulas, base 13
+  [Do2Et2Ne3, Do7Et6Ne4, Do3Et2Ne4, Do3Et3Ne4, Do3Et3Ne3, Do3Et2Ne3, ...]
+binding continuity: distinct 72, ratio 0.570
+niches: 75 materials, demand-filled [], missing []
+binding coverage: 1224/1224 (100%), phase violations=0, relaxed=0
+tests: 137, failures: 0
+```
+
+| 指标 | 之前 | 现在 |
+|---|---|---|
+| 基础食物式数 | 4–6 | **13** |
+| 食物总式数 | 9 | **23** |
+| distinct | 62 | **72** |
+| 材料数 | 65 | **75** |
+
+矿的两相 Bundle 仍然生效（`ore phases pass 0/1: applied 7/6`，品位 0.12–0.95）。
+
 **已知边界（下一步）**：
 
 1. 状态仍是"点源叠加 + 粒子预算"，网格只用于**采样与显示**；真正的区域状态（cell 持有 `Bundle + amount + T`）尚未落地
@@ -3122,4 +3684,330 @@ m_energy = (1 − α) · deficit
 所以它是 `acoustic_occlusion` 类型的**贡献/锚点**（数据），不能拿来当"羊毛隔音好"的物理证据。
 
 **结论**：三者分别建模，不合并成一个"隔绝性"轴；易燃根本不属于传输量，而是反应触发条件。
+
+### 16.80 绑定改为"守恒派生"（2026-12-10）
+
+**用户判断**：绑定不该是"物品 id → 化学式"的查表，而是"这次合成台放了什么 → 产物是什么"。基本件静态，其余由配方输入推出来；式是元素计数（`C2O5V3`）。
+
+**硬律（不可协商）**
+
+```
+对任意配方/转化：输入 I → 输出 o
+1. 支撑：E(o) ⊆ ⋃ E(i)                  不能凭空生出新元素
+2. 计数：count_o(e) ≤ Σ n_i·count_i(e)    每种元素不能凭空变多
+3. 质量：m(o) ≤ Σ n_i·m(i)               整体可以消失（损耗）
+```
+
+**落地**
+
+| 组件 | 作用 |
+|---|---|
+| `RecipeGraph` | 从 recipe manager 建 输出→槽位 图；槽位保留全部候选（tag 不取首个） |
+| `Conservation` | SCC 分环 → 依赖序两遍派生；输出 = 输入混合按质量加权，再按产物自身支撑筛元素 |
+| `Composites` | 无配方方块：无工具掉落若为另一物品且支撑覆盖，则 `宿主 ⊕ 覆盖层` |
+| `Operators` | 每条配方按自身数据判 combine/eliminate/react/reshape；工位只作先验，冲突记日志 |
+| `RootHolder` | 派生件的族标签 = 谱系根（最重输入递归到底），替掉"材料键" |
+
+**派生规则**
+
+```
+槽位权重 = 组成质量 × 体积 × 质量因子
+mixture  = Σ 槽位（候选平均）× 权重
+kept     = 产物自身支撑 ∩ mixture 支撑        （同族变异时丢掉 <20% 的痕量输入）
+counts   = 8 原子预算按 mixture 比例分配，硬上限 8
+环        = SCC 合并取均值（锭⇄块 9:1）
+自指边    = 输出出现在输入槽（染色/重涂）→ 跳过，回落到真实配方
+```
+
+**实测**
+
+```
+binding conservation: outputs=828 derived=828 repaired=335 rebuilt=0 unresolved=0
+                      cyclic=48 pooled=3 distinct=101 phaseClash=0
+binding composites:   blocks=257 applied=10
+binding operators:    {reshape=193, combine=137, react=363, eliminate=135}
+  by station: crafting={combine=137, eliminate=135, react=298, reshape=35}
+              stonecutting={reshape=127, react=40}  smelting={reshape=25, react=20}
+binding tag dirt:   6 formulas [dirt Ow2Sw3On3, grass_block DOw2Sw3On3,
+                                mycelium Ow2Sw3On3Sh, coarse_dirt, moss_block, muddy_roots]
+binding tag planks: 2 formulas [wood Do3Et3Ar2×10, bamboo Er2Et3Ye3]
+binding tag logs:   1 formula  [Do3Et3Ar2×40]
+binding tag wool:   1 formula  [An3Se2Ar3×16]
+binding tag swords: 5 formulas [wooden_sword=Do3Et3Ar2, iron=E3In2Ne3, diamond=ErV7, …]
+binding tag wooden_stairs: 2 formulas [oak Do3Et3Ar2×10, bamboo Er2Et3Ye3]
+binding coverage: 1224/1224 (100%)   phase violations=0   tests 143/0
+```
+
+**结论**
+
+- 草/菌丝/泥土：三种不同式（草 = 泥土 + 覆盖元素，菌丝 = 泥土 + 另一种覆盖元素）。
+- 木板/木棍/楼梯/木剑：`Do3Et3Ar2`，与原木同式；竹制品单独一式。
+- 铜矿/深板岩铜矿：两相不同（脉石不同），符合矿石模型。
+- 工位 ≠ 算子：合成台 298 条被判 react、135 条 eliminate，说明"合成台=组合"只是先验。
+
+**已知残余**
+
+1. `wool_carpets`（`E2OAn2SeLeAr`）仍不等于羊毛（`An3Se2Ar3`）：地毯染色配方的候选表里缺自身，未被识别为自指边。
+2. `netherite_sword` 含 O/H/Le：下界合金链的输入本身带这些元素，可解释但不好看。
+3. `root` 标签取"最重输入"，多输入装配（信标、TNT）会归到某一个根，标签偏粗。
+
+**下一步**：自指边按"同物质族"识别（而非 id 精确匹配）、按部件显示、把 `Operators` 接到反应速率上。
+
+### 16.81 每栈组成组件 + 器物构件显示（2026-12-10）
+
+**动因**：染料应当"罂粟染的和甜菜根染的不一样"，但静态绑定只能给一个规范值。组成必须能落在**栈**上。
+
+**新增**
+
+| 组件 | 作用 |
+|---|---|
+| `ElementCount.CODEC / STREAM_CODEC` | 元素计数的序列化 |
+| `CompositionData(formula, counts)` | 栈上的组成：式子 + 计数，`persistent` + `networkSynchronized` |
+| `ElesoraComponents.COMPOSITION` | 注册的 `DataComponentType` |
+| `CraftingComposition.onCrafted` | `PlayerEvent.ItemCraftedEvent`：读合成格里的**实际栈**，按质量加权合并，按产物支撑筛选，写回组件 |
+| `BindingTooltip` | 栈上有组件就用它的式子，否则回落静态绑定 |
+
+**写入策略（不污染原版）**
+
+```
+输入里有任一带组件  → 一定写（传播）
+产物组成 ≠ 静态组成 → 写（多义）
+否则               → 不写，保持原版无 NBT
+```
+
+所以铁锭这类"多条配方但组成一致"的物品不会被写 NBT；不同来源的染料会各自带组件、互不堆叠。
+
+**器物（组合）显示**
+
+`BindingSnapshotPayload` 增加 `artifact` 标志与 `parts`：
+
+```
+物质：组成 Do3Et3Ar2
+器物：构件 head <式> · handle <式>        （Shift 再给总账，标注"仅核对"）
+```
+
+**一致性闸门**：构件式必须能复现器物自身式（支撑为子集、计数误差 ≤2），否则不显示构件、只显示式。
+这条闸门当场抓出了下面的种子问题，因此暂时把错误的构件显示挡掉了，而不是让它说谎。
+
+**新证据（同一份启动日志）**
+
+```
+binding tag minecraft:leaves:  1 formula [E2Ke2An3 ×10]      ← 树叶不再 5 种式
+binding tag minecraft:saplings:1 formula [L2Or3Ti3 ×10]
+binding tag c:gems:   4 formulas [diamond R2V3Ye2, emerald E3In2Ne3, amethyst U2Do2Er2, quartz D3Er2Ry2]
+binding tag c:ingots: 4 formulas [copper E3InNe3, iron E3In2Ne3, gold ErRV5Ye, netherite Er2Ot2Ry3]
+binding tag c:raw_materials: 1 formula [EUDoEr2InNe2 ×3]     ← 生铜/生铁/生金同式（问题）
+binding conservation: outputs=828 derived=828 repaired=335 rebuilt=0 unresolved=0 phaseClash=0
+binding coverage 1224/1224 (100%)   phase violations=0   tests 147/0
+```
+
+**定位到的真正瓶颈：非方块种子的身份**
+
+`diamond = R2V3Ye2`（与石/铜同带）、`raw_copper = raw_iron = raw_gold = EUDoEr2InNe2`、`stick = Er3R2In2`（选了竹子的配方）。
+根因不是派生，而是**种子的证据不足**：非方块物品 `Block.byItem` 为 AIR，特征几乎全零，只能落进"物品带"，而带与带之间没有语义差异。
+
+可用的结构性锚点只有两条，都还没接：
+
+1. **来源方块的特征**：`diamond` 的来源是 `diamond_ore`（硬度 3.0 / 石声），用它替换空特征；
+2. **物品类别标签**（`c:gems` / `c:ingots` / `c:raw_materials`）：作为"身份组"而不是"组成共享组"。
+
+`stick` 的两配方（木板 / 竹子）属于"多来源"，正是每栈组件要解决的：静态值只能是规范值，实际值由合成时的输入决定。
+
+**下一步**：接来源方块特征作为种子主证据 → 再放开构件显示闸门。
+
+### 16.82 种子主证据 = 来源方块特征（2026-12-10）
+
+**做法**：新增 `SourceBlocks`（方块 → 单掉落物 的反向索引，挑硬度最低的来源）。
+`ItemFeatures.of` 在 `Block.byItem == AIR` 时改用来源方块的特征，而不是全零。
+
+**派生再修两条**
+
+1. **规范配方按质量选**：同一物品多条配方时，选"输入总质量最大"的那条（`stick` 从竹子改回木板）。
+2. **装配不再被基底支撑裁剪**：多来源（≥2 种物质）时，输出取各自物质的主导元素各一个（最多 3 个），
+   所以"钻石剑"的式里同时有钻石元素和木头元素；单来源（提取）仍按基底裁剪。
+
+**实测**
+
+```
+binding conservation: outputs=828 derived=828 rebuilt=0 unresolved=0 cyclic=48 snapped=1 distinct=215 phaseClash=0
+binding craft probe: polymorphic=261 differing=77
+  e.g. magenta_dye(5) E3L2An3 | E2L2An3, diamond(5) D8 | D2I3Ra3, copper_ingot(8) D5I3 | DE2UIYNe2
+binding tag c:dyes:   10 formulas
+binding tag c:ingots:  4 formulas [copper DE2UIYNe2, gold DITRV2YeRa, iron E2ITYNe3, netherite …]
+binding tag c:gems:    6 formulas
+binding tag c:rods:    2 formulas [stick T6V2, blaze_rod U2Do2Er2]
+binding tag minecraft:swords: 6 formulas
+binding tag minecraft:logs:   1 formula [Do3T3Ar2×40]
+binding tag minecraft:planks: 2 formulas [wood Do3T3Ar2×10, bamboo T2V3Ye3]
+binding tag minecraft:dirt:   6 formulas
+parts diamond_sword = [head DI2RVYeRa2, handle T6V2]     ← 闸门打开，构件=钻石+木
+binding coverage 1224/1224 (100%)   phase violations=0   tests 147/0
+```
+
+**尚未修**
+
+1. `raw_copper` 与 `raw_iron` 仍同式（`E4V2Ne2`）：两种矿的方块特征几乎相同，需要按矿物带/矿脉再分。
+2. `wool_carpets`（`E2L4An2`）仍不等于羊毛：地毯染色边仍未被识别为自指。
+3. 魔法/附魔类物品表达式偏长（`netherite_sword E2UEr2OtRy3Le`），因为输入链本身多元素。
+
+### 16.83 质量账本 + 非简单合成标签（2026-12-10）
+
+**原则**（用户定）：先让最大多数配方满足守恒；实在不守恒的**不改数值硬凑**，而是判定"它不是简单合成"，打标签留待以后改配方/换机器。
+
+**`MassLedger`**（沿配方链推导质量）
+
+```
+种子：体积 × 密度因子（几何质量）
+派生：Σ 输入质量 × 元素保留率 / 产物数量
+选边：优先"单位质量最省"的配方（守恒友好），跳过循环依赖
+收尾：迭代 6 次，凡 out×count > in 就把 out 压到 in/count（单调下降，必收敛）
+```
+
+`BindingSolver.compose` 若有账本值就用账本值，否则回落体积质量。
+
+**`MassAudit`**（打标签，不改值）
+
+```
+|r−1| ≤ 5%   → conserved
+r < 0.95     → loss        （提取/提纯，允许消失）
+r > 1.05     → nonSynthesis（不是简单合成）
+|r−1| > 25%  → 该产物打 tagged，tooltip 显示 "⚠ 非简单合成"
+```
+
+**实测（同一份日志）**
+
+```
+relations stonecutting: unity=227 loss=23 gain=0     ← 原来 gain=46，已归零
+  copper_block->chiseled_copper x4  r=1.0  m=132.2/132.2
+relations blasting:     gain=0
+relations smelting:     gain=1
+relations crafting:     unity=532 loss=278 gain=78
+mass audit: conserved=864 loss=369 nonSynthesis=17 tagged=257
+```
+
+**结论**：切石机/高炉这类 1→N 已经守恒；合成台剩下的 78 条视为"非简单合成"（染色、织物、模板压印等），保留标签，不动数值。
+
+**下一步**：给这些 tagged 配方在配方书/图鉴上显式标注，或按用户方案改成专用机器。
+
+### 16.84 同物质守恒（Preserve）+ 覆盖层用颜色定（2026-12-10）
+
+**Preserve 短接**：一条配方若所有槽位解析到**同一种物质**（同 `MaterialKind`），则产物直接取该物质的组成，不做 3 元素裁剪。
+于是"原木=木板=木棍=羊毛=地毯"严格相等，而不是"近似"。
+
+**覆盖层改用颜色**：草/菌丝/灰化土的掉落都是泥土，特征又几乎相同，之前会撞成同一个覆盖元素。
+改成 `floorMod(tagHash×31 + mapColour 分量, 候选元素数)` 选取覆盖元素——颜色是它们唯一的真实差别。
+
+**实测**
+
+```
+binding tag minecraft:wool_carpets: [DEU2LAnSeW×16]   = 羊毛  ✓
+binding tag minecraft:wool:         [DEU2LAnSeW×16]
+binding tag minecraft:dirt: 7 formulas
+  dirt E2Ow2On3 | grass E2Ow2HOn3 | podzol E2Ow2On3Ar | mycelium E2Ow2VOn3 | coarse | moss | muddy
+binding tag minecraft:logs:   1 formula  [Do3T3Ar2×40]
+binding tag minecraft:planks: 2 formulas [wood Do3T3Ar2×10, bamboo R2V3In2]
+  parts diamond_sword = [head DI2RVYeRa2, handle Do3T3Ar2]
+mass audit: conserved=898 loss=334 nonSynthesis=18 tagged=250
+binding coverage 1224/1224 (100%)   phase 0   tests 147/0
+```
+
+**仍未修**：`raw_copper` 与 `raw_iron` 同式（两种矿方块的硬度/音效/颜色完全一致，现有特征里没有可分的量）。
+需要新的证据源（矿脉标签或掉落数量进轴），先挂着。
+
+### 16.85 全量验收工具 + 容器内容物（2026-12-10）
+
+**审计工具**（用户要求"写个工具快速验证所有 bind 产出"）
+
+```
+启动时自动跑，也可在游戏内 /elesora audit 重跑
+输出：<服务器目录>/elesora/bind_audit.tsv
+列：  id  formula  elements  phase  mass  ledger  artifact  parts  unstable  flags
+```
+
+`ledger` 列用来区分"质量来自配方账本"还是"体积兜底"，是定位质量问题的关键。
+
+**本轮审计发现并修掉的三类问题**
+
+| 现象 | 根因 | 修法 |
+|---|---|---|
+| `netherite_sword` 质量 6.69、无构件、`ledger=-` | `SmithingRecipe.getIngredients()` 返回空，锻造配方从未进图 | 用 `isTemplate/Base/AdditionIngredient` 反查三格建边 |
+| `shield` 质量 438.52 | 质量取每槽候选的**最大值**，被竹子木板抬高 | 改为候选均值；盾牌 → 246.07 |
+| 式子 8 元素、`红石粉` 与 `Shift 组分` 对不上 | 式与组分来自两条计算路径 | 单物质不显示组分；多组分格式统一 `名称 式` |
+
+**容器类特判**（`ContainerView`）
+
+```
+BucketItem  → shell + 流体（BuiltInRegistries.FLUID 的路径做身份）
+PotionItem  → shell + 药水（POTION_CONTENTS 的 potion id + 效果列表做身份）
+组成 = 原式 + 内容物哈希加 1（元素集合不变，系数不同）
+构件 = [shell <式>, content <内容名>]
+```
+
+于是水桶、岩浆桶、各种药水不再共用 `L2Do2Er2`，且 tooltip 的构件行能读出内容物名字。
+
+**仍未修**：`saddle` 既无配方也无内容物，仍与药水同式——它属于"来源不足"，只打 `unsourced` 标记，不编造。
+
+### 16.86 变体原语：物理变化 = 别名，化学变化 = 独立（2026-12-10）
+
+**动因**：铜的风化/氧化/涂蜡此前被"方块类继承"启发式当成了同一种物质，导出了错误的等式；而铁砧 `chipped/damaged` 又确实该与铁砧同式。两者的区别不是"有没有配方"，而是**变化是物理还是化学**。
+
+**判据（第一性原理）**
+
+```
+物理变化（塑形/单位换算/损伤）  → 组成守恒，式完全相等
+化学变化（风化/氧化/染色/涂蜡）→ 组成改变，各自是一个独立物质
+```
+
+所以绑定里需要一个新的规则原语：**变体（Variant）**，带一个 `change` 维度。
+
+**原语（代码只按数据分派，无物品名）**
+
+| Kind | 语义 | 组成 |
+|---|---|---|
+| `VARIANT` | 物理变体（`kind=physical`） | = 基体的组成（别名，不重算） |
+| `STATE` | 化学变体（`kind=chemical`） | 自己的组成（独立物质，绝不并入基体） |
+
+`Primitive.of(id)` 最先查变体表；命中即返回 `VARIANT/STATE` 与基体 id。其余原语（SUBSTANCE/FORM/COMPOSITE/EXTRACT/CONTENT/ANCHOR/UNSOURCED）不变。
+
+**数据（datapack）**
+
+`data/elesora/binding/substances.json`：
+
+```json
+{
+  "variants": [
+    { "kind": "physical", "base": "minecraft:copper_ingot",
+      "members": ["copper_block", "cut_copper", "chiseled_copper", "copper_grate"] },
+    { "kind": "physical", "base": "minecraft:anvil",
+      "members": ["chipped_anvil", "damaged_anvil"] },
+    { "kind": "chemical", "base": "minecraft:copper_block",
+      "members": ["exposed_copper", "weathered_copper", "oxidized_copper"] }
+  ]
+}
+```
+
+- `physical` 成员 = 基体的别名；导入阶段一次性 `force(member, base 组成)`。
+- `chemical` 成员**不别名**，各自派生/立项，只是被打上 `STATE` 标记。
+- 声明过的变体**同时从** `poolFamilies`（单位换算池）与 `propagateForms`（方块类继承）两个启发式里排除，避免"两套逻辑打架"。
+
+**塑形一致性**
+
+`shape()` 碰到 `VARIANT` 时**按其基体塑形**（`shape(base, 组成)`），而不是按自身标签再裁一次。否则 `copper_block`（`c:storage_blocks`，被裁到 2 元素）与 `cut_copper`（不被裁）会分叉。审计里 `VARIANT` 计入复合物的长度额度（沿用基体的长度上限）。
+
+**实测（同一份启动日志）**
+
+```
+copper_ingot = copper_block = cut_copper = chiseled_copper = copper_grate = D3Er4   ← 物理，相等
+anvil = chipped_anvil = damaged_anvil = E2SSw2Et                                   ← 物理，相等
+exposed_copper = weathered_copper = oxidized_copper = R2On3Ye2                    ← 化学，与基体不同
+iron_sword EDoSUrSwEtAr / stone R2On3Ye2 / andesite DErROnRyYe                      ← 未回归
+primitive: VARIANT / STATE 出现在审计列
+binding audit: items=1224 long=0 noParts=0 ledgerError=0  tests 155/0
+audit parts mismatch=11（三部件复合物原子预算那一类，未动）
+```
+
+**为什么不是"给铜写死"**：变体表是 datapack 数据，换任何 `kind` 组合都走同一条 `Primitive` 分派；代码里没有铜、铁砧或任何物品名。
+
+**待议（下次）**：整套 datapack 的组织方式需要重审；`state/copper` 旧标签文件已不再被读取，`substances.json` 是否并入统一的 relations 文件届时一并定。
+
 

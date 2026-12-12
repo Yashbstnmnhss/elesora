@@ -12,6 +12,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 
 import net.minecraft.util.GsonHelper;
@@ -31,12 +33,12 @@ class BindingRulesTest {
 
     @Test
     void shippedObservablesParse() throws Exception {
-        try (InputStream stream = getClass().getResourceAsStream("/data/elesora/binding/observables.json")) {
-            assertNotNull(stream, "observables.json must ship with the mod");
-            JsonElement json = GsonHelper.parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
-            Observables observables = Observables.CODEC.parse(JsonOps.INSTANCE, json).result().orElseThrow();
-            assertTrue(observables.weights().size() >= 4, "expected several observable axes");
-            assertTrue(observables.weights().containsKey("flammable"));
+        try (InputStream stream = getClass().getResourceAsStream("/data/elesora/observables/flammable.json")) {
+            assertNotNull(stream, "observable rules must ship with the mod");
+            JsonObject json = JsonParser.parseReader(
+                    new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+            assertEquals("flammable", json.get("id").getAsString());
+            assertEquals(1.4, json.get("weight").getAsDouble(), 1e-9);
         }
     }
 

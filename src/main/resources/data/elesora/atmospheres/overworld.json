@@ -1,0 +1,6 @@
+{
+  "id": "minecraft:overworld",
+  "media": { "oxidizer": 0.21, "inert": 0.78, "solvent": 0.01 },
+  "temperature": 0.8,
+  "humidity": 0.5
+}

@@ -1,0 +1,1 @@
+{ "kind": "physical", "base": "minecraft:dirt", "members": ["minecraft:farmland", "minecraft:dirt_path"] }

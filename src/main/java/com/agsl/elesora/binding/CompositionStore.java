@@ -1,0 +1,30 @@
+package com.agsl.elesora.binding;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+import net.minecraft.resources.ResourceLocation;
+
+import com.agsl.elesora.compound.ElementCount;
+
+public final class CompositionStore {
+    private static final Map<ResourceLocation, List<ElementCount>> COMPOSITIONS = new ConcurrentHashMap<>();
+
+    private CompositionStore() {
+    }
+
+    public static void put(ResourceLocation id, List<ElementCount> composition) {
+        if (id != null && composition != null && !composition.isEmpty()) {
+            COMPOSITIONS.put(id, List.copyOf(composition));
+        }
+    }
+
+    public static List<ElementCount> get(ResourceLocation id) {
+        return COMPOSITIONS.getOrDefault(id, List.of());
+    }
+
+    public static void clear() {
+        COMPOSITIONS.clear();
+    }
+}

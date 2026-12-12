@@ -1,0 +1,5 @@
+{
+  "kind": "physical",
+  "base": "minecraft:copper_ingot",
+  "members": ["#elesora:variant/physical/copper"]
+}

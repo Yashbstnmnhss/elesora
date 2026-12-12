@@ -1,0 +1,7 @@
+{
+  "id": "elesora:anvil_destroyed",
+  "from": "minecraft:damaged_anvil",
+  "to": "minecraft:air",
+  "method": "use_or_fall",
+  "kind": "physical"
+}

@@ -23,5 +23,8 @@ eclipse
 run
 runs
 run-data
-
+logs
+opencode.json
+tools
+#docs
 repo

@@ -1,0 +1,1 @@
+{ "id": "elesora:electrical_repeater", "type": "elesora:electrical", "blocks": ["minecraft:repeater", "minecraft:comparator", "minecraft:observer"], "mode": "reservoir", "outputs": { "signal": 15, "conductive": 1.0 } }

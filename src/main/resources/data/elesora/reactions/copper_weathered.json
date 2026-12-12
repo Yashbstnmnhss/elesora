@@ -1,0 +1,8 @@
+{
+  "id": "elesora:oxidize_weathered_copper",
+  "base": "minecraft:exposed_copper",
+  "product": "minecraft:weathered_copper",
+  "add": { "oxidizer": 1, "solvent": 1, "inert": 0.5 },
+  "atmosphere": "minecraft:overworld",
+  "kind": "oxidation"
+}

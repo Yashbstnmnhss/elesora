@@ -1,0 +1,206 @@
+package com.agsl.elesora.binding;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+
+import com.agsl.elesora.ElesoraComponents;
+import com.agsl.elesora.compound.ElementCount;
+import com.agsl.elesora.element.ElementTable;
+import com.agsl.elesora.element.ElementTableHolder;
+
+public final class CraftingComposition {
+    private CraftingComposition() {
+    }
+
+    public static void onCrafted(PlayerEvent.ItemCraftedEvent event) {
+        ItemStack result = event.getCrafting();
+        if (result.isEmpty()) {
+            return;
+        }
+        ResourceLocation outputId = BuiltInRegistries.ITEM.getKey(result.getItem());
+        if (outputId == null || BindingSolver.ignored(outputId)) {
+            return;
+        }
+        CompositionData data = compose(event.getInventory(), outputId);
+        if (data.empty()) {
+            return;
+        }
+        result.set(ElesoraComponents.COMPOSITION.get(), data);
+    }
+
+    public static CompositionData compose(Container container, ResourceLocation outputId) {
+        return compose(container, outputId, false);
+    }
+
+    private static CompositionData compose(Container container, ResourceLocation outputId, boolean always) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return CompositionData.EMPTY;
+        }
+        Map<Integer, Double> mixture = new TreeMap<>();
+        boolean traced = false;
+        boolean any = false;
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            ItemStack stack = container.getItem(slot);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+            CompositionData data = stack.get(ElesoraComponents.COMPOSITION.get());
+            List<ElementCount> counts = data != null && !data.empty() ? data.counts() : CompositionStore.get(id);
+            if (counts.isEmpty()) {
+                continue;
+            }
+            if (data != null && !data.empty()) {
+                traced = true;
+            }
+            double weight = weightOf(table, id, counts) * stack.getCount();
+            int atoms = atoms(counts);
+            if (atoms <= 0) {
+                continue;
+            }
+            for (ElementCount count : counts) {
+                mixture.merge(count.elementIndex(), weight * count.count() / atoms, Double::sum);
+            }
+            any = true;
+        }
+        if (!any || mixture.isEmpty()) {
+            return CompositionData.EMPTY;
+        }
+        List<ElementCount> base = CompositionStore.get(outputId);
+        List<ElementCount> kept = restrict(base, mixture);
+        if (kept.isEmpty()) {
+            return CompositionData.EMPTY;
+        }
+        CompositionData data = new CompositionData(CompositionSolver.formula(table, kept), kept);
+        if (!always && !traced && kept.equals(base)) {
+            return CompositionData.EMPTY;
+        }
+        return data;
+    }
+
+    public record Probe(int polymorphic, int differing, List<String> samples) {
+    }
+
+    public static Probe probe() {
+        int polymorphic = 0;
+        int differing = 0;
+        List<String> samples = new ArrayList<>();
+        List<Map.Entry<ResourceLocation, List<RecipeGraph.Edge>>> ranked = new ArrayList<>();
+        for (Map.Entry<ResourceLocation, List<RecipeGraph.Edge>> entry : RecipeGraph.edges().entrySet()) {
+            List<RecipeGraph.Edge> usable = new ArrayList<>();
+            for (RecipeGraph.Edge edge : entry.getValue()) {
+                if (!edge.selfReferential()) {
+                    usable.add(edge);
+                }
+            }
+            if (usable.size() < 2) {
+                continue;
+            }
+            polymorphic++;
+            ranked.add(Map.entry(entry.getKey(), usable));
+        }
+        ranked.sort((left, right) -> Integer.compare(right.getValue().size(), left.getValue().size()));
+        for (Map.Entry<ResourceLocation, List<RecipeGraph.Edge>> entry : ranked) {
+            List<RecipeGraph.Edge> usable = entry.getValue();
+            String first = formula(usable.get(0), entry.getKey());
+            String second = formula(usable.get(1), entry.getKey());
+            if (first.isEmpty() || second.isEmpty() || first.equals(second)) {
+                continue;
+            }
+            differing++;
+            if (samples.size() < 8) {
+                samples.add(entry.getKey().getPath() + "(" + usable.size() + ") "
+                        + first + " | " + second);
+            }
+        }
+        return new Probe(polymorphic, differing, List.copyOf(samples));
+    }
+
+    private static String formula(RecipeGraph.Edge edge, ResourceLocation outputId) {
+        SimpleContainer container = new SimpleContainer(Math.max(1, edge.slots().size()));
+        for (int i = 0; i < edge.slots().size(); i++) {
+            RecipeGraph.Slot slot = edge.slots().get(i);
+            if (slot.candidates().isEmpty()) {
+                continue;
+            }
+            container.setItem(i, new ItemStack(BuiltInRegistries.ITEM.get(slot.candidates().get(0))));
+        }
+        return compose(container, outputId, true).formula();
+    }
+
+    private static List<ElementCount> restrict(List<ElementCount> base, Map<Integer, Double> mixture) {
+        Map<Integer, Double> kept = new TreeMap<>();
+        double total = 0.0;
+        for (Map.Entry<Integer, Double> entry : mixture.entrySet()) {
+            if (entry.getValue() <= 0.0) {
+                continue;
+            }
+            if (base.isEmpty() || contains(base, entry.getKey())) {
+                kept.put(entry.getKey(), entry.getValue());
+                total += entry.getValue();
+            }
+        }
+        if (kept.isEmpty()) {
+            List<Map.Entry<Integer, Double>> ranked = new ArrayList<>(mixture.entrySet());
+            ranked.sort((left, right) -> {
+                int byValue = Double.compare(right.getValue(), left.getValue());
+                return byValue != 0 ? byValue : Integer.compare(left.getKey(), right.getKey());
+            });
+            for (int i = 0; i < Math.min(3, ranked.size()); i++) {
+                kept.put(ranked.get(i).getKey(), ranked.get(i).getValue());
+                total += ranked.get(i).getValue();
+            }
+        }
+        if (total <= 0.0) {
+            return List.of();
+        }
+        Map<Integer, Integer> counts = new TreeMap<>();
+        for (Map.Entry<Integer, Double> entry : kept.entrySet()) {
+            counts.put(entry.getKey(), Math.max(1, (int) Math.round(8 * entry.getValue() / total)));
+        }
+        return Conservation.normalise(counts);
+    }
+
+    private static double weightOf(ElementTable table, ResourceLocation id, List<ElementCount> counts) {
+        double unit = CompositionSolver.mass(table, counts);
+        double volume = 1.0;
+        double factor = 1.0;
+        try {
+            volume = Math.max(0.01, VolumeModel.volumeOf(id));
+        } catch (RuntimeException ignored) {
+        }
+        try {
+            factor = Math.max(0.01, MassFactorHolder.factorOf(id));
+        } catch (RuntimeException ignored) {
+        }
+        return Math.max(0.01, unit * volume * factor);
+    }
+
+    private static boolean contains(List<ElementCount> composition, int element) {
+        for (ElementCount count : composition) {
+            if (count.elementIndex() == element) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int atoms(List<ElementCount> composition) {
+        int total = 0;
+        for (ElementCount count : composition) {
+            total += count.count();
+        }
+        return total;
+    }
+}

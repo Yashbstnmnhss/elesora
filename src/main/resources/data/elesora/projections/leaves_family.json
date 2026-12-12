@@ -1,0 +1,7 @@
+{
+  "id": "elesora:leaves_family",
+  "type": "elesora:item_tag",
+  "tag": "#minecraft:leaves",
+  "share_binding": true,
+  "profile": { "cohesion": 1.2, "reactivity": 7.4 }
+}

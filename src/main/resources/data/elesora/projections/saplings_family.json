@@ -1,0 +1,7 @@
+{
+  "id": "elesora:saplings_family",
+  "type": "elesora:item_tag",
+  "tag": "#minecraft:saplings",
+  "share_binding": true,
+  "profile": { "cohesion": 1.0, "reactivity": 7.8 }
+}

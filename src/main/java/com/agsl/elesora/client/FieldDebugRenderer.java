@@ -26,6 +26,8 @@ public final class FieldDebugRenderer {
     private static final int LIFETIME = 400;
 
     private static List<FieldDebugPayload.Cell> cells = List.of();
+    private static List<FieldDebugPayload.Label> labels = List.of();
+    private static List<FieldDebugPayload.Box> boxes = List.of();
     private static FieldDebugPayload.EnclosureView enclosure = FieldDebugPayload.EnclosureView.EMPTY;
     private static int expireAt;
     private static float scale = 1.0F;
@@ -33,6 +35,8 @@ public final class FieldDebugRenderer {
     private FieldDebugRenderer() {
     }    public static void accept(FieldDebugPayload payload) {
         cells = payload.cells();
+        labels = payload.labels();
+        boxes = payload.boxes();
         enclosure = payload.enclosure() == null ? FieldDebugPayload.EnclosureView.EMPTY
                 : payload.enclosure();
         scale = Math.max(1, payload.scale());
@@ -73,15 +77,53 @@ public final class FieldDebugRenderer {
         poseStack.popPose();
     }
 
+    private static void drawLabels(PoseStack poseStack, Minecraft minecraft) {
+        if (labels.isEmpty()) {
+            return;
+        }
+        MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        RenderSystem.disableDepthTest();
+        for (FieldDebugPayload.Label label : labels) {
+            poseStack.pushPose();
+            poseStack.translate(label.pos().getX() + 0.5, label.pos().getY() + 1.0,
+                    label.pos().getZ() + 0.5);
+            poseStack.mulPose(minecraft.getEntityRenderDispatcher().cameraOrientation());
+            poseStack.scale(-0.045F, -0.045F, 0.045F);
+            minecraft.font.drawInBatch(label.text(), 0.0F, 0.0F,
+                    0xFF000000 | label.color(), true, poseStack.last().pose(), buffers,
+                    net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0x66000000, 0xF000F0);
+            poseStack.popPose();
+        }
+        buffers.endBatch();
+        RenderSystem.enableDepthTest();
+    }
+
+    public static List<FieldDebugPayload.Label> labels() {
+        return labels;
+    }
+
     private static void drawCells(PoseStack poseStack, VertexConsumer lines) {
         for (FieldDebugPayload.Cell cell : cells) {
             double x = cell.pos().getX();
             double y = cell.pos().getY();
             double z = cell.pos().getZ();
             AABB box = new AABB(x, y, z, x + scale, y + scale, z + scale);
-            float[] color = colorOf(cell.temperature(), cell.gas());
+            float[] color = cell.color() != 0
+                    ? gasColor(cell.color(), cell.gas())
+                    : colorOf(cell.temperature(), cell.gas());
             LevelRenderer.renderLineBox(poseStack, lines, box,
                     color[0], color[1], color[2], color[3]);
+        }
+    }
+
+    private static void drawBoxes(PoseStack poseStack, VertexConsumer lines) {
+        for (FieldDebugPayload.Box box : boxes) {
+            float red = ((box.color() >> 16) & 0xFF) / 255.0F;
+            float green = ((box.color() >> 8) & 0xFF) / 255.0F;
+            float blue = (box.color() & 0xFF) / 255.0F;
+            AABB bounds = new AABB(box.min().getX(), box.min().getY(), box.min().getZ(),
+                    box.max().getX() + 1.0, box.max().getY() + 1.0, box.max().getZ() + 1.0);
+            LevelRenderer.renderLineBox(poseStack, lines, bounds, red, green, blue, 0.45F);
         }
     }
 
@@ -99,12 +141,20 @@ public final class FieldDebugRenderer {
         }
         AABB bounds = new AABB(enclosure.min().getX(), enclosure.min().getY(), enclosure.min().getZ(),
                 enclosure.max().getX() + 1.0, enclosure.max().getY() + 1.0, enclosure.max().getZ() + 1.0);
-        LevelRenderer.renderLineBox(poseStack, lines, bounds, 1.0F, 1.0F, 1.0F, 0.6F);
+        LevelRenderer.renderLineBox(poseStack, lines, bounds, 0.35F, 0.35F, 0.35F, 0.45F);
         for (BlockPos container : enclosure.containers()) {
             AABB box = new AABB(container.getX(), container.getY(), container.getZ(),
                     container.getX() + 1.0, container.getY() + 1.0, container.getZ() + 1.0);
             LevelRenderer.renderLineBox(poseStack, lines, box, 0.95F, 0.3F, 0.95F, 0.9F);
         }
+    }
+
+    private static float[] gasColor(int rgb, float gas) {
+        float red = ((rgb >> 16) & 0xFF) / 255.0F;
+        float green = ((rgb >> 8) & 0xFF) / 255.0F;
+        float blue = (rgb & 0xFF) / 255.0F;
+        float alpha = Math.min(1.0F, 0.55F + gas * 0.4F);
+        return new float[]{red, green, blue, alpha};
     }
 
     private static float[] colorOf(float temperature, float gas) {

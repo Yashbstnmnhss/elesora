@@ -1,0 +1,8 @@
+{
+  "id": "elesora:heat_soul_torch",
+  "type": "elesora:heat",
+  "mode": "process",
+  "always_active": true,
+  "blocks": ["minecraft:soul_torch", "minecraft:soul_wall_torch"],
+  "outputs": { "power": 18.0, "falloff": 1.8 }
+}

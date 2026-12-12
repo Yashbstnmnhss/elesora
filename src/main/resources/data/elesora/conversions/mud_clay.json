@@ -1,0 +1,1 @@
+{ "id": "elesora:convert_mud_clay", "from": "minecraft:mud", "to": "minecraft:clay", "method": "dripstone", "kind": "drying" }

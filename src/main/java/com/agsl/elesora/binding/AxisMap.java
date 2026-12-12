@@ -21,6 +21,23 @@ public record AxisMap(Map<String, Map<String, Double>> axes, double mdlPerAtom) 
 
     public static final AxisMap EMPTY = new AxisMap(Map.of(), 0.1);
 
+    public Map<String, Double> ratios(Map<String, Double> features) {
+        Map<String, Double> ratios = new TreeMap<>();
+        for (Map.Entry<String, Map<String, Double>> axis : axes.entrySet()) {
+            double weighted = 0.0;
+            double total = 0.0;
+            for (String feature : new TreeSet<>(axis.getValue().keySet())) {
+                double weight = axis.getValue().get(feature);
+                weighted += weight * features.getOrDefault(feature, 0.0);
+                total += weight;
+            }
+            if (total > 0.0) {
+                ratios.put(axis.getKey(), Math.max(0.0, Math.min(1.0, weighted / total)));
+            }
+        }
+        return Collections.unmodifiableMap(ratios);
+    }
+
     public Map<String, Double> project(Map<String, Double> features, ElementTable table) {
         Map<String, Double> targets = new TreeMap<>();
         for (Map.Entry<String, Map<String, Double>> axis : axes.entrySet()) {

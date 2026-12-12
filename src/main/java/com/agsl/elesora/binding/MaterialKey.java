@@ -1,14 +1,17 @@
 package com.agsl.elesora.binding;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
@@ -82,10 +85,43 @@ public final class MaterialKey {
     }
 
     private static Key itemKey(Item item) {
+        ItemStack stack = item.getDefaultInstance();
+        int nutrition = 0;
+        int saturation = 0;
+        var foodData = stack.get(DataComponents.FOOD);
+        if (foodData != null) {
+            nutrition = Math.min(20, foodData.nutrition());
+            saturation = Math.min(4, Math.round(foodData.saturation()));
+        }
+        int damage = stack.getMaxDamage();
+        int durability = damage <= 0 ? 0 : damage < 100 ? 1 : damage < 500 ? 2 : damage < 2000 ? 3 : 4;
         String id = "elesora:mat/item_" + firstItem(ITEM_TOOLS, item)
                 + "_" + firstItem(ITEM_GROUPS, item)
-                + "_" + band(item.getDefaultMaxStackSize());
+                + "_" + band(item.getDefaultMaxStackSize())
+                + "_n" + nutrition
+                + "_s" + saturation
+                + "_d" + durability
+                + "_t" + tagSignature(item);
         return new Key(id, ObjectRulesHolder.get().profile(), null);
+    }
+
+    private static int tagSignature(Item item) {
+        List<String> ids = new ArrayList<>();
+        item.builtInRegistryHolder().tags().forEach(tag -> ids.add(tag.location().toString()));
+        ids.sort(String::compareTo);
+        int hash = 17;
+        for (String id : ids) {
+            hash = hash * 31 + id.hashCode();
+        }
+        return Math.floorMod(hash, 97);
+    }
+
+    public static int variantOf(Item item) {
+        return Math.floorMod(tagSignature(item), 3);
+    }
+
+    public static int tagHash(Item item) {
+        return tagSignature(item);
     }
 
     private static String soundKey(SoundType sound) {

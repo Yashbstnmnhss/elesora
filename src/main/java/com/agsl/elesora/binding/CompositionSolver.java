@@ -329,6 +329,10 @@ public final class CompositionSolver {
         return "candidates=" + candidates.size() + ", valid=" + valid + ", meanVectors=" + means.size();
     }
 
+    public static void record(String key, List<ElementCount> composition) {
+        SOLVED.putIfAbsent(key, new Solved(key, Map.of(), null, List.of(composition), List.copyOf(composition)));
+    }
+
     public static Set<List<ElementCount>> solvedCompositions() {
         Set<List<ElementCount>> result = new HashSet<>();
         for (Solved entry : SOLVED.values()) {

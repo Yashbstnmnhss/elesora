@@ -17,4 +17,8 @@ public final class BundleHolder {
     public static Bundle bundleOf(ResourceLocation id) {
         return bundles.get(id);
     }
+
+    public static Map<ResourceLocation, Bundle> all() {
+        return bundles;
+    }
 }

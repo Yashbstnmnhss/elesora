@@ -1,0 +1,8 @@
+{
+  "id": "elesora:heat_soul_fire",
+  "type": "elesora:heat",
+  "mode": "process",
+  "always_active": true,
+  "blocks": ["minecraft:soul_fire"],
+  "outputs": { "power": 140.0, "falloff": 3.0 }
+}

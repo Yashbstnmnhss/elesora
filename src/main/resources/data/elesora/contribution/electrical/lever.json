@@ -1,0 +1,1 @@
+{ "id": "elesora:electrical_lever", "type": "elesora:electrical", "blocks": ["minecraft:lever"], "mode": "reservoir", "outputs": { "signal": 15, "conductive": 1.0 } }

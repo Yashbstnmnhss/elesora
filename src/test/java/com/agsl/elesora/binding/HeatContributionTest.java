@@ -3,19 +3,30 @@ package com.agsl.elesora.binding;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+
+import net.minecraft.resources.ResourceLocation;
+
 import com.agsl.elesora.container.HeatSpec;
 
 class HeatContributionTest {
+    private static JsonElement num(double value) {
+        return new JsonPrimitive(value);
+    }
+
     private static ContributionSpec heat(String id, String block, String mode, boolean alwaysActive,
                                          Map<String, String> state, double power, double falloff) {
         return new ContributionSpec(id, "elesora:heat", "", List.of(block), state, mode, alwaysActive,
-                Map.of("power", power, "falloff", falloff));
+                Map.of("power", num(power), "falloff", num(falloff)));
     }
 
     private static HeatSpec resolve(List<ContributionSpec> contributions, String blockId,
@@ -63,6 +74,21 @@ class HeatContributionTest {
     }
 
     @Test
+    void outputsSupportNumberProviders() {
+        ResourceLocation lava = ResourceLocation.parse("minecraft:lava");
+        ContributionSpec spec = new ContributionSpec("p", "elesora:heat", "", List.of("minecraft:lava"),
+                Map.of(), "reservoir", false, Map.of(
+                        "power", JsonParser.parseString(
+                                "{ \"type\": \"uniform\", \"min\": 10, \"max\": 20, \"salt\": \"heat\" }"),
+                        "falloff", num(2.0)));
+        double first = spec.output("power", lava);
+        double second = spec.output("power", lava);
+        assertEquals(first, second);
+        assertTrue(first >= 10.0 && first <= 20.0);
+        assertEquals(2.0, spec.output("falloff", lava), 1.0e-9);
+    }
+
+    @Test
     void unknownBlockHasNoHeat() {
         List<ContributionSpec> contributions = List.of(
                 heat("a", "minecraft:lava", "reservoir", false, Map.of(), 200, 6));
@@ -72,7 +98,7 @@ class HeatContributionTest {
     @Test
     void nonHeatContributionsAreIgnored() {
         ContributionSpec light = new ContributionSpec("l", "elesora:light", "",
-                List.of("minecraft:torch"), Map.of(), "process", true, Map.of("power", 14.0));
+                List.of("minecraft:torch"), Map.of(), "process", true, Map.of("power", num(14.0)));
         assertNull(resolve(List.of(light), "minecraft:torch", Map.of()));
     }
 }

@@ -1,0 +1,7 @@
+{
+  "id": "elesora:frost_walker",
+  "from": "minecraft:water",
+  "to": "minecraft:frosted_ice",
+  "method": "frost_walker",
+  "kind": "phase"
+}

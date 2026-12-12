@@ -1,49 +1,69 @@
 package com.agsl.elesora.container;
 
+import com.agsl.elesora.materialize.gas.GasGrid;
+
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
 
-import com.agsl.elesora.binding.ContributionFile;
 import com.agsl.elesora.binding.ContributionSpec;
 
 class FieldRulesTest {
-    private static ContributionFile shippedHeat() throws Exception {
-        try (InputStream stream = FieldRulesTest.class.getResourceAsStream(
-                "/data/elesora/binding/contributions/heat.json")) {
-            assertNotNull(stream, "heat contributions must ship with the mod");
-            JsonElement json = GsonHelper.parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
-            return ContributionFile.CODEC.parse(JsonOps.INSTANCE, json).result().orElseThrow();
+    private static List<ContributionSpec> shippedHeat() throws Exception {
+        URL url = FieldRulesTest.class.getResource("/data/elesora/contribution/heat");
+        assertNotNull(url, "heat contributions must ship with the mod");
+        Path root = Paths.get(url.toURI());
+        List<ContributionSpec> contributions = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(root)) {
+            files.filter(path -> path.toString().endsWith(".json")).forEach(path -> {
+                try (InputStream stream = Files.newInputStream(path)) {
+                    JsonElement json = JsonParser.parseReader(
+                            new InputStreamReader(stream, StandardCharsets.UTF_8));
+                    contributions.add(ContributionSpec.decode(json).result().orElseThrow());
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
         }
+        return contributions;
     }
 
     @Test
     void heatComesFromContributions() throws Exception {
-        ContributionFile file = shippedHeat();
-        assertTrue(file.contributions().size() >= 4, "expected a usable heat set");
-        ContributionSpec lava = file.contributions().stream()
+        List<ContributionSpec> contributions = shippedHeat();
+        assertTrue(contributions.size() >= 4, "expected a usable heat set");
+        ResourceLocation lavaId = ResourceLocation.parse("minecraft:lava");
+        ContributionSpec lava = contributions.stream()
                 .filter(c -> c.id().endsWith("heat_lava")).findFirst().orElseThrow();
-        assertTrue(lava.output("power") >= 150.0, "lava is the strongest reservoir");
-        assertTrue(lava.output("falloff") > 4.0, "lava heat reaches further");
+        assertTrue(lava.output("power", lavaId) >= 150.0, "lava is the strongest reservoir");
+        assertTrue(lava.output("falloff", lavaId) > 4.0, "lava heat reaches further");
         assertTrue(!lava.process(), "lava is a reservoir, not a process");
     }
 
     @Test
     void containersAreNotHeatContributions() throws Exception {
-        ContributionFile file = shippedHeat();
-        boolean containerPresent = file.contributions().stream()
+        List<ContributionSpec> contributions = shippedHeat();
+        boolean containerPresent = contributions.stream()
                 .anyMatch(c -> c.blocks().stream().anyMatch(b ->
                         b.contains("furnace") || b.contains("campfire")));
         assertTrue(!containerPresent,
@@ -52,8 +72,8 @@ class FieldRulesTest {
 
     @Test
     void decayIsConfigurable() {
-        FlockField slow = new FlockField();
-        FlockField fast = new FlockField();
+        GasGrid slow = new GasGrid();
+        GasGrid fast = new GasGrid();
         slow.setDecay(0.01);
         fast.setDecay(0.20);
         slow.inject(0, 0, 0, 1.0, 300.0);
@@ -76,14 +96,12 @@ class FieldRulesTest {
 
     @Test
     void ambientProfileShipsWithDimensions() throws Exception {
-        try (InputStream stream = FieldRulesTest.class.getResourceAsStream("/data/elesora/world/ambient.json")) {
+        try (InputStream stream = FieldRulesTest.class.getResourceAsStream("/data/elesora/ambient/default.json")) {
             assertNotNull(stream, "ambient.json must ship with the mod");
             JsonElement json = GsonHelper.parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
             AmbientProfile profile = AmbientProfile.CODEC.parse(JsonOps.INSTANCE, json).result().orElseThrow();
-            assertTrue(profile.of(net.minecraft.resources.ResourceLocation.parse("minecraft:the_nether"))
-                    .pressure() > 1.0);
-            assertTrue(!profile.of(net.minecraft.resources.ResourceLocation.parse("minecraft:overworld"))
-                    .atmosphere().isBlank());
+            assertTrue(profile.of(ResourceLocation.parse("minecraft:the_nether")).pressure() > 1.0);
+            assertTrue(!profile.of(ResourceLocation.parse("minecraft:overworld")).atmosphere().isBlank());
         }
     }
 }

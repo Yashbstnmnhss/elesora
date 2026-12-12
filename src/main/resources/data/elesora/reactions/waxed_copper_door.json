@@ -1,0 +1,1 @@
+{ "id": "elesora:wax_copper_door", "base": "minecraft:copper_door", "product": "minecraft:waxed_copper_door", "add": { "coating": 1 }, "kind": "coating" }

@@ -1,0 +1,16 @@
+{
+  "id": "elesora:podzol_spruce",
+  "from": [
+    "minecraft:grass_block",
+    "minecraft:dirt",
+    "minecraft:mycelium",
+    "minecraft:coarse_dirt",
+    "minecraft:rooted_dirt",
+    "minecraft:moss_block",
+    "minecraft:muddy_mangrove_roots",
+    "minecraft:mud"
+  ],
+  "to": "minecraft:podzol",
+  "method": "spruce",
+  "kind": "coverage"
+}

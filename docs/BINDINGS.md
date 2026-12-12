@@ -1,0 +1,430 @@
+# BINDINGS.md — Binding 系统设计纲领
+
+> 性质：**全面设计纲领**。汇总此前所有讨论与决策，作为 Binding 系统后续实现的唯一指导。
+> 关联：`docs/DESIGN.md`（历史决策 §16.80–16.86）、`docs/DATAPACK.md`（数据组织）、`docs/PRINCIPLES.md`（涌现判据）。
+> 原则：**规则恒定，显现随机；硬件守恒；谢绝特判；数据在 data，标量在 config，算法在 code。**
+
+---
+
+## 0. 定位与哲学
+
+### 0.1 一句话
+
+Binding = **组成（元素计数）与游戏内一切可观测行为之间的自洽映射**。
+
+```
+观测行为（硬度/透光/亮度/粘滞/弹性/摩擦/重力/隔音/…）
+        ⇅  双向一致
+组成（元素计数）
+```
+
+### 0.2 指导哲学（用户定）
+
+- 我们现在处于**基石阶段**：先让底层规则自洽，再谈表现。
+- **深入与游戏融合**：Minecraft 已有的机制（挖掘、重力、摩擦、透光、红石、大气…）不是装饰，而是约束来源。
+- **涌现式**：玩家自由合成的新物质，其行为由组成经同一模型算出，而非查表；因此"不可测、灵活、仍有规律"。
+
+### 0.3 三条不可协商
+
+1. **守恒**：不能凭空产生元素/计数/质量。
+2. **身份由关系决定**：配方、掉落、状态、大气，而不是物品名或材质带。
+3. **代码零具体名**：代码里不出现任何方块/物品/物质/元素的具体名称；规则与特例都是 datapack 数据。
+
+---
+
+## 1. 第一性原理与硬律
+
+### 1.1 守恒（闭系统）
+
+```
+对任意配方/转化：输入 I → 输出 o
+1. 支撑：support(o) ⊆ ⋃ support(i)
+2. 计数：count_o(e) ≤ Σ n_i · count_i(e)
+3. 质量：mass(o) ≤ Σ n_i · mass(i)          （可减，不可增）
+```
+
+### 1.2 守恒（开系统：化学变化）
+
+化学变化有环境输入（空气/水/热），因此：
+
+```
+support(o) ⊆ ⋃ support(i) ∪ support(atmosphere)
+mass(o)   ≤ Σ mass(i) + 大气摄入质量
+```
+
+这解释"氧化变重"——质量来自大气，不是凭空产生。**闭系统用 1.1，开系统用 1.2，不得混用。**
+
+### 1.3 身份由关系决定
+
+| 证据 | 关系 | 原语 |
+|---|---|---|
+| 有配方 | `primary` 边 | EXTRACT / FORM / COMPOSITE |
+| 状态变换 | `secondary` 边 + `witness` | VARIANT / STATE |
+| 掉落/世界 | loot / world fact | SUBSTANCE |
+| 容器 | shell + content | CONTENT |
+| 显式声明 | datapack | ANCHOR |
+| 物理相同 | 变体组 | VARIANT |
+| 化学相邻 | 反应 + 大气 | STATE |
+| 无证据 | — | UNSOURCED（不编造） |
+
+`MaterialKey`（硬度/音效/工具/遮挡组成的材质带）**只是粗代理**，不能当身份。
+
+### 1.4 谢绝特判
+
+任何"某个物品要特殊处理"都应表达为 datapack 数据 + 一个通用原语/关系，而不是 `if (id.equals(...))`。
+
+---
+
+## 2. 系统架构与数据流
+
+### 2.1 组件
+
+| 组件 | 职责 |
+|---|---|
+| `RecipeGraph` | 配方 → 输出→槽位 图；边分 `primary/secondary`，`witness` 记录状态来源 |
+| `Conservation` | SCC 分环 → 派生 → 池化 → 归一化；写 `PartLedger` |
+| `Primitive` | 唯一规则入口：九种 Kind 分派 |
+| `BindingSolver` | 取组成、`shape` 塑形、组装 `Binding` |
+| `CompositionSolver/Store` | 组成缓存与 `force`（权威值） |
+| `MassLedger` / `MassAudit` | 质量账本与"非简单合成"标记 |
+| `PartLedger` | 构件的**单一来源** |
+| `CompositionData` | 每栈组成（实际合成结果，非静态） |
+| `BindingAudit` | 全量审计 TSV + review |
+| `SubstanceGroups`（→变体 registry） | 物理/化学变体的 datapack 读取 |
+
+### 2.2 流程
+
+```
+recipes/loot/tags
+   → RecipeGraph.build（边）
+   → Conservation.solve（SCC、派生、池化、变体、构件、质量）
+   → BindingSolver.resolve/shape（cap、容器、锚点）
+   → CompositionStore（权威）
+   → BindingSnapshotPayload + BindingTooltip（显示）
+   → BindingAudit（验收：TSV/review）
+```
+
+---
+
+## 3. Binding 原语
+
+### 3.1 九种 Kind
+
+| Kind | 语义 | 组成来源 | 属性来源 |
+|---|---|---|---|
+| `SUBSTANCE` | 世界/掉落基础物质 | loot / world | 实测 → 种子 |
+| `EXTRACT` | 收缩派生（矿→锭） | 单类输入 | 实测 → 校验 |
+| `FORM` | 同物质换形（纯材料/塑形） | 单类输入 | 实测 ≈ 基体 |
+| `COMPOSITE` | 多部件装配 | ≥2 类并集 | 实测 → 校验 |
+| `CONTENT` | 容器（shell+内容物） | shell ∪ content | 实测 → 校验 |
+| `ANCHOR` | 显式外部来源 | datapack | datapack/实测 |
+| `VARIANT` | **物理**变体 | = 基体（别名） | = 基体 |
+| `STATE` | **化学**变体 | 基体 + 大气增量 | 实测 → 校验 |
+| `UNSOURCED` | 证据不足 | 无 | 标记，不编造 |
+
+### 3.2 关系边
+
+- `primary`：真实配方（输出←输入）。
+- `secondary`：状态变换，带 `witness`（同物质来源）。
+- **单位换算环**：锭⇄块等，SCC 内池化。
+- **Preserve**：一条配方所有槽位解析到同一物质 → 产物直接取该物质组成（不裁剪）。
+
+### 3.3 变体（物理 vs 化学）
+
+| 类型 | 例子 | 组成 | 系统 |
+|---|---|---|---|
+| 物理 | 铁砧三态、切制铜、锭↔块 | = 基体 | 闭 |
+| 化学 | 铜风化/氧化 | 基体 + 大气 | **开** |
+| 涂层 | 涂蜡铜 | 基体 + 蜡 | 闭（蜡是输入） |
+
+**物理变体**：`VARIANT`，严格相等。
+**化学变体**：`STATE`，独立物质，不得并入基体；无反应数据则 `UNSOURCED`。
+**涂蜡**：有显式输入（蜜脾），是 `COMPOSITE`/涂层，不是别名。
+
+---
+
+## 4. 派生规则
+
+### 4.1 SCC 与单位换算
+
+- 强连通分量（Tarjan）内，若是**纯单位换算**（同候选重复槽），允许池化（9:1 锭⇄块）。
+- **只有纯单位换算才池化**；其余各算各的，避免把不同物质平均成 blob。
+- 环内节点优先用**环外输入**派生（矿石→锭），避免互相读取导致膨胀/振荡。
+
+### 4.2 混合与裁剪
+
+```
+槽位权重 = 组成质量 × 体积 × 质量因子
+mixture  = Σ 槽位（候选均值）× 权重
+kept     = 产物支撑 ∩ mixture 支撑
+counts   = 预算内按比例分配
+```
+
+- 单物质：压到 2–3 元素（`Config.formulaElementCap`）。
+- 复合物：组成 = 构件并集，预算 `min(12, 3 × 构件种类)`，不裁剪。
+- 自指边（输出出现在输入槽）→ 跳过，回落到真实配方。
+
+### 4.3 构件（PartLedger）
+
+- 构件**单一来源**：`Conservation.derive` 写入 `PartLedger`，显示层只读它。
+- **硬不变量**：`support(formula) ⊇ ⋃ support(parts)`。
+- 违反即 `defect`，进审计；不允许"式与构件两套来源"。
+
+### 4.4 质量账本（MassLedger/MassAudit）
+
+```
+种子：体积 × 密度因子
+派生：Σ 输入质量 × 保留率 / 产物数量
+收尾：迭代收敛，out×count > in 就压低
+```
+
+- 不守恒的配方**不改数值硬凑**，打 `nonSynthesis` 标签，落盘 `run/elesora/non_synthesis.json`。
+- 审计口径：`conserved / loss / nonSynthesis / tagged`。
+
+---
+
+## 5. 化学变化与大气
+
+### 5.1 反应式
+
+```
+组成(状态 s) = 组成(基体) + Δ(s, 环境)
+```
+
+`Δ` 来自 datapack 反应定义，环境 = 大气/温度/湿度/pH。
+
+### 5.2 大气定义
+
+新增 `atmospheres/<id>.json`：
+
+```json
+{ "gases": { "oxygen": 0.21, "nitrogen": 0.78, "carbon_dioxide": 0.0004, "water_vapor": 0.01 },
+  "temperature": 0.8, "humidity": 0.5 }
+```
+
+- 维度/群系可绑定不同大气；
+- 可叠加现有 `FieldManager`/`AmbientProfile` 的实时温度与气体；
+- 速率/程度由 `values/` 的数值提供器（确定性 seed）给出。
+
+### 5.3 铜族示例（目标）
+
+```
+copper_block                         基体（物理族 VARIANT）
+exposed_copper   = copper + O(air)             STATE
+weathered_copper = exposed + O + CO2 + H2O     STATE
+oxidized_copper  = weathered + O + CO2 + H2O   STATE
+waxed_copper_block = copper + honeycomb        COMPOSITE/涂层
+```
+
+目标：物理族严格相等；化学态因大气元素而彼此不同，且不再与 stone 同式。
+
+---
+
+## 6. 物理属性 ↔ Binding
+
+### 6.1 双向模型
+
+```
+正向：观测属性 → 特征 → 轴比例 → 选元素        （种子，已有雏形）
+反向：组成 → PropertyModel → 预测属性 ≈ 实测   （硬约束，新）
+涌现：新物质属性 = PropertyModel(组成)          （不查表）
+```
+
+### 6.2 属性 → 轴
+
+| 机制 | 观测 | 元素轴 |
+|---|---|---|
+| 挖掘/工具 | hardness、tier | `cohesion`、`density` |
+| 爆炸 | blast resistance | `cohesion`、`density` |
+| 透光 | occlusion/skylight | `opacity` |
+| 发光 | luminance | `energy` |
+| 粘滞 | sticky/pull | `adhesion` |
+| 弹性 | bounce | `resilience` |
+| 摩擦 | friction/speed | `lubricity` |
+| 重力 | falling | `density` + 低 `cohesion` |
+| 隔音 | sound | `acoustic`、`porosity` |
+| 燃烧 | flammability | `reactivity`、`porosity` |
+| 水logged | fluid | `porosity` |
+
+现有 5 轴：`cohesion/reactivity/energy/affinity/valence`；需按需扩展。
+
+### 6.3 属性约束的表达
+
+```json
+{
+  "observed":  { "type": "block_property", "property": "friction" },
+  "predicted": { "type": "axis", "axis": "lubricity" },
+  "tolerance": 0.1,
+  "on_violation": "flag"
+}
+```
+
+阈值走 `values/`，规则走 `properties/`，不写物品名。
+
+---
+
+## 7. 游戏机制作为硬约束
+
+两组正交硬律：
+
+```
+守恒：支撑 ⊆ 输入（∪ 大气）；计数不超；质量受限
+行为：预测属性 ≈ 实测属性（容差内）
+```
+
+- **种子**：无配方/无来源 → 由属性分配元素。
+- **校验**：有配方/有来源 → 断言预测≈实测，违反标 `defect`。
+- 违反处理：先 `flag`（不改组成），稳定后再考虑 `reject`（重新分配）。
+
+健康指标：
+- `property consistency`：各维度通过率；
+- `degeneracy`：同带是否塌缩（PRINCIPLES §2）；
+- `constraint density`：约束/物品数处于临界区。
+
+---
+
+## 8. Datapack 设计（详见 DATAPACK.md）
+
+### 8.1 模板 A：每概念一个 registry 目录
+
+```
+data/elesora/
+  axes/ niches/ objects/ observables/ properties/ roles/ volumes/ ores/
+  biology/ continuity/ anchors/ contributions/ projections/ variants/
+  values/ counts/ items/<ns>/<path>.json rules/ world/
+  tags/item/variant/{physical,chemical}/<id>.json
+```
+
+### 8.2 三条数据规则
+
+1. **一对象一文件**，可覆盖、可合并（后加载覆盖；tag `replace:false` 追加）。
+2. **禁止 `getResourceAsStream`**：统一 `ResourceManager` + reload listener。
+3. **标签时序**：reload 阶段不查 tag；`#tag` 成员在 `TagsUpdatedEvent` 后解析。
+
+### 8.3 谓词与数值
+
+- 谓词：`has_tag/lacks_tag/item_id/ratio/range/phase_is/target_tag/all_of/any_of/not`（对齐 Wiki `predicate`）。
+- 数值：`values/`（double）、`counts/`（int），支持 `constant/ref/uniform/weighted_list/add/mul/sub/div/min/max/avg/clamp/round/conditional/number_dispatcher`。
+- 随机项用 `hash(itemId+salt+providerId)` 确定化，保证可复现。
+
+### 8.4 边界
+
+| 内容 | 位置 |
+|---|---|
+| 全局标量/开关 | `config/`（`Config.java`） |
+| 身份、关系、属性、反应 | `data/` |
+| 算法、硬律 | Java |
+
+---
+
+## 9. 证据、锚点与来源不足
+
+- `anchors/<id>.json`：唯一锚点来源（`mode: hard|soft`、`require` 谓词、`origin`）。删除 `sources.json`/`AnchorHolder`。
+- `UNSOURCED`：无配方、无掉落、无内容物、无状态、无大气反应 → 只标记，不编造（如 `saddle`、部分自然方块）。
+- 自然方块无掉落：优先由 `Composites`（宿主⊕覆盖层）或方块属性给出，而不是一律 unsourced。
+
+---
+
+## 10. 显示
+
+- **每栈组成**：`CompositionData(formula, counts)`，实际合成写回，静态值只作规范值。
+- **器物**：主行显示 `构件：…`（`PartLedger`），合并式放 Shift"总账"。
+- **一致性闸门**：构件式必须复现器物式（支撑子集、计数误差 ≤2），否则不显示构件。
+- **非简单合成**：`nonSynthesis` 打 `⚠`。
+- 显示过多时按情况裁剪，注意排版。
+
+---
+
+## 11. 审计（唯一验收口）
+
+启动自动跑，`/elesora audit` 可重跑：
+
+```
+输出：<服务器目录>/elesora/bind_audit.tsv + bind_review.tsv
+列：id formula elements phase mass ledger edge forced counts forcedCounts
+    primitive component edges artifact parts unstable flags
+```
+
+- `bind_review.tsv`：逐条 verdict + reason（不是批量计数）。
+- 关键不变量：`long=0 noParts=0 ledgerError=0`、`parts ⊆ formula`、`support ⊆ inputs`、`质量不增`。
+
+---
+
+## 12. 当前问题清单（带证据）
+
+最近一次 smoke 基线：
+
+```
+binding audit: items=1224 long=0 noParts=0 massTagged=108
+               multiYield=87 convention=21 ledgerError=0 unsourced=21
+audit parts mismatch=11
+tests 155/0
+```
+
+### P0 结构
+
+1. 伪 datapack：`AnchorHolder`/`SubstanceGroups` 用 `getResourceAsStream`。
+2. 锚点双源：`anchors/*.json` 与 `sources.json` 并存。
+3. `shape()` 四处特判（容器/生材料/anchor/纯度）未收敛到 `Primitive`。
+
+### P1 语义
+
+4. 化学态塌缩：`exposed/weathered/oxidized_copper = R2On3Ye2`，与 `stone` 同式。
+5. `MaterialKey` 材质带仍被当身份。
+6. 粘滞/弹性/重力/隔音/真透光未接入；现有属性只覆盖 hardness/blast/light/friction/occlusion/pitch/volume/color 等。
+
+### P2 一致
+
+7. `parts mismatch=11`（`copper_bulb`/`spectral_arrow`/`blast_furnace`/`honey_bottle`）。
+8. 质量账本与几何质量两条路径未强制一致。
+9. 属性往返（组成↔机制）从未验证。
+
+### P3 卫生
+
+10. `pooled=0` 死计数器；`long=0` 靠审计特判（VARIANT 计入 composite）。
+11. `binding/` 81 个文件；datapack 单文件/目录混用；`state/copper.json` 死数据。
+
+---
+
+## 13. 决策记录（已定）
+
+1. 物理变化 = 别名（`VARIANT`）；化学变化 = 独立（`STATE`）；涂蜡 = 涂层（有显式输入）。
+2. 铁砧三态相等；铜块/切制/锁孔/格栅与铜锭相等（物理）。
+3. 复合物组成 = 构件并集；单物质裁到 2–3 元素。
+4. 只有纯单位换算才池化。
+5. 构件单一来源（`PartLedger`），目标 `parts ⊆ formula`。
+6. 质量不守恒不硬凑，打 `nonSynthesis` 标签。
+7. 容器用 `shell + content` 派生。
+8. 审计是唯一验收口；`bind_review.tsv` 逐条写 verdict。
+9. datapack 模板 A（每概念一 registry、一对象一文件、标签合并）。
+10. 谓词与数值提供器对齐 Minecraft Wiki，随机项确定化。
+11. config 只放标量；身份/关系/属性/反应放 data；算法留 code。
+12. 代码零具体物品/物质/元素名。
+
+---
+
+## 14. 开放问题（需拍板）
+
+1. 属性轴：7 个全加，还是先最小集 `density/opacity/lubricity`？
+2. 反向模型：线性加权 vs 拟合？（倾向线性 + 少量阈值）
+3. 大气来源：静态 / 运行时 FieldManager / 静态基线 + 现场修正？
+4. 化学反应粒度：族级还是物品级？
+5. 约束违反处理：先 `flag` 还是直接 `reject`？
+6. 属性容差：按维度配置还是统一百分比？
+
+---
+
+## 15. 路线图与验收
+
+| 阶段 | 目标 | 验收 |
+|---|---|---|
+| R0 | 可测量：接入未读属性，审计输出 `property consistency`（只测不约束） | 统计存在、可解释 |
+| R1 | 最小轴集，重跑 | `degeneracy` 改善、无新冲突 |
+| R2 | 大气 + 铜族化学反应 | 化学态不再与 stone 同式，守恒成立 |
+| R3 | `parts ⊆ formula` 硬断言 | mismatch→0 或全部有 `defect` 理由 |
+| R4 | `shape()` 特判迁入 `Primitive` | `shape` 只按 cap 裁 |
+| R5 | datapack 模板 A + reload + 删除死数据 | `/reload` 生效、无 `getResourceAsStream` |
+| R6 | 包布局：core/graph/derive/primitive/rules/view/audit | 每批 build + smoke |
+| R7 | 属性约束升级为 `reject`（重新分配） | 负例可复现、守恒不破 |
+
+**铁的纪律**：一次只改一层；每层 `build` + `smoke`；贴证据；回归敏感点（铁砧族、石材分开、锭块归并）每次必查。

@@ -1,0 +1,1 @@
+{ "id": "elesora:acoustic_amethyst_cluster", "type": "elesora:acoustic", "blocks": ["minecraft:amethyst_cluster"], "mode": "reservoir", "outputs": { "insulation": 0.9 } }

@@ -1,5 +1,7 @@
 package com.agsl.elesora.container;
 
+import com.agsl.elesora.materialize.gas.GasGrid;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,24 +35,25 @@ class FieldModelTest {
 
     @Test
     void flockRespectsBudgetAndDecays() {
-        FlockField field = new FlockField();
+        GasGrid field = new GasGrid();
         field.setBudget(10);
+        field.setDecay(0.01);
         for (int i = 0; i < 50; i++) {
-            field.inject(i * 0.1, 0, 0, 1.0, 400.0);
+            field.inject(i * 2.0, 0, 0, 1.0, 400.0);
         }
         assertEquals(10, field.size(), "injection must not exceed budget");
 
-        double before = field.sampleAmount(0.0, 0.0, 0.0, 3.0);
+        double before = field.nodes().stream().mapToDouble(GasGrid.Node::amount).sum();
         for (int tick = 0; tick < 40; tick++) {
             field.tick(293.0, 0.0, 0.0, 0.0);
         }
-        double after = field.sampleAmount(0.0, 0.0, 0.0, 3.0);
-        assertTrue(after < before, "agents decay over time: " + before + " -> " + after);
+        double after = field.nodes().stream().mapToDouble(GasGrid.Node::amount).sum();
+        assertTrue(after < before, "gas decays over time: " + before + " -> " + after);
     }
 
     @Test
     void flockTemperatureRelaxesToAmbient() {
-        FlockField field = new FlockField();
+        GasGrid field = new GasGrid();
         field.inject(0, 0, 0, 1.0, 600.0);
         double hot = field.sampleTemperature(0, 0, 0, 1.0);
         for (int tick = 0; tick < 200; tick++) {

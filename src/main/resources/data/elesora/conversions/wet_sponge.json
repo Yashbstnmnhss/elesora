@@ -1,0 +1,1 @@
+{ "id": "elesora:convert_wet_sponge", "from": "minecraft:wet_sponge", "to": "minecraft:sponge", "method": "heat", "kind": "drying" }

@@ -1,0 +1,1 @@
+{ "id": "elesora:convert_chipped_damaged", "from": "minecraft:chipped_anvil", "to": "minecraft:damaged_anvil", "method": "use_or_fall", "kind": "physical" }

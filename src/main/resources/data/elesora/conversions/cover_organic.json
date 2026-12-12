@@ -1,0 +1,10 @@
+{
+  "id": "elesora:cover_organic",
+  "from": [
+    "minecraft:grass_block",
+    "minecraft:mycelium"
+  ],
+  "to": "minecraft:dirt",
+  "method": "covered",
+  "kind": "coverage"
+}

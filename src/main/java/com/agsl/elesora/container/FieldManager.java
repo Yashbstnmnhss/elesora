@@ -10,19 +10,20 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
 import com.agsl.elesora.Config;
+import com.agsl.elesora.materialize.gas.GasSavedData;
 
 public final class FieldManager {
     private static final Map<ResourceKey<Level>, FieldState> STATES = new HashMap<>();
 
-    private static int particleBudget = 48;
-    private static double particleDecay = 0.012;
+    private static int particleBudget = 4096;
+    private static double particleDecay = 0.0;
 
     private FieldManager() {
     }
 
     public static void applyConfig() {
-        particleBudget = Config.PARTICLE_BUDGET.get();
-        particleDecay = Config.PARTICLE_DECAY.get();
+        particleBudget = Config.GAS_NODE_BUDGET.get();
+        particleDecay = Config.GAS_MASS_DECAY.get();
     }
 
     static int particleBudget() {
@@ -39,7 +40,17 @@ public final class FieldManager {
 
     public static void tick(MinecraftServer server) {
         for (ServerLevel level : server.getAllLevels()) {
-            state(level).tick();
+            FieldState state = state(level);
+            state.tick();
+            if (level.getGameTime() % 200 == 0) {
+                GasSavedData.get(level).capture(state.gasGrid());
+            }
+        }
+    }
+
+    public static void saveAll(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            GasSavedData.get(level).capture(state(level).gasGrid());
         }
     }
 
@@ -49,6 +60,15 @@ public final class FieldManager {
 
     public static void vent(ServerLevel level, BlockPos pos, double amount, double temperature) {
         state(level).inject(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, amount, temperature);
+    }
+
+    public static void injectGas(ServerLevel level, double x, double y, double z, double amount,
+                                 double temperature, int color, double density) {
+        state(level).inject(x, y, z, amount, temperature, color, density);
+    }
+
+    public static void clearGas(ServerLevel level) {
+        state(level).clearGas();
     }
 
     public static void pushSystemHeat(ServerLevel level, BlockPos pos, double temperature,

@@ -1,0 +1,1 @@
+{ "id": "elesora:electrical_redstone_torch", "type": "elesora:electrical", "blocks": ["minecraft:redstone_torch", "minecraft:redstone_wall_torch"], "mode": "reservoir", "outputs": { "signal": 15, "conductive": 1.0 } }

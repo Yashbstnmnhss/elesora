@@ -1,0 +1,6 @@
+{
+  "id": "elesora:nether_star",
+  "origin": "boss",
+  "mode": "hard",
+  "require": { "type": "elesora:item_id", "id": "minecraft:nether_star" }
+}

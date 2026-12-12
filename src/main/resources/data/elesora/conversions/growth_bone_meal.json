@@ -1,0 +1,17 @@
+{
+  "id": "elesora:grow_tall",
+  "from": [
+    "minecraft:seagrass",
+    "minecraft:short_grass",
+    "minecraft:fern",
+    "minecraft:small_dripleaf"
+  ],
+  "to": [
+    "minecraft:tall_seagrass",
+    "minecraft:tall_grass",
+    "minecraft:large_fern",
+    "minecraft:big_dripleaf"
+  ],
+  "method": "bone_meal",
+  "kind": "growth"
+}

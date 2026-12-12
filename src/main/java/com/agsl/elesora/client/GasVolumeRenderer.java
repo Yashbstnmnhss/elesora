@@ -1,0 +1,130 @@
+package com.agsl.elesora.client;
+
+import java.util.List;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+
+import com.agsl.elesora.Elesora;
+
+@EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT)
+public final class GasVolumeRenderer {
+    /** The sprite family vanilla uses for campfire smoke: the softest round puffs in the atlas. */
+    private static TextureAtlasSprite[] sprites;
+
+    private GasVolumeRenderer() {
+    }
+
+    @SubscribeEvent
+    public static void onRender(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+            return;
+        }
+        float deltaTicks = event.getPartialTick().getRealtimeDeltaTicks();
+        GasVolumeState.update(deltaTicks);
+        List<GasVolumeState.Cell> cells = GasVolumeState.cells();
+        if (cells.isEmpty()) {
+            return;
+        }
+        if (sprites == null) {
+            TextureAtlas atlas = (TextureAtlas) Minecraft.getInstance().getTextureManager()
+                    .getTexture(TextureAtlas.LOCATION_PARTICLES);
+            sprites = new TextureAtlasSprite[12];
+            for (int i = 0; i < sprites.length; i++) {
+                sprites[i] = atlas.getSprite(ResourceLocation.fromNamespaceAndPath("minecraft",
+                        "big_smoke_" + i));
+            }
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        Vec3 camera = event.getCamera().getPosition();
+        PoseStack poseStack = event.getPoseStack();
+        poseStack.pushPose();
+        poseStack.translate(-camera.x, -camera.y, -camera.z);
+        MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(
+                TextureAtlas.LOCATION_PARTICLES));
+        for (GasVolumeState.Cell cell : cells) {
+            float alpha = cell.alpha();
+            if (alpha <= 0.004F) {
+                continue;
+            }
+            poseStack.pushPose();
+            // Jitter each cell so overlapping billboards read as one soft cloud instead of a
+            // grid of cubes, and scale up so neighbours bleed into each other.
+            double jitterX = (hash(cell, 0x9E37) - 0.5) * 0.7;
+            double jitterY = (hash(cell, 0x85EB) - 0.5) * 0.7;
+            double jitterZ = (hash(cell, 0xC2B2) - 0.5) * 0.7;
+            poseStack.translate(cell.x() + 0.5 + jitterX, cell.y() + 0.5 + jitterY,
+                    cell.z() + 0.5 + jitterZ);
+            poseStack.mulPose(event.getCamera().rotation());
+            float size = cell.size() * 1.35F;
+            int color = cell.color();
+            float red = ((color >> 16) & 0xFF) / 255.0F;
+            float green = ((color >> 8) & 0xFF) / 255.0F;
+            float blue = (color & 0xFF) / 255.0F;
+            TextureAtlasSprite sprite = sprites[(int) (hash(cell, 0x1B873) * sprites.length)
+                    % sprites.length];
+            quad(consumer, poseStack.last(), sprite, size, alpha, red, green, blue);
+            poseStack.popPose();
+        }
+        buffers.endBatch();
+        poseStack.popPose();
+    }
+
+    private static void quad(VertexConsumer consumer, PoseStack.Pose pose,
+                             TextureAtlasSprite sprite, float size, float alpha,
+                             float red, float green, float blue) {
+        float min = -size;
+        float max = size;
+        float u0 = sprite.getU0();
+        float u1 = sprite.getU1();
+        float v0 = sprite.getV0();
+        float v1 = sprite.getV1();
+        consumer.addVertex(pose, min, min, 0.0F)
+                .setColor(red, green, blue, alpha)
+                .setUv(u0, v1)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(0.0F, 0.0F, 1.0F);
+        consumer.addVertex(pose, max, min, 0.0F)
+                .setColor(red, green, blue, alpha)
+                .setUv(u1, v1)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(0.0F, 0.0F, 1.0F);
+        consumer.addVertex(pose, max, max, 0.0F)
+                .setColor(red, green, blue, alpha)
+                .setUv(u1, v0)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(0.0F, 0.0F, 1.0F);
+        consumer.addVertex(pose, min, max, 0.0F)
+                .setColor(red, green, blue, alpha)
+                .setUv(u0, v0)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(0.0F, 0.0F, 1.0F);
+    }
+
+    private static double hash(GasVolumeState.Cell cell, int salt) {
+        int value = cell.x() * 73856093 ^ cell.y() * 19349663 ^ cell.z() * 83492791 ^ salt;
+        value ^= value >>> 13;
+        value *= 0x5bd1e995;
+        value ^= value >>> 15;
+        return ((value & 0xFFFF) / 65535.0);
+    }
+}

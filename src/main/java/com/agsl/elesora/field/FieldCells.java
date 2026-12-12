@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.agsl.elesora.container.Ambient;
+import com.agsl.elesora.materialize.gas.GasGrid;
 import com.agsl.elesora.container.AmbientSampler;
 import com.agsl.elesora.container.ContainerResolver;
 import com.agsl.elesora.container.Enclosure;
@@ -33,29 +34,36 @@ public final class FieldCells {
         FieldState state = FieldManager.state(level);
         int step = Math.max(1, cellSize);
         double radiusSq = (double) radius * radius;
-        double ambient = state.ambientTemperature();
-        List<FieldDebugPayload.Cell> cells = new ArrayList<>();
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int dx = -radius; dx <= radius; dx += step) {
-            for (int dy = -radius; dy <= radius; dy += step) {
-                for (int dz = -radius; dz <= radius; dz += step) {
-                    if (dx * dx + dy * dy + dz * dz > radiusSq) {
-                        continue;
-                    }
-                    cursor.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
-                    double temperature = FieldManager.temperatureAt(level, cursor);
-                    double gas = state.gasAmountAt(cursor.getX() + 0.5, cursor.getY() + 0.5,
-                            cursor.getZ() + 0.5, 0.9);
-                    if (gas <= 0.005 && Math.abs(temperature - ambient) < 1.0) {
-                        continue;
-                    }
-                    cells.add(new FieldDebugPayload.Cell(cursor.immutable(),
-                            (float) temperature, (float) gas));
-                }
-            }
+        List<FieldDebugPayload.Label> labels = new ArrayList<>();
+        List<FieldDebugPayload.Box> boxes = new ArrayList<>();
+        List<GasGrid.Body> bodies = new ArrayList<>(state.gasBodies());
+        bodies.sort((first, second) -> Double.compare(second.amount(), first.amount()));
+        double total = 0.0;
+        for (GasGrid.Body body : bodies) {
+            total += body.amount();
         }
-        return new FieldDebugPayload(List.copyOf(cells), step,
-                enclosureView(level, center, radius));
+        labels.add(new FieldDebugPayload.Label(center.above(2),
+                String.format(java.util.Locale.ROOT, "total gas %.1f  bodies %d", total, bodies.size()),
+                0xFFFFFF));
+        for (GasGrid.Body body : bodies) {
+            if (body.amount() < 0.001) {
+                continue;
+            }
+            double dx = body.centerX() - center.getX();
+            double dy = body.centerY() - center.getY();
+            double dz = body.centerZ() - center.getZ();
+            if (dx * dx + dy * dy + dz * dz > radiusSq) {
+                continue;
+            }
+            BlockPos pos = BlockPos.containing(body.centerX(), body.centerY() + 0.9, body.centerZ());
+            String text = String.format(java.util.Locale.ROOT, "gas %.1f  vol %d  P%.2f  %.0fK  dens=%.2f",
+                    body.amount(), body.volume(),
+                    GasGrid.pressure(body.amount(), body.temperature()) / Math.max(1, body.volume()),
+                    body.temperature(), body.density());
+            labels.add(new FieldDebugPayload.Label(pos, text, body.color()));
+        }
+        return new FieldDebugPayload(List.of(), step,
+                FieldDebugPayload.EnclosureView.EMPTY, List.copyOf(labels), List.copyOf(boxes));
     }
 
     private static FieldDebugPayload.EnclosureView enclosureView(ServerLevel level, BlockPos center,

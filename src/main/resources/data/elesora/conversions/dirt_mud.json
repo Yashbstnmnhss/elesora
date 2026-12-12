@@ -1,0 +1,1 @@
+{ "id": "elesora:convert_dirt_mud", "from": "minecraft:dirt", "to": "minecraft:mud", "method": "water_bottle", "kind": "hydration" }

@@ -1,0 +1,7 @@
+{
+  "id": "elesora:lava_over_water",
+  "from": "minecraft:water",
+  "to": "minecraft:stone",
+  "method": "lava_above",
+  "kind": "cooling"
+}

@@ -1,0 +1,1 @@
+{ "id": "elesora:light_beacon", "type": "elesora:light", "blocks": ["minecraft:beacon"], "mode": "process", "always_active": true, "outputs": { "level": 15, "falloff": 1.0 } }

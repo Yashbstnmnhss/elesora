@@ -1,0 +1,1 @@
+{ "id": "elesora:oxidize_weathered_cut_copper_slab", "base": "minecraft:exposed_cut_copper_slab", "product": "minecraft:weathered_cut_copper_slab", "add": { "oxidizer": 1, "solvent": 1, "inert": 0.5 }, "atmosphere": "minecraft:overworld", "kind": "oxidation" }

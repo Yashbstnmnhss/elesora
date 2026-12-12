@@ -1,0 +1,10 @@
+{
+  "id": "elesora:hoe_coarse_dirt",
+  "from": [
+    "minecraft:coarse_dirt",
+    "minecraft:rooted_dirt"
+  ],
+  "to": "minecraft:dirt",
+  "method": "hoe",
+  "kind": "physical"
+}

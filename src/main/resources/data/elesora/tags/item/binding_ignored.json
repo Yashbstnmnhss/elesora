@@ -10,6 +10,9 @@
     "minecraft:repeating_command_block",
     "minecraft:debug_stick",
     "minecraft:knowledge_book",
-    "minecraft:spawner"
+    "minecraft:spawner",
+    "minecraft:structure_void",
+    "minecraft:vault",
+    "minecraft:trial_spawner"
   ]
 }

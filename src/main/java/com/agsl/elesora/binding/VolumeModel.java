@@ -42,7 +42,7 @@ public final class VolumeModel {
                 continue;
             }
             if (item.builtInRegistryHolder().is(TagKey.create(Registries.ITEM, tagId))) {
-                return clamp(entry.getValue());
+                return clamp(entry.getValue(), id);
             }
         }
         return VolumeHolder.get().fallback();
@@ -58,7 +58,7 @@ public final class VolumeModel {
             volume = shapeVolume(state.getVisualShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO,
                     CollisionContext.empty()));
         }
-        return clamp(volume);
+        return clamp(volume, null);
     }
 
     public static boolean isEmptyShape(ResourceLocation id) {
@@ -82,11 +82,12 @@ public final class VolumeModel {
         return total;
     }
 
-    private static double clamp(double value) {
+    private static double clamp(double value, ResourceLocation context) {
         if (value <= 0.0) {
-            return 1.0;
+            return Coefficients.value("volume_fallback", context, 1.0);
         }
-        return Math.max(MIN_VOLUME, Math.min(1.0, value));
+        double min = Coefficients.value("volume_min", context, MIN_VOLUME);
+        return Math.max(min, Math.min(1.0, value));
     }
 
     private static String stripHash(String tag) {

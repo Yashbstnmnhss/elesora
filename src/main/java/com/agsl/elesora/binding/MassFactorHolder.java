@@ -11,7 +11,8 @@ public final class MassFactorHolder {
     }
 
     public static double factorOf(ResourceLocation id) {
-        return factors.getOrDefault(id, 1.0);
+        Double factor = factors.get(id);
+        return factor == null ? Coefficients.value("mass_factor_default", id, 1.0) : factor;
     }
 
     public static void set(Map<ResourceLocation, Double> value) {

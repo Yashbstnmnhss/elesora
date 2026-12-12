@@ -1,33 +1,66 @@
 package com.agsl.elesora.binding;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.DataResult;
+
+import net.minecraft.resources.ResourceLocation;
 
 public record ContributionSpec(String id, String type, String tag, List<String> blocks,
                                Map<String, String> state, String mode, boolean alwaysActive,
-                               Map<String, Double> outputs) {
-    public static final Codec<ContributionSpec> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.STRING.fieldOf("id").forGetter(ContributionSpec::id),
-            Codec.STRING.fieldOf("type").forGetter(ContributionSpec::type),
-            Codec.STRING.optionalFieldOf("tag", "").forGetter(ContributionSpec::tag),
-            Codec.STRING.listOf().optionalFieldOf("blocks", List.of()).forGetter(ContributionSpec::blocks),
-            Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("state", Map.of())
-                    .forGetter(ContributionSpec::state),
-            Codec.STRING.optionalFieldOf("mode", "reservoir").forGetter(ContributionSpec::mode),
-            Codec.BOOL.optionalFieldOf("always_active", false).forGetter(ContributionSpec::alwaysActive),
-            Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf("outputs", Map.of())
-                    .forGetter(ContributionSpec::outputs)
-    ).apply(instance, ContributionSpec::new));
+                               Map<String, JsonElement> outputs) {
+    public static DataResult<ContributionSpec> decode(JsonElement element) {
+        if (element == null || !element.isJsonObject()) {
+            return DataResult.error(() -> "contribution must be a json object");
+        }
+        JsonObject object = element.getAsJsonObject();
+        if (!object.has("id") || !object.has("type")) {
+            return DataResult.error(() -> "contribution requires id and type");
+        }
+        String id = object.get("id").getAsString();
+        String type = object.get("type").getAsString();
+        String tag = object.has("tag") ? object.get("tag").getAsString() : "";
+        List<String> blocks = new ArrayList<>();
+        if (object.has("blocks")) {
+            JsonElement blockElement = object.get("blocks");
+            if (blockElement.isJsonArray()) {
+                for (JsonElement block : blockElement.getAsJsonArray()) {
+                    blocks.add(block.getAsString());
+                }
+            } else if (blockElement.isJsonPrimitive()) {
+                blocks.add(blockElement.getAsString());
+            }
+        }
+        Map<String, String> state = new LinkedHashMap<>();
+        if (object.has("state") && object.get("state").isJsonObject()) {
+            for (Map.Entry<String, JsonElement> entry : object.getAsJsonObject("state").entrySet()) {
+                state.put(entry.getKey(), entry.getValue().getAsString());
+            }
+        }
+        String mode = object.has("mode") ? object.get("mode").getAsString() : "reservoir";
+        boolean alwaysActive = object.has("always_active") && object.get("always_active").getAsBoolean();
+        Map<String, JsonElement> outputs = new LinkedHashMap<>();
+        if (object.has("outputs") && object.get("outputs").isJsonObject()) {
+            for (Map.Entry<String, JsonElement> entry : object.getAsJsonObject("outputs").entrySet()) {
+                outputs.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return DataResult.success(new ContributionSpec(id, type, tag, List.copyOf(blocks), Map.copyOf(state),
+                mode, alwaysActive, Map.copyOf(outputs)));
+    }
 
     public boolean process() {
         return "process".equals(mode);
     }
 
-    public double output(String key) {
-        return outputs.getOrDefault(key, 0.0);
+    public double output(String key, ResourceLocation context) {
+        JsonElement element = outputs.get(key);
+        return element == null ? 0.0 : NumberProvider.of(element).resolve(context, "contribution");
     }
 
     public String tagId() {

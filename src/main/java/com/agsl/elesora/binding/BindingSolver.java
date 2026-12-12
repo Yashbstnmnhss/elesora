@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
+import com.agsl.elesora.Config;
 import com.agsl.elesora.compound.ElementCount;import com.agsl.elesora.container.HeatSpec;
 import com.agsl.elesora.element.ElementTable;
 import com.agsl.elesora.element.ElementTableHolder;
@@ -36,7 +37,7 @@ public final class BindingSolver {
         if (ignored(target)) {
             count("ignored");
             return new Binding(target, target.toString(), Bundle.EMPTY, "", 0.0, 0.0, true,
-                    List.of(), null);
+                    List.of(), null, 0.0, 0.0);
         }
         Phase phase = observedPhase(target);
         Map<String, Double> features = targetsOf(target);
@@ -90,24 +91,67 @@ public final class BindingSolver {
         }
         count("none");
         return new Binding(target, target.toString(), Bundle.EMPTY, "", 0.0, 0.0, true,
-                List.of(), null);
+                List.of(), null, 0.0, 0.0);
+    }
+
+    public static String substanceFormula(String substance) {
+        ElementTable table = ElementTableHolder.get();
+        return CompositionSolver.solve(table, substance, profileOf(substance))
+                .map(composition -> CompositionSolver.formula(table, composition))
+                .orElse(substance);
+    }
+
+    private static Optional<List<ElementCount>> foodComposition(ElementTable table,
+                                                               ResourceLocation target,
+                                                               Phase phase) {
+        try {
+            if (!BuiltInRegistries.ITEM.containsKey(target)) {
+                return Optional.empty();
+            }
+            Item item = BuiltInRegistries.ITEM.get(target);
+            FoodSystem.Nutrients nutrients = FoodSystem.nutrients(item.getDefaultInstance());
+            if (nutrients == null) {
+                return Optional.empty();
+            }
+            return FoodSystem.compose(table, nutrients, MaterialKey.variantOf(item))
+                    .filter(composition -> phase == null
+                            || CompositionSolver.phaseOf(table, composition) == phase);
+        } catch (RuntimeException | LinkageError e) {
+            return Optional.empty();
+        }
+    }
+
+    public static Map<String, Double> normalizedFeatures(ResourceLocation id) {        Map<String, Double> normalized = FeatureRangesHolder.get().normalize(ItemFeatures.of(id));
+        Map<String, Double> quantized = new HashMap<>();
+        for (Map.Entry<String, Double> entry : normalized.entrySet()) {
+            quantized.put(entry.getKey(), BindingDetailHolder.quantize(entry.getValue()));
+        }
+        return Map.copyOf(quantized);
     }
 
     public static Map<String, Double> targetsOf(ResourceLocation id) {
         try {
-            Map<String, Double> normalized = FeatureRangesHolder.get().normalize(ItemFeatures.of(id));
-            Map<String, Double> quantized = new HashMap<>();
-            for (Map.Entry<String, Double> entry : normalized.entrySet()) {
-                quantized.put(entry.getKey(), BindingDetailHolder.quantize(entry.getValue()));
+            Map<String, Double> projected = AxisMapHolder.get()
+                    .project(normalizedFeatures(id), ElementTableHolder.get());
+            double yield = SourceBlocks.yieldOf(id);
+            if (yield > 0.0 && !projected.isEmpty()) {
+                Map<String, Double> adjusted = new HashMap<>(projected);
+                double shift = Math.max(-0.3, Math.min(0.6, 0.22 * (yield - 1.0)));
+                for (Map.Entry<String, Double> entry : adjusted.entrySet()) {
+                    if (entry.getKey().equals("energy") || entry.getKey().equals("affinity")) {
+                        entry.setValue(Math.max(0.0, Math.min(1.0, entry.getValue() + shift)));
+                    }
+                }
+                return Map.copyOf(adjusted);
             }
-            return AxisMapHolder.get().project(quantized, ElementTableHolder.get());
+            return projected;
         } catch (RuntimeException | LinkageError e) {
             return Map.of();
         }
     }
 
     public static FeatureRanges computeFeatureRanges() {
-        Map<String, java.util.List<Double>> collected = new HashMap<>();
+        Map<String, List<Double>> collected = new HashMap<>();
         for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
             if (ignored(id)) {
                 continue;
@@ -123,7 +167,7 @@ public final class BindingSolver {
             }
         }
         Map<String, double[]> sorted = new HashMap<>();
-        for (Map.Entry<String, java.util.List<Double>> entry : collected.entrySet()) {
+        for (Map.Entry<String, List<Double>> entry : collected.entrySet()) {
             List<Double> values = entry.getValue();
             values.sort(Double::compareTo);
             double[] array = new double[values.size()];
@@ -259,6 +303,13 @@ public final class BindingSolver {
                                    List<String> matched, Phase phase) {
         ElementTable table = ElementTableHolder.get();
         Bundle bundle = BundleHolder.bundleOf(target);
+        String label = family;
+        if (projectionFamilyOf(target) == null) {
+            ResourceLocation root = RootHolder.rootOf(target);
+            if (root != null && !root.equals(target)) {
+                label = "elesora:root/" + root.getPath();
+            }
+        }
         String matrixName;
         Map<String, Double> matrixTargets;
         if (bundle == null || bundle.fractions().isEmpty()) {
@@ -267,31 +318,165 @@ public final class BindingSolver {
             bundle = Bundle.of(family, 1.0);
         } else {
             matrixName = bundle.dominant();
-            matrixTargets = mergeTargets(targets, profileOf(matrixName));
+            matrixTargets = profileOf(matrixName);
+            if (matrixTargets.isEmpty()) {
+                matrixTargets = targets;
+            }
         }
         Optional<List<ElementCount>> matrix;
         List<ElementCount> forced = CompositionSolver.forced(target);
+        Phase substancePhase = SubstancePhase.get(matrixName);
+        Phase solvePhase = substancePhase != null ? substancePhase : phase;
+        List<ElementCount> allocated = null;
+        if (forced == null) {
+            allocated = foodComposition(table, target, solvePhase)
+                    .or(() -> FeatureAllocator.allocate(table, FeatureStore.get(matrixName))
+                            .filter(composition -> solvePhase == null
+                                    || CompositionSolver.phaseOf(table, composition) == solvePhase))
+                    .orElse(null);
+        }
         if (forced != null) {
             matrix = Optional.of(forced);
+        } else if (allocated != null) {
+            matrix = Optional.of(allocated);
+            CompositionSolver.record(matrixName + "|alloc", allocated);
         } else {
-            matrix = CompositionSolver.solve(table, matrixName, matrixTargets, phase);
+            matrix = CompositionSolver.solve(table, matrixName, matrixTargets, solvePhase);
         }
         if (matrix.isEmpty()) {
-            return new Binding(target, family, Bundle.EMPTY, "", 0.0, 0.0, true,
-                    List.copyOf(matched), null);
+            return new Binding(target, label, Bundle.EMPTY, "", 0.0, 0.0, true,
+                    List.copyOf(matched), null, 0.0, 0.0);
         }
         List<ElementCount> matrixComposition = matrix.get();
+        if (bundle.fractions().size() > 1 && forced == null) {
+            Bundle adjusted = bundle;
+            for (int attempt = 0; attempt < 6; attempt++) {
+                List<ElementCount> blended = blend(table, adjusted);
+                if (blended.isEmpty()) {
+                    break;
+                }
+                if (solvePhase == null
+                        || CompositionSolver.phaseOf(table, blended) == solvePhase) {
+                    matrixComposition = blended;
+                    break;
+                }
+                adjusted = shrinkGuest(adjusted);
+            }
+        }
+        matrixComposition = shape(table, target, matrixComposition);
+        CompositionStore.put(target, matrixComposition);
         String base = CompositionSolver.formula(table, matrixComposition);
-        String formula = bundle.single() ? base : base + "+" + (bundle.fractions().size() - 1);
+        String formula = base;
         if (formula.isEmpty()) {
-            return new Binding(target, family, Bundle.EMPTY, "", 0.0, 0.0, true,
-                    List.copyOf(matched), null);
+            return new Binding(target, label, Bundle.EMPTY, "", 0.0, 0.0, true,
+                    List.copyOf(matched), null, 0.0, 0.0);
         }
         double unitMass = weightedMass(table, bundle, matrixName, matrixComposition);
-        double mass = Math.round(unitMass * MassFactorHolder.factorOf(target)
-                * VolumeModel.volumeOf(target) * 100.0) / 100.0;
+        Double ledger = MassLedger.massOf(target);
+        double mass = ledger != null ? ledger
+                : Math.round(unitMass * MassFactorHolder.factorOf(target)
+                        * VolumeModel.volumeOf(target) * 100.0) / 100.0;
         Phase resolved = CompositionSolver.phaseOf(table, matrixComposition);
-        return Binding.of(target, family, bundle, formula, mass, matched, resolved);
+        double melting = CompositionSolver.meltingPoint(table, matrixComposition);
+        double boiling = CompositionSolver.boilingPoint(table, matrixComposition);
+        return Binding.of(target, label, bundle, formula, mass, matched, resolved, melting, boiling);
+    }
+
+    private static List<ElementCount> shape(ElementTable table, ResourceLocation target,
+                                            List<ElementCount> composition) {
+        if (composition == null || composition.isEmpty()) {
+            return composition;
+        }
+        int baseCap = capBase();
+        Primitive.Choice choice = Primitive.of(target, baseCap);
+        if (choice.kind() == Primitive.Kind.VARIANT && choice.source() != null
+                && !choice.source().equals(target)) {
+            return shape(table, choice.source(), composition);
+        }
+        if (InheritedHolder.inherited(target)) {
+            return composition;
+        }
+        List<ElementCount> reshaped = Primitive.reshape(table, target, composition);
+        int cap = Primitive.capOf(choice, target, baseCap);
+        if (cap <= 0 || reshaped.size() <= cap) {
+            return reshaped;
+        }
+        List<ElementCount> ranked = new ArrayList<>(reshaped);
+        ranked.sort((left, right) -> Integer.compare(right.count(), left.count()));
+        List<ElementCount> shaped = new ArrayList<>(ranked.subList(0, cap));
+        shaped.sort((left, right) -> Integer.compare(left.elementIndex(), right.elementIndex()));
+        return List.copyOf(shaped);
+    }
+
+    private static int capBase() {
+        int cap;
+        try {
+            cap = Config.FORMULA_ELEMENT_CAP.get();
+        } catch (RuntimeException error) {
+            cap = 3;
+        }
+        return cap <= 0 ? 3 : cap;
+    }
+
+    private static Bundle shrinkGuest(Bundle bundle) {
+        String guest = null;
+        double guestFraction = Double.MAX_VALUE;
+        for (Map.Entry<String, Double> entry : bundle.fractions().entrySet()) {
+            if (entry.getValue() < guestFraction) {
+                guestFraction = entry.getValue();
+                guest = entry.getKey();
+            }
+        }
+        if (guest == null) {
+            return bundle;
+        }
+        Map<String, Double> fractions = new HashMap<>();
+        for (Map.Entry<String, Double> entry : bundle.fractions().entrySet()) {
+            double value = entry.getKey().equals(guest)
+                    ? entry.getValue() * 0.6 : entry.getValue();
+            fractions.put(entry.getKey(), value);
+        }
+        return Bundle.normalize(fractions);
+    }
+
+    private static List<ElementCount> blend(ElementTable table, Bundle bundle) {
+        Map<Integer, Double> accumulator = new HashMap<>();
+        int target = 10;
+        for (Map.Entry<String, Double> entry : bundle.fractions().entrySet()) {
+            Optional<List<ElementCount>> composition =
+                    CompositionSolver.solve(table, entry.getKey(), profileOf(entry.getKey()));
+            if (composition.isEmpty()) {
+                continue;
+            }
+            int atoms = 0;
+            for (ElementCount count : composition.get()) {
+                atoms += count.count();
+            }
+            if (atoms <= 0) {
+                continue;
+            }
+            double scale = entry.getValue() * target / atoms;
+            for (ElementCount count : composition.get()) {
+                accumulator.merge(count.elementIndex(), count.count() * scale, Double::sum);
+            }
+        }
+        if (accumulator.isEmpty()) {
+            return List.of();
+        }
+        List<ElementCount> blended = new ArrayList<>();
+        int total = 0;
+        List<Map.Entry<Integer, Double>> entries = new ArrayList<>(accumulator.entrySet());
+        entries.sort(Map.Entry.comparingByKey());
+        for (Map.Entry<Integer, Double> entry : entries) {
+            int count = (int) Math.round(entry.getValue());
+            if (count <= 0 || total >= target) {
+                continue;
+            }
+            count = Math.min(count, target - total);
+            blended.add(new ElementCount(entry.getKey(), count));
+            total += count;
+        }
+        return List.copyOf(blended);
     }
 
     private static double weightedMass(ElementTable table, Bundle bundle, String matrixName,
@@ -329,6 +514,7 @@ public final class BindingSolver {
                              Function<String, String> stateLookup) {
         double power = 0.0;
         double falloff = 0.0;
+        ResourceLocation context = ResourceLocation.tryParse(blockId);
         for (ContributionSpec contribution : contributions) {
             if (!"elesora:heat".equals(contribution.type())) {
                 continue;
@@ -339,13 +525,48 @@ public final class BindingSolver {
             if (!matchesState(contribution, stateLookup)) {
                 continue;
             }
-            power = Math.max(power, contribution.output("power"));
-            falloff = Math.max(falloff, contribution.output("falloff"));
+            power = Math.max(power, contribution.output("power", context));
+            falloff = Math.max(falloff, contribution.output("falloff", context));
         }
         if (power <= 0.0) {
             return null;
         }
         return new HeatSpec(power, Math.max(0.5, falloff));
+    }
+
+    static double acousticOf(ResourceLocation id) {
+        return contributionValue(id, "elesora:acoustic", "insulation");
+    }
+
+    static double electricalOf(ResourceLocation id) {
+        return contributionValue(id, "elesora:electrical", "signal");
+    }
+
+    private static double contributionValue(ResourceLocation id, String type, String key) {
+        String blockId = id.toString();
+        Predicate<String> tagMatcher = tag -> itemTag(id, tag);
+        Function<String, String> stateLookup = ignored -> null;
+        double value = 0.0;
+        for (ContributionSpec contribution : BindingRulesHolder.get().contributions()) {
+            if (!type.equals(contribution.type())) {
+                continue;
+            }
+            if (!matchesTarget(contribution, blockId, tagMatcher)) {
+                continue;
+            }
+            if (!matchesState(contribution, stateLookup)) {
+                continue;
+            }
+            value = Math.max(value, contribution.output(key, id));
+        }
+        return value;
+    }
+
+    private static boolean itemTag(ResourceLocation id, String tag) {
+        ResourceLocation tagId = ResourceLocation.tryParse(tag);
+        Item item = BuiltInRegistries.ITEM.get(id);
+        return tagId != null && item != null
+                && item.builtInRegistryHolder().is(TagKey.create(Registries.ITEM, tagId));
     }
 
     private static boolean matchesTarget(ContributionSpec contribution, String blockId,

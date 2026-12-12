@@ -11,18 +11,24 @@ import net.minecraft.resources.ResourceLocation;
 
 public record BindingRules(Observables observables, List<ProjectionSpec> projections, List<AnchorSpec> anchors,
                            List<ContributionSpec> contributions,
-                           Map<ResourceLocation, ItemBindingSpec> items) {
+                           Map<ResourceLocation, ItemBindingSpec> items,
+                           List<VariantSpec> variants) {
     public BindingRules(Observables observables, List<ProjectionSpec> projections, List<AnchorSpec> anchors) {
-        this(observables, projections, anchors, List.of(), Map.of());
+        this(observables, projections, anchors, List.of(), Map.of(), List.of());
     }
 
     public BindingRules(Observables observables, List<ProjectionSpec> projections, List<AnchorSpec> anchors,
                         List<ContributionSpec> contributions) {
-        this(observables, projections, anchors, contributions, Map.of());
+        this(observables, projections, anchors, contributions, Map.of(), List.of());
+    }
+
+    public BindingRules(Observables observables, List<ProjectionSpec> projections, List<AnchorSpec> anchors,
+                        List<ContributionSpec> contributions, Map<ResourceLocation, ItemBindingSpec> items) {
+        this(observables, projections, anchors, contributions, items, List.of());
     }
 
     public static final BindingRules EMPTY = new BindingRules(Observables.EMPTY, List.of(), List.of(),
-            List.of(), Map.of());
+            List.of(), Map.of(), List.of());
 
     private static final String[] NESTED_KEYS = {"require", "constraints", "all_of", "any_of", "not", "child"};
 
@@ -44,6 +50,11 @@ public record BindingRules(Observables observables, List<ProjectionSpec> project
                 errors.add("anchor " + anchor.id() + ": mode must be hard or soft");
             }
             walk(anchor.require(), anchor.id(), errors);
+        }
+        for (VariantSpec variant : variants) {
+            if (variant.members().isEmpty()) {
+                errors.add("variant " + variant.base() + ": members is empty");
+            }
         }
         for (ContributionSpec contribution : contributions) {
             if (!BindingPrimitives.CONTRIBUTION_TYPES.contains(contribution.type())) {

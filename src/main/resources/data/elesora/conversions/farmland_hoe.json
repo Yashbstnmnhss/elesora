@@ -1,0 +1,13 @@
+{
+  "id": "elesora:till_farmland",
+  "from": [
+    "minecraft:grass_block",
+    "minecraft:mycelium",
+    "minecraft:podzol",
+    "minecraft:dirt",
+    "minecraft:dirt_path"
+  ],
+  "to": "minecraft:farmland",
+  "method": "hoe",
+  "kind": "physical"
+}
