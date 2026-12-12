@@ -1,12 +1,14 @@
 package com.agsl.elesora.binding.compile;
 
 import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.*;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;import java.util.Map;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -46,6 +48,30 @@ public final class BindingSolver {
                     List.of(), null, 0.0, 0.0);
         }
         Phase phase = observedPhase(target);
+        ContainerView.Content content;
+        try {
+            content = ContainerView.of(target);
+        } catch (RuntimeException | LinkageError error) {
+            content = ContainerView.NONE;
+        }
+        if (content.present() && content.shellId() != null) {
+            ElementTable table = ElementTableHolder.get();
+            Binding shell = resolve(content.shellId());
+            List<ElementCount> base = CompositionStore.get(content.shellId());
+            if (base.isEmpty()) {
+                base = CompositionSolver.forced(content.shellId());
+            }
+            if (base == null) {
+                base = List.of();
+            }
+            if (!base.isEmpty()) {
+                List<ElementCount> shaped = shapeComposition(table, target, base);
+                CompositionStore.put(target, shaped);
+                return Binding.of(target, target.toString(), Bundle.EMPTY,
+                        CompositionSolver.formula(table, shaped), shell.mass(),
+                        List.of("elesora:container"), shell.phase(), shell.melting(), shell.boiling());
+            }
+        }
         Map<String, Double> features = targetsOf(target);
         ItemBindingSpec direct = rules.items().get(target);
         if (direct != null) {
@@ -96,6 +122,21 @@ public final class BindingSolver {
                     List.of("elesora:world_loot"), phase);
         }
         count("none");
+        if (content.present() && content.shellId() != null) {
+            ElementTable table = ElementTableHolder.get();
+            Binding shell = resolve(content.shellId());
+            List<ElementCount> base = CompositionStore.get(content.shellId());
+            if (base.isEmpty()) {
+                base = CompositionSolver.forced(content.shellId());
+            }
+            if (base != null && !base.isEmpty()) {
+                List<ElementCount> shaped = shapeComposition(table, target, base);
+                CompositionStore.put(target, shaped);
+                return Binding.of(target, target.toString(), Bundle.EMPTY,
+                        CompositionSolver.formula(table, shaped), shell.mass(),
+                        List.of("elesora:container"), shell.phase(), shell.melting(), shell.boiling());
+            }
+        }
         return new Binding(target, target.toString(), Bundle.EMPTY, "", 0.0, 0.0, true,
                 List.of(), null, 0.0, 0.0);
     }
@@ -369,7 +410,7 @@ public final class BindingSolver {
                 adjusted = shrinkGuest(adjusted);
             }
         }
-        matrixComposition = shape(table, target, matrixComposition);
+        matrixComposition = shapeComposition(table, target, matrixComposition);
         Primitive.Choice primitive = Primitive.of(target, 3);
         if (primitive.kind() == Primitive.Kind.VARIANT && primitive.source() != null
                 && !primitive.source().equals(target)) {
@@ -396,7 +437,7 @@ public final class BindingSolver {
         return Binding.of(target, label, bundle, formula, mass, matched, resolved, melting, boiling);
     }
 
-    private static List<ElementCount> shape(ElementTable table, ResourceLocation target,
+    private static List<ElementCount> shapeComposition(ElementTable table, ResourceLocation target,
                                             List<ElementCount> composition) {
         if (composition == null || composition.isEmpty()) {
             return composition;

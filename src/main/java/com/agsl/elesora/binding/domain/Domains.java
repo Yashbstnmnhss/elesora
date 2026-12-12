@@ -77,9 +77,9 @@ public final class Domains {
             if (spec.base() == null) {
                 continue;
             }
-            List<ElementCount> base = CompositionSolver.forced(spec.base());
-            if (base == null || base.isEmpty()) {
-                base = CompositionStore.get(spec.base());
+            List<ElementCount> base = CompositionStore.get(spec.base());
+            if (base.isEmpty()) {
+                base = CompositionSolver.forced(spec.base());
             }
             if (base.isEmpty()) {
                 continue;

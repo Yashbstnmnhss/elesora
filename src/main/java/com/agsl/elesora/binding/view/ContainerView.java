@@ -7,16 +7,18 @@ import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MilkBucketItem;
+import net.minecraft.world.item.MobBucketItem;
 import net.minecraft.world.item.PotionItem;
+import net.minecraft.world.item.SolidBucketItem;
 
 public final class ContainerView {
-    public record Content(String shell, String content, int hash) {
+    public record Content(String shell, ResourceLocation shellId, String content, int hash) {
         public boolean present() {
             return content != null;
         }
     }
 
-    public static final Content NONE = new Content(null, null, 0);
+    public static final Content NONE = new Content(null, null, null, 0);
 
     private ContainerView() {
     }
@@ -26,15 +28,20 @@ public final class ContainerView {
         if (item == null) {
             return NONE;
         }
+        if (item instanceof MobBucketItem || item instanceof SolidBucketItem) {
+            return new Content("shell", ResourceLocation.parse("minecraft:bucket"),
+                    id.getPath(), id.hashCode());
+        }
         if (item instanceof BucketItem bucket) {
             ResourceLocation fluid = BuiltInRegistries.FLUID.getKey(bucket.content);
             if (fluid == null || fluid.getPath().equals("empty")) {
                 return NONE;
             }
-            return new Content("shell", fluid.getPath(), fluid.hashCode() * 31 + id.hashCode());
+            return new Content("shell", ResourceLocation.parse("minecraft:bucket"),
+                    fluid.getPath(), fluid.hashCode() * 31 + id.hashCode());
         }
         if (item instanceof MilkBucketItem) {
-            return new Content("shell", "milk", id.hashCode());
+            return new Content("shell", ResourceLocation.parse("minecraft:bucket"), "milk", id.hashCode());
         }
         if (item instanceof PotionItem) {
             String content = "solution";
@@ -58,7 +65,8 @@ public final class ContainerView {
             } catch (RuntimeException error) {
                 hash = 17;
             }
-            return new Content("shell", content, hash * 31 + id.hashCode());
+            return new Content("shell", ResourceLocation.parse("minecraft:glass_bottle"),
+                    content, hash * 31 + id.hashCode());
         }
         return NONE;
     }

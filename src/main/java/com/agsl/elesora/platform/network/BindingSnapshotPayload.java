@@ -196,7 +196,7 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
     public static List<String> partsOf(ResourceLocation id) {
         ContainerView.Content content = ContainerView.of(id);
         if (content.present()) {
-            String formula = BindingSolver.resolve(id).formula();
+            String formula = BindingSolver.resolve(content.shellId()).formula();
             return List.of(content.shell() + " " + formula, "content " + content.content());
         }
         List<ResourceLocation> chosen = PartLedger.partsOf(id);

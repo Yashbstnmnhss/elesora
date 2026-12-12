@@ -24,7 +24,7 @@ import com.agsl.elesora.substance.element.ElementTable;
 
 public final class BindingSavedData extends SavedData {
     private static final String NAME = "elesora_bindings";
-    private static final int SCHEMA = 22;
+    private static final int SCHEMA = 26;
 
     private long seed;
     private long fingerprint;

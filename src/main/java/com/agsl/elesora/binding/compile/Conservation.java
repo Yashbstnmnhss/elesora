@@ -289,11 +289,11 @@ public final class Conservation {
 
     public static void resyncVariants() {
         for (ResourceLocation source : SubstanceGroups.physicalSources()) {
-            List<ElementCount> value = CompositionSolver.forced(source);
-            if (value == null || value.isEmpty()) {
-                value = CompositionStore.get(source);
-            }
+            List<ElementCount> value = CompositionStore.get(source);
             if (value.isEmpty()) {
+                value = CompositionSolver.forced(source);
+            }
+            if (value == null || value.isEmpty()) {
                 continue;
             }
             for (ResourceLocation member : SubstanceGroups.physicalMembersOf(source)) {
@@ -316,9 +316,12 @@ public final class Conservation {
             }
             Map<Integer, Integer> counts = new TreeMap<>();
             for (ResourceLocation slot : slots) {
-                List<ElementCount> composition = CompositionSolver.forced(slot);
-                if (composition == null || composition.isEmpty()) {
-                    composition = CompositionStore.get(slot);
+                List<ElementCount> composition = CompositionStore.get(slot);
+                if (composition.isEmpty()) {
+                    composition = CompositionSolver.forced(slot);
+                }
+                if (composition == null) {
+                    composition = List.of();
                 }
                 for (ElementCount count : composition) {
                     counts.merge(count.elementIndex(), count.count(), Integer::sum);
