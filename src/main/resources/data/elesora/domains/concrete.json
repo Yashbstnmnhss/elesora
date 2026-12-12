@@ -1,6 +1,0 @@
-{
-  "id": "elesora:concrete",
-  "relation": "exact",
-  "base": "minecraft:white_concrete",
-  "members": ["minecraft:*_concrete"]
-}

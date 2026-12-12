@@ -1,3 +1,10 @@
+import groovy.json.JsonOutput
+
+import javax.imageio.ImageIO
+import java.awt.image.BufferedImage
+import java.security.MessageDigest
+import java.util.jar.JarFile
+
 plugins {
     id 'java-library'
     id 'maven-publish'
@@ -185,10 +192,10 @@ var generateAssetIndex = tasks.register('generateAssetIndex') {
         }.each { f ->
             def rel = root.toPath().relativize(f.toPath()).toString().replace('\\', '/')
             if (f.name.endsWith('.png')) {
-                def img = javax.imageio.ImageIO.read(f)
+                def img = ImageIO.read(f)
                 if (img != null) {
-                    def scaled = new java.awt.image.BufferedImage(9, 8,
-                            java.awt.image.BufferedImage.TYPE_BYTE_GRAY)
+                    def scaled = new BufferedImage(9, 8,
+                            BufferedImage.TYPE_BYTE_GRAY)
                     def g = scaled.createGraphics()
                     g.drawImage(img, 0, 0, 9, 8, null)
                     g.dispose()
@@ -201,19 +208,19 @@ var generateAssetIndex = tasks.register('generateAssetIndex') {
                         }
                     }
                     map[rel] = String.format('%016x',
-                            new java.math.BigInteger(bits.toString(), 2).longValue())
+                            new BigInteger(bits.toString(), 2).longValue())
                 }
             } else {
-                def digest = java.security.MessageDigest.getInstance('SHA-256')
+                def digest = MessageDigest.getInstance('SHA-256')
                 map[rel] = digest.digest(f.bytes).encodeHex().toString().substring(0, 24)
             }
         }
-        out.text = groovy.json.JsonOutput.toJson(map)
+        out.text = JsonOutput.toJson(map)
 
         def jarDir = new File(gradle.gradleUserHomeDir, 'caches/neoformruntime/artifacts')
         def jars = fileTree(dir: jarDir, include: 'minecraft_*_client.jar').files
         if (!jars.isEmpty()) {
-            def jar = new java.util.jar.JarFile(jars.first())
+            def jar = new JarFile(jars.first())
             try {
                 jar.entries().each { entry ->
                     if (entry.directory || !entry.name.startsWith('assets/')) {
@@ -228,12 +235,12 @@ var generateAssetIndex = tasks.register('generateAssetIndex') {
                     }
                     def bytes = jar.getInputStream(entry).withCloseable { it.bytes }
                     if (key.endsWith('.png')) {
-                        def img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes))
+                        def img = ImageIO.read(new ByteArrayInputStream(bytes))
                         if (img == null) {
                             return
                         }
-                        def scaled = new java.awt.image.BufferedImage(9, 8,
-                                java.awt.image.BufferedImage.TYPE_BYTE_GRAY)
+                        def scaled = new BufferedImage(9, 8,
+                                BufferedImage.TYPE_BYTE_GRAY)
                         def g = scaled.createGraphics()
                         g.drawImage(img, 0, 0, 9, 8, null)
                         g.dispose()
@@ -246,9 +253,9 @@ var generateAssetIndex = tasks.register('generateAssetIndex') {
                             }
                         }
                         map[key] = String.format('%016x',
-                                new java.math.BigInteger(bits.toString(), 2).longValue())
+                                new BigInteger(bits.toString(), 2).longValue())
                     } else {
-                        def digest = java.security.MessageDigest.getInstance('SHA-256')
+                        def digest = MessageDigest.getInstance('SHA-256')
                         map[key] = digest.digest(bytes).encodeHex().toString().substring(0, 24)
                     }
                 }
@@ -256,7 +263,7 @@ var generateAssetIndex = tasks.register('generateAssetIndex') {
                 jar.close()
             }
         }
-        out.text = groovy.json.JsonOutput.toJson(map)
+        out.text = JsonOutput.toJson(map)
     }
 }
 sourceSets.main.resources.srcDir assetIndexDir

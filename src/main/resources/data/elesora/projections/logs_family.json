@@ -1,7 +1,0 @@
-{
-  "id": "elesora:logs_family",
-  "type": "elesora:item_tag",
-  "tag": "#minecraft:logs",
-  "share_binding": true,
-  "profile": { "cohesion": 3.5, "reactivity": 6.0 }
-}

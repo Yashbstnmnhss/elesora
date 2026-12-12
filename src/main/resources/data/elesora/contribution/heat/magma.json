@@ -1,7 +1,0 @@
-{
-  "id": "elesora:heat_magma",
-  "type": "elesora:heat",
-  "mode": "reservoir",
-  "blocks": ["minecraft:magma_block"],
-  "outputs": { "power": 70.0, "falloff": 2.0 }
-}

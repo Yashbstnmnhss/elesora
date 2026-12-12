@@ -98,7 +98,7 @@ public record ConversionSpec(ResourceLocation id, List<Selector> from, List<Sele
         List<Pair> pairs = new ArrayList<>(from.size());
         if (to.size() == 1) {
             for (Selector source : from) {
-                pairs.add(new Pair(source, to.get(0)));
+                pairs.add(new Pair(source, to.getFirst()));
             }
             return pairs;
         }

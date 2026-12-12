@@ -35,7 +35,7 @@ public final class VolumeModel {
             return blockVolume(block);
         }
         List<Map.Entry<String, Double>> tags = new ArrayList<>(VolumeHolder.get().tags().entrySet());
-        tags.sort(Comparator.comparing(entry -> entry.getKey()));
+        tags.sort(Map.Entry.comparingByKey());
         for (Map.Entry<String, Double> entry : tags) {
             ResourceLocation tagId = ResourceLocation.tryParse(stripHash(entry.getKey()));
             if (tagId == null) {

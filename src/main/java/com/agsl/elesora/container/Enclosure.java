@@ -26,8 +26,8 @@ public record Enclosure(boolean sealed, int volume, int scanned, List<BlockPos> 
     public static final int MIN_REACTOR_VOLUME = 2;
     public static final int MAX_REACTOR_VOLUME = 512;
 
-    static Enclosure open(int scanned, List<BlockPos> escapes, BlockPos start, List<BlockPos> interior) {
-        return new Enclosure(false, scanned, scanned, List.copyOf(escapes), start, start,
+    static Enclosure open(List<BlockPos> escapes, List<BlockPos> interior) {
+        return new Enclosure(false, 64, 64, List.copyOf(escapes), BlockPos.ZERO, BlockPos.ZERO,
                 List.copyOf(interior));
     }
 

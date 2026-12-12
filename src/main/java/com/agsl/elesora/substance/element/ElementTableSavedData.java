@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
+import org.jetbrains.annotations.NotNull;
 
 public final class ElementTableSavedData extends SavedData {
     private static final String NAME = "elesora_element_table";
@@ -22,7 +23,7 @@ public final class ElementTableSavedData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+    public @NotNull CompoundTag save(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider provider) {
         ElementTable.CODEC.encodeStart(NbtOps.INSTANCE, table).result()
                 .ifPresent(value -> tag.put("table", value));
         return tag;

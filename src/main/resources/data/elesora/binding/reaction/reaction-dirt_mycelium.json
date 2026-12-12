@@ -1,0 +1,10 @@
+{
+  "id": "elesora:cover_dirt_mycelium",
+  "base": "minecraft:dirt",
+  "product": "minecraft:mycelium",
+  "add": {
+    "coating": 1,
+    "inert": 0.5
+  },
+  "kind": "coverage"
+}

@@ -75,9 +75,7 @@ public final class SubstanceGroups {
                 TagKey<Item> key = TagKey.create(Registries.ITEM, tagId);
                 BuiltInRegistries.ITEM.getTag(key).ifPresent(holders -> holders.forEach(holder -> {
                     ResourceLocation id = BuiltInRegistries.ITEM.getKey(holder.value());
-                    if (id != null) {
-                        result.add(id);
-                    }
+                    result.add(id);
                 }));
             } else {
                 ResourceLocation id = ResourceLocation.tryParse(member);

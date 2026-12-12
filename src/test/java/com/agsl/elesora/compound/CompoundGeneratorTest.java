@@ -39,7 +39,7 @@ class CompoundGeneratorTest {
     void compositionCountsArePositive() {
         List<Compound> compounds = CompoundGenerator.sample(table(88L), 200);
         for (Compound compound : compounds) {
-            assertTrue(compound.composition().size() > 0);
+            assertTrue(!compound.composition().isEmpty());
             for (ElementCount entry : compound.composition()) {
                 assertTrue(entry.count() > 0);
                 assertTrue(entry.elementIndex() >= 0);

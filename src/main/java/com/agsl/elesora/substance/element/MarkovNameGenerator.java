@@ -37,7 +37,7 @@ public final class MarkovNameGenerator {
         if (forcedLength == null) {
             String picked = weighted(random, data.lengthWeights());
             if (picked != null) {
-                length = parseInt(picked, 5);
+                length = parseInt(picked);
             }
         }
         length = Math.max(3, Math.min(12, length));
@@ -56,11 +56,11 @@ public final class MarkovNameGenerator {
         return builder.toString();
     }
 
-    private static int parseInt(String value, int fallback) {
+    private static int parseInt(String value) {
         try {
             return Integer.parseInt(value);
         } catch (NumberFormatException e) {
-            return fallback;
+            return 5;
         }
     }
 

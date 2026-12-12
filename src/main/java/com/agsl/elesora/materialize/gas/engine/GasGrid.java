@@ -494,8 +494,7 @@ public final class GasGrid {
 
     private static void mergeParcel(Map<GasSubstance, GasParcel> parts, GasSubstance substance,
                                     GasParcel parcel) {
-        GasParcel existing = parts.get(substance);
-        parts.put(substance, existing == null ? parcel : existing.merge(parcel));
+        parts.compute(substance, (k, existing) -> existing == null ? parcel : existing.merge(parcel));
     }
 
     private static void mergeInto(Map<Long, Node> target, int x, int y, int z, double amount,
@@ -508,9 +507,7 @@ public final class GasGrid {
         Node existing = target.get(key);
         Map<GasSubstance, GasParcel> merged = new LinkedHashMap<>();
         if (existing != null) {
-            for (Map.Entry<GasSubstance, GasParcel> entry : existing.parts().entrySet()) {
-                merged.put(entry.getKey(), entry.getValue());
-            }
+            merged.putAll(existing.parts());
         }
         for (Map.Entry<GasSubstance, GasParcel> entry : parts.entrySet()) {
             mergeParcel(merged, entry.getKey(), entry.getValue());
@@ -659,16 +656,15 @@ public final class GasGrid {
         return amount * temperature * GasRulesHolder.get().pressureScale();
     }
 
-    public boolean relocate(int x, int y, int z, int tx, int ty, int tz) {
+    public void relocate(int x, int y, int z, int tx, int ty, int tz) {
         Long sourceKey = key(x, y, z);
         Node node = nodes.remove(sourceKey);
         if (node == null) {
-            return false;
+            return;
         }
         velocities.remove(sourceKey);
         mergeInto(nodes, tx, ty, tz, node.amount(), node.temperature(), node.parts(),
                 node.temperature());
-        return true;
     }
 
     public double effectiveDensity(Node node) {

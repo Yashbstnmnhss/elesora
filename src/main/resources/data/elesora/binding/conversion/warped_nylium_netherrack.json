@@ -1,0 +1,7 @@
+{
+  "id": "elesora:convert_warped_nylium_netherrack",
+  "from": "minecraft:warped_nylium",
+  "to": "minecraft:netherrack",
+  "method": "covered",
+  "kind": "coverage"
+}

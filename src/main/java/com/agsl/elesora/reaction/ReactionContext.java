@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Set;
 
 import com.agsl.elesora.substance.compound.Compound;
-import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.TagRegistry;
 

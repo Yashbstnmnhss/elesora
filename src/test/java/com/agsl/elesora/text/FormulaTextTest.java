@@ -32,6 +32,6 @@ class FormulaTextTest {
                 new ElementCount(0, 2), new ElementCount(1, 1)));
         Component text = FormulaText.of(table, compound);
         assertEquals(table.at(0).symbol() + "₂" + table.at(1).symbol(), text.getString());
-        assertTrue(text.getString().length() > 0);
+        assertTrue(!text.getString().isEmpty());
     }
 }

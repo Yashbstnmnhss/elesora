@@ -15,13 +15,14 @@ import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
 
 import com.agsl.elesora.Elesora;
+import org.jetbrains.annotations.NotNull;
 
 public final class PaletteReloadListener extends SimplePreparableReloadListener<Palette> {
     private static final ResourceLocation LOCATION =
             ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "palette.json");
 
     @Override
-    protected Palette prepare(ResourceManager manager, ProfilerFiller profiler) {
+    protected @NotNull Palette prepare(@NotNull ResourceManager manager, @NotNull ProfilerFiller profiler) {
         try {
             Resource resource = manager.getResource(LOCATION).orElse(null);
             if (resource == null) {
@@ -39,7 +40,7 @@ public final class PaletteReloadListener extends SimplePreparableReloadListener<
     }
 
     @Override
-    protected void apply(Palette palette, ResourceManager manager, ProfilerFiller profiler) {
+    protected void apply(@NotNull Palette palette, @NotNull ResourceManager manager, @NotNull ProfilerFiller profiler) {
         PaletteHolder.set(palette);
     }
 }

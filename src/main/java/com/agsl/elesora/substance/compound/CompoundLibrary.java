@@ -10,7 +10,7 @@ import com.agsl.elesora.substance.element.ElementTable;
 
 public final class CompoundLibrary {
     private static final int MAX_ENTRIES = 2048;
-    private static final Map<String, Compound> CACHE = new LinkedHashMap<String, Compound>(256, 0.75F, true) {
+    private static final Map<String, Compound> CACHE = new LinkedHashMap<>(256, 0.75F, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Compound> eldest) {
             return size() > MAX_ENTRIES;

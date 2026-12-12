@@ -58,7 +58,7 @@ public final class BindingDump {
             String primitive = Primitive.of(id, 12).kind().name();
             ResourceLocation root = RootHolder.rootOf(id);
             String edge = RecipeGraph.edgesOf(id).isEmpty() ? "-"
-                    : RecipeGraph.edgesOf(id).get(0).type();
+                    : RecipeGraph.edgesOf(id).getFirst().type();
             int slots = RecipeGraph.edgesOf(id).stream()
                     .filter(candidate -> !candidate.selfReferential())
                     .mapToInt(candidate -> candidate.slots().size())
@@ -113,9 +113,7 @@ public final class BindingDump {
             String label = tabId == null ? "(unknown)" : tabId.getPath();
             for (ItemStack stack : tab.getDisplayItems()) {
                 ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-                if (id != null) {
-                    tabs.putIfAbsent(id, label);
-                }
+                tabs.putIfAbsent(id, label);
             }
         }
         return tabs;

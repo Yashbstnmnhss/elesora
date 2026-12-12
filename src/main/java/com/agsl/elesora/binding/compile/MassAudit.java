@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 
 public final class MassAudit {
@@ -106,7 +105,7 @@ public final class MassAudit {
 
     private static double threshold(String key, ResourceLocation id, double fallback) {
         ResourceLocation providerId = ResourceLocation.fromNamespaceAndPath("elesora", "values/" + key);
-        if (!NumberProviders.has(providerId)) {
+        if (NumberProviders.has(providerId)) {
             return fallback;
         }
         double value = NumberProviders.value(providerId, id, "mass_audit");

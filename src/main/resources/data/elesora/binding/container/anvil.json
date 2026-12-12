@@ -1,0 +1,9 @@
+{
+  "id": "minecraft:anvil",
+  "kind": "ANVIL",
+  "conductance": 1.0,
+  "when": {
+    "condition": "minecraft:reference",
+    "name": "elesora:anvils"
+  }
+}

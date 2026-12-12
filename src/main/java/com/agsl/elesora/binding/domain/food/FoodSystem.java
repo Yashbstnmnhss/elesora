@@ -1,7 +1,5 @@
 package com.agsl.elesora.binding.domain.food;
 
-import com.agsl.elesora.binding.*;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -55,18 +53,11 @@ public final class FoodSystem {
         Element nitrogen = pick(table, element -> element.valence() >= 3,
                 Comparator.comparingDouble(Element::affinity).reversed()
                         .thenComparingInt(Element::index));
-        if (hydrogen == null || oxygen == null) {
-            return Optional.empty();
-        }
         List<ElementCount> composition = new ArrayList<>();
         add(composition, hydrogen, nutrients.hydrogen());
         add(composition, oxygen, nutrients.oxygen() + variant);
-        if (carbon != null) {
-            add(composition, carbon, nutrients.carbon());
-        }
-        if (nitrogen != null) {
-            add(composition, nitrogen, nutrients.protein());
-        }
+        add(composition, carbon, nutrients.carbon());
+        add(composition, nitrogen, nutrients.protein());
         if (composition.isEmpty()) {
             return Optional.empty();
         }

@@ -2,10 +2,6 @@ package com.agsl.elesora.container;
 
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URL;
@@ -28,14 +24,19 @@ import net.minecraft.util.GsonHelper;
 
 import com.agsl.elesora.binding.ContributionSpec;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 class FieldRulesTest {
     private static List<ContributionSpec> shippedHeat() throws Exception {
-        URL url = FieldRulesTest.class.getResource("/data/elesora/contribution/heat");
-        assertNotNull(url, "heat contributions must ship with the mod");
+        URL url = FieldRulesTest.class.getResource("/data/elesora/binding");
+        assertNotNull(url, "binding rules must ship with the mod");
         Path root = Paths.get(url.toURI());
         List<ContributionSpec> contributions = new ArrayList<>();
         try (Stream<Path> files = Files.walk(root)) {
-            files.filter(path -> path.toString().endsWith(".json")).forEach(path -> {
+            files.filter(path -> path.getFileName().toString().endsWith(".json"))
+                    .filter(path -> path.getParent() != null
+                            && "heat".equals(path.getParent().getFileName().toString()))
+                    .forEach(path -> {
                 try (InputStream stream = Files.newInputStream(path)) {
                     JsonElement json = JsonParser.parseReader(
                             new InputStreamReader(stream, StandardCharsets.UTF_8));
@@ -57,7 +58,7 @@ class FieldRulesTest {
                 .filter(c -> c.id().endsWith("heat_lava")).findFirst().orElseThrow();
         assertTrue(lava.output("power", lavaId) >= 150.0, "lava is the strongest reservoir");
         assertTrue(lava.output("falloff", lavaId) > 4.0, "lava heat reaches further");
-        assertTrue(!lava.process(), "lava is a reservoir, not a process");
+        assertFalse(lava.process(), "lava is a reservoir, not a process");
     }
 
     @Test
@@ -66,8 +67,7 @@ class FieldRulesTest {
         boolean containerPresent = contributions.stream()
                 .anyMatch(c -> c.blocks().stream().anyMatch(b ->
                         b.contains("furnace") || b.contains("campfire")));
-        assertTrue(!containerPresent,
-                "containers must emit heat from their system state, not from a block table");
+        assertFalse(containerPresent, "containers must emit heat from their system state, not from a block table");
     }
 
     @Test
@@ -96,12 +96,12 @@ class FieldRulesTest {
 
     @Test
     void ambientProfileShipsWithDimensions() throws Exception {
-        try (InputStream stream = FieldRulesTest.class.getResourceAsStream("/data/elesora/ambient/default.json")) {
+        try (InputStream stream = FieldRulesTest.class.getResourceAsStream("/data/elesora/rules/ambient.json")) {
             assertNotNull(stream, "ambient.json must ship with the mod");
             JsonElement json = GsonHelper.parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
             AmbientProfile profile = AmbientProfile.CODEC.parse(JsonOps.INSTANCE, json).result().orElseThrow();
             assertTrue(profile.of(ResourceLocation.parse("minecraft:the_nether")).pressure() > 1.0);
-            assertTrue(!profile.of(ResourceLocation.parse("minecraft:overworld")).atmosphere().isBlank());
+            assertFalse(profile.of(ResourceLocation.parse("minecraft:overworld")).atmosphere().isBlank());
         }
     }
 }

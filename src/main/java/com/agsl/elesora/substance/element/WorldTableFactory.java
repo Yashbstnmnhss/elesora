@@ -9,7 +9,6 @@ import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.thermo.Phase;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoRules;
-import net.minecraft.client.gui.screens.inventory.BookEditScreen;
 
 public final class WorldTableFactory {
     private static final int MAX_ATTEMPTS = 64;

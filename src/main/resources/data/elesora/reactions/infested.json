@@ -1,9 +1,0 @@
-[
-  { "id": "elesora:infest_stone", "base": "minecraft:stone", "product": "minecraft:infested_stone", "add": { "entity_trace": 1 }, "kind": "infection" },
-  { "id": "elesora:infest_cobblestone", "base": "minecraft:cobblestone", "product": "minecraft:infested_cobblestone", "add": { "entity_trace": 1 }, "kind": "infection" },
-  { "id": "elesora:infest_stone_bricks", "base": "minecraft:stone_bricks", "product": "minecraft:infested_stone_bricks", "add": { "entity_trace": 1 }, "kind": "infection" },
-  { "id": "elesora:infest_mossy_stone_bricks", "base": "minecraft:mossy_stone_bricks", "product": "minecraft:infested_mossy_stone_bricks", "add": { "entity_trace": 1 }, "kind": "infection" },
-  { "id": "elesora:infest_cracked_stone_bricks", "base": "minecraft:cracked_stone_bricks", "product": "minecraft:infested_cracked_stone_bricks", "add": { "entity_trace": 1 }, "kind": "infection" },
-  { "id": "elesora:infest_chiseled_stone_bricks", "base": "minecraft:chiseled_stone_bricks", "product": "minecraft:infested_chiseled_stone_bricks", "add": { "entity_trace": 1 }, "kind": "infection" },
-  { "id": "elesora:infest_deepslate", "base": "minecraft:deepslate", "product": "minecraft:infested_deepslate", "add": { "entity_trace": 1 }, "kind": "infection" }
-]

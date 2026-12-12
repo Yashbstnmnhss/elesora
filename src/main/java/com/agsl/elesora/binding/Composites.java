@@ -5,7 +5,6 @@ import com.agsl.elesora.binding.compile.BindingSolver;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -143,9 +142,7 @@ public final class Composites {
                     continue;
                 }
                 ResourceLocation dropId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-                if (dropId != null) {
-                    counts.merge(dropId, (double) stack.getCount(), Double::sum);
-                }
+                counts.merge(dropId, (double) stack.getCount(), Double::sum);
             }
         }
         if (samples <= 0) {

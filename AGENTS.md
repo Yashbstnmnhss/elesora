@@ -85,3 +85,34 @@ L5 发现与命名                discovery
 - 相变未启用（`phaseOf` 接口保留）。
 - 气体体积份额 `v` 目前只归一记录，尚未参与压力/输运。
 - 发现系统、materialize 的 Form、容器状态持久化尚未实现。
+
+## 10. 数据驱动铁律（长期有效，不许只做一半）
+
+数据层只有三件套，任何新需求都往这里放，不另开新机制、不另开新目录：
+
+| 层 | 位置 | 语义 |
+|---|---|---|
+| 谓词 | `data/elesora/preds/<id>.json` | 原版 predicate 语义：`condition` 键 + `all_of` / `any_of` / `inverted` / `reference`（`name`）；我们只**扩展**条件类型（`elesora:item_id` / `has_tag` / `lacks_tag` / `match_block`），不另造选择器语言 |
+| 基础规则 | `data/elesora/rules/<id>.json` | 全局单例（thermo/kinetics/naming/gas/ambient/mass/properties/biology/objects/continuity/palette/assets/solver） |
+| 类型化规则 | `data/elesora/binding/<type>__<id>.json` | 一个目录装所有 per-target 规则；文件名前缀就是 `type`（projection/anchor/variant/domain/container/container_view/conversion/reaction/role/medium/source/contribution/generated/...） |
+
+- 新增概念 = 新前缀 + 新 decoder；**不新增顶层目录**。
+- 不写 `minecraft/` 目标命名空间目录：目标 id 写在 JSON 的 `id`/`ids`/`tags` 里。
+- 同一机制必须贯穿到底：谓词可复用、引用可嵌套、报错有 WARN；不许某处 JSON 化、某处又写 `if`。
+- config 只放运行时标量；身份/关系/组成/表现一律进 datapack。
+- 旧目录迁移完后必须删除，不留两套真相。
+
+## 11. 设计总纲摘要（长期记忆，详细见 docs/DESIGN.md）
+
+1. **规律恒定，显现随机**：元素表/数值/命名/特例落点每存档由种子生成；周期律形状、公式结构、算子原语、守恒律恒定。
+2. **静态规则进 datapack，动态结果进 SavedData**；规则变更不回溯旧世界（版本哈希 + 快照）。
+3. **一切表现是计算的下游**：颜色/气泡/放热/沉淀/毒性都由绑定与热力学算出，禁止"看到 X 就判 Y"的特判；代码零具体物品/方块/元素名。
+4. **原语最小集 = Relation / Constraint / Preference + Priority**；tag/配方/组件/锚点/覆盖只是这些原语的 codec 视图。
+5. **谓词用原版语义**：`condition` + `all_of` / `any_of` / `inverted` / `reference`；叶子优先复用原版类（`ItemPredicate`、方块/实体 predicate），只扩展确实缺的类型（`elesora:item_id/has_tag/match_block`）。
+6. **数值提供器对齐原版**：`values/`、`counts/` 的 `type` 与原版 context provider 同构；只保留仍在用的类型，不留死分支。
+7. **守恒三律**：支撑 ⊆ 输入、每种元素计数不增、质量不增；不守恒不改数值硬凑，打 `nonSynthesis` 标签。
+8. **绑定是世界编译期的一次求解**，运行期只读快照；结果确定性（有序遍历 + 上下文哈希，禁止顺序随机流）。
+9. **身份只由原语决定**：组成（元素计数）、图结构、结构态；名称/颜色/相态图标/图案是视图，可缓存但不得成为第二真相。
+10. **物化 = material × form**：`Assembly` 部件（head/handle/shell/content/mixture/bulk），`shell ⊕ content` 由 `use_remainder`/`potion_contents` 推导，不写名单。
+11. **结构态**（非晶/多晶/单晶/颗粒/纤维）由冷却速率与成核速率之比判定，不查表。
+12. **改设计先改文档**：`docs/DESIGN.md`（总纲）→ `docs/BINDINGS.md` / `docs/DATAPACK.md`（分系统）→ 再动代码。

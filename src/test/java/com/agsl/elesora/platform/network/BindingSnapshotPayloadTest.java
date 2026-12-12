@@ -27,7 +27,7 @@ class BindingSnapshotPayloadTest {
         BindingSnapshotPayload decoded = BindingSnapshotPayload.CODEC.decode(buffer);
 
         assertEquals(1, decoded.entries().size());
-        BindingSnapshotPayload.Entry entry = decoded.entries().get(0);
+        BindingSnapshotPayload.Entry entry = decoded.entries().getFirst();
         assertEquals(ResourceLocation.parse("minecraft:iron_ingot"), entry.id());
         assertEquals("Fe2", entry.formula());
         assertEquals(0xA12722, entry.color());

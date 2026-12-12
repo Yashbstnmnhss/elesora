@@ -4,6 +4,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.NotNull;
 
 public record GasHazePayload(float red, float green, float blue, float alpha)
         implements CustomPacketPayload {
@@ -20,7 +21,7 @@ public record GasHazePayload(float red, float green, float blue, float alpha)
                     buffer.readFloat(), buffer.readFloat()));
 
     @Override
-    public Type<GasHazePayload> type() {
+    public @NotNull Type<GasHazePayload> type() {
         return TYPE;
     }
 }

@@ -1,6 +1,0 @@
-{
-  "id": "elesora:turtle_scute",
-  "origin": "entity",
-  "mode": "soft",
-  "require": { "type": "elesora:item_id", "id": "minecraft:turtle_scute" }
-}

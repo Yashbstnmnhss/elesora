@@ -1,0 +1,7 @@
+{
+  "id": "explosive",
+  "min": {
+    "energy": 4.2,
+    "affinity": 6.5
+  }
+}

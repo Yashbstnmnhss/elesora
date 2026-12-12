@@ -1,0 +1,8 @@
+{
+  "id": "elesora:concrete_powder",
+  "relation": "exact",
+  "base": "minecraft:white_concrete_powder",
+  "members": [
+    "minecraft:*_concrete_powder"
+  ]
+}

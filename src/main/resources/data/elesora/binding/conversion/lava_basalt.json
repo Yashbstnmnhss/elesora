@@ -1,0 +1,7 @@
+{
+  "id": "elesora:convert_lava_basalt",
+  "from": "minecraft:lava",
+  "to": "minecraft:basalt",
+  "method": "soul_soil_blue_ice",
+  "kind": "cooling"
+}

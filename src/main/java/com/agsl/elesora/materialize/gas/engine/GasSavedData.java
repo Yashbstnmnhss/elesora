@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import com.agsl.elesora.substance.compound.ElementCount;
+import org.jetbrains.annotations.NotNull;
 
 public final class GasSavedData extends SavedData {
     private static final String NAME = "elesora_gas";
@@ -65,7 +66,7 @@ public final class GasSavedData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public @NotNull CompoundTag save(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
         ListTag list = new ListTag();
         for (GasGrid.Node node : nodes) {
             CompoundTag entry = new CompoundTag();

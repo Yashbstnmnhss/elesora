@@ -24,14 +24,12 @@ import com.mojang.serialization.JsonOps;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
-import net.minecraft.server.packs.resources.PreparableReloadListener.PreparationBarrier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
 
 import com.agsl.elesora.Elesora;
-import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElesoraRules;
 import com.agsl.elesora.substance.element.MarkovNames;
 import com.agsl.elesora.substance.element.PeriodicLaw;
@@ -99,6 +97,7 @@ import com.agsl.elesora.reaction.KineticsHolder;
 import com.agsl.elesora.reaction.KineticsRules;
 import com.agsl.elesora.thermo.ThermoHolder;
 import com.agsl.elesora.thermo.ThermoRules;
+import org.jetbrains.annotations.NotNull;
 
 public final class RulesReloadListener implements PreparableReloadListener {
     public static final RulesReloadListener INSTANCE = new RulesReloadListener();
@@ -145,9 +144,9 @@ public final class RulesReloadListener implements PreparableReloadListener {
     }
 
     @Override
-    public CompletableFuture<Void> reload(PreparationBarrier barrier, ResourceManager manager,
-                                          ProfilerFiller prepareProfiler, ProfilerFiller applyProfiler,
-                                          Executor prepareExecutor, Executor applyExecutor) {
+    public @NotNull CompletableFuture<Void> reload(PreparationBarrier barrier, @NotNull ResourceManager manager,
+                                                   @NotNull ProfilerFiller prepareProfiler, @NotNull ProfilerFiller applyProfiler,
+                                                   @NotNull Executor prepareExecutor, @NotNull Executor applyExecutor) {
         CompletableFuture<RulesSnapshot> prepared = CompletableFuture.supplyAsync(() -> {
             contentHash = hashResources(manager);
             PeriodicLaw law = load(manager, "rules/periodic_law.json", PeriodicLaw.CODEC, PeriodicLaw.DEFAULT);
@@ -162,17 +161,24 @@ public final class RulesReloadListener implements PreparableReloadListener {
             ThermoRules thermo = load(manager, "rules/thermodynamics.json", ThermoRules.CODEC, ThermoRules.DEFAULT);
             KineticsRules kinetics = load(manager, "rules/kinetics.json", KineticsRules.CODEC, KineticsRules.DEFAULT);
             Observables observables = loadObservables(manager);
-            List<ProjectionSpec> projections = loadAll(manager, "projections",
+            Map<ResourceLocation, JsonElement> tree = loadTree(manager, "binding");
+            Map<ResourceLocation, JsonElement> preds = new java.util.TreeMap<>();
+            loadTree(manager, "preds").forEach((id, json) -> preds.put(
+                    ResourceLocation.fromNamespaceAndPath(id.getNamespace(),
+                            id.getPath().substring("preds/".length())), json));
+            Predicates.setNamed(preds);
+            Elesora.LOGGER.info("preds: {}", Predicates.namedCount());
+            List<ProjectionSpec> projections = decodeAll(tree, "projection",
                     json -> ProjectionSpec.CODEC.parse(JsonOps.INSTANCE, json));
-            List<AnchorSpec> anchors = loadAll(manager, "anchors", AnchorSpec::decode);
+            List<AnchorSpec> anchors = decodeAll(tree, "anchor", AnchorSpec::decode);
             List<ContributionSpec> contributions = new ArrayList<>(
-                    loadAll(manager, "contribution", ContributionSpec::decode));
-            List<GeneratedSpec> generated = loadAll(manager, "generated", GeneratedSpec::decode);
+                    decodeAll(tree, "contribution", ContributionSpec::decode));
+            List<GeneratedSpec> generated = decodeAll(tree, "generated", GeneratedSpec::decode);
             for (GeneratedSpec spec : generated) {
                 if ("block/properties".equals(spec.source())) {
                     Map<ResourceLocation, BlockProperties> properties =
                             new LinkedHashMap<>(GeneratedSources.blockProperties());
-                    for (BlockPropertyOverride override : loadAll(manager, "properties/blocks",
+                    for (BlockPropertyOverride override : decodeAll(tree, "block_property",
                             BlockPropertyOverride::decode)) {
                         BlockProperties base = properties.get(override.id());
                         if (base != null) {
@@ -183,48 +189,54 @@ public final class RulesReloadListener implements PreparableReloadListener {
                 }
             }
             contributions.addAll(GeneratedSources.contributions(generated, contributions));
-            List<ReactionSpec> reactions = loadAll(manager, "reactions", ReactionSpec::decode);
+            List<ReactionSpec> reactions = decodeAll(tree, "reaction", ReactionSpec::decode);
             ReactionHolder.set(reactions);
-            List<RoleSpec> roles = loadAll(manager, "roles", RoleSpec::decode);
+            List<RoleSpec> roles = decodeAll(tree, "role", RoleSpec::decode);
             RoleHolder.set(roles);
-            List<MediumSpec> media = loadAll(manager, "media", MediumSpec::decode);
+            List<MediumSpec> media = decodeAll(tree, "medium", MediumSpec::decode);
             MediumHolder.set(media);
-            List<ConversionSpec> conversions = loadAll(manager, "conversions", ConversionSpec::decode);
+            List<ConversionSpec> conversions = decodeAll(tree, "conversion", ConversionSpec::decode);
             ConversionHolder.set(conversions);
             List<com.agsl.elesora.binding.domain.DomainSpec> domains =
-                    loadAll(manager, "domains", com.agsl.elesora.binding.domain.DomainSpec::decode);
+                    decodeAll(tree, "domain", com.agsl.elesora.binding.domain.DomainSpec::decode);
             com.agsl.elesora.binding.domain.DomainHolder.set(domains);
-            com.agsl.elesora.binding.domain.ColorRules.set(load(manager, "palette/colors.json",
+            com.agsl.elesora.binding.domain.ColorRules.set(load(manager, "rules/palette.json",
                     Codec.unboundedMap(Codec.STRING, Codec.STRING), Map.of()));
-            com.agsl.elesora.binding.domain.AssetIndex.set(load(manager, "index/assets.json",
+            com.agsl.elesora.binding.domain.AssetIndex.set(load(manager, "rules/assets.json",
                     Codec.unboundedMap(Codec.STRING, Codec.STRING), Map.of()));
-            List<SourceSpec> sources = loadAll(manager, "sources", SourceSpec::decode);
+            com.agsl.elesora.binding.view.ContainerViewSpec.Holder.set(
+                    decodeAll(tree, "container_view",
+                            com.agsl.elesora.binding.view.ContainerViewSpec::decode));
+            com.agsl.elesora.binding.compile.SolverStages.set(load(manager, "rules/solver.json",
+                    com.agsl.elesora.binding.compile.SolverStages.CODEC,
+                    com.agsl.elesora.binding.compile.SolverStages.DEFAULT));
+            List<SourceSpec> sources = decodeAll(tree, "source", SourceSpec::decode);
             SourceHolder.set(sources);
             BindingRules binding = new BindingRules(observables, projections, anchors, List.copyOf(contributions),
-                    loadItems(manager), loadAll(manager, "variants", VariantSpec::decode));
-            Map<ResourceLocation, NumberProvider> values = loadProviders(manager, "values");
-            Map<ResourceLocation, NumberProvider> counts = loadProviders(manager, "counts");
-            AmbientProfile ambient = load(manager, "ambient/default.json", AmbientProfile.CODEC, AmbientProfile.EMPTY);
-            GasRules gas = load(manager, "gas/default.json", GasRules.CODEC, GasRules.DEFAULT);
+                    loadItems(manager), decodeAll(tree, "variant", VariantSpec::decode));
+            Map<ResourceLocation, NumberProvider> values = loadProviders(manager, "binding/value", "values");
+            Map<ResourceLocation, NumberProvider> counts = loadProviders(manager, "binding/count", "counts");
+            AmbientProfile ambient = load(manager, "rules/ambient.json", AmbientProfile.CODEC, AmbientProfile.EMPTY);
+            GasRules gas = load(manager, "rules/gas.json", GasRules.CODEC, GasRules.DEFAULT);
             GasRulesHolder.set(gas);
             Elesora.LOGGER.info("gas rules: pressure_scale={} diffusion={} turbulence={} vent={}",
                     gas.pressureScale(), gas.diffusion(), gas.turbulence(), gas.boundaryVent());
             ContainerRules containers = loadContainers(manager);
-            MassRules mass = load(manager, "mass/default.json", MassRules.CODEC, MassRules.DEFAULT);
-            PropertyRules properties = load(manager, "properties/default.json",
+            MassRules mass = load(manager, "rules/mass.json", MassRules.CODEC, MassRules.DEFAULT);
+            PropertyRules properties = load(manager, "rules/properties.json",
                     PropertyRules.CODEC, PropertyRules.DEFAULT);
-            BiologyRules biology = load(manager, "biology/default.json",
+            BiologyRules biology = load(manager, "rules/biology.json",
                     BiologyRules.CODEC, BiologyRules.DEFAULT);
-            ObjectRules objects = load(manager, "objects/default.json",
+            ObjectRules objects = load(manager, "rules/objects.json",
                     ObjectRules.CODEC, ObjectRules.DEFAULT);
-            ContinuityRules continuity = load(manager, "continuity/default.json",
+            ContinuityRules continuity = load(manager, "rules/continuity.json",
                     ContinuityRules.CODEC, ContinuityRules.DEFAULT);
             AxisMap axes = loadAxes(manager);
-            List<NicheSpec> niches = loadAll(manager, "niches",
+            List<NicheSpec> niches = decodeAll(tree, "niche",
                     json -> NicheSpec.CODEC.parse(JsonOps.INSTANCE, json));
             VolumeRules volumes = loadVolumes(manager);
             MineralRules minerals = loadMineralRules(manager);
-            List<AtmosphereSpec> atmospheres = loadAll(manager, "atmospheres", AtmosphereSpec::decode);
+            List<AtmosphereSpec> atmospheres = decodeAll(tree, "atmosphere", AtmosphereSpec::decode);
             AtmosphereHolder.set(atmospheres);
             Set<ResourceLocation> lootEntityDrops = new HashSet<>();
             Set<ResourceLocation> lootItems = loadLootItems(manager, lootEntityDrops);
@@ -267,6 +279,14 @@ public final class RulesReloadListener implements PreparableReloadListener {
             }
             Elesora.LOGGER.info("number providers loaded: {} values, {} counts",
                     snapshot.values().size(), snapshot.counts().size());
+            Elesora.LOGGER.info("binding stages: {} | container views: {}",
+                    com.agsl.elesora.binding.compile.SolverStages.order(),
+                    com.agsl.elesora.binding.view.ContainerViewSpec.Holder.all().size());
+            for (String stage : com.agsl.elesora.binding.compile.SolverStages.order()) {
+                if (!com.agsl.elesora.binding.compile.SolverStages.known(stage)) {
+                    Elesora.LOGGER.warn("binding stage: unknown {}", stage);
+                }
+            }
             Elesora.LOGGER.info("block properties: {} blocks", BlockPropertiesHolder.size());
             Elesora.LOGGER.info("reactions: {} entries", ReactionHolder.size());
             Elesora.LOGGER.info("roles: {} entries", RoleHolder.size());
@@ -301,6 +321,45 @@ public final class RulesReloadListener implements PreparableReloadListener {
                                  Map<ResourceLocation, NumberProvider> counts) {
     }
 
+    private static Map<ResourceLocation, JsonElement> loadTree(ResourceManager manager, String directory) {
+        Map<ResourceLocation, JsonElement> result = new java.util.TreeMap<>();
+        manager.listResourceStacks(directory, id -> id.getPath().endsWith(".json"))
+                .forEach((id, stack) -> {
+                    if (stack.isEmpty()) {
+                        return;
+                    }
+                    try (InputStream stream = stack.getLast().open()) {
+                        result.put(id, JsonParser.parseReader(
+                                new InputStreamReader(stream, StandardCharsets.UTF_8)));
+                    } catch (Exception e) {
+                        Elesora.LOGGER.warn("Failed to load {}: {}", id, e.getMessage());
+                    }
+                });
+        return result;
+    }
+
+    private static <T> List<T> decodeAll(Map<ResourceLocation, JsonElement> tree, String type,
+                                         Function<JsonElement, DataResult<T>> decoder) {
+        String prefix = "binding/" + type + "/";
+        List<T> result = new ArrayList<>();
+        for (Map.Entry<ResourceLocation, JsonElement> entry : tree.entrySet()) {
+            if (!entry.getKey().getPath().startsWith(prefix)) {
+                continue;
+            }
+            JsonElement value = entry.getValue();
+            if (value.isJsonArray()) {
+                for (JsonElement child : value.getAsJsonArray()) {
+                    decoder.apply(child).result().ifPresentOrElse(result::add,
+                            () -> Elesora.LOGGER.warn("Failed to parse {} entry", entry.getKey()));
+                }
+                continue;
+            }
+            decoder.apply(value).result().ifPresentOrElse(result::add,
+                    () -> Elesora.LOGGER.warn("Failed to parse {}", entry.getKey()));
+        }
+        return List.copyOf(result);
+    }
+
     private static <T> List<T> loadAll(ResourceManager manager, String directory,
                                        Function<JsonElement, DataResult<T>> decoder) {
         List<T> result = new ArrayList<>();
@@ -309,7 +368,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     if (stack.isEmpty()) {
                         return;
                     }
-                    Resource resource = stack.get(stack.size() - 1);
+                    Resource resource = stack.getLast();
                     try (InputStream stream = resource.open()) {
                         JsonElement json = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
                         if (json.isJsonArray()) {
@@ -328,7 +387,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
         return List.copyOf(result);
     }
 
-    private static Map<ResourceLocation, NumberProvider> loadProviders(ResourceManager manager, String directory) {
+    private static Map<ResourceLocation, NumberProvider> loadProviders(ResourceManager manager, String directory,
+                                                                      String idPrefix) {
         Map<ResourceLocation, NumberProvider> result = new HashMap<>();
         manager.listResourceStacks(directory, id -> id.getPath().endsWith(".json"))
                 .forEach((file, stack) -> {
@@ -340,8 +400,9 @@ public final class RulesReloadListener implements PreparableReloadListener {
                         return;
                     }
                     ResourceLocation id = ResourceLocation.fromNamespaceAndPath(file.getNamespace(),
-                            path.substring(0, path.length() - ".json".length()));
-                    try (InputStream stream = stack.get(stack.size() - 1).open()) {
+                            idPrefix + "/" + path.substring(directory.length() + 1,
+                                    path.length() - ".json".length()));
+                    try (InputStream stream = stack.getLast().open()) {
                         JsonElement json = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
                         result.put(id, NumberProvider.of(json));
                     } catch (Exception e) {
@@ -355,12 +416,12 @@ public final class RulesReloadListener implements PreparableReloadListener {
         Map<ResourceLocation, ContainerSpec> direct = new LinkedHashMap<>();
         List<ContainerRules.TagRule> tagged = new ArrayList<>();
         List<ContainerRules.ConditionalRule> conditional = new ArrayList<>();
-        manager.listResourceStacks("containers", id -> id.getPath().endsWith(".json"))
+        manager.listResourceStacks("binding/container", id -> id.getPath().endsWith(".json"))
                 .forEach((file, stack) -> {
                     if (stack.isEmpty()) {
                         return;
                     }
-                    try (InputStream stream = stack.get(stack.size() - 1).open()) {
+                    try (InputStream stream = stack.getLast().open()) {
                         JsonElement element = JsonParser.parseReader(
                                 new InputStreamReader(stream, StandardCharsets.UTF_8));
                         if (!element.isJsonObject()) {
@@ -381,7 +442,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                             if (when != null) {
                                 conditional.add(new ContainerRules.ConditionalRule(spec, when));
                             } else {
-                                ResourceLocation fallback = keyOf(file, "containers");
+                                ResourceLocation fallback = keyOf(file);
                                 if (fallback != null) {
                                     ids = List.of(fallback);
                                 }
@@ -452,9 +513,9 @@ public final class RulesReloadListener implements PreparableReloadListener {
         return ResourceLocation.tryParse(raw.startsWith("#") ? raw.substring(1) : raw);
     }
 
-    private static ResourceLocation keyOf(ResourceLocation file, String registry) {
+    private static ResourceLocation keyOf(ResourceLocation file) {
         String path = file.getPath();
-        String prefix = registry + "/";
+        String prefix = "binding/container" + "/";
         if (!path.startsWith(prefix) || !path.endsWith(".json")) {
             return null;
         }
@@ -482,15 +543,15 @@ public final class RulesReloadListener implements PreparableReloadListener {
 
     private static Observables loadObservables(ResourceManager manager) {
         Map<String, Double> weights = new LinkedHashMap<>();
-        manager.listResourceStacks("observables", id -> id.getPath().endsWith(".json"))
+        manager.listResourceStacks("binding/observable", id -> id.getPath().endsWith(".json"))
                 .forEach((file, stack) -> {
                     if (stack.isEmpty()) {
                         return;
                     }
-                    try (InputStream stream = stack.get(stack.size() - 1).open()) {
+                    try (InputStream stream = stack.getLast().open()) {
                         JsonObject json = JsonParser.parseReader(
                                 new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
-                        String id = json.has("id") ? json.get("id").getAsString() : simpleName(file, "observables");
+                        String id = json.has("id") ? json.get("id").getAsString() : simpleName(file, "binding/observable");
                         double weight = number(json, "weight", number(json, "value", 0.0));
                         if (id != null) {
                             weights.put(id, weight);
@@ -505,19 +566,19 @@ public final class RulesReloadListener implements PreparableReloadListener {
     private static AxisMap loadAxes(ResourceManager manager) {
         Map<String, Map<String, Double>> axes = new LinkedHashMap<>();
         double[] mdl = {0.1};
-        manager.listResourceStacks("axes", id -> id.getPath().endsWith(".json"))
+        manager.listResourceStacks("binding/axis", id -> id.getPath().endsWith(".json"))
                 .forEach((file, stack) -> {
                     if (stack.isEmpty()) {
                         return;
                     }
-                    try (InputStream stream = stack.get(stack.size() - 1).open()) {
+                    try (InputStream stream = stack.getLast().open()) {
                         JsonObject json = JsonParser.parseReader(
                                 new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
                         if (json.has("mdl_per_atom")) {
                             mdl[0] = json.get("mdl_per_atom").getAsDouble();
                             return;
                         }
-                        String id = json.has("id") ? json.get("id").getAsString() : simpleName(file, "axes");
+                        String id = json.has("id") ? json.get("id").getAsString() : simpleName(file, "binding/axis");
                         Map<String, Double> weights = new LinkedHashMap<>();
                         JsonElement element = json.get("weights");
                         if (element != null && element.isJsonObject()) {
@@ -538,15 +599,15 @@ public final class RulesReloadListener implements PreparableReloadListener {
     private static VolumeRules loadVolumes(ResourceManager manager) {
         double[] fallback = {1.0};
         Map<String, Double> tags = new LinkedHashMap<>();
-        manager.listResourceStacks("volumes", id -> id.getPath().endsWith(".json"))
+        manager.listResourceStacks("binding/volume", id -> id.getPath().endsWith(".json"))
                 .forEach((file, stack) -> {
                     if (stack.isEmpty()) {
                         return;
                     }
-                    try (InputStream stream = stack.get(stack.size() - 1).open()) {
+                    try (InputStream stream = stack.getLast().open()) {
                         JsonObject json = JsonParser.parseReader(
                                 new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
-                        String name = simpleName(file, "volumes");
+                        String name = simpleName(file, "binding/volume");
                         if ("default".equals(name) && !json.has("tag") && !json.has("id")) {
                             fallback[0] = number(json, "value", number(json, "default", 1.0));
                             return;
@@ -564,12 +625,12 @@ public final class RulesReloadListener implements PreparableReloadListener {
 
     private static MineralRules loadMineralRules(ResourceManager manager) {
         List<String> tags = new ArrayList<>();
-        manager.listResourceStacks("ores", id -> id.getPath().endsWith(".json"))
+        manager.listResourceStacks("binding/ore", id -> id.getPath().endsWith(".json"))
                 .forEach((file, stack) -> {
                     if (stack.isEmpty()) {
                         return;
                     }
-                    try (InputStream stream = stack.get(stack.size() - 1).open()) {
+                    try (InputStream stream = stack.getLast().open()) {
                         JsonObject json = JsonParser.parseReader(
                                 new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
                         if (json.has("tag")) {
@@ -586,18 +647,20 @@ public final class RulesReloadListener implements PreparableReloadListener {
 
     private static Map<ResourceLocation, ItemBindingSpec> loadItems(ResourceManager manager) {
         Map<ResourceLocation, ItemBindingSpec> result = new HashMap<>();
-        manager.listResourceStacks("items", id -> id.getPath().endsWith(".json"))
+        manager.listResourceStacks("binding/item", id -> id.getPath().endsWith(".json"))
                 .forEach((file, stack) -> {
                     if (stack.isEmpty()) {
                         return;
                     }
-                    ResourceLocation itemId = itemIdOf(file);
-                    if (itemId == null) {
-                        Elesora.LOGGER.warn("bad item binding path: {}", file);
-                        return;
-                    }
-                    try (InputStream stream = stack.get(stack.size() - 1).open()) {
+                    try (InputStream stream = stack.getLast().open()) {
                         JsonElement json = GsonHelper.parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
+                        ResourceLocation itemId = json.isJsonObject() && json.getAsJsonObject().has("id")
+                                ? ResourceLocation.tryParse(json.getAsJsonObject().get("id").getAsString())
+                                : itemIdOf(file);
+                        if (itemId == null) {
+                            Elesora.LOGGER.warn("bad item binding path: {}", file);
+                            return;
+                        }
                         ItemBindingSpec.CODEC.parse(JsonOps.INSTANCE, json)
                                 .result()
                                 .ifPresentOrElse(spec -> result.put(itemId, spec),
@@ -617,7 +680,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     if (stack.isEmpty()) {
                         return;
                     }
-                    try (InputStream stream = stack.get(stack.size() - 1).open()) {
+                    try (InputStream stream = stack.getLast().open()) {
                         JsonElement json = GsonHelper.parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
                         if (!json.isJsonObject()) {
                             return;
@@ -700,7 +763,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                         return;
                     }
                     Set<ResourceLocation> found = new HashSet<>();
-                    try (InputStream stream = stack.get(stack.size() - 1).open()) {
+                    try (InputStream stream = stack.getLast().open()) {
                         JsonElement json = GsonHelper.parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
                         collectNames(json, found, id.getPath().startsWith("loot_table/entities/"));
                     } catch (Exception e) {
@@ -753,7 +816,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
 
     private static ResourceLocation itemIdOf(ResourceLocation file) {
         String path = file.getPath();
-        String prefix = "items/";
+        String prefix = "binding/item/";
         if (!path.startsWith(prefix) || !path.endsWith(".json")) {
             return null;
         }

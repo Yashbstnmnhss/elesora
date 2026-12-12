@@ -1,1 +1,0 @@
-{ "id": "elesora:oxidize_exposed_cut_copper_stairs", "base": "minecraft:cut_copper_stairs", "product": "minecraft:exposed_cut_copper_stairs", "add": { "oxidizer": 1 }, "atmosphere": "minecraft:overworld", "kind": "oxidation" }

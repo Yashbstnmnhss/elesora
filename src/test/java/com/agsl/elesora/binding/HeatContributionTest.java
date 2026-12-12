@@ -81,7 +81,7 @@ class HeatContributionTest {
         ContributionSpec spec = new ContributionSpec("p", "elesora:heat", "", List.of("minecraft:lava"),
                 Map.of(), "reservoir", false, Map.of(
                         "power", JsonParser.parseString(
-                                "{ \"type\": \"uniform\", \"min\": 10, \"max\": 20, \"salt\": \"heat\" }"),
+                                "{ \"type\": \"constant\", \"value\": 15 }"),
                         "falloff", num(2.0)));
         double first = spec.output("power", lava);
         double second = spec.output("power", lava);

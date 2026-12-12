@@ -32,10 +32,8 @@ public final class Operators {
     public static String prior(String station) {
         String path = station.contains(":") ? station.substring(station.indexOf(':') + 1) : station;
         return switch (path) {
-            case "crafting", "crafting_shaped", "crafting_shapeless" -> COMBINE;
-            case "smelting", "blasting", "smoking", "campfire_cooking" -> REACT;
+            case "smelting", "blasting", "smoking", "campfire_cooking", "smithing_transform", "smithing_trim" -> REACT;
             case "stonecutting" -> RESHAPE;
-            case "smithing_transform", "smithing_trim" -> REACT;
             default -> COMBINE;
         };
     }
@@ -117,7 +115,7 @@ public final class Operators {
         }
         if (slots == 1) {
             Phase outPhase = BindingSolver.resolve(output).phase();
-            Phase inPhase = BindingSolver.resolve(edge.slots().get(0).candidates().get(0)).phase();
+            Phase inPhase = BindingSolver.resolve(edge.slots().getFirst().candidates().getFirst()).phase();
             if (outPhase != null && inPhase != null && outPhase != inPhase) {
                 return REACT;
             }

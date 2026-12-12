@@ -28,7 +28,7 @@ import net.minecraft.util.GsonHelper;
 class ThermoTest {
     private static Compound firstCompound() {
         ElementTable table = ElementTableGenerator.generate(42L, PeriodicLaw.DEFAULT, MarkovNames.DEFAULT);
-        return CompoundGenerator.sample(table, 20).get(0);
+        return CompoundGenerator.sample(table, 20).getFirst();
     }
 
     @Test

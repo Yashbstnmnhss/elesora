@@ -9,10 +9,6 @@ import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;
 import com.agsl.elesora.thermo.ThermoRules;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-
 public final class SolventModel {
     private static final double MIN_ACTIVITY = 0.02;
 
@@ -54,7 +50,7 @@ public final class SolventModel {
             }
         }
         if (best == null) {
-            best = CompoundGenerator.simpleSubstance(table, table.elements().get(0));
+            best = CompoundGenerator.simpleSubstance(table, table.elements().getFirst());
         }
         return new SolventModel(best,
                 PhaseResolver.meltingPoint(best, rules),

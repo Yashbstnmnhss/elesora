@@ -1,7 +1,0 @@
-{
-  "id": "elesora:wool_family",
-  "type": "elesora:item_tag",
-  "tag": "#minecraft:wool",
-  "share_binding": true,
-  "profile": { "cohesion": 2.0, "reactivity": 2.0 }
-}

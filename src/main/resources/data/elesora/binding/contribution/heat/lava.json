@@ -1,0 +1,12 @@
+{
+  "id": "elesora:heat_lava",
+  "type": "elesora:heat",
+  "mode": "reservoir",
+  "blocks": [
+    "minecraft:lava"
+  ],
+  "outputs": {
+    "power": 200.0,
+    "falloff": 6.0
+  }
+}

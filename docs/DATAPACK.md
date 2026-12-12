@@ -206,56 +206,25 @@ data/elesora/
 
 ## 5.1 数值提供器（Number Provider 类比）
 
-1.21.1 没有 `number_provider` 注册表，但我们可以做**同构机制**，用于所有"需要算一个数"的地方：
-质量因子、体积、比例、丰度权重、化学变体扰动、审计阈值、评分权重。
-
-### 文件位置
+1.21.1 没有 `number_provider` 注册表；我们的 provider 只保留当前数据用到的两种形式，字段与原版一致，升级到 `context_float_provider` / `context_int_provider` 时可直接换注册表，不动数据：
 
 ```
 data/elesora/values/<id>.json   // double
-data/elesora/counts/<id>.json   // int（同一套 type，结果向零取整）
+data/elesora/counts/<id>.json   // int
 ```
-
-对应 Wiki 的 `context_float_provider` / `context_int_provider` 拆分。
-
-### 三种写法（与 Wiki 一致）
 
 ```json
 1.0                                   // 常量
 "elesora:values/mass_ore"             // 字符串 = 引用另一个 provider
-{ "type": "elesora:mul", "inputs": [2, 3] }   // 对象 = 带 type 的 provider
+{ "type": "constant", "value": 2 }    // 显式常量
+{ "type": "ref", "id": "elesora:values/mass_ore" }
 ```
 
-`type` 可省略 `elesora:` 前缀。
+已删除未被任何数据使用的 `uniform` / `weighted_list` / `add` / `mul` / `sub` / `div` / `min` / `max` / `avg` / `clamp` / `round` / `floor` / `ceil` / `conditional` / `number_dispatcher`：需要时按原版语义补回，不留死分支。
 
-### 支持类型（够用子集）
-
-| type | 返回 | 字段 |
-|---|---|---|
-| `constant` | 常量 | `value` |
-| `ref` | 引用 | `id` |
-| `uniform` | 区间内确定性采样 | `min`, `max` |
-| `weighted_list` | 加权确定性采样 | `distribution: [{data, weight}]` |
-| `add` / `mul` | 和 / 积 | `inputs: [...]` |
-| `sub` / `div` | 差 / 商 | `left`, `right` |
-| `min` / `max` / `avg` | 极值 / 均值 | `inputs: [...]` |
-| `clamp` | 夹取 | `input`, `min`, `max` |
-| `round` / `floor` / `ceil` | 取整 | `input` |
-| `conditional` | 条件选择 | `condition`（谓词）、`on_true`、`on_false` |
-| `number_dispatcher` | 多分支选择 | `cases: [{condition, value}]`、`default` |
-
-`conditional` 与 `number_dispatcher` 的 `condition` 直接用第 5 节的谓词对象——与 Wiki 完全同构。
-
-### 确定性约束（与 Wiki 的差异）
-
-Wiki 的 `uniform`/`weighted_list` 是运行期随机。绑定要求**同一物品永远同一结果**，所以：
-
-```
-seed = hash(itemId + salt + providerId)
-```
-
-随机类型从这个 seed 派生，保证可复现、可审计、守恒不被随机性破坏。
-salt 可写在 provider 的 `salt` 字段，用于同一物品的不同维度（质量/丰度/扰动）互不相关。
+- 确定性：provider 解析只依赖数据与引用链，不做随机；需要“同物品恒定但非唯一”的取值时用 `seed = hash(itemId + salt + providerId)`。
+- `salt` 由调用方传入（质量/丰度/扰动各自独立）。
+- `config/` 只放全局标量/开关，具体物品/分组系数一律进 `values/`、`counts/`。
 
 ### 示例
 
@@ -463,3 +432,27 @@ tests: 166/0
 - 已验证：外部最小 datapack 用 `replace:false` 向 `#elesora:variant/physical/copper` 追加 `minecraft:lightning_rod`，其 primitive 由 `EXTRACT` 变 `VARIANT`、式由 `D3Er4Ry3` 变 `D3Er4`；移除探针后恢复原值。
 - 明确不采用：blockstate 的 `variants` 状态矩阵、model 的 `parent` 链（按需再以 predicate 语义扩展）。
 - **DATAPACK.md 实施完成**。下一步不是继续拆数据，而是补齐大 JSON（binding 内容）：用 `variants`/`anchors`/`contribution`/`values` 等现有结构把绑定数据补全。
+
+---
+
+## 14. 现行布局（2026-12，重改组）
+
+目标只有三层，谓词/基础规则/类型化规则；目录数从 26 降到 16（顶层），文件 290 不变。
+
+```
+data/elesora/
+  preds/<id>.json            # 原版 predicate 语义 + elesora: 扩展条件
+  rules/<id>.json            # 全局基础规则（16 个单例）
+  binding/<type>__<id>.json  # 类型化规则；文件名前缀 = type，一个目录装全部
+  values/<id>.json           # number provider（float）
+  counts/<id>.json           # number provider（int）
+  containers/<ns>/<id>.json  # 方块容器（ReactionEnvironment）规则
+  items/<ns>/<id>.json       # 物品级 binding 覆盖
+  properties/blocks/...      # 方块属性覆盖
+  axes/ observables/ ores/ sources/ variants/ volumes/   # 待并入 binding/（前缀 type）
+  tags/ lang/ loot_table/    # 原版 registry
+```
+
+- 已完成：`binding/` 收编 projections/anchors/contribution/generated/reactions/roles/media/conversions/domains/niches/atmospheres/container_view（155 文件）；单例收编到 `rules/`（ambient/biology/continuity/gas/mass/objects/properties/palette/assets/solver）；删除 `container/`（视图并入 `containers/view`）。
+- 待完成：`axes/observables/ores/sources/variants/volumes/containers/items/properties/values/counts` 并入类型化规则（每个都是“新前缀 + 已存在 decoder”，不新增机制）。
+- 验证：`build` 216/0；smoke `preds: 2`、`reactions: 41`、`conversions: 28 groups/88 relations`、`mismatch 0`、`opaque 106`、`ledgerError 0`。

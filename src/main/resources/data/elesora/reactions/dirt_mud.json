@@ -1,1 +1,0 @@
-{ "id": "elesora:hydrate_dirt", "base": "minecraft:dirt", "product": "minecraft:mud", "add": { "hydration": 2 }, "kind": "hydration" }

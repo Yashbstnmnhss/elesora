@@ -11,6 +11,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import com.agsl.elesora.Elesora;
+import org.jetbrains.annotations.NotNull;
 
 public final class GasParticles {
     public static final DeferredRegister<ParticleType<?>> TYPES =
@@ -32,12 +33,12 @@ public final class GasParticles {
         }
 
         @Override
-        public MapCodec<GasParticleOptions> codec() {
+        public @NotNull MapCodec<GasParticleOptions> codec() {
             return GasParticleOptions.CODEC;
         }
 
         @Override
-        public StreamCodec<? super RegistryFriendlyByteBuf, GasParticleOptions> streamCodec() {
+        public @NotNull StreamCodec<? super RegistryFriendlyByteBuf, GasParticleOptions> streamCodec() {
             return GasParticleOptions.STREAM_CODEC;
         }
     }

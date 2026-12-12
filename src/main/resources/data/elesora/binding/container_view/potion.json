@@ -1,0 +1,11 @@
+{
+  "id": "elesora:potion",
+  "when": {
+    "type": "component",
+    "component": "minecraft:potion_contents"
+  },
+  "shell": "minecraft:glass_bottle",
+  "content": {
+    "type": "potion"
+  }
+}

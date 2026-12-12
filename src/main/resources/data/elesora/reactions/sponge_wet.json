@@ -1,1 +1,0 @@
-{ "id": "elesora:hydrate_sponge", "base": "minecraft:sponge", "product": "minecraft:wet_sponge", "add": { "hydration": 2 }, "kind": "hydration" }

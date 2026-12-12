@@ -1,0 +1,10 @@
+{
+  "id": "elesora:cover_dirt_podzol",
+  "base": "minecraft:dirt",
+  "product": "minecraft:podzol",
+  "add": {
+    "coating": 1,
+    "solvent": 1
+  },
+  "kind": "coverage"
+}

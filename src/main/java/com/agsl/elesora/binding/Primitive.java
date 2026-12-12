@@ -1,9 +1,6 @@
 package com.agsl.elesora.binding;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 import com.agsl.elesora.binding.source.SourceHolder;
 import com.agsl.elesora.binding.view.ContainerView;
@@ -84,7 +81,7 @@ public final class Primitive {
                 if (slot.candidates().isEmpty()) {
                     continue;
                 }
-                String candidate = MaterialKey.of(slot.candidates().get(0)).id();
+                String candidate = MaterialKey.of(slot.candidates().getFirst()).id();
                 kinds.add(candidate);
             }
             break;
@@ -160,15 +157,12 @@ public final class Primitive {
         if (runner != null) {
             shaped.add(new ElementCount(runner.elementIndex(), 1));
         }
-        shaped.sort((left, right) -> Integer.compare(left.elementIndex(), right.elementIndex()));
+        shaped.sort(Comparator.comparingInt(ElementCount::elementIndex));
         return shaped;
     }
 
     private static String rawMaterialClass(ResourceLocation id) {
         Item item = BuiltInRegistries.ITEM.get(id);
-        if (item == null) {
-            return null;
-        }
         for (var tag : item.builtInRegistryHolder().tags().toList()) {
             ResourceLocation tagId = tag.location();
             if (tagId.getNamespace().equals("c") && tagId.getPath().startsWith("raw_materials/")) {
@@ -180,9 +174,6 @@ public final class Primitive {
 
     private static boolean pureMaterial(ResourceLocation id) {
         Item item = BuiltInRegistries.ITEM.get(id);
-        if (item == null) {
-            return false;
-        }
         for (var tag : item.builtInRegistryHolder().tags().toList()) {
             ResourceLocation tagId = tag.location();
             if (!tagId.getNamespace().equals("c")) {

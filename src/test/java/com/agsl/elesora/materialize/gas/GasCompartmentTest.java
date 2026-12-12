@@ -12,11 +12,11 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class GasCompartmentTest {
-    private static GasCompartmentGraph.Cells wallAt(int wallX, int doorY) {
+    private static GasCompartmentGraph.Cells wallAt(int doorY) {
         return new GasCompartmentGraph.Cells() {
             @Override
             public boolean blocked(int x, int y, int z) {
-                return x == wallX && y != doorY;
+                return x == 3 && y != doorY;
             }
 
             @Override
@@ -35,9 +35,8 @@ class GasCompartmentTest {
         return new GasCompartmentGraph.Cells() {
             @Override
             public boolean blocked(int x, int y, int z) {
-                boolean inner = (x == 3 || x == 5 || y == 3 || y == 5 || z == 3 || z == 5)
+                return (x == 3 || x == 5 || y == 3 || y == 5 || z == 3 || z == 5)
                         && x >= 3 && x <= 5 && y >= 3 && y <= 5 && z >= 3 && z <= 5;
-                return inner;
             }
 
             @Override
@@ -54,17 +53,17 @@ class GasCompartmentTest {
 
     @Test
     void sharedWallCreatesTwoCompartmentsAndWallEdge() {
-        GasCompartmentGraph.Graph graph = GasCompartmentGraph.build(wallAt(3, Integer.MIN_VALUE),
+        GasCompartmentGraph.Graph graph = GasCompartmentGraph.build(wallAt(Integer.MIN_VALUE),
                 0, 0, 0, 6, 6, 6);
         assertEquals(2, graph.compartments().size());
         assertEquals(1, graph.walls().size());
-        assertTrue(graph.walls().get(0).area() > 0.0);
-        assertEquals("stone", graph.walls().get(0).material());
+        assertTrue(graph.walls().getFirst().area() > 0.0);
+        assertEquals("stone", graph.walls().getFirst().material());
     }
 
     @Test
     void openDoorMergesCompartments() {
-        GasCompartmentGraph.Graph graph = GasCompartmentGraph.build(wallAt(3, 3),
+        GasCompartmentGraph.Graph graph = GasCompartmentGraph.build(wallAt(3),
                 0, 0, 0, 6, 6, 6);
         assertEquals(1, graph.compartments().size());
         assertTrue(graph.walls().isEmpty());
@@ -82,7 +81,7 @@ class GasCompartmentTest {
 
     @Test
     void thermostatPressureUsesCompartmentVolume() {
-        GasCompartmentGraph.Graph graph = GasCompartmentGraph.build(wallAt(3, Integer.MIN_VALUE),
+        GasCompartmentGraph.Graph graph = GasCompartmentGraph.build(wallAt(Integer.MIN_VALUE),
                 0, 0, 0, 6, 6, 6);
         List<GasGrid.Node> nodes = List.of(
                 new GasGrid.Node(1, 1, 1, 4.0, 300.0, 0xFF0000, 0.5),
@@ -98,12 +97,12 @@ class GasCompartmentTest {
 
     @Test
     void contactsExposeWallAreaAndMaterial() {
-        GasCompartmentGraph.Cells cells = wallAt(3, Integer.MIN_VALUE);
+        GasCompartmentGraph.Cells cells = wallAt(Integer.MIN_VALUE);
         GasGrid.Node node = new GasGrid.Node(2, 3, 3, 2.0, 300.0, 0xFF0000, 0.5);
         List<GasCompartmentGraph.Contact> contacts = GasCompartmentGraph.contacts(List.of(node), cells);
         assertFalse(contacts.isEmpty());
-        assertEquals("stone", contacts.get(0).surface());
-        assertTrue(contacts.get(0).area() > 0.0);
-        assertTrue(contacts.get(0).pressure() > 0.0);
+        assertEquals("stone", contacts.getFirst().surface());
+        assertTrue(contacts.getFirst().area() > 0.0);
+        assertTrue(contacts.getFirst().pressure() > 0.0);
     }
 }

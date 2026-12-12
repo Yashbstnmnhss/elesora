@@ -1,0 +1,8 @@
+{
+  "id": "elesora:glazed_terracotta",
+  "relation": "exact",
+  "base": "minecraft:white_glazed_terracotta",
+  "members": [
+    "minecraft:*_glazed_terracotta"
+  ]
+}

@@ -1,6 +1,0 @@
-{
-  "id": "elesora:stained_glass_pane",
-  "relation": "exact",
-  "base": "minecraft:glass_pane",
-  "members": ["minecraft:*_stained_glass_pane"]
-}

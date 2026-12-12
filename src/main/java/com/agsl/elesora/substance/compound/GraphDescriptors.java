@@ -1,9 +1,6 @@
 package com.agsl.elesora.substance.compound;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.List;
+import java.util.*;
 
 public final class GraphDescriptors {
     private final int ringCount;
@@ -126,9 +123,7 @@ public final class GraphDescriptors {
     private static int shortPath(MoleculeGraph graph, List<Bond> rest, int from, int to) {
         int n = graph.size();
         int[] distance = new int[n];
-        for (int i = 0; i < n; i++) {
-            distance[i] = -1;
-        }
+        Arrays.fill(distance, -1);
         Deque<Integer> queue = new ArrayDeque<>();
         distance[from] = 0;
         queue.add(from);
@@ -167,9 +162,7 @@ public final class GraphDescriptors {
     private static int[] bfs(MoleculeGraph graph, int start) {
         int n = graph.size();
         int[] distance = new int[n];
-        for (int i = 0; i < n; i++) {
-            distance[i] = -1;
-        }
+        Arrays.fill(distance, -1);
         Deque<Integer> queue = new ArrayDeque<>();
         distance[start] = 0;
         queue.add(start);

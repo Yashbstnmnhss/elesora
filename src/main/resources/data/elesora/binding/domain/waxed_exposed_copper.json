@@ -1,0 +1,19 @@
+{
+  "id": "elesora:waxed_exposed_copper",
+  "relation": "view",
+  "resistance": 99.0,
+  "parts": [
+    "minecraft:honeycomb"
+  ],
+  "base": "minecraft:exposed_copper",
+  "members": [
+    "minecraft:waxed_exposed_copper",
+    "minecraft:waxed_exposed_cut_copper",
+    "minecraft:waxed_exposed_cut_copper_stairs",
+    "minecraft:waxed_exposed_cut_copper_slab",
+    "minecraft:waxed_exposed_chiseled_copper",
+    "minecraft:waxed_exposed_copper_grate",
+    "minecraft:waxed_exposed_copper_door",
+    "minecraft:waxed_exposed_copper_trapdoor"
+  ]
+}

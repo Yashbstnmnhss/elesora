@@ -1,0 +1,10 @@
+{
+  "id": "minecraft:the_end",
+  "media": {
+    "oxidizer": 0.0,
+    "inert": 1.0,
+    "solvent": 0.0
+  },
+  "temperature": 0.5,
+  "humidity": 0.0
+}

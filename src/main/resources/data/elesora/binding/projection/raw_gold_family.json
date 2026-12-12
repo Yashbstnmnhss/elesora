@@ -1,0 +1,10 @@
+{
+  "id": "elesora:raw_gold_family",
+  "type": "elesora:item_tag",
+  "tag": "#elesora:unused_raw_gold",
+  "share_binding": true,
+  "profile": {
+    "cohesion": 3.1,
+    "reactivity": 8.2
+  }
+}

@@ -6,6 +6,9 @@ bin
 .classpath
 .project
 
+opencode.json
+AGENTS.md
+
 # idea
 out
 *.ipr
@@ -24,9 +27,7 @@ run
 runs
 run-data
 logs
-opencode.json
 tools
 #docs
 repo
 art_incoming
-logs

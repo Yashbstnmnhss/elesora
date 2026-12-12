@@ -21,10 +21,11 @@ import com.agsl.elesora.binding.RecipeGraph;
 import com.agsl.elesora.binding.RootHolder;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
+import org.jetbrains.annotations.NotNull;
 
 public final class BindingSavedData extends SavedData {
     private static final String NAME = "elesora_bindings";
-    private static final int SCHEMA = 26;
+    private static final int SCHEMA = 27;
 
     private long seed;
     private long fingerprint;
@@ -149,7 +150,7 @@ public final class BindingSavedData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+    public @NotNull CompoundTag save(CompoundTag tag, HolderLookup.@NotNull Provider provider) {
         tag.putLong("seed", seed);
         tag.putLong("fingerprint", fingerprint);
         tag.putInt("schema", schema);

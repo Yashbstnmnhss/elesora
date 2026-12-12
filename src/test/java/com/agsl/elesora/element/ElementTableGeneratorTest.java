@@ -1,10 +1,5 @@
 package com.agsl.elesora.substance.element;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +19,8 @@ import com.agsl.elesora.thermo.ThermoRules;
 
 import net.minecraft.util.GsonHelper;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 class ElementTableGeneratorTest {
     @Test
     void sameSeedProducesSameTable() {
@@ -37,7 +34,7 @@ class ElementTableGeneratorTest {
     void differentSeedsProduceDifferentTables() {
         ElementTable first = ElementTableGenerator.generate(1L, PeriodicLaw.DEFAULT, MarkovNames.DEFAULT);
         ElementTable second = ElementTableGenerator.generate(2L, PeriodicLaw.DEFAULT, MarkovNames.DEFAULT);
-        assertFalse(first.elements().equals(second.elements()));
+        assertNotEquals(first.elements(), second.elements());
     }
 
     @Test

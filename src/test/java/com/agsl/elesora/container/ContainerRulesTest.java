@@ -27,12 +27,13 @@ import net.minecraft.resources.ResourceLocation;
 
 class ContainerRulesTest {
     static ContainerRules shipped() throws Exception {
-        URL url = ContainerRulesTest.class.getResource("/data/elesora/containers");
+        URL url = ContainerRulesTest.class.getResource("/data/elesora/binding/container");
         assertNotNull(url, "containers must ship with the mod");
         Path root = Paths.get(url.toURI());
         Map<ResourceLocation, ContainerSpec> containers = new HashMap<>();
         try (Stream<Path> files = Files.walk(root)) {
-            files.filter(path -> path.toString().endsWith(".json")).forEach(path -> {
+            files.filter(path -> path.toString().endsWith(".json"))
+                    .forEach(path -> {
                 try (InputStream stream = Files.newInputStream(path)) {
                     JsonObject json = JsonParser.parseReader(
                             new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();

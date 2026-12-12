@@ -1,7 +1,5 @@
 package com.agsl.elesora.binding;
 
-import com.agsl.elesora.binding.query.Binding;
-
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 

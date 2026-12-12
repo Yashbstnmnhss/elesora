@@ -31,8 +31,8 @@ public final class CompoundGenerator {
                 if (first.valence() <= 0 || second.valence() <= 0) {
                     continue;
                 }
-                int firstValence = Math.max(1, first.valence());
-                int secondValence = Math.max(1, second.valence());
+                int firstValence = first.valence();
+                int secondValence = second.valence();
                 int divisor = gcd(firstValence, secondValence);
                 int firstCount = secondValence / divisor;
                 int secondCount = firstValence / divisor;
@@ -109,8 +109,8 @@ public final class CompoundGenerator {
                 if (first.valence() <= 0 || second.valence() <= 0) {
                     continue;
                 }
-                int a = Math.max(1, second.valence());
-                int b = Math.max(1, first.valence());
+                int a = second.valence();
+                int b = first.valence();
                 int divisor = gcd(a, b);
                 List<ElementCount> composition = List.of(
                         new ElementCount(first.index(), a / divisor),

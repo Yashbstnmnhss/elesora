@@ -124,7 +124,7 @@ class RecipeGraphTest {
         List<List<ResourceLocation>> components = Conservation.components(adjacency);
         assertEquals(1, components.size());
         Set<String> names = new TreeSet<>();
-        components.get(0).forEach(value -> names.add(value.getPath()));
+        components.getFirst().forEach(value -> names.add(value.getPath()));
         assertEquals(Set.of("iron_block", "iron_ingot"), names);
     }
 
@@ -136,6 +136,6 @@ class RecipeGraphTest {
         List<List<ResourceLocation>> components = Conservation.components(adjacency);
         assertEquals(2, components.size());
         assertTrue(components.stream().anyMatch(component -> component.size() == 1
-                && component.get(0).getPath().equals("planks")));
+                && component.getFirst().getPath().equals("planks")));
     }
 }

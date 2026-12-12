@@ -21,7 +21,7 @@ public final class MoleculeLayout3D {
             return List.of();
         }
         if (n == 1) {
-            Atom only = atoms.get(0);
+            Atom only = atoms.getFirst();
             return List.of(new Atom(only.index(), only.elementIndex(), 0.0F, 0.0F, 0.0F));
         }
 
@@ -113,7 +113,7 @@ public final class MoleculeLayout3D {
             return List.of();
         }
         if (n == 1) {
-            return List.of(new Atom(atoms.get(0).index(), atoms.get(0).elementIndex(), 0.0F, 0.0F, 0.0F));
+            return List.of(new Atom(atoms.getFirst().index(), atoms.getFirst().elementIndex(), 0.0F, 0.0F, 0.0F));
         }
 
         double[][] position = new double[n][3];

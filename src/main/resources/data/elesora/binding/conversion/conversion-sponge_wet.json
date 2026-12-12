@@ -1,0 +1,7 @@
+{
+  "id": "elesora:convert_sponge_wet",
+  "from": "minecraft:sponge",
+  "to": "minecraft:wet_sponge",
+  "method": "water",
+  "kind": "hydration"
+}

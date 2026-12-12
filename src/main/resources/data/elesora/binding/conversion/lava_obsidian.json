@@ -1,0 +1,7 @@
+{
+  "id": "elesora:convert_lava_obsidian",
+  "from": "minecraft:lava",
+  "to": "minecraft:obsidian",
+  "method": "water",
+  "kind": "cooling"
+}

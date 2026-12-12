@@ -6,7 +6,6 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -137,7 +136,7 @@ public final class GasCompartmentGraph {
                     Integer other = ids.get(neighborKey);
                     if (other != null && !other.equals(entry.getValue())
                             && cells.conductance(x, y, z, nx, ny, nz) <= 0.0) {
-                        addWall(wallAreas, wallMaterials, entry.getValue(), other, 1.0,
+                        addWall(wallAreas, wallMaterials, entry.getValue(), other,
                                 cells.material(nx, ny, nz));
                     }
                     continue;
@@ -151,7 +150,7 @@ public final class GasCompartmentGraph {
                 }
                 Integer other = ids.get(key(farX, farY, farZ));
                 if (other != null && !other.equals(entry.getValue())) {
-                    addWall(wallAreas, wallMaterials, entry.getValue(), other, 1.0,
+                    addWall(wallAreas, wallMaterials, entry.getValue(), other,
                             cells.material(nx, ny, nz));
                 }
             }
@@ -167,11 +166,11 @@ public final class GasCompartmentGraph {
     }
 
     private static void addWall(Map<String, double[]> areas, Map<String, String> materials,
-                                int a, int b, double area, String material) {
+                                int a, int b, String material) {
         int low = Math.min(a, b);
         int high = Math.max(a, b);
         String key = low + ":" + high;
-        areas.computeIfAbsent(key, ignored -> new double[]{0.0})[0] += area;
+        areas.computeIfAbsent(key, ignored -> new double[]{0.0})[0] += 1.0;
         materials.putIfAbsent(key, material);
     }
 
@@ -199,8 +198,7 @@ public final class GasCompartmentGraph {
                 amount += node.amount();
                 temperature += node.temperature() * node.amount();
                 for (Map.Entry<GasSubstance, GasParcel> entry : node.parts().entrySet()) {
-                    GasParcel existing = parts.get(entry.getKey());
-                    parts.put(entry.getKey(), existing == null ? entry.getValue()
+                    parts.compute(entry.getKey(), (k, existing) -> existing == null ? entry.getValue()
                             : existing.merge(entry.getValue()));
                 }
             }

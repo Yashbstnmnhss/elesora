@@ -1,10 +1,6 @@
 package com.agsl.elesora.reaction;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +20,8 @@ import com.agsl.elesora.substance.element.ElementTableGenerator;
 import com.agsl.elesora.substance.element.MarkovNames;
 import com.agsl.elesora.substance.element.PeriodicLaw;
 import com.agsl.elesora.thermo.ThermoHolder;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class ReactionTest {
     private static ElementTable table() {
@@ -55,7 +53,7 @@ class ReactionTest {
     @Test
     void kineticsResourceParses() throws Exception {
         try (var stream = getClass().getResourceAsStream("/data/elesora/rules/kinetics.json")) {
-            assertTrue(stream != null);
+            assertNotNull(stream);
             var json = net.minecraft.util.GsonHelper.parse(
                     new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8));
             KineticsRules rules = KineticsRules.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json)
@@ -119,7 +117,7 @@ class ReactionTest {
         ReactionChannel catalyzed = ReactionEngine.evaluate(
                         new ReactionContext(table, first, second, catalyst, 500.0, 1.0)).stream()
                 .filter(channel -> channel.kind().equals("formation"))
-                .max((a, b) -> Double.compare(a.activationEnergy(), b.activationEnergy()))
+                .max(Comparator.comparingDouble(ReactionChannel::activationEnergy))
                 .orElseThrow();
         boolean catalystInNetEquation = catalyzed.reactants().stream()
                 .anyMatch(entry -> entry.formula().equals(catalyst.formula()));

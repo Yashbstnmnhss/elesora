@@ -1,0 +1,10 @@
+{
+  "id": "elesora:oxidize_exposed_copper",
+  "base": "minecraft:copper_block",
+  "product": "minecraft:exposed_copper",
+  "add": {
+    "oxidizer": 1
+  },
+  "atmosphere": "minecraft:overworld",
+  "kind": "oxidation"
+}

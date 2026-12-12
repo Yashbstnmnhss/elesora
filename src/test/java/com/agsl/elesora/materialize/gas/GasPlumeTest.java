@@ -18,14 +18,14 @@ class GasPlumeTest {
     private static final int RED = 0xFF0000;
     private static final double VENT_RATE = 0.006;
 
-    private static GasGrid openCloud(double density) {
+    private static GasGrid openCloud() {
         GasGrid grid = new GasGrid();
         grid.setBudget(4096);
         grid.setDiffusion(0.05);
         grid.setBuoyancy(0.35);
         grid.setAtmosphereDensity(0.5);
         for (int i = 0; i < 20; i++) {
-            grid.inject(0.5 + (i % 2) * 0.6, 0.0, 0.5 + (i % 3) * 0.4, 0.8, 300.0, RED, density);
+            grid.inject(0.5 + (i % 2) * 0.6, 0.0, 0.5 + (i % 3) * 0.4, 0.8, 300.0, RED, 0.2);
         }
         return grid;
     }
@@ -63,7 +63,7 @@ class GasPlumeTest {
 
     @Test
     void openCloudWidensSidewaysInsteadOfStackingUp() {
-        GasGrid grid = openCloud(0.2);
+        GasGrid grid = openCloud();
         step(grid, 120);
         double widthX = extent(grid, 0);
         double widthZ = extent(grid, 2);
@@ -77,7 +77,7 @@ class GasPlumeTest {
 
     @Test
     void openCloudGetsThinnerAndThenDissipates() {
-        GasGrid grid = openCloud(0.2);
+        GasGrid grid = openCloud();
         double start = total(grid);
         step(grid, 100);
         double thinned = total(grid);
@@ -92,7 +92,7 @@ class GasPlumeTest {
 
     @Test
     void concentratedCellsSurviveLongerThanThinOnes() {
-        GasGrid grid = openCloud(0.2);
+        GasGrid grid = openCloud();
         step(grid, 40);
         double peak = 0.0;
         for (GasGrid.Node node : grid.nodes()) {
@@ -103,9 +103,9 @@ class GasPlumeTest {
 
     @Test
     void entrainmentWidensThePlume() {
-        GasGrid calm = openCloud(0.2);
+        GasGrid calm = openCloud();
         calm.setEntrainment(0.0);
-        GasGrid swirling = openCloud(0.2);
+        GasGrid swirling = openCloud();
         swirling.setEntrainment(2.5);
         for (int tick = 0; tick < 80; tick++) {
             calm.tick(300.0, (GasGrid.Conductance) null);

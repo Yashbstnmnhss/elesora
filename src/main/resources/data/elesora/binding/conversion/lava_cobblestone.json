@@ -1,0 +1,7 @@
+{
+  "id": "elesora:convert_lava_cobblestone",
+  "from": "minecraft:lava",
+  "to": "minecraft:cobblestone",
+  "method": "water_flow",
+  "kind": "cooling"
+}

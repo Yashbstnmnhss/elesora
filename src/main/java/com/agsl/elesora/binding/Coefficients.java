@@ -8,7 +8,7 @@ public final class Coefficients {
 
     public static double value(String key, ResourceLocation context, double fallback) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath("elesora", "values/" + key);
-        if (!NumberProviders.has(id)) {
+        if (NumberProviders.has(id)) {
             return fallback;
         }
         double value = NumberProviders.value(id, context, "coefficient");
@@ -17,7 +17,7 @@ public final class Coefficients {
 
     public static int count(String key, ResourceLocation context, int fallback) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath("elesora", "counts/" + key);
-        if (!NumberProviders.has(id)) {
+        if (NumberProviders.has(id)) {
             return fallback;
         }
         return (int) Math.round(NumberProviders.value(id, context, "coefficient"));

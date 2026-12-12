@@ -1,9 +1,5 @@
 package com.agsl.elesora.substance.compound;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -16,6 +12,8 @@ import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableGenerator;
 import com.agsl.elesora.substance.element.MarkovNames;
 import com.agsl.elesora.substance.element.PeriodicLaw;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class EmergentStructureTest {
     private static ElementTable table() {
@@ -48,7 +46,7 @@ class EmergentStructureTest {
         assertNotEquals(chainCompound.stability(), ringCompound.stability(),
                 "isomers must differ in stability");
         assertTrue(ringCompound.crystalline(), "ring must be crystalline");
-        assertTrue(!chainCompound.crystalline(), "open chain must not be crystalline");
+        assertFalse(chainCompound.crystalline(), "open chain must not be crystalline");
     }
 
     @Test

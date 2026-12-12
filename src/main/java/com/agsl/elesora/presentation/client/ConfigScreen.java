@@ -10,6 +10,6 @@ public final class ConfigScreen {
 
     public static void register(ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class,
-                (IConfigScreenFactory) (mod, parent) -> new ConfigurationScreen(mod, parent));
+                ConfigurationScreen::new);
     }
 }

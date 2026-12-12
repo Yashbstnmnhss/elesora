@@ -1,0 +1,7 @@
+{
+  "id": "elesora:convert_dirt_mycelium",
+  "from": "minecraft:dirt",
+  "to": "minecraft:mycelium",
+  "method": "spread",
+  "kind": "coverage"
+}

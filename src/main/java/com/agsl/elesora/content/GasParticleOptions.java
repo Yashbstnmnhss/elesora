@@ -8,6 +8,7 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import org.jetbrains.annotations.NotNull;
 
 public record GasParticleOptions(float red, float green, float blue, float alpha, float scale,
                                  float driftX, float driftY, float driftZ)
@@ -39,7 +40,7 @@ public record GasParticleOptions(float red, float green, float blue, float alpha
                     buffer.readFloat(), buffer.readFloat(), buffer.readFloat()));
 
     @Override
-    public ParticleType<?> getType() {
+    public @NotNull ParticleType<?> getType() {
         return GasParticles.GAS.get();
     }
 }

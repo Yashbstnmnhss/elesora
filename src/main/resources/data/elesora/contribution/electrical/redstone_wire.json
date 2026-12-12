@@ -1,1 +1,0 @@
-{ "id": "elesora:electrical_redstone_wire", "type": "elesora:electrical", "blocks": ["minecraft:redstone_wire"], "mode": "reservoir", "outputs": { "signal": 15, "conductive": 1.0 } }

@@ -1,0 +1,7 @@
+{
+  "id": "elesora:convert_crimson_nylium_netherrack",
+  "from": "minecraft:crimson_nylium",
+  "to": "minecraft:netherrack",
+  "method": "covered",
+  "kind": "coverage"
+}

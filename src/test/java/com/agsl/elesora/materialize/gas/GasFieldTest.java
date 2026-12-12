@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.gas;
 
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -57,7 +58,7 @@ class GasFieldTest {
         for (int tick = 0; tick < 20; tick++) {
             grid.tick(300.0, sealed);
         }
-        assertTrue(grid.size() == 1, "no neighbour nodes are created without conductance");
+        assertEquals(1, grid.size(), "no neighbour nodes are created without conductance");
         assertTrue(grid.sampleAmount(0.5, 0.5, 0.5, 1.0) > 0.0, "mass stays in the cell");
     }
 
@@ -82,7 +83,7 @@ class GasFieldTest {
         GasGrid grid = new GasGrid();
         grid.inject(0.5, 0.5, 0.5, 1.0, 300.0, 0xFF0000, 0.5);
         grid.inject(0.5, 0.5, 0.5, 1.0, 300.0, 0x0000FF, 0.5);
-        int color = grid.nodes().get(0).color();
+        int color = grid.nodes().getFirst().color();
         assertTrue(((color >> 16) & 0xFF) > 40, "red survives mixing: " + Integer.toHexString(color));
         assertTrue((color & 0xFF) > 40, "blue survives mixing: " + Integer.toHexString(color));
     }
@@ -91,7 +92,7 @@ class GasFieldTest {
     void ventRemovesMass() {
         GasGrid grid = new GasGrid();
         grid.inject(0.5, 0.5, 0.5, 4.0, 300.0, 0xFF0000, 0.5);
-        GasGrid.Body body = grid.bodies().get(0);
+        GasGrid.Body body = grid.bodies().getFirst();
         double before = body.amount();
         grid.ventBody(body, 0.25);
         double after = grid.nodes().stream().mapToDouble(GasGrid.Node::amount).sum();

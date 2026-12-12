@@ -50,12 +50,10 @@ public record ContainerRules(Map<ResourceLocation, ContainerSpec> containers,
         }
         if (!tags.isEmpty()) {
             Item item = BuiltInRegistries.ITEM.get(id);
-            if (item != null) {
-                for (TagRule rule : tags) {
-                    if (item.builtInRegistryHolder().is(TagKey.create(Registries.ITEM, rule.tag()))
-                            && (rule.when() == null || rule.when().test(id))) {
-                        return Optional.of(rule.spec());
-                    }
+            for (TagRule rule : tags) {
+                if (item.builtInRegistryHolder().is(TagKey.create(Registries.ITEM, rule.tag()))
+                        && (rule.when() == null || rule.when().test(id))) {
+                    return Optional.of(rule.spec());
                 }
             }
         }

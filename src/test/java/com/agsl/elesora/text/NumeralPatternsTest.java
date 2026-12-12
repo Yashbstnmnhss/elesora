@@ -21,10 +21,10 @@ class NumeralPatternsTest {
 
     @Test
     void carriesFollowHalfAndFull() {
-        assertEquals(GlyphStrokeType.VERTICAL, NumeralPatterns.of(1).strokes().get(0).type());
-        assertEquals(GlyphStrokeType.SOLID, NumeralPatterns.of(4).strokes().get(0).type());
-        assertEquals(GlyphStrokeType.HOLLOW, NumeralPatterns.of(8).strokes().get(0).type());
-        assertEquals(GlyphStrokeType.HORIZONTAL, NumeralPatterns.of(0).strokes().get(0).type());
+        assertEquals(GlyphStrokeType.VERTICAL, NumeralPatterns.of(1).strokes().getFirst().type());
+        assertEquals(GlyphStrokeType.SOLID, NumeralPatterns.of(4).strokes().getFirst().type());
+        assertEquals(GlyphStrokeType.HOLLOW, NumeralPatterns.of(8).strokes().getFirst().type());
+        assertEquals(GlyphStrokeType.HORIZONTAL, NumeralPatterns.of(0).strokes().getFirst().type());
     }
 
     @Test

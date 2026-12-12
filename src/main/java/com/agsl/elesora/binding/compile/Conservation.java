@@ -3,18 +3,7 @@ package com.agsl.elesora.binding.compile;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.*;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -153,11 +142,11 @@ public final class Conservation {
     private static String unresolvedProbe(ResourceLocation id,
                                           Map<ResourceLocation, List<ElementCount>> resolved) {
         List<RecipeGraph.Edge> edges = RecipeGraph.edgesOf(id);
-        if (edges.isEmpty() || edges.get(0).slots().isEmpty()) {
+        if (edges.isEmpty() || edges.getFirst().slots().isEmpty()) {
             return id.getPath() + " ?";
         }
-        List<ResourceLocation> candidates = edges.get(0).slots().get(0).candidates();
-        ResourceLocation first = candidates.isEmpty() ? null : candidates.get(0);
+        List<ResourceLocation> candidates = edges.getFirst().slots().getFirst().candidates();
+        ResourceLocation first = candidates.isEmpty() ? null : candidates.getFirst();
         if (first == null) {
             return id.getPath() + " none";
         }
@@ -220,7 +209,7 @@ public final class Conservation {
             if (derived.size() != 1) {
                 continue;
             }
-            List<ElementCount> inherited = resolved.get(derived.get(0));
+            List<ElementCount> inherited = resolved.get(derived.getFirst());
             for (ResourceLocation id : group) {
                 if (!RecipeGraph.primaryEdges(id).isEmpty()) {
                     continue;
@@ -363,9 +352,9 @@ public final class Conservation {
         }
     }
 
-    private static int poolFamilies(ElementTable table, Map<ResourceLocation, List<ElementCount>> resolved,
-                                    Map<ResourceLocation, String> before, List<String> samples,
-                                    Map<ResourceLocation, ResourceLocation> roots) {
+    private static void poolFamilies(ElementTable table, Map<ResourceLocation, List<ElementCount>> resolved,
+                                     Map<ResourceLocation, String> before, List<String> samples,
+                                     Map<ResourceLocation, ResourceLocation> roots) {
         Map<String, List<ResourceLocation>> families = new LinkedHashMap<>();
         for (ResourceLocation id : resolved.keySet()) {
             if (SubstanceGroups.declared(id)) {
@@ -428,7 +417,6 @@ public final class Conservation {
                 pooled++;
             }
         }
-        return pooled;
     }
 
     private static boolean dropsParts(ResourceLocation id, List<ElementCount> candidate,
@@ -513,7 +501,7 @@ public final class Conservation {
         if (!preserved.isEmpty()) {
             return partsAware(id, bestEdge, resolved, preserved);
         }
-        if (bestEdge != null && bestEdge.secondary()) {
+        if (bestEdge.secondary()) {
             List<ElementCount> modified = modifiedForm(bestEdge, resolved, id);
             if (!modified.isEmpty()) {
                 return partsAware(id, bestEdge, resolved, modified);
@@ -756,9 +744,7 @@ public final class Conservation {
             }
         }
         if (kept == 0) {
-            for (int i = 0; i < keep.length; i++) {
-                keep[i] = true;
-            }
+            Arrays.fill(keep, true);
         }
         for (int i = 0; i < fractions.size(); i++) {
             if (!keep[i]) {
@@ -1017,7 +1003,7 @@ public final class Conservation {
                         ok = false;
                         break;
                     }
-                    distinct.add(slot.candidates().get(0));
+                    distinct.add(slot.candidates().getFirst());
                 }
                 if (ok && distinct.size() == 1) {
                     pure = true;

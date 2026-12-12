@@ -54,9 +54,6 @@ public final class RecipeGraph {
                 continue;
             }
             ResourceLocation output = BuiltInRegistries.ITEM.getKey(result.getItem());
-            if (output == null) {
-                continue;
-            }
             List<Slot> slots = new ArrayList<>();
             boolean selfReferential = false;
             if (recipe instanceof SmithingRecipe smithing) {
@@ -71,9 +68,7 @@ public final class RecipeGraph {
                             continue;
                         }
                         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
-                        if (id != null) {
-                            ids.add(id);
-                        }
+                        ids.add(id);
                         if (ids.size() >= MAX_CANDIDATES) {
                             break;
                         }
@@ -98,16 +93,12 @@ public final class RecipeGraph {
                 LinkedHashSet<ResourceLocation> ids = new LinkedHashSet<>();
                 for (ItemStack stack : stacks) {
                     ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-                    if (id != null) {
-                        ids.add(id);
-                    }
+                    ids.add(id);
                     if (ids.size() >= MAX_CANDIDATES) {
                         break;
                     }
                 }
-                if (!ids.isEmpty()) {
-                    slots.add(new Slot(List.copyOf(ids)));
-                }
+                slots.add(new Slot(List.copyOf(ids)));
             }
             if (slots.isEmpty()) {
                 continue;
@@ -203,7 +194,6 @@ public final class RecipeGraph {
         try {
             kind = MaterialKey.of(output).id();
         } catch (RuntimeException | LinkageError ignored) {
-            kind = null;
         }
         boolean pure = count == 1 && slots.size() == 1;
         List<List<String>> slotKinds = new ArrayList<>();

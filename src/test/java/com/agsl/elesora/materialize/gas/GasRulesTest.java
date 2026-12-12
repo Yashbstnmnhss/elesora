@@ -3,13 +3,12 @@ package com.agsl.elesora.materialize.gas;
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
 import com.agsl.elesora.materialize.gas.engine.GasRules;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 
 import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class GasRulesTest {
     @Test
@@ -25,7 +24,7 @@ class GasRulesTest {
         assertEquals(0.01, rules.pressureScale(), 1.0e-9);
         assertEquals(0.09, rules.diffusion(), 1.0e-9);
         assertEquals(0.002, rules.turbulence(), 1.0e-9);
-        assertEquals(false, rules.boundaryVent());
+        assertFalse(rules.boundaryVent());
         assertEquals(GasRules.DEFAULT.ambientPressure(), rules.ambientPressure(), 1.0e-9);
     }
 

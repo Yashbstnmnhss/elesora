@@ -1,0 +1,13 @@
+{
+  "id": "elesora:heat_fire",
+  "type": "elesora:heat",
+  "mode": "process",
+  "always_active": true,
+  "blocks": [
+    "minecraft:fire"
+  ],
+  "outputs": {
+    "power": 90.0,
+    "falloff": 2.5
+  }
+}

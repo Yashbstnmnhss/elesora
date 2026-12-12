@@ -1,0 +1,11 @@
+{
+  "id": "elesora:lava_bucket",
+  "when": {
+    "type": "tag",
+    "tag": "#c:buckets/lava"
+  },
+  "shell": "minecraft:bucket",
+  "content": {
+    "type": "fluid"
+  }
+}

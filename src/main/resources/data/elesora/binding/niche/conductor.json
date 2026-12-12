@@ -1,0 +1,7 @@
+{
+  "id": "conductor",
+  "min": {
+    "valence": 3.0,
+    "affinity": 4.0
+  }
+}

@@ -11,7 +11,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
@@ -33,7 +32,7 @@ class BindingRulesTest {
 
     @Test
     void shippedObservablesParse() throws Exception {
-        try (InputStream stream = getClass().getResourceAsStream("/data/elesora/observables/flammable.json")) {
+        try (InputStream stream = getClass().getResourceAsStream("/data/elesora/binding/observable/flammable.json")) {
             assertNotNull(stream, "observable rules must ship with the mod");
             JsonObject json = JsonParser.parseReader(
                     new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();

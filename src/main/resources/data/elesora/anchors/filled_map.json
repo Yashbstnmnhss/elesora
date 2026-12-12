@@ -1,6 +1,0 @@
-{
-  "id": "elesora:filled_map",
-  "origin": "trade",
-  "mode": "soft",
-  "require": { "type": "elesora:item_id", "id": "minecraft:filled_map" }
-}

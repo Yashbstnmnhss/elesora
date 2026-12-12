@@ -23,40 +23,25 @@ class NumberProviderTest {
     }
 
     @Test
-    void arithmeticResolves() {
-        NumberProvider provider = NumberProvider.of(JsonParser.parseString("""
-                { "type": "add", "inputs": [2, { "type": "mul", "inputs": [3, 4] }] }
-                """));
-        assertEquals(14.0, provider.resolve(CONTEXT, "test"));
-    }
-
-    @Test
-    void referenceResolvesThroughCounts() {
+    void constantAndReferenceResolve() {
         ResourceLocation planks = ResourceLocation.fromNamespaceAndPath("elesora", "counts/planks_per_log");
         NumberProviders.set(Map.of(), Map.of(planks, NumberProvider.of(JsonParser.parseString("4"))));
-        NumberProvider provider = NumberProvider.of(JsonParser.parseString("""
-                { "type": "mul", "inputs": [2, "elesora:counts/planks_per_log"] }
-                """));
-        assertEquals(8.0, provider.resolve(CONTEXT, "test"));
-    }
-
-    @Test
-    void uniformIsDeterministicAndInRange() {
-        NumberProvider provider = NumberProvider.of(JsonParser.parseString("""
-                { "type": "uniform", "min": 0.85, "max": 1.15, "salt": "mass" }
-                """));
-        double first = provider.resolve(CONTEXT, "mass");
-        double second = provider.resolve(CONTEXT, "mass");
-        assertEquals(first, second);
-        assertTrue(first >= 0.85 && first <= 1.15);
+        assertEquals(3.0, NumberProvider.of(JsonParser.parseString("3")).resolve(CONTEXT, "test"));
+        assertEquals(4.0, NumberProvider.of(JsonParser.parseString("\"elesora:counts/planks_per_log\""))
+                .resolve(CONTEXT, "test"));
+        assertEquals(4.0, NumberProvider.of(JsonParser.parseString(
+                        "{\"type\":\"ref\",\"id\":\"elesora:counts/planks_per_log\"}"))
+                .resolve(CONTEXT, "test"));
+        assertEquals(2.0, NumberProvider.of(JsonParser.parseString("{\"type\":\"constant\",\"value\":2}"))
+                .resolve(CONTEXT, "test"));
     }
 
     @Test
     void predicateCompositionUsesVanillaShape() {
         JsonElement all = JsonParser.parseString("""
-                { "type": "minecraft:all_of", "terms": [
-                    { "type": "elesora:item_id", "id": "minecraft:barrel" },
-                    { "type": "minecraft:inverted", "term": { "type": "elesora:item_id", "id": "minecraft:furnace" } }
+                { "condition": "minecraft:all_of", "terms": [
+                    { "condition": "elesora:item_id", "id": "minecraft:barrel" },
+                    { "condition": "minecraft:inverted", "term": { "condition": "elesora:item_id", "id": "minecraft:furnace" } }
                 ] }
                 """);
         assertTrue(Predicates.test(all, ResourceLocation.parse("minecraft:barrel")));

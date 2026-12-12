@@ -1,0 +1,16 @@
+{
+  "id": "elesora:electrical_sensor",
+  "type": "elesora:electrical",
+  "blocks": [
+    "minecraft:daylight_detector",
+    "minecraft:target",
+    "minecraft:tripwire_hook",
+    "minecraft:sculk_sensor",
+    "minecraft:calibrated_sculk_sensor"
+  ],
+  "mode": "reservoir",
+  "outputs": {
+    "signal": 15,
+    "conductive": 1.0
+  }
+}

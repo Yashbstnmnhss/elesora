@@ -3,10 +3,8 @@ package com.agsl.elesora.substance.compound;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public final class StructureHash {
     private static final int MAX_PERMUTATIONS = 200000;
@@ -143,8 +141,7 @@ public final class StructureHash {
             position[order[i]] = i;
         }
         StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < size; i++) {
-            int atom = order[i];
+        for (int atom : order) {
             builder.append(graph.atom(atom).elementIndex()).append(':');
             List<String> edges = new ArrayList<>();
             for (Bond bond : graph.bondsOf(atom)) {

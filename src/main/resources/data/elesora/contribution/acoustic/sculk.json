@@ -1,1 +1,0 @@
-{ "id": "elesora:acoustic_sculk", "type": "elesora:acoustic", "blocks": ["minecraft:sculk", "minecraft:sculk_catalyst", "minecraft:sculk_sensor", "minecraft:sculk_shrieker", "minecraft:sculk_vein"], "mode": "reservoir", "outputs": { "insulation": 0.85 } }

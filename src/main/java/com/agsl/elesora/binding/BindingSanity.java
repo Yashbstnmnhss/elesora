@@ -32,7 +32,7 @@ public final class BindingSanity {
             if (row.length < 12) {
                 continue;
             }
-            if (!com.agsl.elesora.binding.domain.Domains.isExactMember(ResourceLocation.parse(row[1]))) {
+            if (com.agsl.elesora.binding.domain.Domains.isExactMember(ResourceLocation.parse(row[1]))) {
                 byFormula.computeIfAbsent(row[2], key -> new ArrayList<>()).add(row);
             }
         }
@@ -45,12 +45,12 @@ public final class BindingSanity {
             int elements = parseInt(row[3]);
             int slots = parseInt(row[9]);
             if (isSubstance(primitive) && elements > 3
-                    && !com.agsl.elesora.binding.domain.Domains.isExactMember(ResourceLocation.parse(id))) {
+                    && com.agsl.elesora.binding.domain.Domains.isExactMember(ResourceLocation.parse(id))) {
                 add(findings, categories, "soup", id, row[2] + " elements=" + elements);
             }
             if ("COMPOSITE".equals(primitive) && slots >= 2 && row[10].isBlank()
-                    && !com.agsl.elesora.binding.domain.Domains.isExactMember(
-                            ResourceLocation.parse(id))) {
+                    && com.agsl.elesora.binding.domain.Domains.isExactMember(
+                    ResourceLocation.parse(id))) {
                 add(findings, categories, "thin_composite", id, row[2] + " slots=" + slots);
             }
             if (isBlockTab(row[0]) && !"SOLID".equals(row[5]) && !"OPAQUE".equals(primitive)) {
@@ -78,7 +78,7 @@ public final class BindingSanity {
             }
             String detail = entry.getKey() + " n=" + entry.getValue().size() + " tabs=" + tabs.keySet()
                     + " roots=" + roots.keySet();
-            add(findings, categories, "degeneracy", entry.getValue().get(0)[1], detail);
+            add(findings, categories, "degeneracy", entry.getValue().getFirst()[1], detail);
         }
         for (String[] row : rows) {
             if (row.length < 5) {
@@ -94,9 +94,7 @@ public final class BindingSanity {
         }
         List<String> lines = new ArrayList<>();
         lines.add("category\tid\tdetail");
-        for (String finding : findings) {
-            lines.add(finding);
-        }
+        lines.addAll(findings);
         try {
             Files.createDirectories(file.getParent());
             Files.write(file, lines);

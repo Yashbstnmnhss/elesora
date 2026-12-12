@@ -105,8 +105,7 @@ public final class GasVolumeState {
                 cell.targetSize = incoming.size();
             }
         }
-        for (Iterator<Cell> iterator = CELLS.values().iterator(); iterator.hasNext();) {
-            Cell cell = iterator.next();
+        for (Cell cell : CELLS.values()) {
             if (!seen.contains(cell.key())) {
                 // Fade out; the update loop removes it once it is invisible.
                 cell.targetAlpha = 0.0F;
@@ -118,8 +117,7 @@ public final class GasVolumeState {
     /** Advance the display alpha/size; call once per rendered frame. */
     public static void update(float deltaTicks) {
         List<Cell> current = snapshot;
-        for (int i = 0; i < current.size(); i++) {
-            Cell cell = current.get(i);
+        for (Cell cell : current) {
             cell.update(deltaTicks);
         }
         if (!current.isEmpty()) {

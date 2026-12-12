@@ -89,7 +89,6 @@ public final class GasVolumeRenderer {
                              TextureAtlasSprite sprite, float size, float alpha,
                              float red, float green, float blue) {
         float min = -size;
-        float max = size;
         float u0 = sprite.getU0();
         float u1 = sprite.getU1();
         float v0 = sprite.getV0();
@@ -100,19 +99,19 @@ public final class GasVolumeRenderer {
                 .setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(LightTexture.FULL_BRIGHT)
                 .setNormal(0.0F, 0.0F, 1.0F);
-        consumer.addVertex(pose, max, min, 0.0F)
+        consumer.addVertex(pose, size, min, 0.0F)
                 .setColor(red, green, blue, alpha)
                 .setUv(u1, v1)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(LightTexture.FULL_BRIGHT)
                 .setNormal(0.0F, 0.0F, 1.0F);
-        consumer.addVertex(pose, max, max, 0.0F)
+        consumer.addVertex(pose, size, size, 0.0F)
                 .setColor(red, green, blue, alpha)
                 .setUv(u1, v0)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(LightTexture.FULL_BRIGHT)
                 .setNormal(0.0F, 0.0F, 1.0F);
-        consumer.addVertex(pose, min, max, 0.0F)
+        consumer.addVertex(pose, min, size, 0.0F)
                 .setColor(red, green, blue, alpha)
                 .setUv(u0, v0)
                 .setOverlay(OverlayTexture.NO_OVERLAY)

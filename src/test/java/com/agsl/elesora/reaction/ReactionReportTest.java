@@ -52,15 +52,15 @@ class ReactionReportTest {
                 }
             }
             if (low != null && high != null && !low.isEmpty() && !high.isEmpty()) {
-                double lowG = low.get(0).deltaG();
-                double highG = high.get(0).deltaG();
+                double lowG = low.getFirst().deltaG();
+                double highG = high.getFirst().deltaG();
                 if (Math.abs(lowG - highG) > 0.01) {
                     deltaGChanged = true;
                 }
-                double lowRate = low.get(0).rate();
-                double highRate = high.get(0).rate();
+                double lowRate = low.getFirst().rate();
+                double highRate = high.getFirst().rate();
                 if (highRate > lowRate) {
-                    deltaGChanged = deltaGChanged || true;
+                    deltaGChanged = true;
                 }
             }
         }

@@ -1,0 +1,9 @@
+{
+  "id": "elesora:wax_cut_copper_stairs",
+  "base": "minecraft:cut_copper_stairs",
+  "product": "minecraft:waxed_cut_copper_stairs",
+  "add": {
+    "coating": 1
+  },
+  "kind": "coating"
+}

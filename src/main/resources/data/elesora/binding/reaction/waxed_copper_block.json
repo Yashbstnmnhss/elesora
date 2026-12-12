@@ -1,0 +1,9 @@
+{
+  "id": "elesora:wax_copper_block",
+  "base": "minecraft:copper_block",
+  "product": "minecraft:waxed_copper_block",
+  "add": {
+    "coating": 1
+  },
+  "kind": "coating"
+}

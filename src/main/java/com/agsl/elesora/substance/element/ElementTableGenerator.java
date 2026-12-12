@@ -39,7 +39,7 @@ public final class ElementTableGenerator {
                 RandomSource valenceRandom = RandomSource.create(salted(seed, "valence:" + index));
                 int valence = baseValence;
                 if (valenceRandom.nextDouble() > law.valenceMatchChance()) {
-                    valence = clamp(baseValence + (valenceRandom.nextBoolean() ? 1 : -1), 0, 4);
+                    valence = clamp(baseValence + (valenceRandom.nextBoolean() ? 1 : -1));
                 }
 
                 double affinity = trend(law.affinity(), seed, "affinity", period, group);
@@ -54,7 +54,7 @@ public final class ElementTableGenerator {
                 List<String> tags = TagRegistry.sampleTags(seed, index, group, law);
                 if (anomalous) {
                     boolean up = RandomSource.create(salted(seed, "anomaly_shift:" + index)).nextBoolean();
-                    valence = clamp(valence + (up ? 1 : -1), 0, 4);
+                    valence = clamp(valence + (up ? 1 : -1));
                 }
 
                 elements.add(new Element(index, period, group, symbol, name, valence,
@@ -135,8 +135,8 @@ public final class ElementTableGenerator {
         return value.substring(0, 1).toUpperCase() + value.substring(1).toLowerCase();
     }
 
-    private static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
+    private static int clamp(int value) {
+        return Math.max(0, Math.min(4, value));
     }
 
     private static long salted(long seed, String key) {

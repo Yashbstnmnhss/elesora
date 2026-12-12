@@ -1,0 +1,10 @@
+{
+  "id": "elesora:oxidize_exposed_copper_grate",
+  "base": "minecraft:copper_grate",
+  "product": "minecraft:exposed_copper_grate",
+  "add": {
+    "oxidizer": 1
+  },
+  "atmosphere": "minecraft:overworld",
+  "kind": "oxidation"
+}

@@ -7,6 +7,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.NotNull;
 
 public record GasRenderPayload(List<Cell> cells) implements CustomPacketPayload {
     public record Cell(int x, int y, int z, int color, float alpha, float size) {
@@ -37,7 +38,7 @@ public record GasRenderPayload(List<Cell> cells) implements CustomPacketPayload 
             });
 
     @Override
-    public Type<GasRenderPayload> type() {
+    public @NotNull Type<GasRenderPayload> type() {
         return TYPE;
     }
 }

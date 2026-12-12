@@ -98,7 +98,7 @@ mass(o)   ≤ Σ mass(i) + 大气摄入质量
 recipes/loot/tags
    → RecipeGraph.build（边）
    → Conservation.solve（SCC、派生、池化、变体、构件、质量）
-   → BindingSolver.resolve/shape（cap、容器、锚点）
+   → BindingSolver.resolve（stages.json 声明顺序；容器阶段见 4.6）
    → CompositionStore（权威）
    → BindingSnapshotPayload + BindingTooltip（显示）
    → BindingAudit（验收：TSV/review）
@@ -242,6 +242,33 @@ rate = kinetic_rate / (1 + R_surface)
 - `exact` 域：composition 完全一致；
 - `form` 域：composition 一致，体积允许不同；
 - 颜色无来源 → `color_unknown`，不猜。
+
+### 4.6 求解阶段与容器视图（数据驱动）
+
+求解优先级不写成代码里的 `if` 链，而是 `data/elesora/binding/stages.json` 的 `order`：
+
+```json
+{ "order": ["direct", "tag", "bundle", "root", "feature", "property", "entity", "world"] }
+```
+
+`BindingSolver` 按序执行，第一个命中的阶段生效；未知阶段名在 reload 时 WARN。容器（`CONTENT`）是独立的首阶段：`#elesora:binding_ignored` 标签 → 容器视图 → 启发式 `unobtainable`，所以“灌装得到的桶”不会被误判为不可获得。
+
+容器规则完全在 `data/elesora/container/view/*.json`：
+
+```json
+{
+  "id": "elesora:water_bucket",
+  "when": { "type": "tag", "tag": "#c:buckets/water" },
+  "shell": "minecraft:bucket",
+  "content": { "type": "fluid" }
+}
+```
+
+- `when.type`：`tag` / `component` / `item`（原版式选择器）；
+- `shell`：空容器 id，组成优先取 `CompositionStore`，回退 `CompositionSolver.forced`；
+- `content`：`fluid` / `potion` / `component` / `literal` / `item` 读取器；字符串形式等价于字面量。
+
+Java 侧不再出现 `instanceof BucketItem / MobBucketItem / SolidBucketItem / MilkBucketItem / PotionItem`。
 
 ---
 
@@ -471,7 +498,9 @@ tests 204/0
 14. 复合物化学式 = `Σ` 配方槽位构件，gcd 约分，不设原子上限；显示为 `3Fe·2C6` 式配比，大分子由结构自然产生，不用预算压平。
 15. 元素表在建世界时生成并写入 `elesora_element_table`；binding 写入 `elesora_bindings`（`CompositionStore` + `PartLedger` + `RootHolder`，schema=7 + 元素表 seed + datapack 内容哈希 + recipe graph 哈希）。指纹匹配才 `apply()` 并跳过派生；不匹配时保留旧快照、打 WARN 并给进服玩家聊天警告，**不自动 reset**。`/elesora bindings verify` 只报告差异，`/elesora bindings reset` 显式全量重算并立即落盘，`/elesora bindings dump` 按创造模式物品栏导出 `bind_dump.tsv`，`/elesora bindings sanity` 导出语义异常。
 16. 启动末尾先 `resyncVariants()`（物理变体强制等于基体）→ `Domains.apply()`（领域中间件）→ `resyncStoredParts()`（复合物 = Σ 最终构件，gcd 约分），然后才 capture/audit/dump；避免 refine/继承把式与构件分叉。
-17. 领域中间件不是子系统，也不是反应：它只处理 **身份/表现**（颜色、series、form、图案），关系只有 `view`（只写字段，如颜色/图案/声音/阻隔）、`exact`（同组成）、`form`（组成不变、体积变）、`finish`（同状态、表面处理）。氧化/烹饪走 reactions，合金/食物/药水走各自子系统。数据放 `data/elesora/domains/<id>.json`；首个样板 `domains/wool.json` 把 `#minecraft:wool` + `#minecraft:wool_carpets` 统一到 `minecraft:white_wool` 的组成。颜色视图由 `palette/colors.json`（token→RGB）驱动，写入 `BindingSnapshotPayload.Entry.color`，不参与化学式；运行时 `DyedItemColor` 组件（1.21.1 的 `DataComponents.DYED_COLOR`）优先覆盖，皮革盔甲按栈显示。`Entry` 同时携带 `pattern`/`sound` 视图键：banner 读 `BANNER_PATTERNS` 组件（图案+颜色），唱片读 `JUKEBOX_PLAYABLE` 的 song key；纯图案物品（banner pattern/陶片）优先用构建期资产 hash（`index/assets.json`），最后 id。
+17. 领域中间件不是子系统：它只处理 **身份/表现**（颜色、series、form、图案），关系只有 `view`（只写字段，如颜色/图案/声音/阻隔）、`exact`（同组成）、`form`（组成不变、体积变）、`finish`（同状态、表面处理）。氧化/烹饪走 reactions，合金/食物/药水走各自子系统。数据放 `data/elesora/domains/<id>.json`；首个样板 `domains/wool.json` 把 `#minecraft:wool` + `#minecraft:wool_carpets` 统一到 `minecraft:white_wool` 的组成。颜色视图由 `palette/colors.json`（token→RGB）驱动，写入 `BindingSnapshotPayload.Entry.color`，不参与化学式；运行时 `DyedItemColor` 组件（1.21.1 的 `DataComponents.DYED_COLOR`）优先覆盖，皮革盔甲按栈显示。`Entry` 同时携带 `pattern`/`sound` 视图键：banner 读 `BANNER_PATTERNS` 组件（图案+颜色），唱片读 `JUKEBOX_PLAYABLE` 的 song key；纯图案物品（banner pattern/陶片）优先用构建期资产 hash（`index/assets.json`），最后 id。
+
+18. 求解优先级是数据：`data/elesora/binding/stages.json` 的 `order` 决定阶段顺序，容器为独立首阶段；容器视图由 `data/elesora/container/view/*.json` 的 `when`（tag/component/item）+ `shell` + `content` 读取器决定。`BindingSavedData` schema=28。
 
 **form 与体积**：`form` 域不乘额外系数，体积/质量直接绑定几何事实——`VolumeModel` 用 `VoxelShape` 的 AABB 体积，质量仍走 `MassLedger`；`bind_sanity` 对 form 成员检查 `volume > 0`（`form_volume`）。
 

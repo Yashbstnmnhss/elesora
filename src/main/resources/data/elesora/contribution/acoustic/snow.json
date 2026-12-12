@@ -1,1 +1,0 @@
-{ "id": "elesora:acoustic_snow", "type": "elesora:acoustic", "blocks": ["minecraft:snow", "minecraft:snow_block", "minecraft:powder_snow"], "mode": "reservoir", "outputs": { "insulation": 0.7 } }

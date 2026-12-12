@@ -1,0 +1,8 @@
+{
+  "id": "elesora:stained_glass",
+  "relation": "exact",
+  "base": "minecraft:glass",
+  "members": [
+    "minecraft:*_stained_glass"
+  ]
+}

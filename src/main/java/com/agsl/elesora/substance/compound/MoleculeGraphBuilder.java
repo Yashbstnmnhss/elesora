@@ -259,7 +259,7 @@ public final class MoleculeGraphBuilder {
         for (int i = 0; i < n; i++) {
             order.add(i);
         }
-        order.sort(Comparator.comparingInt(i -> capacity.get(i)));
+        order.sort(Comparator.comparingInt(capacity::get));
         for (int i = 0; i + 1 < order.size(); i++) {
             int a = order.get(i);
             int b = order.get(i + 1);

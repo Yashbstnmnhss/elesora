@@ -1,6 +1,5 @@
 package com.agsl.elesora.presentation.client;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.world.level.material.FogType;
 import net.neoforged.api.distmarker.Dist;

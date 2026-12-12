@@ -74,7 +74,7 @@ public final class MoleculeRenderer3D {
             double spacing = 0.30;
             for (int rod = 0; rod < rods; rod++) {
                 double offset = (rod - (rods - 1) / 2.0) * spacing;
-                addBond(faces, first, second, 0.14, offset,
+                addBond(faces, first, second, offset,
                         radii[bond.a()] * 0.92, radii[bond.b()] * 0.92,
                         color, yaw, pitch, scale);
             }
@@ -139,7 +139,7 @@ public final class MoleculeRenderer3D {
         addFace(faces, corners, order, normal, color, yaw, pitch, scale);
     }
 
-    private static void addBond(List<Face> faces, Atom from, Atom to, double thickness, double rodOffset,
+    private static void addBond(List<Face> faces, Atom from, Atom to, double rodOffset,
                                 double trimFrom, double trimTo,
                                 int color, float yaw, float pitch, double scale) {
         double[] a = {from.x(), from.y(), from.z()};
@@ -166,9 +166,9 @@ public final class MoleculeRenderer3D {
             double s = (i & 1) == 0 ? -1 : 1;
             double u = (i & 2) == 0 ? -1 : 1;
             corners[i] = new double[]{
-                    base[0] + side[0] * s * thickness + up[0] * u * thickness,
-                    base[1] + side[1] * s * thickness + up[1] * u * thickness,
-                    base[2] + side[2] * s * thickness + up[2] * u * thickness
+                    base[0] + side[0] * s * 0.14 + up[0] * u * 0.14,
+                    base[1] + side[1] * s * 0.14 + up[1] * u * 0.14,
+                    base[2] + side[2] * s * 0.14 + up[2] * u * 0.14
             };
         }
         addFace(faces, corners, new int[]{0, 4, 6, 2}, negate(up), color, yaw, pitch, scale);

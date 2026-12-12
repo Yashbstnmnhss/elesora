@@ -72,7 +72,7 @@ public final class OreView {
             if (ingredients.isEmpty()) {
                 continue;
             }
-            var stacks = ingredients.get(0).getItems();
+            var stacks = ingredients.getFirst().getItems();
             if (stacks.length == 0) {
                 continue;
             }

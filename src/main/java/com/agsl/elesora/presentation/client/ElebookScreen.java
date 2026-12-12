@@ -2,7 +2,9 @@ package com.agsl.elesora.presentation.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
+import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 
 import net.minecraft.client.Minecraft;
@@ -114,7 +116,7 @@ public class ElebookScreen extends Screen {
         super(Component.literal("Elesora Book"));
         var singleplayer = Minecraft.getInstance().getSingleplayerServer();
         long seed = singleplayer != null && singleplayer.getLevel(Level.OVERWORLD) != null
-                ? singleplayer.getLevel(Level.OVERWORLD).getSeed() : 0L;
+                ? Objects.requireNonNull(singleplayer.getLevel(Level.OVERWORLD)).getSeed() : 0L;
         this.table = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
         this.cells = PeriodicLayout.layout(table);
         this.columns = cells.stream().mapToInt(PeriodicCell::column).max().orElse(17) + 1;
@@ -175,7 +177,7 @@ public class ElebookScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void render(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (minecraft == null) {
             return;
         }
@@ -222,7 +224,7 @@ public class ElebookScreen extends Screen {
             }
             if (hovered) {
                 Component label = Component.translatable(BOARD_KEYS[i]);
-                int labelWidth = font.width((FormattedText) label);
+                int labelWidth = font.width(label);
                 int boxX = x + TAB_W_HOVER + 4;
                 graphics.fill(boxX, y + 7, boxX + labelWidth + 4, y + 19, LABEL_FILL);
                 graphics.renderOutline(boxX, y + 7, labelWidth + 4, 12, INK);
@@ -326,7 +328,7 @@ public class ElebookScreen extends Screen {
         text(graphics, Component.translatable("elebook.substance.name_label"), lx + margin, ly + 8, INK_SOFT);
         frame(graphics, lx + margin, ly + 17, inner, 13);
         text(graphics, "<", lx + margin + 4, ly + 20, INK_SOFT);
-        text(graphics, Component.literal(galactic(compound.structureHash(), 7)).withStyle(UNKNOWN), lx + margin + 9, ly + 20, INK);
+        text(graphics, Component.literal(galactic(compound.structureHash())).withStyle(UNKNOWN), lx + margin + 9, ly + 20, INK);
         text(graphics, ">", lx + margin + 54, ly + 20, INK_SOFT);
 
         graphics.pose().pushPose();
@@ -402,19 +404,19 @@ public class ElebookScreen extends Screen {
     }
 
     private int width(Component value) {
-        return font.width((FormattedText) value);
+        return font.width(value);
     }
 
     private static String number(double value) {
         return String.format("%.2f", value);
     }
 
-    private static String galactic(long seed, int length) {
+    private static String galactic(long seed) {
         long state = seed;
-        StringBuilder builder = new StringBuilder(length);
-        for (int i = 0; i < length; i++) {
+        StringBuilder builder = new StringBuilder(7);
+        for (int i = 0; i < 7; i++) {
             state = state * 6364136223846793005L + 1442695040888963407L;
-            int letter = (int) Math.floorMod(state >>> 33, 26);
+            int letter = Math.floorMod(state >>> 33, 26);
             builder.append((char) ('a' + letter));
         }
         return builder.toString();

@@ -1,0 +1,10 @@
+{
+  "id": "minecraft:the_nether",
+  "media": {
+    "oxidizer": 0.0,
+    "inert": 0.02,
+    "solvent": 0.0
+  },
+  "temperature": 2.0,
+  "humidity": 0.0
+}

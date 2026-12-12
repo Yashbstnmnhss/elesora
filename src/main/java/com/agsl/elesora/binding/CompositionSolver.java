@@ -207,8 +207,7 @@ public final class CompositionSolver {
                 order.add(i);
             }
         }
-        double[] sortKey = distances;
-        order.sort(Comparator.comparingDouble(i -> sortKey[i]));
+        order.sort(Comparator.comparingDouble(i -> distances[i]));
         return order.size() <= count ? order : new ArrayList<>(order.subList(0, count));
     }
 
@@ -515,7 +514,7 @@ public final class CompositionSolver {
             }
             chosenIndex = bestAny;
         } else {
-            chosenIndex = eligible.get(0);
+            chosenIndex = eligible.getFirst();
         }
         List<ElementCount> chosen = candidates.get(chosenIndex);
         List<List<ElementCount>> shortlist = new ArrayList<>();
@@ -523,7 +522,7 @@ public final class CompositionSolver {
             shortlist.add(candidates.get(top[slot]));
         }
         if (!shortlist.contains(chosen)) {
-            shortlist.add(0, chosen);
+            shortlist.addFirst(chosen);
         }
         List<ElementCount> result = List.copyOf(chosen);
         SOLVED.put(key, new Solved(key, targets, phase, List.copyOf(shortlist), result));
@@ -579,9 +578,7 @@ public final class CompositionSolver {
             for (int j = i + 1; j < count; j++) {
                 for (int a = 1; a <= 3; a++) {
                     for (int b = 1; b <= 3; b++) {
-                        if (a + b <= MAX_ATOMS) {
-                            result.add(List.of(new ElementCount(i, a), new ElementCount(j, b)));
-                        }
+                        result.add(List.of(new ElementCount(i, a), new ElementCount(j, b)));
                     }
                 }
             }

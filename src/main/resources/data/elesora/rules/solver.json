@@ -1,0 +1,12 @@
+{
+  "order": [
+    "direct",
+    "tag",
+    "bundle",
+    "root",
+    "feature",
+    "property",
+    "entity",
+    "world"
+  ]
+}

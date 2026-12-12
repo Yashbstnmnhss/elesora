@@ -1,0 +1,7 @@
+{
+  "id": "elesora:convert_ice_water",
+  "from": "minecraft:ice",
+  "to": "minecraft:water",
+  "method": "melt",
+  "kind": "phase"
+}

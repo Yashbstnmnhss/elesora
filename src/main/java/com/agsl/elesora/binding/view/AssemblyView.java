@@ -51,8 +51,8 @@ public final class AssemblyView {
         entries.sort((left, right) -> Double.compare(right.getValue(), left.getValue()));
         double bestCohesion = -Double.MAX_VALUE;
         double worstCohesion = Double.MAX_VALUE;
-        String head = entries.get(0).getKey();
-        String handle = entries.get(entries.size() - 1).getKey();
+        String head = entries.getFirst().getKey();
+        String handle = entries.getLast().getKey();
         for (Map.Entry<String, Double> entry : entries) {
             double cohesion = meanCohesion(entry.getKey());
             if (cohesion > bestCohesion) {
@@ -97,7 +97,7 @@ public final class AssemblyView {
         }
         StringBuilder builder = new StringBuilder();
         for (Map.Entry<String, Integer> entry : counts.entrySet()) {
-            if (builder.length() > 0) {
+            if (!builder.isEmpty()) {
                 builder.append('·');
             }
             if (entry.getValue() > 1) {

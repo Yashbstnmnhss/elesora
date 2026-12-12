@@ -98,7 +98,7 @@ public final class RecipeRelations {
         if (ingredients.isEmpty()) {
             return null;
         }
-        var stacks = ingredients.get(0).getItems();
+        var stacks = ingredients.getFirst().getItems();
         if (stacks.length == 0) {
             return null;
         }

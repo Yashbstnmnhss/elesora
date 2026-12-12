@@ -1,0 +1,7 @@
+{
+  "id": "elesora:convert_farmland_dirt",
+  "from": "minecraft:farmland",
+  "to": "minecraft:dirt",
+  "method": "trample",
+  "kind": "physical"
+}

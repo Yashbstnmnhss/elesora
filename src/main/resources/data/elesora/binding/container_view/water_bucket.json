@@ -1,0 +1,11 @@
+{
+  "id": "elesora:water_bucket",
+  "when": {
+    "type": "tag",
+    "tag": "#c:buckets/water"
+  },
+  "shell": "minecraft:bucket",
+  "content": {
+    "type": "fluid"
+  }
+}

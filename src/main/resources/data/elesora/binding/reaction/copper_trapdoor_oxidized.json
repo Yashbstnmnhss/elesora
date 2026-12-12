@@ -1,0 +1,12 @@
+{
+  "id": "elesora:oxidize_oxidized_copper_trapdoor",
+  "base": "minecraft:weathered_copper_trapdoor",
+  "product": "minecraft:oxidized_copper_trapdoor",
+  "add": {
+    "oxidizer": 1,
+    "solvent": 1,
+    "inert": 0.5
+  },
+  "atmosphere": "minecraft:overworld",
+  "kind": "oxidation"
+}

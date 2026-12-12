@@ -1,12 +1,10 @@
 package com.agsl.elesora.binding;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import org.junit.jupiter.api.Test;
 
 import net.minecraft.resources.ResourceLocation;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class FamilyUnionTest {
     private static ResourceLocation id(String value) {
@@ -42,7 +40,7 @@ class FamilyUnionTest {
         FamilyUnion union = new FamilyUnion();
         union.union(id("minecraft:oak_planks"), id("minecraft:stick"));
         union.find(id("minecraft:stone"));
-        assertFalse(union.find(id("minecraft:oak_planks")).equals(union.find(id("minecraft:stone"))));
+        assertNotEquals(union.find(id("minecraft:oak_planks")), union.find(id("minecraft:stone")));
     }
 
     @Test

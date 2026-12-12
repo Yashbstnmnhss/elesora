@@ -1,11 +1,6 @@
 package com.agsl.elesora.platform.network;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.*;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -27,6 +22,7 @@ import com.agsl.elesora.binding.PartLedger;
 import com.agsl.elesora.binding.RecipeGraph;
 import com.agsl.elesora.binding.VolumeModel;
 import com.agsl.elesora.substance.compound.ElementCount;
+import org.jetbrains.annotations.NotNull;
 
 public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacketPayload {
     public record Entry(ResourceLocation id, String formula, int color, String pattern, String sound,
@@ -40,7 +36,7 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
     public static final StreamCodec<RegistryFriendlyByteBuf, BindingSnapshotPayload> CODEC =
             new StreamCodec<>() {
                 @Override
-                public BindingSnapshotPayload decode(RegistryFriendlyByteBuf buf) {
+                public @NotNull BindingSnapshotPayload decode(RegistryFriendlyByteBuf buf) {
                     int size = buf.readVarInt();
                     List<Entry> entries = new ArrayList<>(size);
                     for (int i = 0; i < size; i++) {
@@ -269,14 +265,14 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
             }
         }
         int mixtureTop = mixture.entrySet().stream()
-                .max((left, right) -> Double.compare(left.getValue(), right.getValue()))
+                .max(Comparator.comparingDouble(Map.Entry::getValue))
                 .map(Map.Entry::getKey)
                 .orElse(-1);
         return mixtureTop == expectedTop || mixtureTop == expectedSecond;
     }
 
     @Override
-    public Type<BindingSnapshotPayload> type() {
+    public @NotNull Type<BindingSnapshotPayload> type() {
         return TYPE;
     }
 }

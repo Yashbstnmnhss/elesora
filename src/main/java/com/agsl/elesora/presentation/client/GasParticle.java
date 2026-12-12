@@ -5,7 +5,8 @@ import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.particle.TextureSheetParticle;
-import net.minecraft.util.RandomSource;
+
+import org.jetbrains.annotations.NotNull;
 
 import com.agsl.elesora.content.GasParticleOptions;
 
@@ -26,7 +27,7 @@ public final class GasParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
+    public @NotNull ParticleRenderType getRenderType() {
         return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
     }
 
@@ -38,7 +39,7 @@ public final class GasParticle extends TextureSheetParticle {
         }
 
         @Override
-        public GasParticle createParticle(GasParticleOptions options, ClientLevel level,
+        public GasParticle createParticle(@NotNull GasParticleOptions options, @NotNull ClientLevel level,
                                           double x, double y, double z,
                                           double vx, double vy, double vz) {
             return new GasParticle(level, x, y, z, vx, vy, vz, options, sprites);

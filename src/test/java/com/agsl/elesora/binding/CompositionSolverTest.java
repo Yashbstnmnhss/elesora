@@ -64,7 +64,7 @@ class CompositionSolverTest {
         assertTrue(mass > 0.0, "standard mass must be positive");
         String formula = CompositionSolver.formula(table, composition);
         assertNotNull(formula);
-        assertTrue(formula.length() >= 1);
+        assertTrue(!formula.isEmpty());
     }
 
     @Test

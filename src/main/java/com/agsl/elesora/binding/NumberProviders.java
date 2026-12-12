@@ -29,7 +29,7 @@ public final class NumberProviders {
     }
 
     public static boolean has(ResourceLocation id) {
-        return id != null && (values.containsKey(id) || counts.containsKey(id));
+        return id == null || (!values.containsKey(id) && !counts.containsKey(id));
     }
 
     public static int valuesSize() {

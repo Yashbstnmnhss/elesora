@@ -1,10 +1,6 @@
 package com.agsl.elesora.container;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,7 +13,6 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -426,8 +421,7 @@ public final class FieldState {
             }
             // Nearest-first keeps the visible set stable between packets; sorting by amount
             // reshuffles membership every snapshot and makes the cloud strobe.
-            nearby.sort((first, second) -> Double.compare(distanceSq(first, px, py, pz),
-                    distanceSq(second, px, py, pz)));
+            nearby.sort(Comparator.comparingDouble(node -> distanceSq(node, px, py, pz)));
             int limit = 192;
             List<GasRenderPayload.Cell> cells = new java.util.ArrayList<>();
             for (int i = 0; i < nearby.size() && cells.size() < limit; i++) {
@@ -455,7 +449,7 @@ public final class FieldState {
     private BlockPos anchor() {
         var players = level.players();
         if (!players.isEmpty()) {
-            return players.get(0).blockPosition();
+            return players.getFirst().blockPosition();
         }
         return level.getSharedSpawnPos();
     }
@@ -534,7 +528,7 @@ public final class FieldState {
         if (bodies.isEmpty()) {
             return "body=-";
         }
-        GasGrid.Body body = bodies.get(0);
+        GasGrid.Body body = bodies.getFirst();
         return String.format(java.util.Locale.ROOT, "body amt=%.1f dens=%.2f y=%.1f",
                 body.amount(), body.density(), body.centerY());
     }

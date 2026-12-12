@@ -25,7 +25,7 @@ public final class ViewKeys {
             for (BannerPatternLayers.Layer layer : layers.layers()) {
                 String pattern = layer.pattern().unwrapKey()
                         .map(key -> key.location().toString()).orElse("unknown");
-                if (builder.length() > 0) {
+                if (!builder.isEmpty()) {
                     builder.append('+');
                 }
                 builder.append(pattern).append('#').append(layer.color().getSerializedName());

@@ -1,0 +1,9 @@
+{
+  "id": "elesora:wax_copper_trapdoor",
+  "base": "minecraft:copper_trapdoor",
+  "product": "minecraft:waxed_copper_trapdoor",
+  "add": {
+    "coating": 1
+  },
+  "kind": "coating"
+}

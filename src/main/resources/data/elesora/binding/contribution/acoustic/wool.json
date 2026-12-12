@@ -1,0 +1,9 @@
+{
+  "id": "elesora:acoustic_wool",
+  "type": "elesora:acoustic",
+  "tag": "#minecraft:wool",
+  "mode": "reservoir",
+  "outputs": {
+    "insulation": 0.9
+  }
+}

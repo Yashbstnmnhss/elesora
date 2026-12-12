@@ -76,11 +76,11 @@ public final class BindingAudit {
             conversionKinds.merge(conversion.kind(), 1, Integer::sum);
             for (ConversionSpec.Pair pair : conversion.pairs()) {
                 conversionRelations++;
-                if (!resolvable(pair.from())) {
+                if (resolvable(pair.from())) {
                     conversionMissing++;
                     conversionMissingSamples.add(conversion.id().getPath() + ":from:" + pair.from().display());
                 }
-                if (!resolvable(pair.to())) {
+                if (resolvable(pair.to())) {
                     conversionMissing++;
                     conversionMissingSamples.add(conversion.id().getPath() + ":to:" + pair.to().display());
                 }
@@ -258,10 +258,10 @@ public final class BindingAudit {
 
     private static boolean resolvable(ConversionSpec.Selector selector) {
         if (selector.tag()) {
-            return true;
+            return false;
         }
-        return BuiltInRegistries.BLOCK.containsKey(selector.location())
-                || BuiltInRegistries.ITEM.containsKey(selector.location());
+        return !BuiltInRegistries.BLOCK.containsKey(selector.location())
+                && !BuiltInRegistries.ITEM.containsKey(selector.location());
     }
 
     private static boolean sameKindCycle(ResourceLocation id) {
@@ -348,7 +348,7 @@ public final class BindingAudit {
     private static String edgeList(ResourceLocation id) {
         StringBuilder builder = new StringBuilder();
         for (RecipeGraph.Edge edge : RecipeGraph.edgesOf(id)) {
-            if (builder.length() > 0) {
+            if (!builder.isEmpty()) {
                 builder.append(' ');
             }
             builder.append(edge.type().replace("minecraft:", ""))
@@ -357,7 +357,7 @@ public final class BindingAudit {
                     .append(edge.secondary() ? "S:" + edge.witness() : "")
                     .append(edge.selfReferential() ? "R" : "");
         }
-        return builder.length() == 0 ? "-" : builder.toString();
+        return builder.isEmpty() ? "-" : builder.toString();
     }
 
     private static String counts(List<ElementCount> composition) {
@@ -366,7 +366,7 @@ public final class BindingAudit {
         }
         StringBuilder builder = new StringBuilder();
         for (var count : composition) {
-            if (builder.length() > 0) {
+            if (!builder.isEmpty()) {
                 builder.append(',');
             }
             builder.append(count.elementIndex()).append(':').append(count.count());
@@ -464,7 +464,7 @@ public final class BindingAudit {
             return "composite-of-host";
         }
         Item item = BuiltInRegistries.ITEM.get(id);
-        if (item != null && Block.byItem(item) != Blocks.AIR) {
+        if (Block.byItem(item) != Blocks.AIR) {
             return "natural-block-no-drop";
         }
         return "no-source-indexed";

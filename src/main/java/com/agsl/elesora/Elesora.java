@@ -84,7 +84,6 @@ import com.agsl.elesora.binding.NicheSpec;
 import com.agsl.elesora.binding.view.OreView;
 import com.agsl.elesora.binding.view.PotionView;
 import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.binding.ObjectRulesHolder;
 import com.agsl.elesora.binding.ProfileHolder;
 import com.agsl.elesora.binding.RecipeRelations;
 import com.agsl.elesora.binding.VolumeModel;
@@ -166,10 +165,8 @@ public class Elesora {
         NeoForge.EVENT_BUS.addListener(CraftingComposition::onCrafted);
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RulesReloadListener.INSTANCE));
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> registerCommands(event.getDispatcher()));
-        NeoForge.EVENT_BUS.addListener((OnDatapackSyncEvent event) -> syncBindingSnapshot(event));
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
-            FieldManager.tick(event.getServer());
-        });
+        NeoForge.EVENT_BUS.addListener(Elesora::syncBindingSnapshot);
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> FieldManager.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) ->
                 FieldManager.saveAll(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
@@ -336,7 +333,8 @@ public class Elesora {
                         phaseViolations, CompositionSolver.phaseRelaxed());
                 Conservation.resyncVariants();
                 Conservation.resyncStoredParts();
-                Domains.Report domains = Domains.apply();
+                Domains.apply();
+                Domains.Report domains;
                 Conservation.resyncStoredParts();
                 domains = Domains.apply();
                 Conservation.resyncVariants();
@@ -472,7 +470,7 @@ public class Elesora {
         dispatcher.register(Commands.literal("elesora")
                 .then(Commands.literal("audit")
                         .executes(context -> {
-                            Path file = null;
+                            Path file;
                             try {
                                 file = context.getSource().getServer().getServerDirectory();
                             } catch (RuntimeException error) {
@@ -840,9 +838,6 @@ public class Elesora {
         LOGGER.info("recipe families: {} items in {} groups, {} mass edges, json {} outputs / {} recipes",
                 union.memberCount(), union.groups().size(), edges.size(),
                 RecipeJsonHolder.outputs().size(), RecipeJsonHolder.recipes().size());
-        if (!emptyResults.isEmpty()) {
-            LOGGER.info("empty recipe results: {}", emptyResults);
-        }
     }
 
     private static Map<ResourceLocation, Double> propagateMassFactors(List<MassFactors.Edge> edges) {
@@ -954,7 +949,6 @@ public class Elesora {
             case "purple" -> 0.15;
             case "cyan" -> 0.30;
             case "green" -> 0.35;
-            case "white" -> 0.50;
             case "yellow" -> 0.45;
             case "orange" -> 0.60;
             case "gray", "grey" -> 0.70;
@@ -1024,9 +1018,9 @@ public class Elesora {
 
     private static void burstAt(ServerLevel level, double x, double y, double z, int rgb, double density) {
         for (int i = 0; i < 32; i++) {
-            double ox = (level.random.nextDouble() - 0.5) * 1.0;
+            double ox = (level.random.nextDouble() - 0.5);
             double oy = (level.random.nextDouble() - 0.5) * 0.6 + 0.5;
-            double oz = (level.random.nextDouble() - 0.5) * 1.0;
+            double oz = (level.random.nextDouble() - 0.5);
             FieldManager.injectGas(level, x + ox, y + oy, z + oz, 2.5, 340.0, rgb, density);
         }
     }
@@ -1135,7 +1129,7 @@ public class Elesora {
                 List<String> members = entry.getValue();
                 String sample = members.size() <= 4
                         ? String.join(",", members)
-                        : members.get(0) + "..." + members.size() + ")";
+                        : members.getFirst() + "..." + members.size() + ")";
                 summary.add(entry.getKey() + " " + sample);
             }
             LOGGER.info("binding tag {}: {} formulas {}", path, groups.size(), summary);
@@ -1153,7 +1147,7 @@ public class Elesora {
             ResourceLocation first = null;
             for (List<String> ids : groups.values()) {
                 if (!ids.isEmpty()) {
-                    first = ResourceLocation.parse(ids.get(0));
+                    first = ResourceLocation.parse(ids.getFirst());
                     break;
                 }
             }
@@ -1163,8 +1157,8 @@ public class Elesora {
                     List<String> slots = new ArrayList<>();
                     for (RecipeGraph.Slot slot : edge.slots()) {
                         slots.add(slot.candidates().isEmpty() ? "-"
-                                : slot.candidates().get(0).getPath() + "x" + slot.candidates().size()
-                                        + "=" + BindingSolver.resolve(slot.candidates().get(0)).formula());
+                                : slot.candidates().getFirst().getPath() + "x" + slot.candidates().size()
+                                        + "=" + BindingSolver.resolve(slot.candidates().getFirst()).formula());
                     }
                     edges.add(edge.type().replace("minecraft:", "") + slots);
                 }
@@ -1192,7 +1186,7 @@ public class Elesora {
             total++;
             StringBuilder key = new StringBuilder();
             for (AssemblyView.Part part : parts) {
-                if (key.length() > 0) {
+                if (!key.isEmpty()) {
                     key.append('+');
                 }
                 key.append(part.role());
@@ -1663,7 +1657,7 @@ public class Elesora {
         Map<ResourceLocation, ResourceLocation> result = new HashMap<>();
         for (var group : groups.values()) {
             group.sort(Comparator.naturalOrder());
-            ResourceLocation representative = group.get(0);
+            ResourceLocation representative = group.getFirst();
             for (ResourceLocation member : group) {
                 if (BindingSolver.projectionFamilyOf(member) != null) {
                     representative = member;
@@ -1845,18 +1839,13 @@ public class Elesora {
         List<Compound> compounds = CompoundGenerator.sample(table, 40);
         source.sendSuccess(() -> Component.literal("Elesora compounds (sample): " + compounds.size()), false);
         int limit = compounds.size();
-        for (int i = 0; i < limit; i++) {
-            Compound compound = compounds.get(i);
+        for (Compound compound : compounds) {
             source.sendSuccess(() -> Component.literal(FormulaText.of(table, compound).getString()
                     + " [" + compound.graph().size() + "a/" + compound.graph().bonds().size() + "b]"
                     + " P" + compound.polarity()
                     + " C" + compound.cohesion()
                     + " E" + compound.energy()
                     + " M" + compound.mass()), false);
-        }
-        if (compounds.size() > limit) {
-            int remaining = compounds.size() - limit;
-            source.sendSuccess(() -> Component.literal("... and " + remaining + " more"), false);
         }
         return 1;
     }
@@ -1870,8 +1859,7 @@ public class Elesora {
         List<Compound> compounds = CompoundGenerator.sample(table, 20);
         source.sendSuccess(() -> Component.literal("Thermo at T0=" + rules.standardTemperature() + " K"), false);
         int limit = compounds.size();
-        for (int i = 0; i < limit; i++) {
-            Compound compound = compounds.get(i);
+        for (Compound compound : compounds) {
             var phase = PhaseResolver.resolve(compound, rules.standardTemperature(), rules.standardPressure(), rules);
             double g = FreeEnergy.gibbs(compound, phase, rules.standardTemperature(), rules);
             source.sendSuccess(() -> Component.literal(FormulaText.of(table, compound).getString() + " " + phase

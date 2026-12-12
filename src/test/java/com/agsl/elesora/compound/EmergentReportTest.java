@@ -34,11 +34,11 @@ class EmergentReportTest {
             } else if (shape.branchAtoms() == 0) {
                 chains++;
             }
-            System.out.println(String.format("%-18s | %2d | %2d | %d | %d | %d | %.2f | %.2f | %.2f | %s",
+            System.out.printf("%-18s | %2d | %2d | %d | %d | %d | %.2f | %.2f | %.2f | %s%n",
                     compound.key(), compound.graph().size(), compound.graph().bonds().size(),
                     shape.ringCount(), shape.delocalizedRings(), shape.branchAtoms(),
                     shape.ringStrain(), shape.crowding(), compound.stability(),
-                    compound.crystalline()));
+                    compound.crystalline());
         }
 
         double min = stabilities.stream().mapToDouble(Double::doubleValue).min().orElse(0);

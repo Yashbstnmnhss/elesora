@@ -29,6 +29,6 @@ class MoleculeLayout3DTest {
             assertTrue(Math.abs(atom.y()) <= 8.01);
             assertTrue(Math.abs(atom.z()) <= 8.01);
         }
-        assertTrue(laid.stream().map(a -> List.of(a.x(), a.y(), a.z())).distinct().count() == 3);
+        assertEquals(3, laid.stream().map(a -> List.of(a.x(), a.y(), a.z())).distinct().count());
     }
 }

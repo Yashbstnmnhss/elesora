@@ -8,7 +8,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Item;
 
 import com.agsl.elesora.binding.CompositionSolver;
 import com.agsl.elesora.binding.PartLedger;
@@ -24,7 +23,7 @@ public final class Domains {
     private static volatile java.util.Map<ResourceLocation, Double> resistances = java.util.Map.of();
 
     public static boolean isExactMember(ResourceLocation id) {
-        return exactMembers.contains(id);
+        return !exactMembers.contains(id);
     }
 
     public static boolean isFormMember(ResourceLocation id) {
@@ -124,7 +123,7 @@ public final class Domains {
             }
         }
         if (marker == null && !current.isEmpty()) {
-            marker = current.get(0).elementIndex();
+            marker = current.getFirst().elementIndex();
         }
         Map<Integer, Integer> counts = new java.util.TreeMap<>();
         for (ElementCount count : base) {
@@ -149,7 +148,7 @@ public final class Domains {
                     BuiltInRegistries.BLOCK.getTag(TagKey.create(Registries.BLOCK, tagId))
                             .ifPresent(holders -> holders.forEach(holder -> {
                                 ResourceLocation id = BuiltInRegistries.ITEM.getKey(holder.value().asItem());
-                                if (id != null && !result.contains(id)) {
+                                if (!result.contains(id)) {
                                     result.add(id);
                                 }
                             }));
@@ -162,7 +161,7 @@ public final class Domains {
                 BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, tagId))
                         .ifPresent(holders -> holders.forEach(holder -> {
                             ResourceLocation id = BuiltInRegistries.ITEM.getKey(holder.value());
-                            if (id != null && !result.contains(id)) {
+                            if (!result.contains(id)) {
                                 result.add(id);
                             }
                         }));

@@ -11,10 +11,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.Blocks;
-import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.element.ElementTable;
-import com.agsl.elesora.substance.element.ElementTableGenerator;
 import com.agsl.elesora.substance.element.MarkovNames;
 import com.agsl.elesora.substance.element.PeriodicLaw;
 import com.agsl.elesora.substance.element.WorldTableFactory;
@@ -125,7 +122,7 @@ class SystemTest {
     void reactorSystemUsesEnclosureBoundary() {
         Ambient ambient = new Ambient(300, 1.0, 0.5, "oxidizing", 15);
         Enclosure sealed = Enclosure.of(64, 64, BlockPos.ZERO, new BlockPos(3, 3, 3), List.of());
-        Enclosure open = Enclosure.open(64, List.of(BlockPos.ZERO), BlockPos.ZERO, List.of());
+        Enclosure open = Enclosure.open(List.of(BlockPos.ZERO), List.of());
         assertEquals(Boundary.SEALED,
                 ContainerResolver.reactorSystem(sealed, ambient, ThermalBoundary.INSULATING).boundary());
         assertEquals(ThermalBoundary.INSULATING,

@@ -1,7 +1,6 @@
 package com.agsl.elesora.binding;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -31,7 +30,7 @@ public final class CraftingComposition {
             return;
         }
         ResourceLocation outputId = BuiltInRegistries.ITEM.getKey(result.getItem());
-        if (outputId == null || BindingSolver.ignored(outputId)) {
+        if (BindingSolver.ignored(outputId)) {
             return;
         }
         CompositionData data = compose(event.getInventory(), outputId);
@@ -137,7 +136,7 @@ public final class CraftingComposition {
             if (slot.candidates().isEmpty()) {
                 continue;
             }
-            container.setItem(i, new ItemStack(BuiltInRegistries.ITEM.get(slot.candidates().get(0))));
+            container.setItem(i, new ItemStack(BuiltInRegistries.ITEM.get(slot.candidates().getFirst())));
         }
         return compose(container, outputId, true).formula();
     }

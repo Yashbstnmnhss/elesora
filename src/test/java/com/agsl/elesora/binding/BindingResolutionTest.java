@@ -3,15 +3,14 @@ package com.agsl.elesora.binding;
 import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.compile.BindingSolver;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import net.minecraft.resources.ResourceLocation;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class BindingResolutionTest {
     @AfterEach
@@ -35,7 +34,7 @@ class BindingResolutionTest {
                 "elesora:item_tag", "#minecraft:planks", true, java.util.Map.of("reactivity", 6.0));
         BindingRules rules = new BindingRules(Observables.EMPTY, List.of(projection), List.of());
         assertEquals(List.of(), rules.validate());
-        assertEquals(6.0, rules.projections().get(0).profile().get("reactivity"), 0.0001);
+        assertEquals(6.0, rules.projections().getFirst().profile().get("reactivity"), 0.0001);
     }
 
     @Test
@@ -58,8 +57,8 @@ class BindingResolutionTest {
         assertEquals("E2F", binding.formula());
         assertEquals(41.8, binding.mass(), 0.0001);
         assertEquals(1.0, binding.fractionOf("elesora:planks_family"), 0.0001);
-        assertTrue(!binding.opaque());
-        assertTrue(!binding.mixture());
+        assertFalse(binding.opaque());
+        assertFalse(binding.mixture());
     }
 
     @Test

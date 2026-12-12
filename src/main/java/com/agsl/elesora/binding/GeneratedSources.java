@@ -65,7 +65,7 @@ public final class GeneratedSources {
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 level = Math.max(level, state.getLightEmission());
             }
-            if (level <= 0) {
+            if (level == 0) {
                 continue;
             }
             result.add(contribution("light", id, Map.of(
@@ -152,9 +152,7 @@ public final class GeneratedSources {
                         net.minecraft.core.registries.Registries.ITEM, id))
                 .ifPresent(holders -> holders.forEach(holder -> {
                     ResourceLocation key = BuiltInRegistries.ITEM.getKey(holder.value());
-                    if (key != null) {
-                        result.add(key);
-                    }
+                    result.add(key);
                 }));
     }
 

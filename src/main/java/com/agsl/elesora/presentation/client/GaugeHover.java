@@ -31,7 +31,8 @@ public final class GaugeHover {
 
     @SubscribeEvent
     public static void onRightClick(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getLevel() == null || !event.getLevel().isClientSide()) {
+        event.getLevel();
+        if (!event.getLevel().isClientSide()) {
             return;
         }
         BlockPos pos = event.getPos();
@@ -67,19 +68,23 @@ public final class GaugeHover {
             return false;
         }
         BlockPos pos = ((BlockHitResult) hit).getBlockPos();
+        assert minecraft.level != null;
         return minecraft.level.getBlockEntity(pos) instanceof GaugeBlockEntity;
     }
 
     private static BlockPos target(Minecraft minecraft) {
         if (minecraft.hitResult != null && minecraft.hitResult.getType() == HitResult.Type.BLOCK) {
             BlockPos pos = ((BlockHitResult) minecraft.hitResult).getBlockPos();
+            assert minecraft.level != null;
             if (minecraft.level.getBlockEntity(pos) instanceof GaugeBlockEntity) {
                 return pos;
             }
         }
-        if (pinnedPos != null && belowPinLifetime()
-                && minecraft.level.getBlockEntity(pinnedPos) instanceof GaugeBlockEntity) {
-            return pinnedPos;
+        if (pinnedPos != null && belowPinLifetime()) {
+            assert minecraft.level != null;
+            if (minecraft.level.getBlockEntity(pinnedPos) instanceof GaugeBlockEntity) {
+                return pinnedPos;
+            }
         }
         return null;
     }

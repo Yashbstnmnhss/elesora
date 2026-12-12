@@ -1,8 +1,0 @@
-{
-  "id": "elesora:waxed_weathered_copper_bulb",
-  "relation": "view",
-  "resistance": 99.0,
-  "base": "minecraft:weathered_copper_bulb",
-  "parts": ["minecraft:honeycomb"],
-  "members": ["minecraft:waxed_weathered_copper_bulb"]
-}

@@ -1,14 +1,13 @@
 package com.agsl.elesora.binding;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
 import net.minecraft.resources.ResourceLocation;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class MassFactorsTest {
     private static ResourceLocation id(String value) {
@@ -62,6 +61,6 @@ class MassFactorsTest {
         List<MassFactors.Edge> edges = List.of(new MassFactors.Edge(
                 id("a:out"), 1, List.of(id("a:unknown")), 1.0));
         Map<ResourceLocation, Double> factors = MassFactors.propagate(Map.of(), edges, 4);
-        assertTrue(!factors.containsKey(id("a:out")));
+        assertFalse(factors.containsKey(id("a:out")));
     }
 }
