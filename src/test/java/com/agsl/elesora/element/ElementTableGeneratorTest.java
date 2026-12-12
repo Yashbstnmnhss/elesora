@@ -1,4 +1,4 @@
-package com.agsl.elesora.element;
+package com.agsl.elesora.substance.element;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -19,7 +19,7 @@ import com.mojang.serialization.JsonOps;
 
 import net.minecraft.nbt.NbtOps;
 
-import com.agsl.elesora.compound.CompoundGenerator;
+import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.thermo.ThermoRules;
 
 import net.minecraft.util.GsonHelper;

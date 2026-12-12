@@ -2,7 +2,7 @@ package com.agsl.elesora.reaction;
 
 import java.util.List;
 
-import com.agsl.elesora.compound.ElementCount;
+import com.agsl.elesora.substance.compound.ElementCount;
 
 public record ReactionChannel(
         String kind,

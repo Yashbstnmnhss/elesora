@@ -1,6 +1,7 @@
 package com.agsl.elesora.binding;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -127,8 +128,8 @@ public final class RecipeGraph {
                 }
             }
         }
-        edges = Map.copyOf(frozen);
-        sources = Set.copyOf(used);
+        edges = Collections.unmodifiableMap(new LinkedHashMap<>(frozen));
+        sources = Collections.unmodifiableSet(new LinkedHashSet<>(used));
     }
 
     public static List<Edge> edgesOf(ResourceLocation id) {
@@ -172,6 +173,23 @@ public final class RecipeGraph {
 
     public static int outputCount() {
         return edges.size();
+    }
+
+    public static long fingerprint() {
+        long hash = 17L;
+        for (Map.Entry<ResourceLocation, List<Edge>> entry : edges.entrySet()) {
+            hash = hash * 31L + entry.getKey().toString().hashCode();
+            for (Edge edge : entry.getValue()) {
+                hash = hash * 31L + (edge.witness() == null ? 0L : edge.witness().hashCode());
+                for (Slot slot : edge.slots()) {
+                    hash = hash * 31L + slot.candidates().size();
+                    for (ResourceLocation candidate : slot.candidates()) {
+                        hash = hash * 31L + candidate.toString().hashCode();
+                    }
+                }
+            }
+        }
+        return hash;
     }
 
     public static Map<ResourceLocation, List<Edge>> edges() {
@@ -243,7 +261,7 @@ public final class RecipeGraph {
         return block.defaultDestroyTime() + "|" + (soundId == null ? "?" : soundId);
     }
 
-    static String blockClass(Item item) {
+    public static String blockClass(Item item) {
         if (item == null) {
             return null;
         }
@@ -271,6 +289,18 @@ public final class RecipeGraph {
             }
         }
         return null;
+    }
+
+    public static boolean hasSingleCraftingSlot(ResourceLocation id) {
+        for (Edge edge : edgesOf(id)) {
+            if (edge.selfReferential()) {
+                continue;
+            }
+            if (edge.type().contains("crafting") && edge.slots().size() == 1) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static List<Edge> primaryEdges(ResourceLocation id) {

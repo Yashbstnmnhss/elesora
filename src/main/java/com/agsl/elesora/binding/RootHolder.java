@@ -24,6 +24,10 @@ public final class RootHolder {
         return roots.size();
     }
 
+    public static Map<ResourceLocation, ResourceLocation> all() {
+        return Collections.unmodifiableMap(new java.util.TreeMap<>(roots));
+    }
+
     public static void clear() {
         roots = Map.of();
     }

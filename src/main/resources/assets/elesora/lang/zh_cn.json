@@ -1,6 +1,9 @@
 {
   "itemGroup.elesora": "Elesora",
-  "item.elesora.debug_analyzer": "Elesora 分析仪（调试）",
+  "elesora.gauge.pressure": "压力",
+  "elesora.gauge.temperature": "温度",
+  "elesora.gauge.value": "%s",
+  "elesora.gauge.value.temperature": "%s K",
   "item.elesora.elebook": "Elesora图鉴",
   "elebook.hint": "ESC 关闭",
   "elebook.board.compound": "化合物",
@@ -23,7 +26,8 @@
   "elesora.tooltip.phase": "相态：%s",
   "elesora.tooltip.parts": "组分：%s",
   "elesora.tooltip.assembly": "构件：%s",
-  "elesora.tooltip.ledger": "DEBUG：%s",
+  "elesora.tooltip.ledger": "配比：%s",
+  "elesora.binding.stale": "Elesora：数据包或配方发生变动而旧绑定仍然保留，执行 /elesora bindings verify 或 reset 以验证或重置",
   "elesora.tooltip.non_synthesis": "⚠ 非简单合成",
   "elesora.tooltip.more": "按住 Shift 查看详情",
   "elesora.phase.solid": "固",
@@ -32,7 +36,7 @@
   "elesora.phase.plasma": "等离子",
   "block.elesora.thermometer": "温度计",
   "block.elesora.pressure_gauge": "压力表",
-  "block.elesora.thermometer.desc": "读取安装位置周围的温度。",
-  "block.elesora.pressure_gauge.desc": "读取局部气体压力。",
+  "block.elesora.thermometer.desc": "读取周围的温度",
+  "block.elesora.pressure_gauge.desc": "读取局部气体压力",
   "elesora.gauge.hint": "对准仪表读取数值"
 }

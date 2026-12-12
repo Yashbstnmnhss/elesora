@@ -1,4 +1,4 @@
-package com.agsl.elesora.text;
+package com.agsl.elesora.presentation.text;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;

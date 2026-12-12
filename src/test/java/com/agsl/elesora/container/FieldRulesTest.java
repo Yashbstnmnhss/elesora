@@ -1,6 +1,6 @@
 package com.agsl.elesora.container;
 
-import com.agsl.elesora.materialize.gas.GasGrid;
+import com.agsl.elesora.materialize.gas.engine.GasGrid;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;

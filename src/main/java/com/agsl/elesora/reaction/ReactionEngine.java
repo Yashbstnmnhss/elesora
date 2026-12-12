@@ -7,15 +7,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import com.agsl.elesora.compound.Atom;
-import com.agsl.elesora.compound.Bond;
-import com.agsl.elesora.compound.Compound;
-import com.agsl.elesora.compound.CompoundGenerator;
-import com.agsl.elesora.compound.ElementCount;
-import com.agsl.elesora.compound.MoleculeGraph;
-import com.agsl.elesora.compound.MoleculeGraphBuilder;
-import com.agsl.elesora.element.Element;
-import com.agsl.elesora.element.ElementTable;
+import com.agsl.elesora.substance.compound.Atom;
+import com.agsl.elesora.substance.compound.Bond;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.MoleculeGraph;
+import com.agsl.elesora.substance.compound.MoleculeGraphBuilder;
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.thermo.FreeEnergy;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;
@@ -196,7 +196,7 @@ public final class ReactionEngine {
                 List.copyOf(steps),
                 deltaG,
                 activation,
-                round(FreeEnergy.rate(activation, temperature, rules)),
+                round(FreeEnergy.rate(activation, temperature, rules) * context.barrierFactor()),
                 round(FreeEnergy.equilibriumConstant(deltaG, temperature, rules)),
                 deltaG < 0.0,
                 observables

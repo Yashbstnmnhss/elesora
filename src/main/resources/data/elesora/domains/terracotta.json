@@ -1,0 +1,6 @@
+{
+  "id": "elesora:terracotta",
+  "relation": "exact",
+  "base": "minecraft:terracotta",
+  "members": ["#minecraft:terracotta"]
+}

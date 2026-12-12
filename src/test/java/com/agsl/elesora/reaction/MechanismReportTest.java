@@ -6,14 +6,14 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.agsl.elesora.compound.Compound;
-import com.agsl.elesora.compound.CompoundGenerator;
-import com.agsl.elesora.compound.ElementCount;
-import com.agsl.elesora.compound.MoleculeGraph;
-import com.agsl.elesora.element.ElementTable;
-import com.agsl.elesora.element.ElementTableGenerator;
-import com.agsl.elesora.element.MarkovNames;
-import com.agsl.elesora.element.PeriodicLaw;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.MoleculeGraph;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableGenerator;
+import com.agsl.elesora.substance.element.MarkovNames;
+import com.agsl.elesora.substance.element.PeriodicLaw;
 
 class MechanismReportTest {
     @Test
@@ -22,23 +22,23 @@ class MechanismReportTest {
         Compound first = CompoundGenerator.createWithGraph(table,
                 List.of(new ElementCount(0, 1), new ElementCount(1, 1)),
                 new MoleculeGraph(List.of(
-                        new com.agsl.elesora.compound.Atom(0, 0, -2, 0, 0),
-                        new com.agsl.elesora.compound.Atom(1, 1, 2, 0, 0)),
-                        List.of(new com.agsl.elesora.compound.Bond(0, 1, 1.0))));
+                        new com.agsl.elesora.substance.compound.Atom(0, 0, -2, 0, 0),
+                        new com.agsl.elesora.substance.compound.Atom(1, 1, 2, 0, 0)),
+                        List.of(new com.agsl.elesora.substance.compound.Bond(0, 1, 1.0))));
         Compound second = CompoundGenerator.createWithGraph(table,
                 List.of(new ElementCount(2, 1), new ElementCount(3, 1), new ElementCount(4, 1)),
                 new MoleculeGraph(List.of(
-                        new com.agsl.elesora.compound.Atom(0, 2, 0, 0, 0),
-                        new com.agsl.elesora.compound.Atom(1, 3, -2, 1, 0),
-                        new com.agsl.elesora.compound.Atom(2, 4, 2, 1, 0)),
-                        List.of(new com.agsl.elesora.compound.Bond(0, 1, 1.0),
-                                new com.agsl.elesora.compound.Bond(0, 2, 1.0))));
+                        new com.agsl.elesora.substance.compound.Atom(0, 2, 0, 0, 0),
+                        new com.agsl.elesora.substance.compound.Atom(1, 3, -2, 1, 0),
+                        new com.agsl.elesora.substance.compound.Atom(2, 4, 2, 1, 0)),
+                        List.of(new com.agsl.elesora.substance.compound.Bond(0, 1, 1.0),
+                                new com.agsl.elesora.substance.compound.Bond(0, 2, 1.0))));
         Compound catalyst = CompoundGenerator.createWithGraph(table,
                 List.of(new ElementCount(5, 2)),
                 new MoleculeGraph(List.of(
-                        new com.agsl.elesora.compound.Atom(0, 5, -2, 0, 0),
-                        new com.agsl.elesora.compound.Atom(1, 5, 2, 0, 0)),
-                        List.of(new com.agsl.elesora.compound.Bond(0, 1, 1.0))));
+                        new com.agsl.elesora.substance.compound.Atom(0, 5, -2, 0, 0),
+                        new com.agsl.elesora.substance.compound.Atom(1, 5, 2, 0, 0)),
+                        List.of(new com.agsl.elesora.substance.compound.Bond(0, 1, 1.0))));
 
         System.out.println("mode | kind | dG | Ea | steps | rate | K | spontaneous");
         for (String mode : new String[]{"direct", "catalyzed"}) {

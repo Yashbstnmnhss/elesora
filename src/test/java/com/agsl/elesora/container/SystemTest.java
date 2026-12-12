@@ -12,12 +12,12 @@ import org.junit.jupiter.api.Test;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
-import com.agsl.elesora.compound.Compound;
-import com.agsl.elesora.element.ElementTable;
-import com.agsl.elesora.element.ElementTableGenerator;
-import com.agsl.elesora.element.MarkovNames;
-import com.agsl.elesora.element.PeriodicLaw;
-import com.agsl.elesora.element.WorldTableFactory;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableGenerator;
+import com.agsl.elesora.substance.element.MarkovNames;
+import com.agsl.elesora.substance.element.PeriodicLaw;
+import com.agsl.elesora.substance.element.WorldTableFactory;
 import com.agsl.elesora.thermo.ThermoHolder;
 
 class SystemTest {

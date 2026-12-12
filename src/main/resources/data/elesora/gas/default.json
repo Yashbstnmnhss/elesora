@@ -1,0 +1,14 @@
+{
+  "pressure_scale": 0.0033333333333333335,
+  "ambient_pressure": 1.0,
+  "diffusion": 0.05,
+  "turbulence": 0.004,
+  "entrainment": 0.8,
+  "buoyancy": 0.6,
+  "atmosphere_density": 0.5,
+  "critical_amount": 0.006,
+  "boundary_vent_rate": 0.003,
+  "throttle_cooling": 0.5,
+  "min_free_volume": 0.02,
+  "boundary_vent": true
+}

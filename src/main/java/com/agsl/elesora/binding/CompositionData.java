@@ -9,7 +9,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 
-import com.agsl.elesora.compound.ElementCount;
+import com.agsl.elesora.substance.compound.ElementCount;
 
 public record CompositionData(String formula, List<ElementCount> counts) {
     public static final CompositionData EMPTY = new CompositionData("", List.of());

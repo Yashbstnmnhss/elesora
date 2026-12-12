@@ -1,5 +1,6 @@
 package com.agsl.elesora.binding;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,8 +21,8 @@ public final class ReactionHolder {
             ids.put(reaction.id(), reaction);
             products.put(reaction.product(), reaction);
         }
-        byId = Map.copyOf(ids);
-        byProduct = Map.copyOf(products);
+        byId = Collections.unmodifiableMap(ids);
+        byProduct = Collections.unmodifiableMap(products);
     }
 
     public static ReactionSpec byId(ResourceLocation id) {

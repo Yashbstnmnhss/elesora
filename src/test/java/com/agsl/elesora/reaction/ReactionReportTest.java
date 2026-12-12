@@ -7,12 +7,12 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.agsl.elesora.compound.Compound;
-import com.agsl.elesora.compound.CompoundGenerator;
-import com.agsl.elesora.element.ElementTable;
-import com.agsl.elesora.element.WorldTableFactory;
-import com.agsl.elesora.element.MarkovNames;
-import com.agsl.elesora.element.PeriodicLaw;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.WorldTableFactory;
+import com.agsl.elesora.substance.element.MarkovNames;
+import com.agsl.elesora.substance.element.PeriodicLaw;
 import com.agsl.elesora.thermo.ThermoHolder;
 
 class ReactionReportTest {

@@ -41,16 +41,16 @@ GasGrid
 
 **扩散行为由谁决定**（互不替代，可分别调）：
 
-| 想要的观感 | 调什么 | 机制 |
+| 想要的观感 | 调什么（`data/elesora/gas/default.json`） | 机制 |
 |---|---|---|
-| 气团慢慢摊平、边缘模糊 | `gasDiffusionRate` | 浓度梯度扩散，填满即停 |
-| 静止时也在向四周渗 | `gasTurbulence` | 无梯度搅拌 |
-| 上升时像蘑菇云一样变宽 | `gasEntrainment` | 与竖直速度成正比 |
-| 升得更快/更高 | `gasBuoyancyStrength` | 浮力加速度 |
-| 更大范围但更淡 | `gasCriticalAmount` 调低 | 可见体积 ≈ 总质量 / 临界浓度 |
-| 消失得更快/更慢 | `gasBoundaryVentRate` | 开放边界流失速率 |
+| 气团慢慢摊平、边缘模糊 | `diffusion` | 浓度梯度扩散，填满即停 |
+| 静止时也在向四周渗 | `turbulence` | 无梯度搅拌 |
+| 上升时像蘑菇云一样变宽 | `entrainment` | 与竖直速度成正比 |
+| 升得更快/更高 | `buoyancy` | 浮力加速度 |
+| 更大范围但更淡 | `critical_amount` 调低 | 可见体积 ≈ 总质量 / 临界浓度 |
+| 消失得更快/更慢 | `boundary_vent_rate` | 开放边界流失速率 |
 | 爆开更猛（注入口/高压） | `pressureFlow/pressureAccel`（内部常量） | P>1 时各向同性压力流 |
-| 上升/下沉的**位移** | `gasBuoyancyStrength` + `gasCriticalAmount` | 浮力给速度，临界浓度决定气团能撑多久继续移动 |
+| 上升/下沉的**位移** | `buoyancy` + `critical_amount` | 浮力给速度，临界浓度决定气团能撑多久继续移动 |
 
 实测（`GasDynamicsTest`，12 秒）：
 

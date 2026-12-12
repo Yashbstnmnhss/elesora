@@ -1,9 +1,9 @@
 package com.agsl.elesora.container;
 
-import com.agsl.elesora.compound.Compound;
-import com.agsl.elesora.compound.CompoundGenerator;
-import com.agsl.elesora.element.Element;
-import com.agsl.elesora.element.ElementTable;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.thermo.Phase;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;

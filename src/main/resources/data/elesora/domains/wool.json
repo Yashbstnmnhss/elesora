@@ -1,0 +1,9 @@
+{
+  "id": "elesora:wool",
+  "relation": "exact",
+  "base": "minecraft:white_wool",
+  "members": [
+    "#minecraft:wool",
+    "#minecraft:wool_carpets"
+  ]
+}

@@ -1,4 +1,4 @@
-package com.agsl.elesora.client;
+package com.agsl.elesora.presentation.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -17,7 +17,7 @@ import com.mojang.serialization.JsonOps;
 
 import net.minecraft.util.GsonHelper;
 
-import com.agsl.elesora.element.Element;
+import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.thermo.Phase;
 
 class PaletteTest {

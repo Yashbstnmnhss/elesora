@@ -18,20 +18,28 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import com.agsl.elesora.Config;
-import com.agsl.elesora.binding.BindingSolver;
-import com.agsl.elesora.materialize.gas.GasCompartmentGraph;
-import com.agsl.elesora.materialize.gas.GasGrid;
-import com.agsl.elesora.materialize.gas.GasParticleOptions;
-import com.agsl.elesora.materialize.gas.GasHazePayload;
-import com.agsl.elesora.materialize.gas.GasRenderPayload;
-import com.agsl.elesora.materialize.gas.GasSavedData;
+import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableHolder;
+import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
+import com.agsl.elesora.materialize.gas.engine.GasFormula;
+import com.agsl.elesora.materialize.gas.engine.GasGrid;
+import com.agsl.elesora.materialize.gas.engine.GasRulesHolder;
+import com.agsl.elesora.materialize.gas.engine.GasSavedData;
+import com.agsl.elesora.content.GasParticleOptions;
+import com.agsl.elesora.materialize.gas.presentation.GasHazePayload;
+import com.agsl.elesora.materialize.gas.presentation.GasRenderPayload;
 
 public final class FieldState {
     private static final int SCAN_INTERVAL = 40;
     private static final int SCAN_RADIUS = 8;
+    private static final int[][] GAS_DIRECTIONS = {
+            {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}
+    };
 
     private final ServerLevel level;
     private final HeatField heat = new HeatField();
@@ -67,14 +75,9 @@ public final class FieldState {
         }
         gas.setBudget(FieldManager.particleBudget());
         gas.setDecay(FieldManager.particleDecay());
-        gas.setThrottleCooling(Config.GAS_THROTTLE_COOLING.get());
-        gas.setDiffusion(Config.GAS_DIFFUSION.get());
-        gas.setTurbulence(Config.GAS_TURBULENCE.get());
-        gas.setEntrainment(Config.GAS_ENTRAINMENT.get());
-        gas.setCriticalAmount(Config.GAS_CRITICAL_AMOUNT.get());
-        gas.setBuoyancy(Config.GAS_BUOYANCY.get());
-        gas.setAtmosphereDensity(Config.GAS_ATMOSPHERE_DENSITY.get());
-        gas.tick(ambient.temperature(), this::conductance);
+        gas.configure(GasRulesHolder.get());
+        displaceBlockedGas();
+        gas.tick(ambient.temperature(), this::conductance, this::freeVolume);
         ventAndPush();
         renderGas();
         sendHaze();
@@ -89,23 +92,23 @@ public final class FieldState {
                 continue;
             }
             if (body.amount() < 0.02) {
-                // Trace leftovers cannot be a sealed system worth scanning; let the open air
-                // finish them off so ghost clouds do not accumulate forever.
-                gas.ventBoundary(body, Config.GAS_BOUNDARY_VENT_RATE.get(), this::conductance);
+                gas.ventBoundary(body, GasRulesHolder.get().boundaryVentRate(),
+                        this::conductance);
                 continue;
             }
             boolean sealed = sealOf(body) != Seal.OPEN;
-            if (!sealed && Config.GAS_BOUNDARY_VENT.get()) {
-                gas.ventBoundary(body, Config.GAS_BOUNDARY_VENT_RATE.get(), this::conductance);
+            if (!sealed && GasRulesHolder.get().boundaryVent()) {
+                gas.ventBoundary(body, GasRulesHolder.get().boundaryVentRate(),
+                        this::conductance);
             }
         }
         pushAtNodes();
     }
 
     private void pushAtNodes() {
-        double atmosphere = Config.GAS_ATMOSPHERE_DENSITY.get();
+        double atmosphere = GasRulesHolder.get().atmosphereDensity();
         for (GasGrid.Node node : gas.nodes()) {
-            double pressure = GasGrid.pressure(node.amount(), node.temperature());
+            double pressure = gas.pressureOf(node);
             if (pressure <= 1.6) {
                 continue;
             }
@@ -121,7 +124,7 @@ public final class FieldState {
                 }
                 GasGrid.Node neighbor = gas.nodeAt(tx, ty, tz);
                 double gradient = pressure - (neighbor == null ? 0.0
-                        : GasGrid.pressure(neighbor.amount(), neighbor.temperature()));
+                        : gas.pressureOf(neighbor));
                 if (gradient <= 0.4) {
                     continue;
                 }
@@ -173,6 +176,51 @@ public final class FieldState {
             return !state.getValue(BlockStateProperties.OPEN);
         }
         return state.isCollisionShapeFullBlock(level, pos);
+    }
+
+    private void displaceBlockedGas() {
+        for (GasGrid.Node node : gas.nodes()) {
+            BlockPos pos = new BlockPos(node.x(), node.y(), node.z());
+            if (!solidForGas(pos)) {
+                continue;
+            }
+            for (int[] direction : GAS_DIRECTIONS) {
+                int tx = node.x() + direction[0];
+                int ty = node.y() + direction[1];
+                int tz = node.z() + direction[2];
+                if (!solidForGas(new BlockPos(tx, ty, tz))) {
+                    gas.relocate(node.x(), node.y(), node.z(), tx, ty, tz);
+                    break;
+                }
+            }
+        }
+    }
+
+    private double freeVolume(int x, int y, int z) {
+        BlockPos pos = new BlockPos(x, y, z);
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir()) {
+            return 1.0;
+        }
+        double volume = shapeVolume(state.getCollisionShape(level, pos));
+        if (volume <= 0.0) {
+            volume = shapeVolume(state.getShape(level, pos));
+        }
+        if (volume <= 0.0) {
+            volume = shapeVolume(state.getVisualShape(level, pos, CollisionContext.empty()));
+        }
+        if (volume <= 0.0) {
+            return 1.0;
+        }
+        return Math.max(0.02, Math.min(1.0, 1.0 - volume));
+    }
+
+    private static double shapeVolume(VoxelShape shape) {
+        double volume = 0.0;
+        for (AABB box : shape.toAabbs()) {
+            volume += (box.maxX - box.minX) * (box.maxY - box.minY) * (box.maxZ - box.minZ);
+        }
+        return volume;
     }
 
     private double conductance(int fromX, int fromY, int fromZ, int toX, int toY, int toZ) {
@@ -298,7 +346,8 @@ public final class FieldState {
                     y = free[1];
                     z = free[2];
                 }
-                float driftY = (float) ((Config.GAS_ATMOSPHERE_DENSITY.get() - node.density()) * 0.03);
+                float driftY = (float) ((GasRulesHolder.get().atmosphereDensity()
+                        - node.density()) * 0.03);
                 double[] velocity = gas.velocityAt(node.x(), node.y(), node.z());
                 if (velocity != null) {
                     driftY = (float) (velocity[1] * 0.35);
@@ -460,6 +509,12 @@ public final class FieldState {
     public void inject(double x, double y, double z, double amount, double temperature,
                        int color, double density) {
         gas.inject(x, y, z, amount, temperature, color, density);
+    }
+
+    public void inject(double x, double y, double z, String formula, double amount,
+                       double temperature) {
+        ElementTable table = ElementTableHolder.get();
+        gas.inject(table, x, y, z, GasFormula.parse(table, formula), amount, temperature);
     }
 
     public void clearGas() {

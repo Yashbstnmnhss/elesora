@@ -1,6 +1,6 @@
 package com.agsl.elesora.thermo;
 
-import com.agsl.elesora.compound.Compound;
+import com.agsl.elesora.substance.compound.Compound;
 
 public final class FreeEnergy {
     private FreeEnergy() {

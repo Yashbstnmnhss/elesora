@@ -1,5 +1,8 @@
 package com.agsl.elesora.materialize.gas;
 
+import com.agsl.elesora.materialize.gas.engine.GasGrid;
+import com.agsl.elesora.materialize.gas.engine.GasSavedData;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 

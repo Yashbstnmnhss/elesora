@@ -4,10 +4,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import com.agsl.elesora.binding.compile.Conservation;
 import com.agsl.elesora.binding.medium.MediumHolder;
 import com.agsl.elesora.binding.medium.RoleHolder;
-import com.agsl.elesora.compound.ElementCount;
-import com.agsl.elesora.element.ElementTable;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
 
 public final class ReactionDelta {
     private ReactionDelta() {
@@ -26,6 +27,6 @@ public final class ReactionDelta {
             int amount = Math.max(1, (int) Math.round(entry.getValue()));
             counts.merge(element, amount, Integer::sum);
         }
-        return Conservation.normalise(counts);
+        return Conservation.reduceCounts(counts);
     }
 }

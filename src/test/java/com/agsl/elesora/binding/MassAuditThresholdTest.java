@@ -1,5 +1,7 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.binding.compile.MassAudit;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Map;

@@ -154,14 +154,13 @@ recipes/loot/tags
 ### 4.2 混合与裁剪
 
 ```
-槽位权重 = 组成质量 × 体积 × 质量因子
-mixture  = Σ 槽位（候选均值）× 权重
-kept     = 产物支撑 ∩ mixture 支撑
-counts   = 预算内按比例分配
+单物质：mixture → 预算内按比例分配（2–3 元素）
+复合物：Σ 每个配方槽位的构件组成 → gcd 约分（不设原子上限）
+显示：  构件式 × 槽位数量，以 · 连接，如 3Fe·2C6
 ```
 
 - 单物质：压到 2–3 元素（`Config.formulaElementCap`）。
-- 复合物：组成 = 构件并集，预算 `min(12, 3 × 构件种类)`，不裁剪。
+- 复合物：`Σ parts`，允许大分子；上限不是语义，只是渲染/内存保护时再说。
 - 自指边（输出出现在输入槽）→ 跳过，回落到真实配方。
 
 ### 4.3 构件（PartLedger）
@@ -171,7 +170,6 @@ counts   = 预算内按比例分配
 - 违反即 `defect`，进审计；不允许"式与构件两套来源"。
 
 ### 4.4 质量账本（MassLedger/MassAudit）
-
 ```
 种子：体积 × 密度因子
 派生：Σ 输入质量 × 保留率 / 产物数量
@@ -180,6 +178,70 @@ counts   = 预算内按比例分配
 
 - 不守恒的配方**不改数值硬凑**，打 `nonSynthesis` 标签，落盘 `run/elesora/non_synthesis.json`。
 - 审计口径：`conserved / loss / nonSynthesis / tagged`。
+
+### 4.5 领域中间件与颜色视图
+
+领域不是子系统，也不是反应，只处理**身份/表现**。关系只有三种：
+
+| relation | 组成 | 用途 |
+|---|---|---|
+| `view` | 不变 | 颜色、图案、声音：只写字段 |
+| `exact` | 与基体逐元素相等 | 木种/石种 series |
+| `form` | 不变，体积/质量因子变 | slab/stairs/door/pane |
+| `finish` | 不变，只标记表面处理 | 蜡封铜（状态保持，不阻断反应） |
+
+**颜色是视图，不是元素**：
+
+```
+Binding / Entry {
+  composition : ElementCount[]   // 化学式，2–3 元素
+  color       : int RGB?         // 0xRRGGBB，-1 = 无
+}
+```
+
+- 染色前后 composition **完全相等**；颜色只改 `color`；
+- 玻璃、陶瓦、混凝土、羊毛、床、旗帜因此不再出现染料元素汤；
+- `data/elesora/palette/colors.json` 是颜色 token → RGB 的字典（`red`、`light_blue`…），按最长 token 前缀匹配物品 id；组件颜色（`dyed_color`、`potion custom_color`）优先于字典；
+- 每栈运行时染色（皮革盔甲）进 `CompositionData`/tooltip，不进静态 binding；
+- 图案/声音同理：`patternKey` / `soundKey` 是视图，不改组成；纯图案物品（陶片、banner pattern）才允许用 pattern key 定义载体；画、床、纹饰有材料输入 → `COMPOSITE`，不挂 domain。
+
+**已落地的 exact 域**（`data/elesora/domains/*.json`）：
+
+| 域 | base | 成员 |
+|---|---|---|
+| wool | `white_wool` | `#minecraft:wool` + `#minecraft:wool_carpets` |
+| stained_glass | `glass` | `minecraft:*_stained_glass` |
+| stained_glass_pane | `glass_pane` | `minecraft:*_stained_glass_pane` |
+| concrete | `white_concrete` | `minecraft:*_concrete` |
+| concrete_powder | `white_concrete_powder` | `minecraft:*_concrete_powder` |
+| terracotta | `terracotta` | `#minecraft:terracotta` |
+| glazed_terracotta | `white_glazed_terracotta` | `minecraft:*_glazed_terracotta` |
+| candle | `candle` | `#minecraft:candles` |
+| shulker_box | `shulker_box` | `#block:minecraft:shulker_boxes` |
+
+选择器支持 `#item tag`、`#block:block tag`、`*` 通配、显式 id；base 组成取自最终 `CompositionStore`/`forced`。单输入 crafting 配方（花→染料）归 `EXTRACT`，不再误判为 `COMPOSITE`；`PartLedger` 只在 COMPOSITE/CONTENT/STATE 写入。
+
+**表面层只保留一个原语：`resistance`**
+
+```
+rate = kinetic_rate / (1 + R_surface)
+多层：R_surface = Σ R_i
+```
+
+- 蜡封铜：`resistance = 99` → 速率 ≈ 1%；
+- 裸铜：`R = 0` → 速率不变；
+- 以后升级 Fick：`R = L / (D_eff·S)`，反应层仍只看到 `R`，不需要第二套机制；
+- 划痕/磨损 = R 下降，重新涂蜡 = R 上升，温度进入 D_eff；这些都是同一原语的参数变化，不是新特判。
+
+**交叉顺序**：物理变体（VARIANT）→ 化学态（STATE/反应）→ finish/涂层（view + resistance）→ 领域 exact/form。蜡封铜按氧化态分别映射到 `copper_block / exposed / weathered / oxidized`，所以蜡封不会把氧化态抹掉；蜡本身不进入化学式。
+
+审计：
+
+- `color` 不进 `support/count/mass`，守恒不受影响；
+- `view` 域：composition 与基体完全一致；
+- `exact` 域：composition 完全一致；
+- `form` 域：composition 一致，体积允许不同；
+- 颜色无来源 → `color_unknown`，不猜。
 
 ---
 
@@ -191,7 +253,7 @@ counts   = 预算内按比例分配
 组成(状态 s) = 组成(基体) + Δ(s, 环境)
 ```
 
-`Δ` 来自 datapack 反应定义，环境 = 大气/温度/湿度/pH。
+`Δ` 来自 datapack 反应定义，环境 = 大气/温度/湿度/pH。STATE 增量按 gcd 约分，不套单物质的 2–3 元素 cap（否则氧化多级会被压成同一式）。
 
 ### 5.2 大气定义
 
@@ -355,11 +417,14 @@ data/elesora/
 最近一次 smoke 基线：
 
 ```
-binding audit: items=1224 long=0 noParts=0 massTagged=108
-               multiYield=87 convention=21 ledgerError=0 unsourced=21
-audit parts mismatch=11
-tests 155/0
+binding audit: items=1223 long=0 noParts=0 massTagged=112
+               multiYield=91 convention=21 ledgerError=0 unsourced=0
+binding mismatch: 0
+binding dump: items=1336 tabs=11 opaque=113 mismatch=0 file=elesora/bind_dump.tsv
+tests 204/0
 ```
+
+`bind_dump.tsv` 按原版创造模式物品栏分类（building/natural/colored/ingredients/tools/…）逐条导出，用于按类别核对绑定；`bind_audit.tsv` 仍是唯一验收口。
 
 ### P0 结构
 
@@ -372,6 +437,8 @@ tests 155/0
 4. 化学态塌缩：`exposed/weathered/oxidized_copper = R2On3Ye2`，与 `stone` 同式。
 5. `MaterialKey` 材质带仍被当身份。
 6. 粘滞/弹性/重力/隔音/真透光未接入；现有属性只覆盖 hardness/blast/light/friction/occlusion/pitch/volume/color 等。
+
+**dump 核对（2026-12-12）**：物理变体已严格相等（`copper_ingot = copper_block = copper_door = copper_trapdoor = lightning_rod = D3Er4`，`anvil = chipped = damaged = ESw2`）；复合物 `formula = Σ parts`（如 brush `D3L2Ke3Do2Ur3Er6Ar2` = head L2Do2Er2 + binding D3Er4 + handle Ke3Ur3Ar2）。铜族化学态已分开：`exposed = D4Er4AnRy3`、`weathered = D6Er5AnRy3`、`oxidized = D8Er6Ry3`（`ReactionDelta` 改为 gcd 约分，不再被单物质的 8 原子 cap 压平）。
 
 ### P2 一致
 
@@ -400,6 +467,15 @@ tests 155/0
 10. 谓词与数值提供器对齐 Minecraft Wiki，随机项确定化。
 11. config 只放标量；身份/关系/属性/反应放 data；算法留 code。
 12. 代码零具体物品/物质/元素名。
+13. 迭代顺序驱动结果的映射/集合一律用 `LinkedHashMap`/`LinkedHashSet` 包装；`Map.copyOf`/`Set.copyOf` 的迭代顺序随 JVM 随机（ImmutableCollections SALT），不得作为求解输入顺序。
+14. 复合物化学式 = `Σ` 配方槽位构件，gcd 约分，不设原子上限；显示为 `3Fe·2C6` 式配比，大分子由结构自然产生，不用预算压平。
+15. 元素表在建世界时生成并写入 `elesora_element_table`；binding 写入 `elesora_bindings`（`CompositionStore` + `PartLedger` + `RootHolder`，schema=7 + 元素表 seed + datapack 内容哈希 + recipe graph 哈希）。指纹匹配才 `apply()` 并跳过派生；不匹配时保留旧快照、打 WARN 并给进服玩家聊天警告，**不自动 reset**。`/elesora bindings verify` 只报告差异，`/elesora bindings reset` 显式全量重算并立即落盘，`/elesora bindings dump` 按创造模式物品栏导出 `bind_dump.tsv`，`/elesora bindings sanity` 导出语义异常。
+16. 启动末尾先 `resyncVariants()`（物理变体强制等于基体）→ `Domains.apply()`（领域中间件）→ `resyncStoredParts()`（复合物 = Σ 最终构件，gcd 约分），然后才 capture/audit/dump；避免 refine/继承把式与构件分叉。
+17. 领域中间件不是子系统，也不是反应：它只处理 **身份/表现**（颜色、series、form、图案），关系只有 `view`（只写字段，如颜色/图案/声音/阻隔）、`exact`（同组成）、`form`（组成不变、体积变）、`finish`（同状态、表面处理）。氧化/烹饪走 reactions，合金/食物/药水走各自子系统。数据放 `data/elesora/domains/<id>.json`；首个样板 `domains/wool.json` 把 `#minecraft:wool` + `#minecraft:wool_carpets` 统一到 `minecraft:white_wool` 的组成。颜色视图由 `palette/colors.json`（token→RGB）驱动，写入 `BindingSnapshotPayload.Entry.color`，不参与化学式；运行时 `DyedItemColor` 组件（1.21.1 的 `DataComponents.DYED_COLOR`）优先覆盖，皮革盔甲按栈显示。`Entry` 同时携带 `pattern`/`sound` 视图键：banner 读 `BANNER_PATTERNS` 组件（图案+颜色），唱片读 `JUKEBOX_PLAYABLE` 的 song key；纯图案物品（banner pattern/陶片）优先用构建期资产 hash（`index/assets.json`），最后 id。
+
+**form 与体积**：`form` 域不乘额外系数，体积/质量直接绑定几何事实——`VolumeModel` 用 `VoxelShape` 的 AABB 体积，质量仍走 `MassLedger`；`bind_sanity` 对 form 成员检查 `volume > 0`（`form_volume`）。
+
+**蜡封**：域声明 `parts: ["minecraft:honeycomb"]`，`PartLedger` 记为 `base_state + honeycomb`，组成仍由 Σ parts 产生；`resistance=99` 只改速率。铜灯泡的四个蜡封态也有独立 view 域（base 为对应氧化态灯泡）。`trace` 关系已实现：`out = base + 1 个来自当前组成（输入派生）的 marker`，最多 1 原子。涂层只引入一个原语 `resistance`：`rate = kinetic_rate / (1 + R)`，多层 `R` 相加；蜡封 `R=99`，裸铜 `R=0`。
 
 ---
 

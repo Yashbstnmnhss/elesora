@@ -18,13 +18,13 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.resources.ResourceLocation;
 
-import com.agsl.elesora.compound.CompoundGenerator;
-import com.agsl.elesora.compound.CompoundMetrics;
-import com.agsl.elesora.compound.ElementCount;
+import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.substance.compound.CompoundMetrics;
+import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.container.PhaseEnvelope;
 import com.agsl.elesora.container.PhaseEnvelopeHolder;
-import com.agsl.elesora.element.Element;
-import com.agsl.elesora.element.ElementTable;
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.thermo.Phase;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;
@@ -280,7 +280,7 @@ public final class CompositionSolver {
         return count == 0 ? 0.0 : total / count;
     }
 
-    static double compositionDistance(List<ElementCount> left, List<ElementCount> right) {
+    public static double compositionDistance(List<ElementCount> left, List<ElementCount> right) {
         Map<Integer, Integer> counts = new HashMap<>();
         int atomsLeft = 0;
         int atomsRight = 0;

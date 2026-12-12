@@ -1,5 +1,8 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.binding.compile.BindingSolver;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;

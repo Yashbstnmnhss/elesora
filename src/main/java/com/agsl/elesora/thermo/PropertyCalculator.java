@@ -4,9 +4,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import com.agsl.elesora.compound.Compound;
-import com.agsl.elesora.element.ElementTable;
-import com.agsl.elesora.element.TagRegistry;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.TagRegistry;
 
 public final class PropertyCalculator {
     private PropertyCalculator() {

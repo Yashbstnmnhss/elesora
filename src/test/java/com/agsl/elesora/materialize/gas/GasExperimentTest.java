@@ -1,5 +1,7 @@
 package com.agsl.elesora.materialize.gas;
 
+import com.agsl.elesora.materialize.gas.engine.GasGrid;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -122,9 +124,9 @@ class GasExperimentTest {
         assertEquals(8.0, grid.totalPart(RED), 0.3, "red mass is conserved");
         assertEquals(8.0, grid.totalPart(BLUE), 0.3, "blue mass is conserved");
         double redRight = grid.nodes().stream().filter(node -> node.x() >= 4)
-                .mapToDouble(node -> node.parts().getOrDefault(RED, 0.0)).sum();
+                .mapToDouble(node -> GasGrid.partMoles(node, RED)).sum();
         double blueLeft = grid.nodes().stream().filter(node -> node.x() <= 3)
-                .mapToDouble(node -> node.parts().getOrDefault(BLUE, 0.0)).sum();
+                .mapToDouble(node -> GasGrid.partMoles(node, BLUE)).sum();
         assertTrue(redRight > 0.5, "red reaches the far side after the partition opens: " + redRight);
         assertTrue(blueLeft > 0.5, "blue reaches the far side after the partition opens: " + blueLeft);
     }

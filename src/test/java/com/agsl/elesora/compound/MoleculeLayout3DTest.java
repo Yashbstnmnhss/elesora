@@ -1,4 +1,4 @@
-package com.agsl.elesora.compound;
+package com.agsl.elesora.substance.compound;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;

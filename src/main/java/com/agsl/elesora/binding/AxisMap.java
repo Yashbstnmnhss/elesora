@@ -9,8 +9,8 @@ import java.util.TreeSet;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-import com.agsl.elesora.element.Element;
-import com.agsl.elesora.element.ElementTable;
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTable;
 
 public record AxisMap(Map<String, Map<String, Double>> axes, double mdlPerAtom) {
     public static final Codec<AxisMap> CODEC = RecordCodecBuilder.create(instance -> instance.group(

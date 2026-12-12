@@ -1,5 +1,7 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.binding.compile.Conservation;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;

@@ -13,16 +13,16 @@ import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
 
-import com.agsl.elesora.compound.Atom;
-import com.agsl.elesora.compound.Bond;
-import com.agsl.elesora.compound.Compound;
-import com.agsl.elesora.compound.CompoundGenerator;
-import com.agsl.elesora.compound.ElementCount;
-import com.agsl.elesora.compound.MoleculeGraph;
-import com.agsl.elesora.element.ElementTable;
-import com.agsl.elesora.element.ElementTableGenerator;
-import com.agsl.elesora.element.MarkovNames;
-import com.agsl.elesora.element.PeriodicLaw;
+import com.agsl.elesora.substance.compound.Atom;
+import com.agsl.elesora.substance.compound.Bond;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.MoleculeGraph;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableGenerator;
+import com.agsl.elesora.substance.element.MarkovNames;
+import com.agsl.elesora.substance.element.PeriodicLaw;
 import com.agsl.elesora.thermo.ThermoHolder;
 
 class ReactionTest {

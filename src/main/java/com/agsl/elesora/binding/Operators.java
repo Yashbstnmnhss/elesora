@@ -1,5 +1,8 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.compile.BindingSolver;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -10,7 +13,7 @@ import java.util.TreeMap;
 
 import net.minecraft.resources.ResourceLocation;
 
-import com.agsl.elesora.compound.ElementCount;
+import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.thermo.Phase;
 
 public final class Operators {

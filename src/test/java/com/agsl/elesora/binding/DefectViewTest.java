@@ -1,5 +1,8 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.binding.view.DefectView;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;

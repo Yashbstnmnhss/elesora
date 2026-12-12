@@ -16,7 +16,7 @@ import io.netty.buffer.Unpooled;
 
 import net.minecraft.network.FriendlyByteBuf;
 
-import com.agsl.elesora.compound.ElementCount;
+import com.agsl.elesora.substance.compound.ElementCount;
 
 class CompositionDataTest {
     private static CompositionData sample() {

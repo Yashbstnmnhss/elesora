@@ -4,6 +4,9 @@
     "minecraft:copper_block",
     "minecraft:cut_copper",
     "minecraft:chiseled_copper",
-    "minecraft:copper_grate"
+    "minecraft:copper_grate",
+    "minecraft:copper_door",
+    "minecraft:copper_trapdoor",
+    "minecraft:lightning_rod"
   ]
 }

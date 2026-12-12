@@ -1,5 +1,7 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.binding.compile.Conservation;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -13,7 +15,7 @@ import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
 
-import com.agsl.elesora.compound.ElementCount;
+import com.agsl.elesora.substance.compound.ElementCount;
 
 class ConservationTest {
     private static Map<Integer, Integer> counts(int... pairs) {

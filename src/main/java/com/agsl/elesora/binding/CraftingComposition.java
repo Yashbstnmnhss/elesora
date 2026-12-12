@@ -13,10 +13,13 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.binding.compile.Conservation;
 import com.agsl.elesora.ElesoraComponents;
-import com.agsl.elesora.compound.ElementCount;
-import com.agsl.elesora.element.ElementTable;
-import com.agsl.elesora.element.ElementTableHolder;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 
 public final class CraftingComposition {
     private CraftingComposition() {

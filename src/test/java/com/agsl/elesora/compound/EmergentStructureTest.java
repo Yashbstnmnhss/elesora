@@ -1,4 +1,4 @@
-package com.agsl.elesora.compound;
+package com.agsl.elesora.substance.compound;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -11,11 +11,11 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import com.agsl.elesora.element.Element;
-import com.agsl.elesora.element.ElementTable;
-import com.agsl.elesora.element.ElementTableGenerator;
-import com.agsl.elesora.element.MarkovNames;
-import com.agsl.elesora.element.PeriodicLaw;
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableGenerator;
+import com.agsl.elesora.substance.element.MarkovNames;
+import com.agsl.elesora.substance.element.PeriodicLaw;
 
 class EmergentStructureTest {
     private static ElementTable table() {

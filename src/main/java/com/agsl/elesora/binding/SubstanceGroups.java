@@ -1,12 +1,12 @@
 package com.agsl.elesora.binding;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -56,10 +56,10 @@ public final class SubstanceGroups {
                     }
                 }
             }
-            physical = Map.copyOf(physicalMap);
-            chemical = Map.copyOf(chemicalMap);
-            physicalMembers = Map.copyOf(membersMap);
-            declared = Set.copyOf(declaredSet);
+            physical = Collections.unmodifiableMap(physicalMap);
+            chemical = Collections.unmodifiableMap(chemicalMap);
+            physicalMembers = Collections.unmodifiableMap(membersMap);
+            declared = Collections.unmodifiableSet(declaredSet);
             cached = rules;
         }
     }
@@ -116,7 +116,7 @@ public final class SubstanceGroups {
 
     public static Set<ResourceLocation> physicalSources() {
         ensure();
-        return physical.values().stream().collect(Collectors.toSet());
+        return Collections.unmodifiableSet(new LinkedHashSet<>(physicalMembers.keySet()));
     }
 
     public static void clear() {

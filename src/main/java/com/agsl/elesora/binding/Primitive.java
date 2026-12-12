@@ -6,8 +6,9 @@ import java.util.List;
 import java.util.Set;
 
 import com.agsl.elesora.binding.source.SourceHolder;
-import com.agsl.elesora.compound.ElementCount;
-import com.agsl.elesora.element.ElementTable;
+import com.agsl.elesora.binding.view.ContainerView;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -54,6 +55,9 @@ public final class Primitive {
         }
         if (Anchors.anchored(id)) {
             return new Choice(Kind.ANCHOR, null, 2);
+        }
+        if (RecipeGraph.hasSingleCraftingSlot(id)) {
+            return new Choice(Kind.EXTRACT, null, baseCap);
         }
         if (RecipeGraph.multiKind(id)) {
             return new Choice(Kind.COMPOSITE, null, 0);

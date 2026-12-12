@@ -16,12 +16,12 @@ import org.junit.jupiter.api.Test;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 
-import com.agsl.elesora.compound.Compound;
-import com.agsl.elesora.compound.CompoundGenerator;
-import com.agsl.elesora.element.ElementTable;
-import com.agsl.elesora.element.ElementTableGenerator;
-import com.agsl.elesora.element.MarkovNames;
-import com.agsl.elesora.element.PeriodicLaw;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableGenerator;
+import com.agsl.elesora.substance.element.MarkovNames;
+import com.agsl.elesora.substance.element.PeriodicLaw;
 
 import net.minecraft.util.GsonHelper;
 
@@ -52,7 +52,7 @@ class ThermoTest {
 
     @Test
     void standardStateHasPhaseDiversity() {
-        ElementTable table = com.agsl.elesora.element.WorldTableFactory.generateHealthy(
+        ElementTable table = com.agsl.elesora.substance.element.WorldTableFactory.generateHealthy(
                 42L, PeriodicLaw.DEFAULT, MarkovNames.DEFAULT, ThermoRules.DEFAULT);
         ThermoRules rules = ThermoRules.DEFAULT;
         Set<Phase> phases = CompoundGenerator.sample(table, 200).stream()

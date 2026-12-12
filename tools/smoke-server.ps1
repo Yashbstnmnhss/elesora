@@ -25,7 +25,7 @@ while ((Get-Date) -lt $deadline) {
         $item = Get-Item $log
         if ($item.LastWriteTime -gt $started) {
             $content = Get-Content $log -Raw
-            if ($content -match 'binding coverage') { $seen = $true; break }
+            if ($content -match 'binding dump') { $seen = $true; break }
             if ($content -match 'Failed to start the minecraft server') { $failed = $true; break }
         }
     }
@@ -33,7 +33,7 @@ while ((Get-Date) -lt $deadline) {
 }
 
 if (Test-Path $log) {
-    Select-String -Path $log -Pattern 'binding rules loaded|recipe families|binding coverage|binding opaque|mixture e.g.|ingredientOnly e.g.|orphan e.g.|binding samples|Done \(' |
+    Select-String -Path $log -Pattern 'binding rules loaded|recipe families|binding coverage|binding opaque|mixture e.g.|ingredientOnly e.g.|orphan e.g.|binding samples|binding dump|binding audit|Done \(' |
         ForEach-Object { $_.Line }
 }
 

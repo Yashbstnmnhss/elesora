@@ -1,0 +1,123 @@
+package com.agsl.elesora.binding;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+
+import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.binding.domain.ColorRules;
+import com.agsl.elesora.binding.domain.Domains;
+import com.agsl.elesora.binding.domain.ViewKeys;import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.platform.network.BindingSnapshotPayload;
+
+public final class BindingDump {
+    public record Report(int items, int tabs, int opaque, int mismatch, Path file) {
+    }
+
+    private BindingDump() {
+    }
+
+    public static Report write(MinecraftServer server, Path directory) {
+        Map<ResourceLocation, String> tabs = creativeTabs(server);        List<String> rows = new ArrayList<>();
+        rows.add("tab\tid\tformula\telements\tmass\tphase\tprimitive\troot\tedge\tslots\tparts\tflags\tcolor\tpattern\tsound\tresistance\tvolume");
+        int opaque = 0;
+        int mismatch = 0;
+        for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
+            Binding binding = BindingSolver.resolve(id);
+            String tab = tabs.getOrDefault(id, "(none)");
+            if (binding.opaque()) {
+                opaque++;
+                rows.add(tab + "\t" + id + "\t" + binding.formula() + "\t0\t0\t-"
+                        + "\tOPAQUE\t\t\t0\t\topaque\t-\t\t\t0.00\t0.0");
+                continue;
+            }
+            List<com.agsl.elesora.substance.compound.ElementCount> counts = CompositionStore.get(id);
+            Set<Integer> formulaElements = new java.util.HashSet<>();
+            for (var count : counts) {
+                formulaElements.add(count.elementIndex());
+            }
+            Set<Integer> partElements = BindingSnapshotPayload.partsElements(id);
+            boolean bad = !partElements.isEmpty() && !formulaElements.containsAll(partElements);
+            if (bad) {
+                mismatch++;
+            }
+            String primitive = Primitive.of(id, 12).kind().name();
+            ResourceLocation root = RootHolder.rootOf(id);
+            String edge = RecipeGraph.edgesOf(id).isEmpty() ? "-"
+                    : RecipeGraph.edgesOf(id).get(0).type();
+            int slots = RecipeGraph.edgesOf(id).stream()
+                    .filter(candidate -> !candidate.selfReferential())
+                    .mapToInt(candidate -> candidate.slots().size())
+                    .max().orElse(0);
+            String parts = String.join(" | ", BindingSnapshotPayload.partsOf(id));
+            String flags = (bad ? "mismatch " : "") + (counts.size() > 8 ? "long" : "").trim();
+            rows.add(tab + "\t" + id + "\t" + binding.formula() + "\t" + counts.size() + "\t"
+                    + Math.round(binding.mass() * 100.0) / 100.0 + "\t"
+                    + (binding.phase() == null ? "-" : binding.phase().name()) + "\t"
+                    + primitive + "\t"
+                    + (root == null ? "-" : root.toString()) + "\t" + edge + "\t" + slots + "\t"
+                    + parts + "\t" + flags.trim() + "\t"
+                    + (ColorRules.colorOf(id) < 0 ? "-"
+                            : String.format("#%06X", ColorRules.colorOf(id)))
+                    + "\t" + ViewKeys.patternOf(id, BuiltInRegistries.ITEM.get(id).getDefaultInstance())
+                    + "\t" + ViewKeys.soundOf(id, BuiltInRegistries.ITEM.get(id).getDefaultInstance())
+                    + "\t" + Domains.resistanceOf(id)
+                    + "\t" + Math.round(VolumeModel.volumeOf(id) * 1000.0) / 1000.0);
+        }
+        Path file = directory.resolve("elesora").resolve("bind_dump.tsv");
+        try {
+            Files.createDirectories(file.getParent());
+            Files.write(file, rows);
+        } catch (IOException error) {
+            throw new RuntimeException(error);
+        }
+        return new Report(rows.size() - 1, new java.util.LinkedHashSet<>(tabs.values()).size(),
+                opaque, mismatch, file);
+    }
+
+    public static Map<String, Integer> summary(Path file) {
+        Map<String, Integer> counts = new TreeMap<>();
+        try {
+            List<String> lines = Files.readAllLines(file);
+            for (int i = 1; i < lines.size(); i++) {
+                String tab = lines.get(i).split("\t", 2)[0];
+                counts.merge(tab, 1, Integer::sum);
+            }
+        } catch (IOException ignored) {
+            return counts;
+        }
+        return counts;
+    }
+
+    private static Map<ResourceLocation, String> creativeTabs(MinecraftServer server) {
+        Map<ResourceLocation, String> tabs = new LinkedHashMap<>();
+        CreativeModeTab.ItemDisplayParameters parameters = new CreativeModeTab.ItemDisplayParameters(
+                FeatureFlags.VANILLA_SET, true, server.registryAccess());
+        for (CreativeModeTab tab : BuiltInRegistries.CREATIVE_MODE_TAB) {
+            tab.buildContents(parameters);
+            ResourceLocation tabId = BuiltInRegistries.CREATIVE_MODE_TAB.getKey(tab);
+            String label = tabId == null ? "(unknown)" : tabId.getPath();
+            for (ItemStack stack : tab.getDisplayItems()) {
+                ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+                if (id != null) {
+                    tabs.putIfAbsent(id, label);
+                }
+            }
+        }
+        return tabs;
+    }
+}

@@ -1,7 +1,7 @@
 package com.agsl.elesora.thermo;
 
-import com.agsl.elesora.compound.Compound;
-import com.agsl.elesora.compound.ElementCount;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.compound.ElementCount;
 
 public record TermContext(Compound compound, Phase phase, ThermoRules rules) {
     public int atomCount() {

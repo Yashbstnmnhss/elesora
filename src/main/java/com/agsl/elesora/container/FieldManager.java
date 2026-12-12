@@ -10,7 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
 import com.agsl.elesora.Config;
-import com.agsl.elesora.materialize.gas.GasSavedData;
+import com.agsl.elesora.materialize.gas.engine.GasSavedData;
 
 public final class FieldManager {
     private static final Map<ResourceKey<Level>, FieldState> STATES = new HashMap<>();
@@ -65,6 +65,11 @@ public final class FieldManager {
     public static void injectGas(ServerLevel level, double x, double y, double z, double amount,
                                  double temperature, int color, double density) {
         state(level).inject(x, y, z, amount, temperature, color, density);
+    }
+
+    public static void injectGas(ServerLevel level, double x, double y, double z, String formula,
+                                 double amount, double temperature) {
+        state(level).inject(x, y, z, formula, amount, temperature);
     }
 
     public static void clearGas(ServerLevel level) {

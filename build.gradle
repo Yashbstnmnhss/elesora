@@ -168,6 +168,100 @@ sourceSets.main.resources.srcDir generateModMetadata
 // To avoid having to run "generateModMetadata" manually, make it run on every project reload
 neoForge.ideSyncTask generateModMetadata
 
+// Build-time asset index: dHash for PNG, SHA-256 prefix for OGG, written into the datapack.
+def assetIndexDir = layout.buildDirectory.dir('generated/assetindex')
+var generateAssetIndex = tasks.register('generateAssetIndex') {
+    inputs.dir('src/main/resources/assets')
+    outputs.dir(assetIndexDir)
+    notCompatibleWithConfigurationCache('asset index scans binary assets with ImageIO')
+    doLast {
+        def root = layout.projectDirectory.dir('src/main/resources/assets').asFile
+        def out = assetIndexDir.get().file('data/elesora/index/assets.json').asFile
+        out.parentFile.mkdirs()
+        def map = new TreeMap<String, String>()
+        fileTree(root).matching {
+            include '**/*.png'
+            include '**/*.ogg'
+        }.each { f ->
+            def rel = root.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+            if (f.name.endsWith('.png')) {
+                def img = javax.imageio.ImageIO.read(f)
+                if (img != null) {
+                    def scaled = new java.awt.image.BufferedImage(9, 8,
+                            java.awt.image.BufferedImage.TYPE_BYTE_GRAY)
+                    def g = scaled.createGraphics()
+                    g.drawImage(img, 0, 0, 9, 8, null)
+                    g.dispose()
+                    def bits = new StringBuilder()
+                    for (int y = 0; y < 8; y++) {
+                        for (int x = 0; x < 8; x++) {
+                            int a = scaled.getRGB(x, y) & 0xFF
+                            int b = scaled.getRGB(x + 1, y) & 0xFF
+                            bits.append(a > b ? '1' : '0')
+                        }
+                    }
+                    map[rel] = String.format('%016x',
+                            new java.math.BigInteger(bits.toString(), 2).longValue())
+                }
+            } else {
+                def digest = java.security.MessageDigest.getInstance('SHA-256')
+                map[rel] = digest.digest(f.bytes).encodeHex().toString().substring(0, 24)
+            }
+        }
+        out.text = groovy.json.JsonOutput.toJson(map)
+
+        def jarDir = new File(gradle.gradleUserHomeDir, 'caches/neoformruntime/artifacts')
+        def jars = fileTree(dir: jarDir, include: 'minecraft_*_client.jar').files
+        if (!jars.isEmpty()) {
+            def jar = new java.util.jar.JarFile(jars.first())
+            try {
+                jar.entries().each { entry ->
+                    if (entry.directory || !entry.name.startsWith('assets/')) {
+                        return
+                    }
+                    def key = entry.name.substring('assets/'.length())
+                    if (!key.endsWith('.png') && !key.endsWith('.ogg')) {
+                        return
+                    }
+                    if (map.containsKey(key)) {
+                        return
+                    }
+                    def bytes = jar.getInputStream(entry).withCloseable { it.bytes }
+                    if (key.endsWith('.png')) {
+                        def img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes))
+                        if (img == null) {
+                            return
+                        }
+                        def scaled = new java.awt.image.BufferedImage(9, 8,
+                                java.awt.image.BufferedImage.TYPE_BYTE_GRAY)
+                        def g = scaled.createGraphics()
+                        g.drawImage(img, 0, 0, 9, 8, null)
+                        g.dispose()
+                        def bits = new StringBuilder()
+                        for (int y = 0; y < 8; y++) {
+                            for (int x = 0; x < 8; x++) {
+                                int a = scaled.getRGB(x, y) & 0xFF
+                                int b = scaled.getRGB(x + 1, y) & 0xFF
+                                bits.append(a > b ? '1' : '0')
+                            }
+                        }
+                        map[key] = String.format('%016x',
+                                new java.math.BigInteger(bits.toString(), 2).longValue())
+                    } else {
+                        def digest = java.security.MessageDigest.getInstance('SHA-256')
+                        map[key] = digest.digest(bytes).encodeHex().toString().substring(0, 24)
+                    }
+                }
+            } finally {
+                jar.close()
+            }
+        }
+        out.text = groovy.json.JsonOutput.toJson(map)
+    }
+}
+sourceSets.main.resources.srcDir assetIndexDir
+tasks.named('processResources').configure { dependsOn generateAssetIndex }
+
 // Example configuration to allow publishing using the maven-publish plugin
 publishing {
     publications {

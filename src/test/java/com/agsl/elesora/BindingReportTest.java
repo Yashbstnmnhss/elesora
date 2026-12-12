@@ -7,7 +7,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import com.agsl.elesora.binding.Binding;
+import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.Bundle;
 
 import net.minecraft.resources.ResourceLocation;

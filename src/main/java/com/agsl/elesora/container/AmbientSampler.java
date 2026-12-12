@@ -7,7 +7,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 
-import com.agsl.elesora.element.ElementTableHolder;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 
 public final class AmbientSampler {
     private static final double STANDARD_TEMPERATURE = 293.0;

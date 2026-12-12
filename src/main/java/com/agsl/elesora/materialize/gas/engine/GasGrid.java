@@ -1,0 +1,925 @@
+package com.agsl.elesora.materialize.gas.engine;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import net.minecraft.core.BlockPos;
+
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
+
+public final class GasGrid {
+    private static final double MIN_AMOUNT = 1.0e-6;
+    private static final double MIN_TRANSFER = 0.004;
+    private static final double EPSILON = 1.0e-5;
+    private static final double PRESSURE_FLOW = 0.012;
+    private static final double PRESSURE_ACCEL = 0.002;
+    private static final double BUOYANCY_ACCEL = 0.25;
+    private static final double DENSE_REFERENCE = 0.08;
+    private static final double VELOCITY_DRAG = 0.86;
+    private static final double MAX_VELOCITY = 0.18;
+    private static final double CRITICAL_DISSIPATION = 0.05;
+    private static final double BODY_THRESHOLD = 1.0e-5;
+    private static final double BODY_MERGE_GAP = 2.5;
+    private static final int[][] DIRECTIONS = {
+            {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}
+    };
+
+    public record Node(int x, int y, int z, double amount, double temperature, int color,
+                       double density, Map<GasSubstance, GasParcel> parts) {
+        public Node(int x, int y, int z, double amount, double temperature, int color,
+                    double density) {
+            this(x, y, z, amount, temperature, color, density,
+                    GasSubstance.single(GasSubstance.synthetic(color, density), amount));
+        }
+    }
+
+    public record Body(List<Node> nodes, double amount, int volume, double centerX, double centerY,
+                       double centerZ, double minX, double minY, double minZ, double maxX, double maxY,
+                       double maxZ, double temperature, int color, double density) {
+    }
+
+    public interface Collider {
+        boolean blocked(int x, int y, int z);
+    }
+
+    public interface Conductance {
+        double between(int fromX, int fromY, int fromZ, int toX, int toY, int toZ);
+    }
+
+    public interface Volume {
+        double at(int x, int y, int z);
+    }
+    private final Map<Long, Node> nodes = new HashMap<>();
+    private final Map<Long, double[]> velocities = new HashMap<>();
+    private final Map<Long, Double> volumes = new HashMap<>();
+    private int budget = 512;
+    private double decayPerTick = 0.0;
+    private double diffusion = 0.05;
+    private double turbulence = 0.004;
+    private double entrainment = 0.8;
+    private double buoyancy = 0.6;
+    private double atmosphereDensity = 0.5;
+    private double criticalAmount = 0.006;
+    private double throttleCooling = 0.0;
+    private double pressureScale = GasRules.DEFAULT.pressureScale();
+    private double ambientPressure = GasRules.DEFAULT.ambientPressure();
+    private double minFreeVolume = GasRules.DEFAULT.minFreeVolume();
+
+    public void configure(GasRules rules) {
+        setDiffusion(rules.diffusion());
+        setTurbulence(rules.turbulence());
+        setEntrainment(rules.entrainment());
+        setBuoyancy(rules.buoyancy());
+        setAtmosphereDensity(rules.atmosphereDensity());
+        setCriticalAmount(rules.criticalAmount());
+        setThrottleCooling(rules.throttleCooling());
+        pressureScale = Math.max(1.0e-6, rules.pressureScale());
+        ambientPressure = Math.max(0.0, rules.ambientPressure());
+        minFreeVolume = Math.max(0.002, Math.min(0.5, rules.minFreeVolume()));
+    }
+
+    public void setBudget(int budget) {
+        this.budget = Math.max(1, budget);
+    }
+
+    public void setDecay(double decayPerTick) {
+        this.decayPerTick = Math.max(0.0, Math.min(0.5, decayPerTick));
+    }
+
+    public void setThrottleCooling(double throttleCooling) {
+        this.throttleCooling = Math.max(0.0, Math.min(20.0, throttleCooling));
+    }
+
+    public void setDiffusion(double diffusion) {
+        this.diffusion = Math.max(0.01, Math.min(0.4, diffusion));
+    }
+
+    public void setBuoyancy(double buoyancy) {
+        this.buoyancy = Math.max(0.0, Math.min(1.0, buoyancy));
+    }
+
+    public void setTurbulence(double turbulence) {
+        this.turbulence = Math.max(0.0, Math.min(0.05, turbulence));
+    }
+
+    public void setEntrainment(double entrainment) {
+        this.entrainment = Math.max(0.0, Math.min(4.0, entrainment));
+    }
+
+    public void setCriticalAmount(double criticalAmount) {
+        this.criticalAmount = Math.max(1.0e-3, Math.min(0.2, criticalAmount));
+    }
+
+    public void setAtmosphereDensity(double atmosphereDensity) {
+        this.atmosphereDensity = Math.max(0.0, Math.min(2.0, atmosphereDensity));
+    }
+
+    public int budget() {
+        return budget;
+    }
+
+    public int size() {
+        return nodes.size();
+    }
+
+    public List<Node> nodes() {
+        return List.copyOf(nodes.values());
+    }
+
+    public void load(List<Node> loaded) {
+        nodes.clear();
+        for (Node node : loaded) {
+            if (node.amount() > MIN_AMOUNT) {
+                nodes.put(key(node.x(), node.y(), node.z()), node);
+            }
+        }
+    }
+
+    public void clear() {
+        nodes.clear();
+        velocities.clear();
+    }
+
+    public void inject(double x, double y, double z, double amount, double temperature) {
+        inject(x, y, z, amount, temperature, 0xB8C6D9, 0.5);
+    }
+
+    public void inject(double x, double y, double z, double amount, double temperature,
+                       int color, double density) {
+        inject(GasSubstance.synthetic(color, density), x, y, z, amount, temperature);
+    }
+
+    public void inject(ElementTable table, double x, double y, double z, List<ElementCount> counts,
+                       double amount, double temperature) {
+        inject(GasSubstance.of(table, counts), x, y, z, amount, temperature);
+    }
+
+    public void inject(GasSubstance substance, double x, double y, double z, double amount,
+                       double temperature) {
+        Map<GasSubstance, GasParcel> parts = new LinkedHashMap<>();
+        parts.put(substance, new GasParcel(amount, 1.0));
+        mergeInto(nodes, floor(x), floor(y), floor(z), amount, temperature, parts, temperature);
+        trim();
+    }
+
+    public Node nodeAt(int x, int y, int z) {
+        return nodes.get(key(x, y, z));
+    }
+
+    public void tick(double ambientTemperature, Collider collider) {
+        tick(ambientTemperature, collider == null ? null
+                : (Conductance) (fromX, fromY, fromZ, toX, toY, toZ) ->
+                collider.blocked(toX, toY, toZ) ? 0.0 : 1.0);
+    }
+
+    public void tick(double ambientTemperature, double driftX, double driftY, double driftZ) {
+        tick(ambientTemperature, (Collider) null);
+    }
+
+    public void tick(double ambientTemperature, Conductance conductance) {
+        tick(ambientTemperature, conductance, null);
+    }
+
+    public void tick(double ambientTemperature, Conductance conductance, Volume volume) {
+        if (nodes.isEmpty()) {
+            volumes.clear();
+            return;
+        }
+        volumes.clear();
+        if (volume != null) {
+            for (Node node : nodes.values()) {
+                volumes.put(key(node.x(), node.y(), node.z()),
+                        Math.max(minFreeVolume, Math.min(1.0,
+                                volume.at(node.x(), node.y(), node.z()))));
+            }
+        }
+        Map<Long, Node> next = new HashMap<>(nodes.size() * 2);
+        for (Node node : nodes.values()) {
+            double scale = 1.0 - decayPerTick;
+            if (scale <= 0.0) {
+                continue;
+            }
+            double amount = node.amount() * scale;
+            if (amount <= MIN_AMOUNT) {
+                continue;
+            }
+            Map<GasSubstance, GasParcel> parts = scaleParts(node.parts(), scale);
+            double temperature = node.temperature()
+                    + (ambientTemperature - node.temperature()) * 0.15;
+            mergeInto(next, node.x(), node.y(), node.z(), amount, temperature, parts,
+                    ambientTemperature);
+        }
+        for (Node node : nodes.values()) {
+            if (node.amount() <= MIN_AMOUNT) {
+                continue;
+            }
+            diffuse(node, next, ambientTemperature, conductance);
+        }
+        nodes.clear();
+        nodes.putAll(next);
+        advect(ambientTemperature, conductance);
+        entrain(ambientTemperature, conductance);
+        trim();
+    }
+
+    private void entrain(double ambient, Conductance conductance) {
+        if (entrainment <= 0.0 || nodes.isEmpty()) {
+            return;
+        }
+        Map<Long, Node> next = new HashMap<>(nodes);
+        int[][] lateral = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+        for (Node node : nodes.values()) {
+            double[] velocity = velocities.get(key(node.x(), node.y(), node.z()));
+            if (velocity == null) {
+                continue;
+            }
+            double rise = Math.abs(velocity[1]);
+            if (rise < 0.005) {
+                continue;
+            }
+            double share = Math.min(0.25, entrainment * rise);
+            double budget = node.amount() * share;
+            if (budget <= EPSILON) {
+                continue;
+            }
+            int open = 0;
+            for (int[] direction : lateral) {
+                int tx = node.x() + direction[0];
+                int tz = node.z() + direction[2];
+                double conductanceValue = conductance == null ? 1.0
+                        : conductance.between(node.x(), node.y(), node.z(), tx, node.y(), tz);
+                if (conductanceValue <= 0.0) {
+                    continue;
+                }
+                Node target = nodes.get(key(tx, node.y(), tz));
+                if (target != null && target.amount() >= node.amount() * 0.7) {
+                    continue;
+                }
+                open++;
+            }
+            if (open == 0) {
+                continue;
+            }
+            double perFace = budget / open;
+            for (int[] direction : lateral) {
+                int tx = node.x() + direction[0];
+                int tz = node.z() + direction[2];
+                double conductanceValue = conductance == null ? 1.0
+                        : conductance.between(node.x(), node.y(), node.z(), tx, node.y(), tz);
+                if (conductanceValue <= 0.0) {
+                    continue;
+                }
+                Node target = nodes.get(key(tx, node.y(), tz));
+                if (target != null && target.amount() >= node.amount() * 0.7) {
+                    continue;
+                }
+                Node source = next.get(key(node.x(), node.y(), node.z()));
+                if (source == null || source.amount() <= EPSILON) {
+                    break;
+                }
+                double moved = Math.min(perFace * conductanceValue, source.amount() - MIN_AMOUNT);
+                if (moved <= EPSILON) {
+                    continue;
+                }
+                Map<GasSubstance, GasParcel> parts = scaleParts(source.parts(),
+                        moved / source.amount());
+                mergeInto(next, tx, node.y(), tz, moved, node.temperature(), parts, ambient);
+                subtract(next, source, parts);
+            }
+        }
+        nodes.clear();
+        nodes.putAll(next);
+    }
+
+    public double[] velocityAt(int x, int y, int z) {
+        return velocities.get(key(x, y, z));
+    }
+
+    private void advect(double ambient, Conductance conductance) {
+        if (nodes.isEmpty()) {
+            return;
+        }
+        Map<Long, Node> next = new HashMap<>(nodes);
+        for (Node node : nodes.values()) {
+            double pressure = pressureOf(node);
+            double forceX = 0.0;
+            double forceY = (atmosphereDensity - effectiveDensity(node)) * buoyancy * BUOYANCY_ACCEL;
+            double forceZ = 0.0;
+            for (int[] direction : DIRECTIONS) {
+                int tx = node.x() + direction[0];
+                int ty = node.y() + direction[1];
+                int tz = node.z() + direction[2];
+                double conductanceValue = conductance == null ? 1.0
+                        : conductance.between(node.x(), node.y(), node.z(), tx, ty, tz);
+                if (conductanceValue <= 0.0) {
+                    continue;
+                }
+                Node neighbor = nodes.get(key(tx, ty, tz));
+                double neighborPressure = neighbor == null ? 0.0
+                        : pressureOf(neighbor);
+                double gradient = pressure > ambientPressure
+                        ? (pressure - neighborPressure) * conductanceValue * PRESSURE_ACCEL : 0.0;
+                forceX += direction[0] * gradient;
+                forceY += direction[1] * gradient;
+                forceZ += direction[2] * gradient;
+            }
+            Long key = key(node.x(), node.y(), node.z());
+            double[] velocity = velocities.computeIfAbsent(key, ignored -> new double[3]);
+            velocity[0] = (velocity[0] + forceX) * VELOCITY_DRAG;
+            velocity[1] = (velocity[1] + forceY) * VELOCITY_DRAG;
+            velocity[2] = (velocity[2] + forceZ) * VELOCITY_DRAG;
+            double speed = Math.sqrt(velocity[0] * velocity[0] + velocity[1] * velocity[1]
+                    + velocity[2] * velocity[2]);
+            if (speed > MAX_VELOCITY) {
+                double scale = MAX_VELOCITY / speed;
+                velocity[0] *= scale;
+                velocity[1] *= scale;
+                velocity[2] *= scale;
+                speed = MAX_VELOCITY;
+            }
+            if (speed <= 0.005) {
+                continue;
+            }
+            double total = Math.abs(velocity[0]) + Math.abs(velocity[1]) + Math.abs(velocity[2]);
+            if (total <= 1.0e-4) {
+                continue;
+            }
+            double budget = Math.min(0.30, speed * 0.6);
+            for (int axis = 0; axis < 3; axis++) {
+                double component = velocity[axis];
+                if (Math.abs(component) < 1.0e-3) {
+                    continue;
+                }
+                int sign = component >= 0.0 ? 1 : -1;
+                int tx = node.x() + (axis == 0 ? sign : 0);
+                int ty = node.y() + (axis == 1 ? sign : 0);
+                int tz = node.z() + (axis == 2 ? sign : 0);
+                double conductanceValue = conductance == null ? 1.0
+                        : conductance.between(node.x(), node.y(), node.z(), tx, ty, tz);
+                if (conductanceValue <= 0.0) {
+                    continue;
+                }
+                double moved = node.amount() * budget * Math.abs(component) / total * conductanceValue;
+                if (moved <= EPSILON) {
+                    continue;
+                }
+                Node source = next.get(key);
+                if (source == null || source.amount() <= EPSILON) {
+                    continue;
+                }
+                moved = Math.min(moved, source.amount() - MIN_AMOUNT);
+                if (moved <= EPSILON) {
+                    continue;
+                }
+                Map<GasSubstance, GasParcel> parts = scaleParts(source.parts(),
+                        moved / source.amount());
+                mergeInto(next, tx, ty, tz, moved, node.temperature(), parts, ambient);
+                subtract(next, source, parts);
+            }
+        }
+        nodes.clear();
+        nodes.putAll(next);
+        velocities.keySet().retainAll(nodes.keySet());
+    }
+
+    private void diffuse(Node node, Map<Long, Node> next, double ambient, Conductance conductance) {
+        for (int[] direction : DIRECTIONS) {
+            int tx = node.x() + direction[0];
+            int ty = node.y() + direction[1];
+            int tz = node.z() + direction[2];
+            double conductanceValue = conductance == null ? 1.0
+                    : conductance.between(node.x(), node.y(), node.z(), tx, ty, tz);
+            if (conductanceValue <= 0.0) {
+                continue;
+            }
+            Node target = nodes.get(key(tx, ty, tz));
+            double sourcePressure = pressureOf(node);
+            double targetPressure = target == null ? 0.0
+                    : pressureOf(target);
+            double pressureFlow = sourcePressure > ambientPressure
+                    && targetPressure < sourcePressure
+                    ? (sourcePressure - targetPressure) * PRESSURE_FLOW * 0.5 : 0.0;
+            double bulk = Math.max(0.0, pressureFlow) * conductanceValue;
+            double thermal = Math.pow(Math.max(0.4, Math.min(2.0, ambient / 300.0)), 1.5);
+            double mobility = Math.max(0.35, Math.min(2.2,
+                    1.0 / Math.sqrt(Math.max(0.15, node.density()) / 0.5)));
+
+            Map<GasSubstance, GasParcel> moved = new LinkedHashMap<>();
+            double movedAmount = 0.0;
+            for (Map.Entry<GasSubstance, GasParcel> entry : node.parts().entrySet()) {
+                GasSubstance substance = entry.getKey();
+                GasParcel parcel = entry.getValue();
+                GasParcel targetParcel = target == null ? null : target.parts().get(substance);
+                double targetMoles = targetParcel == null ? 0.0 : targetParcel.moles();
+                double partMove = Math.max(0.0, parcel.moles() - targetMoles) * diffusion * 0.5
+                        * conductanceValue * mobility * thermal;
+                partMove += parcel.moles() * turbulence * conductanceValue;
+                if (bulk > 0.0 && node.amount() > 0.0) {
+                    partMove += parcel.moles() / node.amount() * bulk;
+                }
+                if (partMove > EPSILON) {
+                    GasParcel share = parcel.scale(partMove / parcel.moles());
+                    mergeParcel(moved, substance, share);
+                    movedAmount += partMove;
+                }
+            }
+            if (movedAmount <= EPSILON || (target == null && movedAmount < MIN_TRANSFER)) {
+                continue;
+            }
+            double limit = node.amount() - MIN_AMOUNT;
+            if (movedAmount > limit) {
+                double scale = limit / movedAmount;
+                Map<GasSubstance, GasParcel> capped = new LinkedHashMap<>();
+                double total = 0.0;
+                for (Map.Entry<GasSubstance, GasParcel> entry : moved.entrySet()) {
+                    GasParcel parcel = entry.getValue().scale(scale);
+                    if (parcel.moles() > EPSILON) {
+                        capped.put(entry.getKey(), parcel);
+                        total += parcel.moles();
+                    }
+                }
+                moved = capped;
+                movedAmount = total;
+            }
+            if (movedAmount <= EPSILON || (target == null && movedAmount < MIN_TRANSFER)) {
+                continue;
+            }
+            double movedTemperature = node.temperature()
+                    - throttleCooling * Math.max(0.0, sourcePressure - targetPressure);
+            mergeInto(next, tx, ty, tz, movedAmount, movedTemperature, moved, ambient);
+
+            Node source = next.get(key(node.x(), node.y(), node.z()));
+            if (source != null) {
+                subtract(next, source, moved);
+            }
+        }
+    }
+
+    private static void subtract(Map<Long, Node> target, Node source,
+                                 Map<GasSubstance, GasParcel> moved) {
+        Long sourceKey = key(source.x(), source.y(), source.z());
+        Map<GasSubstance, GasParcel> left = new LinkedHashMap<>();
+        for (Map.Entry<GasSubstance, GasParcel> entry : source.parts().entrySet()) {
+            GasParcel parcel = entry.getValue();
+            GasParcel taken = moved.get(entry.getKey());
+            GasParcel remainder = taken == null ? parcel
+                    : new GasParcel(parcel.moles() - taken.moles(), parcel.volume() - taken.volume());
+            if (remainder.moles() > EPSILON && remainder.volume() > EPSILON) {
+                left.put(entry.getKey(), remainder);
+            }
+        }
+        if (left.isEmpty()) {
+            target.remove(sourceKey);
+            return;
+        }
+        double amount = 0.0;
+        for (GasParcel parcel : left.values()) {
+            amount += parcel.moles();
+        }
+        if (amount <= MIN_AMOUNT) {
+            target.remove(sourceKey);
+            return;
+        }
+        target.put(sourceKey, node(source.x(), source.y(), source.z(), amount,
+                source.temperature(), left));
+    }
+
+    private static void mergeParcel(Map<GasSubstance, GasParcel> parts, GasSubstance substance,
+                                    GasParcel parcel) {
+        GasParcel existing = parts.get(substance);
+        parts.put(substance, existing == null ? parcel : existing.merge(parcel));
+    }
+
+    private static void mergeInto(Map<Long, Node> target, int x, int y, int z, double amount,
+                                  double temperature, Map<GasSubstance, GasParcel> parts,
+                                  double ambient) {
+        if (amount <= EPSILON) {
+            return;
+        }
+        Long key = key(x, y, z);
+        Node existing = target.get(key);
+        Map<GasSubstance, GasParcel> merged = new LinkedHashMap<>();
+        if (existing != null) {
+            for (Map.Entry<GasSubstance, GasParcel> entry : existing.parts().entrySet()) {
+                merged.put(entry.getKey(), entry.getValue());
+            }
+        }
+        for (Map.Entry<GasSubstance, GasParcel> entry : parts.entrySet()) {
+            mergeParcel(merged, entry.getKey(), entry.getValue());
+        }
+        double total = 0.0;
+        for (GasParcel parcel : merged.values()) {
+            total += parcel.moles();
+        }
+        if (total <= MIN_AMOUNT) {
+            return;
+        }
+        Map<GasSubstance, GasParcel> normalized = normalizeVolume(merged, total);
+        double blendedTemperature = existing == null ? temperature
+                : (existing.temperature() * existing.amount() + temperature * amount)
+                        / Math.max(MIN_AMOUNT, existing.amount() + amount);
+        target.put(key, node(x, y, z, total, blendedTemperature, normalized));
+    }
+
+    private static Map<GasSubstance, GasParcel> normalizeVolume(
+            Map<GasSubstance, GasParcel> parts, double total) {
+        Map<GasSubstance, GasParcel> normalized = new LinkedHashMap<>();
+        for (Map.Entry<GasSubstance, GasParcel> entry : parts.entrySet()) {
+            double moles = entry.getValue().moles();
+            if (moles <= EPSILON) {
+                continue;
+            }
+            normalized.put(entry.getKey(), new GasParcel(moles, moles / total));
+        }
+        return normalized;
+    }
+
+    private static Node node(int x, int y, int z, double amount, double temperature,
+                             Map<GasSubstance, GasParcel> parts) {
+        return new Node(x, y, z, amount, temperature, blendedColor(parts), blendedDensity(parts),
+                Map.copyOf(parts));
+    }
+
+    public double sampleAmount(double x, double y, double z, double radius) {
+        double radiusSq = radius * radius;
+        double total = 0.0;
+        for (Node node : nodes.values()) {
+            double dx = x - (node.x() + 0.5);
+            double dy = y - (node.y() + 0.5);
+            double dz = z - (node.z() + 0.5);
+            if (dx * dx + dy * dy + dz * dz > radiusSq) {
+                continue;
+            }
+            total += node.amount();
+        }
+        return Math.round(total * 100.0) / 100.0;
+    }
+
+    public double samplePart(int color, double x, double y, double z, double radius) {
+        double radiusSq = radius * radius;
+        double total = 0.0;
+        for (Node node : nodes.values()) {
+            double dx = x - (node.x() + 0.5);
+            double dy = y - (node.y() + 0.5);
+            double dz = z - (node.z() + 0.5);
+            if (dx * dx + dy * dy + dz * dz > radiusSq) {
+                continue;
+            }
+            total += partMoles(node, color);
+        }
+        return Math.round(total * 100.0) / 100.0;
+    }
+
+    public double totalPart(int color) {
+        double total = 0.0;
+        for (Node node : nodes.values()) {
+            total += partMoles(node, color);
+        }
+        return total;
+    }
+
+    public double totalMoles() {
+        double total = 0.0;
+        for (Node node : nodes.values()) {
+            total += node.amount();
+        }
+        return total;
+    }
+
+    public static double partMoles(Node node, int color) {
+        double total = 0.0;
+        for (Map.Entry<GasSubstance, GasParcel> entry : node.parts().entrySet()) {
+            if ((entry.getKey().color() & 0xFFFFFF) == (color & 0xFFFFFF)) {
+                total += entry.getValue().moles();
+            }
+        }
+        return total;
+    }
+
+    public double partialPressureAt(int x, int y, int z, GasSubstance substance) {
+        Node node = nodes.get(key(x, y, z));
+        if (node == null) {
+            return 0.0;
+        }
+        GasParcel parcel = node.parts().get(substance);
+        return parcel == null ? 0.0
+                : partialPressure(parcel, node.temperature(),
+                        volumeAt(node.x(), node.y(), node.z()));
+    }
+
+    public static double partialPressure(GasParcel parcel, double temperature, double volume) {
+        return parcel.moles() * temperature * GasRulesHolder.get().pressureScale()
+                / Math.max(GasRulesHolder.get().minFreeVolume(), volume);
+    }
+
+    public double sampleTemperature(double x, double y, double z, double radius) {
+        double radiusSq = radius * radius;
+        double weighted = 0.0;
+        double total = 0.0;
+        for (Node node : nodes.values()) {
+            double dx = x - (node.x() + 0.5);
+            double dy = y - (node.y() + 0.5);
+            double dz = z - (node.z() + 0.5);
+            if (dx * dx + dy * dy + dz * dz > radiusSq) {
+                continue;
+            }
+            weighted += node.temperature() * node.amount();
+            total += node.amount();
+        }
+        return total <= 0.0 ? 0.0 : Math.round(weighted / total * 100.0) / 100.0;
+    }
+
+    public double pressureAt(double x, double y, double z) {
+        Node node = nodes.get(key(floor(x), floor(y), floor(z)));
+        return node == null ? 0.0 : pressureOf(node);
+    }
+
+    public double pressureOf(Node node) {
+        return node.amount() * node.temperature() * pressureScale
+                / volumeAt(node.x(), node.y(), node.z());
+    }
+
+    public double freeVolumeAt(int x, int y, int z) {
+        return volumeAt(x, y, z);
+    }
+
+    private double volumeAt(int x, int y, int z) {
+        return Math.max(minFreeVolume, volumes.getOrDefault(key(x, y, z), 1.0));
+    }
+
+    public static double pressure(double amount, double temperature) {
+        return amount * temperature * GasRulesHolder.get().pressureScale();
+    }
+
+    public boolean relocate(int x, int y, int z, int tx, int ty, int tz) {
+        Long sourceKey = key(x, y, z);
+        Node node = nodes.remove(sourceKey);
+        if (node == null) {
+            return false;
+        }
+        velocities.remove(sourceKey);
+        mergeInto(nodes, tx, ty, tz, node.amount(), node.temperature(), node.parts(),
+                node.temperature());
+        return true;
+    }
+
+    public double effectiveDensity(Node node) {
+        double concentration = Math.min(1.0, node.amount() / DENSE_REFERENCE);
+        return atmosphereDensity + (node.density() - atmosphereDensity) * concentration;
+    }
+
+    public List<Body> bodies() {
+        List<Body> bodies = new ArrayList<>();
+        Set<Long> visited = new HashSet<>();
+        for (Node node : nodes.values()) {
+            if (node.amount() < BODY_THRESHOLD) {
+                continue;
+            }
+            Long start = key(node.x(), node.y(), node.z());
+            if (!visited.add(start)) {
+                continue;
+            }
+            List<Node> members = new ArrayList<>();
+            Deque<Node> queue = new ArrayDeque<>();
+            queue.add(node);
+            while (!queue.isEmpty()) {
+                Node current = queue.poll();
+                members.add(current);
+                for (int[] direction : DIRECTIONS) {
+                    int x = current.x() + direction[0];
+                    int y = current.y() + direction[1];
+                    int z = current.z() + direction[2];
+                    Node neighbor = nodes.get(key(x, y, z));
+                    if (neighbor == null || neighbor.amount() < BODY_THRESHOLD) {
+                        continue;
+                    }
+                    if (visited.add(key(x, y, z))) {
+                        queue.add(neighbor);
+                    }
+                }
+            }
+            bodies.add(body(members));
+        }
+        return mergeBodies(bodies);
+    }
+
+    private static List<Body> mergeBodies(List<Body> bodies) {
+        List<Body> merged = new ArrayList<>(bodies);
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (int i = 0; i < merged.size() && !changed; i++) {
+                for (int j = i + 1; j < merged.size(); j++) {
+                    if (gap(merged.get(i), merged.get(j)) > BODY_MERGE_GAP) {
+                        continue;
+                    }
+                    List<Node> members = new ArrayList<>(merged.get(i).nodes());
+                    members.addAll(merged.get(j).nodes());
+                    merged.set(i, body(members));
+                    merged.remove(j);
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        return List.copyOf(merged);
+    }
+
+    private static double gap(Body first, Body second) {
+        double dx = Math.max(0.0, Math.max(first.minX() - second.maxX(),
+                second.minX() - first.maxX()));
+        double dy = Math.max(0.0, Math.max(first.minY() - second.maxY(),
+                second.minY() - first.maxY()));
+        double dz = Math.max(0.0, Math.max(first.minZ() - second.maxZ(),
+                second.minZ() - first.maxZ()));
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private static Body body(List<Node> members) {
+        double amount = 0.0;
+        double temperature = 0.0;
+        double density = 0.0;
+        double red = 0.0;
+        double green = 0.0;
+        double blue = 0.0;
+        double centerX = 0.0;
+        double centerY = 0.0;
+        double centerZ = 0.0;
+        double minX = Double.MAX_VALUE;
+        double minY = Double.MAX_VALUE;
+        double minZ = Double.MAX_VALUE;
+        double maxX = -Double.MAX_VALUE;
+        double maxY = -Double.MAX_VALUE;
+        double maxZ = -Double.MAX_VALUE;
+        for (Node node : members) {
+            amount += node.amount();
+            temperature += node.temperature() * node.amount();
+            density += node.density() * node.amount();
+            red += ((node.color() >> 16) & 0xFF) * node.amount();
+            green += ((node.color() >> 8) & 0xFF) * node.amount();
+            blue += (node.color() & 0xFF) * node.amount();
+            centerX += (node.x() + 0.5) * node.amount();
+            centerY += (node.y() + 0.5) * node.amount();
+            centerZ += (node.z() + 0.5) * node.amount();
+            minX = Math.min(minX, node.x());
+            minY = Math.min(minY, node.y());
+            minZ = Math.min(minZ, node.z());
+            maxX = Math.max(maxX, node.x() + 1.0);
+            maxY = Math.max(maxY, node.y() + 1.0);
+            maxZ = Math.max(maxZ, node.z() + 1.0);
+        }
+        if (amount <= 0.0) {
+            return new Body(List.copyOf(members), 0.0, members.size(), 0.0, 0.0, 0.0,
+                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0.5);
+        }
+        int color = ((int) Math.round(red / amount) << 16)
+                | ((int) Math.round(green / amount) << 8)
+                | (int) Math.round(blue / amount);
+        return new Body(List.copyOf(members), amount, members.size(), centerX / amount,
+                centerY / amount, centerZ / amount, minX, minY, minZ, maxX, maxY, maxZ,
+                temperature / amount, color, density / amount);
+    }
+
+    public void ventBody(Body body, double fraction) {
+        if (body == null || fraction <= 0.0) {
+            return;
+        }
+        for (Node node : body.nodes()) {
+            Long key = key(node.x(), node.y(), node.z());
+            Node current = nodes.get(key);
+            if (current == null) {
+                continue;
+            }
+            double scale = 1.0 - Math.min(0.5, fraction);
+            scaleNode(nodes, current, scale);
+        }
+    }
+
+    public void ventBoundary(Body body, double rate, Conductance conductance) {
+        if (body == null || rate <= 0.0) {
+            return;
+        }
+        for (Node node : body.nodes()) {
+            double open = 0.0;
+            for (int[] direction : DIRECTIONS) {
+                int x = node.x() + direction[0];
+                int y = node.y() + direction[1];
+                int z = node.z() + direction[2];
+                double value = conductance == null ? 1.0
+                        : conductance.between(node.x(), node.y(), node.z(), x, y, z);
+                if (value <= 0.0) {
+                    continue;
+                }
+                if (!nodes.containsKey(key(x, y, z))) {
+                    open += value;
+                }
+            }
+            if (open <= 0.0) {
+                continue;
+            }
+            Long key = key(node.x(), node.y(), node.z());
+            Node current = nodes.get(key);
+            if (current == null) {
+                continue;
+            }
+            double exposure = Math.min(1.0, open / 6.0);
+            double fraction = rate * exposure;
+            if (current.amount() < criticalAmount) {
+                fraction += (1.0 - current.amount() / criticalAmount) * CRITICAL_DISSIPATION;
+            }
+            fraction = Math.min(0.8, fraction);
+            double scale = 1.0 - fraction;
+            if (current.amount() * scale <= MIN_AMOUNT
+                    || current.amount() * scale <= criticalAmount * 0.02) {
+                nodes.remove(key);
+                velocities.remove(key);
+            } else {
+                scaleNode(nodes, current, scale);
+            }
+        }
+    }
+
+    private static void scaleNode(Map<Long, Node> target, Node node, double scale) {
+        Long key = key(node.x(), node.y(), node.z());
+        Map<GasSubstance, GasParcel> parts = scaleParts(node.parts(), scale);
+        double amount = node.amount() * scale;
+        if (amount <= MIN_AMOUNT || parts.isEmpty()) {
+            target.remove(key);
+            return;
+        }
+        target.put(key, node(node.x(), node.y(), node.z(), amount, node.temperature(), parts));
+    }
+
+    private void trim() {
+        if (nodes.size() <= budget) {
+            return;
+        }
+        List<Node> sorted = new ArrayList<>(nodes.values());
+        sorted.sort((first, second) -> Double.compare(second.amount(), first.amount()));
+        nodes.clear();
+        for (int i = 0; i < budget; i++) {
+            Node node = sorted.get(i);
+            nodes.put(key(node.x(), node.y(), node.z()), node);
+        }
+    }
+
+    private static Map<GasSubstance, GasParcel> scaleParts(
+            Map<GasSubstance, GasParcel> parts, double scale) {
+        Map<GasSubstance, GasParcel> scaled = new LinkedHashMap<>();
+        for (Map.Entry<GasSubstance, GasParcel> entry : parts.entrySet()) {
+            GasParcel parcel = entry.getValue().scale(scale);
+            if (parcel.moles() > EPSILON) {
+                scaled.put(entry.getKey(), parcel);
+            }
+        }
+        return Map.copyOf(scaled);
+    }
+
+    private static int blendedColor(Map<GasSubstance, GasParcel> parts) {
+        double total = 0.0;
+        double red = 0.0;
+        double green = 0.0;
+        double blue = 0.0;
+        for (Map.Entry<GasSubstance, GasParcel> entry : parts.entrySet()) {
+            double moles = entry.getValue().moles();
+            int color = entry.getKey().color();
+            total += moles;
+            red += ((color >> 16) & 0xFF) * moles;
+            green += ((color >> 8) & 0xFF) * moles;
+            blue += (color & 0xFF) * moles;
+        }
+        if (total <= 0.0) {
+            return 0xB8C6D9;
+        }
+        return ((int) Math.round(red / total) << 16)
+                | ((int) Math.round(green / total) << 8)
+                | (int) Math.round(blue / total);
+    }
+
+    private static double blendedDensity(Map<GasSubstance, GasParcel> parts) {
+        double total = 0.0;
+        double density = 0.0;
+        for (Map.Entry<GasSubstance, GasParcel> entry : parts.entrySet()) {
+            double moles = entry.getValue().moles();
+            total += moles;
+            density += entry.getKey().density() * moles;
+        }
+        return total <= 0.0 ? 0.5 : density / total;
+    }
+
+    private static Long key(int x, int y, int z) {
+        return BlockPos.asLong(x, y, z);
+    }
+
+    private static int floor(double value) {
+        return (int) Math.floor(value);
+    }
+}

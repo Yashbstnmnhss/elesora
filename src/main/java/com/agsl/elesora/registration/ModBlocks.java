@@ -11,8 +11,9 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import com.agsl.elesora.Elesora;
-import com.agsl.elesora.machine.PressureGaugeBlock;
-import com.agsl.elesora.machine.ThermometerBlock;
+import com.agsl.elesora.materialize.device.GaugeBlockItem;
+import com.agsl.elesora.materialize.device.PressureGaugeBlock;
+import com.agsl.elesora.materialize.device.ThermometerBlock;
 
 /** The two measuring instruments: partial blocks that mount on any sturdy face. */
 public final class ModBlocks {
@@ -36,7 +37,7 @@ public final class ModBlocks {
     private static <T extends Block> DeferredBlock<T> register(String name,
                                                                Function<BlockBehaviour.Properties, T> factory) {
         DeferredBlock<T> block = BLOCKS.registerBlock(name, factory, GAUGE_PROPERTIES);
-        ITEMS.register(name, () -> new com.agsl.elesora.machine.GaugeBlockItem(block.get(),
+        ITEMS.register(name, () -> new GaugeBlockItem(block.get(),
                 new net.minecraft.world.item.Item.Properties(),
                 "block." + Elesora.MODID + "." + name + ".desc"));
         return block;

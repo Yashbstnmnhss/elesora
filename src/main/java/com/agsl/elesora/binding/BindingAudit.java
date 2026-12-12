@@ -15,11 +15,18 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
+import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.conversion.ConversionHolder;
 import com.agsl.elesora.binding.conversion.ConversionSpec;
 import com.agsl.elesora.binding.source.SourceHolder;
-import com.agsl.elesora.compound.ElementCount;
-import com.agsl.elesora.field.BindingSnapshotPayload;
+import com.agsl.elesora.binding.compile.MassAudit;
+import com.agsl.elesora.binding.compile.MassLedger;
+import com.agsl.elesora.binding.view.ArtifactView;
+import com.agsl.elesora.binding.view.ContainerView;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.Elesora;
 
 public final class BindingAudit {

@@ -1,4 +1,4 @@
-package com.agsl.elesora.compound;
+package com.agsl.elesora.substance.compound;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -7,10 +7,10 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.agsl.elesora.element.ElementTable;
-import com.agsl.elesora.element.ElementTableGenerator;
-import com.agsl.elesora.element.MarkovNames;
-import com.agsl.elesora.element.PeriodicLaw;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableGenerator;
+import com.agsl.elesora.substance.element.MarkovNames;
+import com.agsl.elesora.substance.element.PeriodicLaw;
 
 class SaturationTest {
     @Test
@@ -25,7 +25,7 @@ class SaturationTest {
     @Test
     void simpleSubstancesAreConnectedNotJustPairs() {
         ElementTable table = ElementTableGenerator.generate(21L, PeriodicLaw.DEFAULT, MarkovNames.DEFAULT);
-        for (com.agsl.elesora.element.Element element : table.elements()) {
+        for (com.agsl.elesora.substance.element.Element element : table.elements()) {
             Compound simple = CompoundGenerator.simpleSubstance(table, element);
             int atoms = simple.graph().size();
             if (element.valence() <= 0 || atoms <= 1) {

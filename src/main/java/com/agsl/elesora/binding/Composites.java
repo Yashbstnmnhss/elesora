@@ -1,5 +1,8 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.compile.BindingSolver;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -27,8 +30,8 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 
-import com.agsl.elesora.compound.ElementCount;
-import com.agsl.elesora.element.ElementTable;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
 
 public final class Composites {
     private static final int MAX_ATOMS = 8;

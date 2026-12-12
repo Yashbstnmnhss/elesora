@@ -4,10 +4,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import com.agsl.elesora.compound.Compound;
-import com.agsl.elesora.compound.ElementCount;
-import com.agsl.elesora.element.ElementTable;
-import com.agsl.elesora.element.TagRegistry;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.TagRegistry;
 
 public record ReactionContext(
         ElementTable table,
@@ -15,11 +15,21 @@ public record ReactionContext(
         Compound b,
         Compound catalyst,
         double temperature,
-        double pressure
+        double pressure,
+        double resistance
 ) {
+    public ReactionContext(ElementTable table, Compound a, Compound b, Compound catalyst,
+                           double temperature, double pressure) {
+        this(table, a, b, catalyst, temperature, pressure, 0.0);
+    }
+
     public ReactionContext(ElementTable table, Compound a, Compound b,
                            double temperature, double pressure) {
-        this(table, a, b, null, temperature, pressure);
+        this(table, a, b, null, temperature, pressure, 0.0);
+    }
+
+    public double barrierFactor() {
+        return 1.0 / (1.0 + Math.max(0.0, resistance));
     }
 
     public Compound compound(String slot) {

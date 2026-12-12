@@ -8,9 +8,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-import com.agsl.elesora.compound.ElementCount;
-import com.agsl.elesora.element.Element;
-import com.agsl.elesora.element.ElementTable;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTable;
 
 public final class FeatureAllocator {
     private static final int MAX_ATOMS = 8;

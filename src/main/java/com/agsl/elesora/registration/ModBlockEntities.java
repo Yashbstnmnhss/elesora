@@ -7,8 +7,8 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import com.agsl.elesora.Elesora;
-import com.agsl.elesora.machine.PressureGaugeBlockEntity;
-import com.agsl.elesora.machine.ThermometerBlockEntity;
+import com.agsl.elesora.materialize.device.PressureGaugeBlockEntity;
+import com.agsl.elesora.materialize.device.ThermometerBlockEntity;
 
 public final class ModBlockEntities {
     public static final DeferredRegister<BlockEntityType<?>> TYPES =
