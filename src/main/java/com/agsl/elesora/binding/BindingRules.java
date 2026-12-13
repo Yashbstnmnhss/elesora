@@ -1,18 +1,21 @@
 package com.agsl.elesora.binding;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import net.minecraft.resources.ResourceLocation;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-
-import net.minecraft.resources.ResourceLocation;
 
 public record BindingRules(Observables observables, List<ProjectionSpec> projections, List<AnchorSpec> anchors,
                            List<ContributionSpec> contributions,
                            Map<ResourceLocation, ItemBindingSpec> items,
                            List<VariantSpec> variants) {
+    public static final BindingRules EMPTY = new BindingRules(Observables.EMPTY, List.of(), List.of(),
+            List.of(), Map.of(), List.of());
+    private static final String[] NESTED_KEYS = {"require", "constraints", "all_of", "any_of", "not", "child"};
+
     public BindingRules(Observables observables, List<ProjectionSpec> projections, List<AnchorSpec> anchors) {
         this(observables, projections, anchors, List.of(), Map.of(), List.of());
     }
@@ -27,10 +30,36 @@ public record BindingRules(Observables observables, List<ProjectionSpec> project
         this(observables, projections, anchors, contributions, items, List.of());
     }
 
-    public static final BindingRules EMPTY = new BindingRules(Observables.EMPTY, List.of(), List.of(),
-            List.of(), Map.of(), List.of());
-
-    private static final String[] NESTED_KEYS = {"require", "constraints", "all_of", "any_of", "not", "child"};
+    private static void walk(JsonElement element, String anchorId, List<String> errors) {
+        if (element == null || element.isJsonNull()) {
+            errors.add("anchor " + anchorId + ": empty constraint");
+            return;
+        }
+        if (element.isJsonArray()) {
+            for (JsonElement child : element.getAsJsonArray()) {
+                walk(child, anchorId, errors);
+            }
+            return;
+        }
+        if (!element.isJsonObject()) {
+            errors.add("anchor " + anchorId + ": constraint must be an object or array");
+            return;
+        }
+        JsonObject object = element.getAsJsonObject();
+        if (!object.has("type")) {
+            errors.add("anchor " + anchorId + ": constraint without type");
+            return;
+        }
+        String type = object.get("type").getAsString();
+        if (!BindingPrimitives.CONSTRAINT_TYPES.contains(type)) {
+            errors.add("anchor " + anchorId + ": unknown constraint type " + type);
+        }
+        for (String key : NESTED_KEYS) {
+            if (object.has(key)) {
+                walk(object.get(key), anchorId, errors);
+            }
+        }
+    }
 
     public List<String> validate() {
         List<String> errors = new ArrayList<>();
@@ -76,36 +105,5 @@ public record BindingRules(Observables observables, List<ProjectionSpec> project
             }
         }
         return List.copyOf(errors);
-    }
-
-    private static void walk(JsonElement element, String anchorId, List<String> errors) {
-        if (element == null || element.isJsonNull()) {
-            errors.add("anchor " + anchorId + ": empty constraint");
-            return;
-        }
-        if (element.isJsonArray()) {
-            for (JsonElement child : element.getAsJsonArray()) {
-                walk(child, anchorId, errors);
-            }
-            return;
-        }
-        if (!element.isJsonObject()) {
-            errors.add("anchor " + anchorId + ": constraint must be an object or array");
-            return;
-        }
-        JsonObject object = element.getAsJsonObject();
-        if (!object.has("type")) {
-            errors.add("anchor " + anchorId + ": constraint without type");
-            return;
-        }
-        String type = object.get("type").getAsString();
-        if (!BindingPrimitives.CONSTRAINT_TYPES.contains(type)) {
-            errors.add("anchor " + anchorId + ": unknown constraint type " + type);
-        }
-        for (String key : NESTED_KEYS) {
-            if (object.has(key)) {
-                walk(object.get(key), anchorId, errors);
-            }
-        }
     }
 }

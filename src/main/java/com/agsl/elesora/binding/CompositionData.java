@@ -1,15 +1,13 @@
 package com.agsl.elesora.binding;
 
-import java.util.ArrayList;
-import java.util.List;
-
+import com.agsl.elesora.substance.compound.ElementCount;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 
-import com.agsl.elesora.substance.compound.ElementCount;
+import java.util.ArrayList;
+import java.util.List;
 
 public record CompositionData(String formula, List<ElementCount> counts) {
     public static final CompositionData EMPTY = new CompositionData("", List.of());

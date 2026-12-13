@@ -38,5 +38,8 @@
   "block.elesora.pressure_gauge": "压力表",
   "block.elesora.thermometer.desc": "读取周围的温度",
   "block.elesora.pressure_gauge.desc": "读取局部气体压力",
-  "elesora.gauge.hint": "对准仪表读取数值"
+  "elesora.gauge.hint": "对准仪表读取数值",
+  "fluid_type.elesora.substance": "物质",
+  "block.elesora.substance": "物质",
+  "item.elesora.vial": "采样瓶"
 }

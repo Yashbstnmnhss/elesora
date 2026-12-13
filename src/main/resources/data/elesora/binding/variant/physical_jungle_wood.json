@@ -1,1 +1,7 @@
-{ "kind": "physical", "base": "minecraft:jungle_wood", "members": ["minecraft:stripped_jungle_wood"] }
+{
+  "kind": "physical",
+  "base": "minecraft:jungle_wood",
+  "members": [
+    "minecraft:stripped_jungle_wood"
+  ]
+}

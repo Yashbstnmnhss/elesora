@@ -1,11 +1,10 @@
 package com.agsl.elesora.binding;
 
-import java.util.List;
-
 import com.google.gson.JsonElement;
 import com.mojang.serialization.DataResult;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.List;
 
 public record PrimitiveSpec(ResourceLocation id, JsonElement when, String kind, int priority) {
     public static DataResult<PrimitiveSpec> decode(JsonElement element) {

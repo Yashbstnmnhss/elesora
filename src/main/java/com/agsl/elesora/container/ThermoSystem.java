@@ -4,12 +4,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class ThermoSystem {
+    private final int volume;
+    private final Map<String, Integer> contents = new LinkedHashMap<>();
     private Boundary boundary;
     private ThermalBoundary thermal;
     private double temperature;
     private double pressure;
-    private final int volume;
-    private final Map<String, Integer> contents = new LinkedHashMap<>();
 
     public ThermoSystem(Boundary boundary, double temperature, double pressure, int volume) {
         this(boundary, ThermalBoundary.CONDUCTIVE, temperature, pressure, volume);

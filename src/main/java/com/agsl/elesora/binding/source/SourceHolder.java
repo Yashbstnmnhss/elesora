@@ -1,10 +1,10 @@
 package com.agsl.elesora.binding.source;
 
+import net.minecraft.resources.ResourceLocation;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-import net.minecraft.resources.ResourceLocation;
 
 public final class SourceHolder {
     private static volatile Map<ResourceLocation, String> origins = Map.of();

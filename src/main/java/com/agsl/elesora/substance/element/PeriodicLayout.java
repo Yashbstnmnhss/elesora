@@ -1,10 +1,6 @@
 package com.agsl.elesora.substance.element;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public final class PeriodicLayout {
     private static final int WIDTH = 18;

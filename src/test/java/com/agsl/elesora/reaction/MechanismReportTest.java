@@ -1,11 +1,5 @@
 package com.agsl.elesora.reaction;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.List;
-
-import org.junit.jupiter.api.Test;
-
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.compound.ElementCount;
@@ -14,8 +8,22 @@ import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableGenerator;
 import com.agsl.elesora.substance.element.MarkovNames;
 import com.agsl.elesora.substance.element.PeriodicLaw;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MechanismReportTest {
+    private static double minFormationBarrier(ElementTable table, Compound first,
+                                              Compound second, Compound catalyst) {
+        ReactionContext context = new ReactionContext(table, first, second, catalyst, 600.0, 1.0);
+        return ReactionEngine.evaluate(context).stream()
+                .filter(channel -> channel.kind().equals("formation"))
+                .mapToDouble(ReactionChannel::activationEnergy)
+                .min().orElse(Double.MAX_VALUE);
+    }
+
     @Test
     void reportMechanismAndCatalysis() {
         ElementTable table = ElementTableGenerator.generate(123L, PeriodicLaw.DEFAULT, MarkovNames.DEFAULT);
@@ -60,14 +68,5 @@ class MechanismReportTest {
         double catalyzed = minFormationBarrier(table, first, second, catalyst);
         System.out.println("formation barrier direct=" + direct + " catalyzed=" + catalyzed);
         assertTrue(catalyzed < direct, "mechanism path must beat direct path");
-    }
-
-    private static double minFormationBarrier(ElementTable table, Compound first,
-                                              Compound second, Compound catalyst) {
-        ReactionContext context = new ReactionContext(table, first, second, catalyst, 600.0, 1.0);
-        return ReactionEngine.evaluate(context).stream()
-                .filter(channel -> channel.kind().equals("formation"))
-                .mapToDouble(ReactionChannel::activationEnergy)
-                .min().orElse(Double.MAX_VALUE);
     }
 }

@@ -1,5 +1,11 @@
 {
   "id": "elesora:content/potion_insulating",
   "phase": "LIQUID",
-  "profile": { "cohesion": 5.0, "affinity": 3.0, "energy": 1.0, "reactivity": 1.0, "valence": 1.0 }
+  "profile": {
+    "cohesion": 5.0,
+    "affinity": 3.0,
+    "energy": 1.0,
+    "reactivity": 1.0,
+    "valence": 1.0
+  }
 }

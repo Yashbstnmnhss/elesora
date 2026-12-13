@@ -1,8 +1,15 @@
 package com.agsl.elesora.thermo;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableGenerator;
+import com.agsl.elesora.substance.element.MarkovNames;
+import com.agsl.elesora.substance.element.PeriodicLaw;
+import com.google.gson.JsonElement;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.util.GsonHelper;
+import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -11,19 +18,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.junit.jupiter.api.Test;
-
-import com.google.gson.JsonElement;
-import com.mojang.serialization.JsonOps;
-
-import com.agsl.elesora.substance.compound.Compound;
-import com.agsl.elesora.substance.compound.CompoundGenerator;
-import com.agsl.elesora.substance.element.ElementTable;
-import com.agsl.elesora.substance.element.ElementTableGenerator;
-import com.agsl.elesora.substance.element.MarkovNames;
-import com.agsl.elesora.substance.element.PeriodicLaw;
-
-import net.minecraft.util.GsonHelper;
+import static org.junit.jupiter.api.Assertions.*;
 
 class ThermoTest {
     private static Compound firstCompound() {

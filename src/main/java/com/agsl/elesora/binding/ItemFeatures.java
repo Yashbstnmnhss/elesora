@@ -1,8 +1,5 @@
 package com.agsl.elesora.binding;
 
-import java.util.HashMap;
-import java.util.Map;
-
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -13,6 +10,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public final class ItemFeatures {
     private ItemFeatures() {

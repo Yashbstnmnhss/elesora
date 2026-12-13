@@ -1,13 +1,13 @@
 package com.agsl.elesora.binding;
 
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.Test;
+
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.Test;
-
-import net.minecraft.resources.ResourceLocation;
-
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class MassFactorsTest {
     private static ResourceLocation id(String value) {
@@ -28,8 +28,8 @@ class MassFactorsTest {
         Map<ResourceLocation, Double> anchors = MassFactors.anchors(List.of(id("a:ingot")));
         List<MassFactors.Edge> edges = List.of(new MassFactors.Edge(
                 id("a:block"), 1, List.of(id("a:ingot"), id("a:ingot"), id("a:ingot"),
-                        id("a:ingot"), id("a:ingot"), id("a:ingot"), id("a:ingot"),
-                        id("a:ingot"), id("a:ingot")), 1.0));
+                id("a:ingot"), id("a:ingot"), id("a:ingot"), id("a:ingot"),
+                id("a:ingot"), id("a:ingot")), 1.0));
         Map<ResourceLocation, Double> factors = MassFactors.propagate(anchors, edges, 4);
         assertEquals(9.0, factors.get(id("a:block")), 0.0001);
     }

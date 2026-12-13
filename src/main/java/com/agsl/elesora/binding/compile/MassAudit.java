@@ -1,24 +1,15 @@
 package com.agsl.elesora.binding.compile;
 
+import com.agsl.elesora.binding.NumberProviders;
+import com.agsl.elesora.binding.RecipeGraph;
 import com.agsl.elesora.binding.query.Binding;
-import com.agsl.elesora.binding.*;
-
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.*;
 
 public final class MassAudit {
     private static final double DEFAULT_CONSERVED = 0.05;
     private static final double DEFAULT_TOLERANCE = 0.25;
-
-    public record Report(int conserved, int loss, int gain, int unstable, List<String> samples) {
-    }
-
     private static volatile Set<ResourceLocation> unstable = Set.of();
 
     private MassAudit() {
@@ -134,5 +125,8 @@ public final class MassAudit {
         } catch (java.io.IOException error) {
             return null;
         }
+    }
+
+    public record Report(int conserved, int loss, int gain, int unstable, List<String> samples) {
     }
 }

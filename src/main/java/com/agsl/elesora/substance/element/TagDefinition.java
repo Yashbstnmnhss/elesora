@@ -1,10 +1,10 @@
 package com.agsl.elesora.substance.element;
 
-import java.util.List;
-import java.util.Map;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import java.util.List;
+import java.util.Map;
 
 public record TagDefinition(
         String id,

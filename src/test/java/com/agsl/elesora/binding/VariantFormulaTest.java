@@ -1,14 +1,13 @@
 package com.agsl.elesora.binding;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-import java.util.List;
-
-import org.junit.jupiter.api.Test;
-
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class VariantFormulaTest {
     private static ElementTable table() {

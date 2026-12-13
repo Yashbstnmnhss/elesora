@@ -1,21 +1,18 @@
 package com.agsl.elesora.container;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
-import org.junit.jupiter.api.Test;
-
-import net.minecraft.core.BlockPos;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.MarkovNames;
 import com.agsl.elesora.substance.element.PeriodicLaw;
 import com.agsl.elesora.substance.element.WorldTableFactory;
 import com.agsl.elesora.thermo.ThermoHolder;
+import net.minecraft.core.BlockPos;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class SystemTest {
     private static ElementTable table() {

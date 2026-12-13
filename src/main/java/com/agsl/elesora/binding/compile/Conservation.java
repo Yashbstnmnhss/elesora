@@ -1,31 +1,18 @@
 package com.agsl.elesora.binding.compile;
 
-import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.*;
-
-import java.util.*;
-
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-
+import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.thermo.Phase;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.*;
 
 public final class Conservation {
     private static final int MAX_ATOMS = 8;
     private static final int MAX_SAMPLES = 8;
-
-    public record Report(int outputs, int derived, int repaired, int rebuilt, int droppedAtoms,
-                         int unresolved, int cyclic, int pooled, int snapped, int distinct,
-                         List<String> samples, List<String> unresolvedSamples) {
-    }
-
-    private static final class Tally {
-        private int repaired;
-        private int rebuilt;
-        private int dropped;
-    }
 
     private Conservation() {
     }
@@ -351,7 +338,6 @@ public final class Conservation {
             CompositionStore.put(id, value);
         }
     }
-
 
     private static List<ElementCount> keepParts(Map<Integer, Integer> counts,
                                                 List<ElementCount> value) {
@@ -718,6 +704,7 @@ public final class Conservation {
         }
         return a;
     }
+
     private static Map<Integer, Double> mixture(ElementTable table, ResourceLocation output,
                                                 RecipeGraph.Edge edge,
                                                 Map<ResourceLocation, List<ElementCount>> resolved) {
@@ -1259,5 +1246,16 @@ public final class Conservation {
             }
         }
         return clashes;
+    }
+
+    public record Report(int outputs, int derived, int repaired, int rebuilt, int droppedAtoms,
+                         int unresolved, int cyclic, int pooled, int snapped, int distinct,
+                         List<String> samples, List<String> unresolvedSamples) {
+    }
+
+    private static final class Tally {
+        private int repaired;
+        private int rebuilt;
+        private int dropped;
     }
 }

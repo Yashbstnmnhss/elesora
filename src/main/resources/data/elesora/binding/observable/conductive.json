@@ -1,1 +1,4 @@
-{ "id": "conductive", "weight": 0.8 }
+{
+  "id": "conductive",
+  "weight": 0.8
+}

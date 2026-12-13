@@ -1,12 +1,10 @@
 package com.agsl.elesora.binding.query;
 
 import com.agsl.elesora.binding.Bundle;
-
-import java.util.List;
-
+import com.agsl.elesora.thermo.Phase;
 import net.minecraft.resources.ResourceLocation;
 
-import com.agsl.elesora.thermo.Phase;
+import java.util.List;
 
 public record Binding(
         ResourceLocation target,

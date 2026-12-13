@@ -1,16 +1,14 @@
 package com.agsl.elesora;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.agsl.elesora.binding.Bundle;
+import com.agsl.elesora.binding.query.Binding;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.Test;
-
-import com.agsl.elesora.binding.query.Binding;
-import com.agsl.elesora.binding.Bundle;
-
-import net.minecraft.resources.ResourceLocation;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class BindingReportTest {
     private static final ResourceLocation TARGET = ResourceLocation.parse("minecraft:test");

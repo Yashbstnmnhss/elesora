@@ -1,1 +1,12 @@
-{ "id": "affinity", "weights": { "roughness": 3.0, "nutrition": 3.0, "saturation": 2.0, "open": 1.0, "pitch": 2.0, "green": 1.0, "blue": 2.0 } }
+{
+  "id": "affinity",
+  "weights": {
+    "roughness": 3.0,
+    "nutrition": 3.0,
+    "saturation": 2.0,
+    "open": 1.0,
+    "pitch": 2.0,
+    "green": 1.0,
+    "blue": 2.0
+  }
+}

@@ -1,20 +1,11 @@
 package com.agsl.elesora.reaction;
 
-import java.util.*;
-
-import com.agsl.elesora.substance.compound.Atom;
-import com.agsl.elesora.substance.compound.Bond;
-import com.agsl.elesora.substance.compound.Compound;
-import com.agsl.elesora.substance.compound.CompoundGenerator;
-import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.substance.compound.MoleculeGraph;
-import com.agsl.elesora.substance.compound.MoleculeGraphBuilder;
+import com.agsl.elesora.substance.compound.*;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
-import com.agsl.elesora.thermo.FreeEnergy;
-import com.agsl.elesora.thermo.PhaseResolver;
-import com.agsl.elesora.thermo.ThermoHolder;
-import com.agsl.elesora.thermo.ThermoRules;
+import com.agsl.elesora.thermo.*;
+
+import java.util.*;
 
 public final class ReactionEngine {
     private static final double MAX_BOND_ORDER = 3.0;
@@ -31,11 +22,15 @@ public final class ReactionEngine {
         saturation(context, kinetics, channels);
         cleavage(context, kinetics, channels);
 
+        List<ReactionChannel> phase = new ArrayList<>();
+        phaseChange(context, kinetics, phase);
+
         channels.sort((first, second) ->
                 Double.compare(second.rate() * Math.abs(second.deltaG()), first.rate() * Math.abs(first.deltaG())));
         if (channels.size() > kinetics.maxChannels()) {
-            return List.copyOf(channels.subList(0, kinetics.maxChannels()));
+            channels = new ArrayList<>(channels.subList(0, kinetics.maxChannels()));
         }
+        channels.addAll(phase);
         return List.copyOf(channels);
     }
 
@@ -159,6 +154,29 @@ public final class ReactionEngine {
             }
             emit(context, out, "cleavage", List.of(first), products, steps, List.of("gas_release"));
         }
+    }
+
+    private static void phaseChange(ReactionContext context, KineticsRules kinetics,
+                                    List<ReactionChannel> out) {
+        Compound compound = context.a();
+        if (compound == null) {
+            return;
+        }
+        ThermoRules rules = ThermoHolder.get();
+        Phase standard = PhaseResolver.resolve(compound, rules.standardTemperature(),
+                context.pressure(), rules);
+        Phase sampled = PhaseResolver.resolve(compound, context.temperature(), context.pressure(),
+                rules);
+        if (standard == sampled) {
+            return;
+        }
+        double barrier = Math.max(1.0, Math.abs(
+                PhaseResolver.boilingPoint(compound, rules) - context.temperature()));
+        List<ElementaryStep> steps = List.of(new ElementaryStep("phase",
+                standard + " -> " + sampled, round(barrier)));
+        emit(context, out, "phase", List.of(compound),
+                List.of(describe(context.table(), compound.graph())), steps,
+                List.of("phase_shift"));
     }
 
     private static void emit(ReactionContext context, List<ReactionChannel> out, String kind,

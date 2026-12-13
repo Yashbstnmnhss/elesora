@@ -1,14 +1,12 @@
 package com.agsl.elesora.presentation.client;
 
+import com.agsl.elesora.content.GasParticleOptions;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.particle.TextureSheetParticle;
-
 import org.jetbrains.annotations.NotNull;
-
-import com.agsl.elesora.content.GasParticleOptions;
 
 public final class GasParticle extends TextureSheetParticle {
     private GasParticle(ClientLevel level, double x, double y, double z,

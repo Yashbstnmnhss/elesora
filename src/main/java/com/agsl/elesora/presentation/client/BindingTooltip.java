@@ -1,9 +1,11 @@
 package com.agsl.elesora.presentation.client;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
+import com.agsl.elesora.Config;
+import com.agsl.elesora.Elesora;
+import com.agsl.elesora.ElesoraComponents;
+import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.platform.network.BindingSnapshotPayload;
+import com.agsl.elesora.thermo.Phase;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.component.DataComponents;
@@ -17,12 +19,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
-import com.agsl.elesora.Config;
-import com.agsl.elesora.Elesora;
-import com.agsl.elesora.ElesoraComponents;
-import com.agsl.elesora.binding.CompositionData;
-import com.agsl.elesora.platform.network.BindingSnapshotPayload;
-import com.agsl.elesora.thermo.Phase;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT)
 public final class BindingTooltip {
@@ -112,8 +111,8 @@ public final class BindingTooltip {
                 Math.round(entry.boiling())).withStyle(ChatFormatting.GRAY));
         if (entry.phase() >= 0 && entry.phase() < Phase.values().length) {
             tooltip.add(Component.translatable("elesora.tooltip.phase",
-                    Component.translatable("elesora.phase."
-                            + Phase.values()[entry.phase()].name().toLowerCase()))
+                            Component.translatable("elesora.phase."
+                                    + Phase.values()[entry.phase()].name().toLowerCase()))
                     .withStyle(ChatFormatting.DARK_GRAY));
         }
     }

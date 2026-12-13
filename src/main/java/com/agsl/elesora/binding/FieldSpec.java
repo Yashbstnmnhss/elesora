@@ -1,13 +1,12 @@
 package com.agsl.elesora.binding;
 
+import com.google.gson.JsonElement;
+import com.mojang.serialization.DataResult;
+import net.minecraft.resources.ResourceLocation;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-import com.google.gson.JsonElement;
-import com.mojang.serialization.DataResult;
-
-import net.minecraft.resources.ResourceLocation;
 
 public record FieldSpec(ResourceLocation id, ResourceLocation dimension,
                         Map<String, Double> bias, Map<String, Double> abundance, String phase) {
@@ -40,6 +39,23 @@ public record FieldSpec(ResourceLocation id, ResourceLocation dimension,
             }
         }
         return values;
+    }
+
+    public static double abundanceMultiplier(ResourceLocation dimension,
+                                             List<String> roles, List<String> tags) {
+        Map<String, Double> weights = Holder.abundanceFor(dimension);
+        double multiplier = 1.0;
+        if (roles != null) {
+            for (String role : roles) {
+                multiplier *= weights.getOrDefault("role:" + role, 1.0);
+            }
+        }
+        if (tags != null) {
+            for (String tag : tags) {
+                multiplier *= weights.getOrDefault("tag:" + tag, 1.0);
+            }
+        }
+        return multiplier;
     }
 
     public static final class Holder {
@@ -77,22 +93,5 @@ public record FieldSpec(ResourceLocation id, ResourceLocation dimension,
         public static int size() {
             return specs.size();
         }
-    }
-
-    public static double abundanceMultiplier(ResourceLocation dimension,
-                                             List<String> roles, List<String> tags) {
-        Map<String, Double> weights = Holder.abundanceFor(dimension);
-        double multiplier = 1.0;
-        if (roles != null) {
-            for (String role : roles) {
-                multiplier *= weights.getOrDefault("role:" + role, 1.0);
-            }
-        }
-        if (tags != null) {
-            for (String tag : tags) {
-                multiplier *= weights.getOrDefault("tag:" + tag, 1.0);
-            }
-        }
-        return multiplier;
     }
 }

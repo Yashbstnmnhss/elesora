@@ -1,16 +1,20 @@
 package com.agsl.elesora.binding;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DataResult;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public record ProjectionSpec(String id, String type, String tag, boolean shareBinding,
                              Map<String, Double> profile, JsonElement when) {
+    public ProjectionSpec(String id, String type, String tag, boolean shareBinding,
+                          Map<String, Double> profile) {
+        this(id, type, tag, shareBinding, profile, null);
+    }
+
     public static DataResult<ProjectionSpec> decode(JsonElement element) {
         try {
             JsonObject object = element.getAsJsonObject();
@@ -30,11 +34,6 @@ public record ProjectionSpec(String id, String type, String tag, boolean shareBi
         } catch (RuntimeException error) {
             return DataResult.error(() -> "bad projection: " + error.getMessage());
         }
-    }
-
-    public ProjectionSpec(String id, String type, String tag, boolean shareBinding,
-                          Map<String, Double> profile) {
-        this(id, type, tag, shareBinding, profile, null);
     }
 
     public String tagId() {

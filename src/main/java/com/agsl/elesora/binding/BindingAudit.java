@@ -1,41 +1,29 @@
 package com.agsl.elesora.binding;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-
+import com.agsl.elesora.Elesora;
+import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.binding.compile.MassAudit;
+import com.agsl.elesora.binding.compile.MassLedger;
+import com.agsl.elesora.binding.conversion.ConversionHolder;
+import com.agsl.elesora.binding.conversion.ConversionSpec;
+import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.source.SourceHolder;
+import com.agsl.elesora.binding.view.ArtifactView;
+import com.agsl.elesora.binding.view.ContainerView;
+import com.agsl.elesora.platform.network.BindingSnapshotPayload;
+import com.agsl.elesora.substance.compound.ElementCount;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
-import com.agsl.elesora.binding.query.Binding;
-import com.agsl.elesora.binding.query.CompositionStore;
-import com.agsl.elesora.binding.compile.BindingSolver;
-import com.agsl.elesora.binding.conversion.ConversionHolder;
-import com.agsl.elesora.binding.conversion.ConversionSpec;
-import com.agsl.elesora.binding.source.SourceHolder;
-import com.agsl.elesora.binding.compile.MassAudit;
-import com.agsl.elesora.binding.compile.MassLedger;
-import com.agsl.elesora.binding.view.ArtifactView;
-import com.agsl.elesora.binding.view.ContainerView;
-import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.platform.network.BindingSnapshotPayload;
-import com.agsl.elesora.Elesora;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
 
 public final class BindingAudit {
-    public record Report(int items, int opaque, int longFormulas, int emptyParts, int unstableMass,
-                         int multiYield, int convention, int ledgerError, int unsourced,
-                         int mismatch, List<String> worst, List<String> ledgerSamples,
-                         List<String> unsourcedSamples, List<String> mismatchSamples, Path file) {
-    }
-
     private static final int MAX_ELEMENTS = 3;
 
     private BindingAudit() {
@@ -490,5 +478,11 @@ public final class BindingAudit {
             }
         }
         return false;
+    }
+
+    public record Report(int items, int opaque, int longFormulas, int emptyParts, int unstableMass,
+                         int multiYield, int convention, int ledgerError, int unsourced,
+                         int mismatch, List<String> worst, List<String> ledgerSamples,
+                         List<String> unsourcedSamples, List<String> mismatchSamples, Path file) {
     }
 }

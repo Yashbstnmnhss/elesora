@@ -2,14 +2,12 @@ package com.agsl.elesora.materialize.gas;
 
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
 import com.agsl.elesora.materialize.gas.engine.GasSavedData;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.nbt.CompoundTag;
+import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import org.junit.jupiter.api.Test;
-
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.nbt.CompoundTag;
 
 class GasSavedDataTest {
     @Test

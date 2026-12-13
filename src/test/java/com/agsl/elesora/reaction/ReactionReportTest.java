@@ -1,19 +1,18 @@
 package com.agsl.elesora.reaction;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.MarkovNames;
+import com.agsl.elesora.substance.element.PeriodicLaw;
+import com.agsl.elesora.substance.element.WorldTableFactory;
+import com.agsl.elesora.thermo.ThermoHolder;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import org.junit.jupiter.api.Test;
-
-import com.agsl.elesora.substance.compound.Compound;
-import com.agsl.elesora.substance.compound.CompoundGenerator;
-import com.agsl.elesora.substance.element.ElementTable;
-import com.agsl.elesora.substance.element.WorldTableFactory;
-import com.agsl.elesora.substance.element.MarkovNames;
-import com.agsl.elesora.substance.element.PeriodicLaw;
-import com.agsl.elesora.thermo.ThermoHolder;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ReactionReportTest {
     @Test

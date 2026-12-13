@@ -1,11 +1,10 @@
 package com.agsl.elesora.container;
 
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
+import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import org.junit.jupiter.api.Test;
 
 class FieldModelTest {
     @Test

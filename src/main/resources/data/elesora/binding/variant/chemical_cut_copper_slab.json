@@ -1,1 +1,7 @@
-{ "kind": "chemical", "base": "minecraft:cut_copper_slab", "members": ["#elesora:variant/chemical/cut_copper_slab"] }
+{
+  "kind": "chemical",
+  "base": "minecraft:cut_copper_slab",
+  "members": [
+    "#elesora:variant/chemical/cut_copper_slab"
+  ]
+}

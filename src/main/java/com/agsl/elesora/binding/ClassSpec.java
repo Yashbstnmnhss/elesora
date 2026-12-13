@@ -1,13 +1,12 @@
 package com.agsl.elesora.binding;
 
+import com.google.gson.JsonElement;
+import com.mojang.serialization.DataResult;
+import net.minecraft.resources.ResourceLocation;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-import com.google.gson.JsonElement;
-import com.mojang.serialization.DataResult;
-
-import net.minecraft.resources.ResourceLocation;
 
 public record ClassSpec(ResourceLocation id, JsonElement when, Map<String, Double> profile,
                         int elementsMax, double heteroBias, double chainBias, double ringBias) {

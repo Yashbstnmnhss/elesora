@@ -1,1 +1,7 @@
-{ "kind": "physical", "base": "minecraft:mangrove_log", "members": ["minecraft:stripped_mangrove_log"] }
+{
+  "kind": "physical",
+  "base": "minecraft:mangrove_log",
+  "members": [
+    "minecraft:stripped_mangrove_log"
+  ]
+}

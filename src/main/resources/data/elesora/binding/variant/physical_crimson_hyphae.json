@@ -1,1 +1,7 @@
-{ "kind": "physical", "base": "minecraft:crimson_hyphae", "members": ["minecraft:stripped_crimson_hyphae"] }
+{
+  "kind": "physical",
+  "base": "minecraft:crimson_hyphae",
+  "members": [
+    "minecraft:stripped_crimson_hyphae"
+  ]
+}

@@ -1,12 +1,11 @@
 package com.agsl.elesora.presentation.client;
 
+import com.agsl.elesora.Elesora;
+import com.agsl.elesora.content.GasParticles;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
-
-import com.agsl.elesora.Elesora;
-import com.agsl.elesora.content.GasParticles;
 
 @EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class GasParticleClient {

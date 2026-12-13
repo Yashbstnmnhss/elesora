@@ -1,9 +1,9 @@
 package com.agsl.elesora.binding.domain;
 
+import net.minecraft.resources.ResourceLocation;
+
 import java.util.List;
 import java.util.Map;
-
-import net.minecraft.resources.ResourceLocation;
 
 public final class AssetIndex {
     private static volatile Map<String, String> hashes = Map.of();

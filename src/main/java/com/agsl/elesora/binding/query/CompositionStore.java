@@ -1,14 +1,13 @@
 package com.agsl.elesora.binding.query;
 
+import com.agsl.elesora.substance.compound.ElementCount;
+import net.minecraft.resources.ResourceLocation;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
-
-import net.minecraft.resources.ResourceLocation;
-
-import com.agsl.elesora.substance.compound.ElementCount;
 
 public final class CompositionStore {
     private static final Map<ResourceLocation, List<ElementCount>> COMPOSITIONS = new ConcurrentHashMap<>();

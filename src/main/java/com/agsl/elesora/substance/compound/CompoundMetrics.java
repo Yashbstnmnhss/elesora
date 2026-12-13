@@ -1,9 +1,9 @@
 package com.agsl.elesora.substance.compound;
 
-import java.util.List;
-
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
+
+import java.util.List;
 
 public record CompoundMetrics(
         String formula,

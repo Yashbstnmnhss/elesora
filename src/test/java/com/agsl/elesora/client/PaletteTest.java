@@ -1,24 +1,19 @@
 package com.agsl.elesora.presentation.client;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.thermo.Phase;
+import com.google.gson.JsonElement;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.util.GsonHelper;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-
-import com.google.gson.JsonElement;
-import com.mojang.serialization.JsonOps;
-
-import net.minecraft.util.GsonHelper;
-
-import com.agsl.elesora.substance.element.Element;
-import com.agsl.elesora.thermo.Phase;
+import static org.junit.jupiter.api.Assertions.*;
 
 class PaletteTest {
     static Palette shipped() throws Exception {

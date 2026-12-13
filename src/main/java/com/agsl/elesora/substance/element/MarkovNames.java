@@ -1,10 +1,10 @@
 package com.agsl.elesora.substance.element;
 
-import java.util.Locale;
-import java.util.Map;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import java.util.Locale;
+import java.util.Map;
 
 public record MarkovNames(
         Map<String, Integer> initialWeights,
@@ -20,11 +20,6 @@ public record MarkovNames(
             Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("phase_suffix", Map.of())
                     .forGetter(MarkovNames::phaseSuffixes)
     ).apply(instance, MarkovNames::new));
-
-    public String suffixFor(String phaseKey) {
-        return phaseSuffixes.getOrDefault(phaseKey.toLowerCase(Locale.ROOT), "");
-    }
-
     public static final MarkovNames DEFAULT = new MarkovNames(
             Map.of("a", 1, "e", 1, "i", 1, "o", 1, "t", 1),
             Map.of("3", 1, "4", 1, "5", 1, "6", 1),
@@ -37,4 +32,8 @@ public record MarkovNames(
             ),
             Map.of()
     );
+
+    public String suffixFor(String phaseKey) {
+        return phaseSuffixes.getOrDefault(phaseKey.toLowerCase(Locale.ROOT), "");
+    }
 }

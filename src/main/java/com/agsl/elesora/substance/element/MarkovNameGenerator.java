@@ -1,9 +1,9 @@
 package com.agsl.elesora.substance.element;
 
+import net.minecraft.util.RandomSource;
+
 import java.util.Map;
 import java.util.Set;
-
-import net.minecraft.util.RandomSource;
 
 public final class MarkovNameGenerator {
     private MarkovNameGenerator() {

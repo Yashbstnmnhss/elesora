@@ -1,13 +1,12 @@
 package com.agsl.elesora.materialize.gas;
 
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Behaviour of a cloud in an open system: it must widen sideways, get thinner over time and

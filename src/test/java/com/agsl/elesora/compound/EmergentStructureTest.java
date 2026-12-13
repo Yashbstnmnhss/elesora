@@ -1,23 +1,46 @@
 package com.agsl.elesora.substance.compound;
 
+import com.agsl.elesora.substance.element.*;
+import org.junit.jupiter.api.Test;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import org.junit.jupiter.api.Test;
-
-import com.agsl.elesora.substance.element.Element;
-import com.agsl.elesora.substance.element.ElementTable;
-import com.agsl.elesora.substance.element.ElementTableGenerator;
-import com.agsl.elesora.substance.element.MarkovNames;
-import com.agsl.elesora.substance.element.PeriodicLaw;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class EmergentStructureTest {
     private static ElementTable table() {
         return ElementTableGenerator.generate(123L, PeriodicLaw.DEFAULT, MarkovNames.DEFAULT);
+    }
+
+    private static int components(MoleculeGraph graph) {
+        int n = graph.size();
+        int[] parent = new int[n];
+        for (int i = 0; i < n; i++) {
+            parent[i] = i;
+        }
+        for (Bond bond : graph.bonds()) {
+            int a = find(parent, bond.a());
+            int b = find(parent, bond.b());
+            if (a != b) {
+                parent[a] = b;
+            }
+        }
+        Set<Integer> roots = new HashSet<>();
+        for (int i = 0; i < n; i++) {
+            roots.add(find(parent, i));
+        }
+        return roots.size();
+    }
+
+    private static int find(int[] parent, int value) {
+        while (parent[value] != value) {
+            parent[value] = parent[parent[value]];
+            value = parent[value];
+        }
+        return value;
     }
 
     @Test
@@ -103,33 +126,5 @@ class EmergentStructureTest {
         double small = GraphDescriptors.of(graph, List.of(0.2, 0.2)).crowding();
         double large = GraphDescriptors.of(graph, List.of(1.4, 1.4)).crowding();
         assertTrue(large > small, () -> "crowding should grow: " + small + " -> " + large);
-    }
-
-    private static int components(MoleculeGraph graph) {
-        int n = graph.size();
-        int[] parent = new int[n];
-        for (int i = 0; i < n; i++) {
-            parent[i] = i;
-        }
-        for (Bond bond : graph.bonds()) {
-            int a = find(parent, bond.a());
-            int b = find(parent, bond.b());
-            if (a != b) {
-                parent[a] = b;
-            }
-        }
-        Set<Integer> roots = new HashSet<>();
-        for (int i = 0; i < n; i++) {
-            roots.add(find(parent, i));
-        }
-        return roots.size();
-    }
-
-    private static int find(int[] parent, int value) {
-        while (parent[value] != value) {
-            parent[value] = parent[parent[value]];
-            value = parent[value];
-        }
-        return value;
     }
 }

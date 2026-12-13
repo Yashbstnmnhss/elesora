@@ -1,10 +1,9 @@
 package com.agsl.elesora.presentation.text;
 
-import net.minecraft.network.chat.Component;
-
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
+import net.minecraft.network.chat.Component;
 
 public final class FormulaText {
     private static final char[] SUBSCRIPTS = {

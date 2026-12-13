@@ -1,15 +1,14 @@
 package com.agsl.elesora.binding;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.DataResult;
+import net.minecraft.resources.ResourceLocation;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.mojang.serialization.DataResult;
-
-import net.minecraft.resources.ResourceLocation;
 
 public record ContributionSpec(String id, String type, String tag, List<String> blocks,
                                Map<String, String> state, String mode, boolean alwaysActive,

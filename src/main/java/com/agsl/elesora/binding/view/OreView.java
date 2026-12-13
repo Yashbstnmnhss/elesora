@@ -1,18 +1,13 @@
 package com.agsl.elesora.binding.view;
 
-import com.agsl.elesora.binding.compile.BindingSolver;
-import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.MineralHolder;
 import com.agsl.elesora.binding.RecipeIndexHolder;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-
+import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -32,25 +27,14 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 
-import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.substance.element.Element;
-import com.agsl.elesora.substance.element.ElementTable;
-import com.agsl.elesora.substance.element.ElementTableHolder;
+import java.util.*;
 
 public final class OreView {
     private static final int SAMPLES = 16;
-
-    public record OreSpec(ResourceLocation ore, ResourceLocation mineral, double grade,
-                          double dropCount) {
-    }
-
-    private record Drop(double mass, double count) {
-    }
+    private static final List<String> REJECTIONS = new ArrayList<>();
 
     private OreView() {
     }
-
-    private static final List<String> REJECTIONS = new ArrayList<>();
 
     public static List<String> rejections() {
         return List.copyOf(REJECTIONS);
@@ -328,5 +312,12 @@ public final class OreView {
                         + "->" + spec.mineral().getPath()
                         + " g=" + Math.round(spec.grade() * 100) / 100.0));
         return samples;
+    }
+
+    public record OreSpec(ResourceLocation ore, ResourceLocation mineral, double grade,
+                          double dropCount) {
+    }
+
+    private record Drop(double mass, double count) {
     }
 }

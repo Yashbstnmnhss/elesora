@@ -2,14 +2,11 @@ package com.agsl.elesora.materialize.gas;
 
 import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
 class GasCompartmentTest {
     private static GasCompartmentGraph.Cells wallAt(int doorY) {

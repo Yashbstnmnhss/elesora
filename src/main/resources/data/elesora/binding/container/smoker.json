@@ -1,1 +1,5 @@
-{ "id": "minecraft:smoker", "kind": "SMOKER", "conductance": 1.1 }
+{
+  "id": "minecraft:smoker",
+  "kind": "SMOKER",
+  "conductance": 1.1
+}

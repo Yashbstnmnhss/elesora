@@ -1,1 +1,13 @@
-{ "id": "energy", "weights": { "light": 7.0, "nutrition": 6.0, "saturation": 3.0, "organic": 3.0, "pitch": 1.0, "red": 2.0, "green": 2.0, "blue": 2.0 } }
+{
+  "id": "energy",
+  "weights": {
+    "light": 7.0,
+    "nutrition": 6.0,
+    "saturation": 3.0,
+    "organic": 3.0,
+    "pitch": 1.0,
+    "red": 2.0,
+    "green": 2.0,
+    "blue": 2.0
+  }
+}

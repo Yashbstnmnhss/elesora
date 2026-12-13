@@ -1,11 +1,11 @@
 package com.agsl.elesora.binding.medium;
 
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTable;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-import com.agsl.elesora.substance.element.Element;
-import com.agsl.elesora.substance.element.ElementTable;
 
 public final class RoleHolder {
     private static volatile Map<String, RoleSpec> roles = Map.of();

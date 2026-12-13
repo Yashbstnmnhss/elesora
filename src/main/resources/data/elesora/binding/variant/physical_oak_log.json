@@ -1,1 +1,7 @@
-{ "kind": "physical", "base": "minecraft:oak_log", "members": ["minecraft:stripped_oak_log"] }
+{
+  "kind": "physical",
+  "base": "minecraft:oak_log",
+  "members": [
+    "minecraft:stripped_oak_log"
+  ]
+}

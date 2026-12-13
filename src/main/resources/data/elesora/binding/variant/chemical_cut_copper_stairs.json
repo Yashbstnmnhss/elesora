@@ -1,1 +1,7 @@
-{ "kind": "chemical", "base": "minecraft:cut_copper_stairs", "members": ["#elesora:variant/chemical/cut_copper_stairs"] }
+{
+  "kind": "chemical",
+  "base": "minecraft:cut_copper_stairs",
+  "members": [
+    "#elesora:variant/chemical/cut_copper_stairs"
+  ]
+}

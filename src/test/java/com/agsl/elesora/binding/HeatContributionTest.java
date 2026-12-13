@@ -1,24 +1,17 @@
 package com.agsl.elesora.binding;
 
 import com.agsl.elesora.binding.compile.BindingSolver;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.agsl.elesora.container.HeatSpec;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.Test;
-
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
-import com.google.gson.JsonPrimitive;
-
-import net.minecraft.resources.ResourceLocation;
-
-import com.agsl.elesora.container.HeatSpec;
+import static org.junit.jupiter.api.Assertions.*;
 
 class HeatContributionTest {
     private static JsonElement num(double value) {
@@ -80,9 +73,9 @@ class HeatContributionTest {
         ResourceLocation lava = ResourceLocation.parse("minecraft:lava");
         ContributionSpec spec = new ContributionSpec("p", "elesora:heat", "", List.of("minecraft:lava"),
                 Map.of(), "reservoir", false, Map.of(
-                        "power", JsonParser.parseString(
-                                "{ \"type\": \"constant\", \"value\": 15 }"),
-                        "falloff", num(2.0)));
+                "power", JsonParser.parseString(
+                        "{ \"type\": \"constant\", \"value\": 15 }"),
+                "falloff", num(2.0)));
         double first = spec.output("power", lava);
         double second = spec.output("power", lava);
         assertEquals(first, second);

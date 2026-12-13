@@ -1,27 +1,17 @@
 package com.agsl.elesora.binding;
 
-import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.compile.BindingSolver;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
+import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.thermo.Phase;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 
-import com.agsl.elesora.thermo.Phase;
+import java.util.*;
 
 public final class RecipeRelations {
-    public record Stat(int total, int unity, int loss, int gain, int multiOut, int phaseChange,
-                       List<String> samples) {
-    }
-
     private RecipeRelations() {
     }
 
@@ -108,5 +98,9 @@ public final class RecipeRelations {
     private static String inputName(Recipe<?> recipe) {
         ResourceLocation id = recipeInputId(recipe);
         return id == null ? "?" : id.getPath();
+    }
+
+    public record Stat(int total, int unity, int loss, int gain, int multiOut, int phaseChange,
+                       List<String> samples) {
     }
 }

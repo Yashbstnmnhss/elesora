@@ -1,13 +1,12 @@
 package com.agsl.elesora.binding;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DataResult;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public record VariantSpec(String kind, ResourceLocation base, List<String> members,
                           JsonElement when) {

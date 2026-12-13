@@ -1,39 +1,16 @@
 package com.agsl.elesora.binding.conversion;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DataResult;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public record ConversionSpec(ResourceLocation id, List<Selector> from, List<Selector> to,
                              String method, String kind) {
-    public record Selector(ResourceLocation location, boolean tag) {
-        static DataResult<Selector> decode(JsonElement element) {
-            if (element == null || !element.isJsonPrimitive()) {
-                return DataResult.error(() -> "conversion selector must be a string");
-            }
-            String text = element.getAsString();
-            boolean tag = text.startsWith("#");
-            ResourceLocation location = ResourceLocation.tryParse(tag ? text.substring(1) : text);
-            if (location == null) {
-                return DataResult.error(() -> "conversion selector is not a resource location: " + text);
-            }
-            return DataResult.success(new Selector(location, tag));
-        }
-
-        public String display() {
-            return (tag ? "#" : "") + location;
-        }
-    }
-
-    public record Pair(Selector from, Selector to) {
-    }
-
     public static DataResult<ConversionSpec> decode(JsonElement element) {
         if (element == null || !element.isJsonObject()) {
             return DataResult.error(() -> "conversion must be a json object");
@@ -106,5 +83,27 @@ public record ConversionSpec(ResourceLocation id, List<Selector> from, List<Sele
             pairs.add(new Pair(from.get(index), to.get(index)));
         }
         return pairs;
+    }
+
+    public record Selector(ResourceLocation location, boolean tag) {
+        static DataResult<Selector> decode(JsonElement element) {
+            if (element == null || !element.isJsonPrimitive()) {
+                return DataResult.error(() -> "conversion selector must be a string");
+            }
+            String text = element.getAsString();
+            boolean tag = text.startsWith("#");
+            ResourceLocation location = ResourceLocation.tryParse(tag ? text.substring(1) : text);
+            if (location == null) {
+                return DataResult.error(() -> "conversion selector is not a resource location: " + text);
+            }
+            return DataResult.success(new Selector(location, tag));
+        }
+
+        public String display() {
+            return (tag ? "#" : "") + location;
+        }
+    }
+
+    public record Pair(Selector from, Selector to) {
     }
 }

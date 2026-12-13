@@ -1,14 +1,13 @@
 package com.agsl.elesora.presentation.client;
 
+import com.agsl.elesora.Elesora;
+import com.agsl.elesora.registration.ModItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-
-import com.agsl.elesora.Elesora;
-import com.agsl.elesora.registration.ModItems;
 
 @EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT)
 public final class ElebookClient {

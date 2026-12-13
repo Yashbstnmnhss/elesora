@@ -1,17 +1,14 @@
 package com.agsl.elesora.binding;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.agsl.elesora.binding.domain.DomainSpec;
+import com.google.gson.JsonParser;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.Test;
-
-import com.google.gson.JsonParser;
-
-import net.minecraft.resources.ResourceLocation;
-
-import com.agsl.elesora.binding.domain.DomainSpec;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UniformPredicateTest {
     private static final ResourceLocation STONE = ResourceLocation.parse("minecraft:stone");

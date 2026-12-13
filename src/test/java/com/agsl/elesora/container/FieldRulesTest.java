@@ -1,6 +1,13 @@
 package com.agsl.elesora.container;
 
+import com.agsl.elesora.binding.ContributionSpec;
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.GsonHelper;
+import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -12,17 +19,6 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
-
-import org.junit.jupiter.api.Test;
-
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
-import com.mojang.serialization.JsonOps;
-
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.GsonHelper;
-
-import com.agsl.elesora.binding.ContributionSpec;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -37,14 +33,14 @@ class FieldRulesTest {
                     .filter(path -> path.getParent() != null
                             && "heat".equals(path.getParent().getFileName().toString()))
                     .forEach(path -> {
-                try (InputStream stream = Files.newInputStream(path)) {
-                    JsonElement json = JsonParser.parseReader(
-                            new InputStreamReader(stream, StandardCharsets.UTF_8));
-                    contributions.add(ContributionSpec.decode(json).result().orElseThrow());
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                }
-            });
+                        try (InputStream stream = Files.newInputStream(path)) {
+                            JsonElement json = JsonParser.parseReader(
+                                    new InputStreamReader(stream, StandardCharsets.UTF_8));
+                            contributions.add(ContributionSpec.decode(json).result().orElseThrow());
+                        } catch (Exception e) {
+                            throw new RuntimeException(e);
+                        }
+                    });
         }
         return contributions;
     }

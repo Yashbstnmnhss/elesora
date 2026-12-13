@@ -1,5 +1,7 @@
 {
   "kind": "chemical",
   "base": "minecraft:copper_block",
-  "members": ["#elesora:variant/chemical/copper"]
+  "members": [
+    "#elesora:variant/chemical/copper"
+  ]
 }

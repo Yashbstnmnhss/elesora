@@ -1,22 +1,18 @@
 package com.agsl.elesora.binding;
 
+import net.minecraft.resources.ResourceLocation;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import net.minecraft.resources.ResourceLocation;
-
 public final class MassFactors {
-    public record Edge(ResourceLocation output, int outputCount,
-                       List<ResourceLocation> inputs, double retention) {
-    }
-
     private MassFactors() {
     }
 
     public static Map<ResourceLocation, Double> propagate(Map<ResourceLocation, Double> anchors,
-                                                         List<Edge> edges, int passes) {
+                                                          List<Edge> edges, int passes) {
         Map<ResourceLocation, Double> factors = new HashMap<>(anchors);
         for (int pass = 0; pass < passes; pass++) {
             boolean changed = false;
@@ -61,5 +57,9 @@ public final class MassFactors {
 
     public static List<Edge> edgesFrom(List<Edge> raw) {
         return new ArrayList<>(raw);
+    }
+
+    public record Edge(ResourceLocation output, int outputCount,
+                       List<ResourceLocation> inputs, double retention) {
     }
 }

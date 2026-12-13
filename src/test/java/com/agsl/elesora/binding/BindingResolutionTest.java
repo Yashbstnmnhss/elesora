@@ -1,14 +1,12 @@
 package com.agsl.elesora.binding;
 
-import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.compile.BindingSolver;
-
-import java.util.List;
-
+import com.agsl.elesora.binding.query.Binding;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import net.minecraft.resources.ResourceLocation;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 

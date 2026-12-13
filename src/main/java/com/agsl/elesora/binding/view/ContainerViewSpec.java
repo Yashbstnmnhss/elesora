@@ -1,11 +1,10 @@
 package com.agsl.elesora.binding.view;
 
-import java.util.List;
-
 import com.google.gson.JsonElement;
 import com.mojang.serialization.DataResult;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.List;
 
 public record ContainerViewSpec(ResourceLocation id, ResourceLocation shell, String reader,
                                 String name, JsonElement predicate) {

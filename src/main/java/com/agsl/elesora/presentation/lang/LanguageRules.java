@@ -1,9 +1,9 @@
 package com.agsl.elesora.presentation.lang;
 
-import java.util.List;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import java.util.List;
 
 public record LanguageRules(List<String> codes) {
     public static final Codec<LanguageRules> CODEC = RecordCodecBuilder.create(instance -> instance.group(

@@ -1,23 +1,32 @@
 package com.agsl.elesora.binding;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.google.gson.JsonParser;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import com.google.gson.JsonParser;
-
-import net.minecraft.resources.ResourceLocation;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FieldSpecEffectTest {
     private static final ResourceLocation OVERWORLD = ResourceLocation.parse("minecraft:overworld");
     private static final ResourceLocation NETHER = ResourceLocation.parse("minecraft:the_nether");
+
+    private static FieldSpec load(String name) {
+        try (InputStream stream = FieldSpecEffectTest.class
+                .getResourceAsStream("/data/elesora/binding/field/" + name + ".json")) {
+            assertTrue(stream != null, name + " field must ship");
+            return FieldSpec.decode(JsonParser.parseReader(
+                    new InputStreamReader(stream, StandardCharsets.UTF_8))).result().orElseThrow();
+        } catch (Exception error) {
+            throw new RuntimeException(error);
+        }
+    }
 
     @BeforeEach
     void load() {
@@ -65,16 +74,5 @@ class FieldSpecEffectTest {
         assertEquals(0.2, FieldSpec.Holder.biasFor(NETHER).get("energy"), 1.0e-9);
         assertTrue(FieldSpec.Holder.biasFor(NETHER).get("energy")
                 > FieldSpec.Holder.biasFor(OVERWORLD).getOrDefault("energy", 0.0));
-    }
-
-    private static FieldSpec load(String name) {
-        try (InputStream stream = FieldSpecEffectTest.class
-                .getResourceAsStream("/data/elesora/binding/field/" + name + ".json")) {
-            assertTrue(stream != null, name + " field must ship");
-            return FieldSpec.decode(JsonParser.parseReader(
-                    new InputStreamReader(stream, StandardCharsets.UTF_8))).result().orElseThrow();
-        } catch (Exception error) {
-            throw new RuntimeException(error);
-        }
     }
 }

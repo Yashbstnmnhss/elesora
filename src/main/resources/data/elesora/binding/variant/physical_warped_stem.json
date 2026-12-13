@@ -1,1 +1,7 @@
-{ "kind": "physical", "base": "minecraft:warped_stem", "members": ["minecraft:stripped_warped_stem"] }
+{
+  "kind": "physical",
+  "base": "minecraft:warped_stem",
+  "members": [
+    "minecraft:stripped_warped_stem"
+  ]
+}

@@ -1,20 +1,13 @@
 package com.agsl.elesora.binding;
 
+import net.minecraft.resources.ResourceLocation;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
-
-import net.minecraft.resources.ResourceLocation;
+import java.util.*;
 
 public final class BindingSanity {
-    public record Report(int findings, Map<String, Integer> categories, Path file) {
-    }
-
     private BindingSanity() {
     }
 
@@ -159,5 +152,8 @@ public final class BindingSanity {
         } catch (NumberFormatException error) {
             return 0.0;
         }
+    }
+
+    public record Report(int findings, Map<String, Integer> categories, Path file) {
     }
 }

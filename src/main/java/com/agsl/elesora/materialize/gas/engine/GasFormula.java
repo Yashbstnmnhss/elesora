@@ -1,13 +1,13 @@
 package com.agsl.elesora.materialize.gas.engine;
 
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTable;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
-import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.substance.element.Element;
-import com.agsl.elesora.substance.element.ElementTable;
 
 public final class GasFormula {
     private GasFormula() {

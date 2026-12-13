@@ -1,9 +1,9 @@
 package com.agsl.elesora.binding;
 
-import java.util.Map;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import java.util.Map;
 
 public record ObjectRules(double cohesion, double reactivity, double energy) {
     public static final Codec<ObjectRules> CODEC = RecordCodecBuilder.create(instance -> instance.group(

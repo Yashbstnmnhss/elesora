@@ -1,10 +1,8 @@
 package com.agsl.elesora.presentation.client;
 
-import java.util.List;
-
+import com.agsl.elesora.Elesora;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -19,11 +17,13 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
-import com.agsl.elesora.Elesora;
+import java.util.List;
 
 @EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT)
 public final class GasVolumeRenderer {
-    /** The sprite family vanilla uses for campfire smoke: the softest round puffs in the atlas. */
+    /**
+     * The sprite family vanilla uses for campfire smoke: the softest round puffs in the atlas.
+     */
     private static TextureAtlasSprite[] sprites;
 
     private GasVolumeRenderer() {

@@ -1,8 +1,8 @@
 package com.agsl.elesora.reaction;
 
-import java.util.List;
-
 import com.agsl.elesora.substance.compound.ElementCount;
+
+import java.util.List;
 
 public record ReactionChannel(
         String kind,

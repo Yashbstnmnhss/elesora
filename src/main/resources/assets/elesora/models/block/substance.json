@@ -1,0 +1,7 @@
+{
+  "textures": {
+    "particle": "elesora:block/fluid_still_cool",
+    "still": "elesora:block/fluid_still_cool",
+    "flow": "elesora:block/fluid_flow_cool"
+  }
+}

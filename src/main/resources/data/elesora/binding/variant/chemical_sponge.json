@@ -1,1 +1,7 @@
-{ "kind": "chemical", "base": "minecraft:sponge", "members": ["#elesora:variant/chemical/sponge"] }
+{
+  "kind": "chemical",
+  "base": "minecraft:sponge",
+  "members": [
+    "#elesora:variant/chemical/sponge"
+  ]
+}

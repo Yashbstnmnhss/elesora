@@ -1,10 +1,9 @@
 package com.agsl.elesora.substance.element;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.google.gson.JsonElement;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.util.GsonHelper;
+import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -12,12 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.junit.jupiter.api.Test;
-
-import com.google.gson.JsonElement;
-import com.mojang.serialization.JsonOps;
-
-import net.minecraft.util.GsonHelper;
+import static org.junit.jupiter.api.Assertions.*;
 
 class SeedSensitivityTest {
     private static PeriodicLaw shippedLaw() throws Exception {

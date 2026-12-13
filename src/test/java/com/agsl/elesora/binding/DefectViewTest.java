@@ -2,14 +2,12 @@ package com.agsl.elesora.binding;
 
 import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.view.DefectView;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import org.junit.jupiter.api.Test;
-
-import net.minecraft.resources.ResourceLocation;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class DefectViewTest {
     @Test

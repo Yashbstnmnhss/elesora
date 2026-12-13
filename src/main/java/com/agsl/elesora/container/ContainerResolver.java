@@ -1,11 +1,11 @@
 package com.agsl.elesora.container;
 
-import java.util.Optional;
-
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.Optional;
 
 public final class ContainerResolver {
     private ContainerResolver() {

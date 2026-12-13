@@ -1,8 +1,8 @@
 package com.agsl.elesora.binding;
 
-import java.util.Map;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.Map;
 
 public final class MassFactorHolder {
     private static volatile Map<ResourceLocation, Double> factors = Map.of();

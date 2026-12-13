@@ -1,5 +1,7 @@
 {
   "kind": "physical",
   "base": "minecraft:anvil",
-  "members": ["#elesora:variant/physical/anvil"]
+  "members": [
+    "#elesora:variant/physical/anvil"
+  ]
 }

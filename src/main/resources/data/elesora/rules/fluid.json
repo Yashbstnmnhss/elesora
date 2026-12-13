@@ -1,0 +1,92 @@
+{
+  "axes": {
+    "density_base": 1000,
+    "density_cohesion": 120,
+    "viscosity_base": 600,
+    "viscosity_cohesion": 300,
+    "temperature": 300,
+    "light_base": 0,
+    "light_energy": 2
+  },
+  "flow": {
+    "distance": 4,
+    "drop_off": 1,
+    "rate": 10
+  },
+  "motion": {
+    "base": 0.014,
+    "cohesion": 0.004
+  },
+  "buoyancy": {
+    "base": 0.6,
+    "cohesion": -0.03
+  },
+  "fall": {
+    "base": 1.0,
+    "cohesion": -50.0
+  },
+  "can_swim": false,
+  "can_drown": true,
+  "hot_viscosity": 4000,
+  "anchors": {
+    "neutral": {
+      "fluid": "minecraft:water",
+      "item": "minecraft:water_bucket",
+      "density": 1000,
+      "viscosity": 1000,
+      "light": 0,
+      "temperature": 300,
+      "tint": 4159204
+    },
+    "hot": {
+      "fluid": "minecraft:lava",
+      "item": "minecraft:lava_bucket",
+      "density": 3000,
+      "viscosity": 6000,
+      "light": 15,
+      "temperature": 1300,
+      "tint": 13917202
+    }
+  },
+  "sounds": {
+    "bucket_fill": "minecraft:item.bucket.fill",
+    "bucket_empty": "minecraft:item.bucket.empty",
+    "vaporize": "minecraft:block.fire.extinguish",
+    "cauldron_drip": "minecraft:block.pointed_dripstone.drip_water"
+  },
+  "effects": [
+    {
+      "particle": "minecraft:lava",
+      "rate": 0.18,
+      "min_viscosity": 4000,
+      "max_viscosity": 2147483647,
+      "tinted": true
+    },
+    {
+      "particle": "minecraft:smoke",
+      "rate": 0.06,
+      "min_light": 8
+    },
+    {
+      "particle": "minecraft:bubble",
+      "rate": 0.1,
+      "min_viscosity": 0,
+      "max_viscosity": 3999,
+      "tinted": true
+    }
+  ],
+  "evaporation": {
+    "fraction": 0.4
+  },
+  "condensation": {
+    "moles": 1.0,
+    "radius": 1.5
+  },
+  "reactions": [
+    {
+      "a": "minecraft:water_bucket",
+      "b": "minecraft:lava_bucket",
+      "mode": "hard"
+    }
+  ]
+}

@@ -1,14 +1,13 @@
 package com.agsl.elesora.presentation.client;
 
+import com.agsl.elesora.Elesora;
+import com.agsl.elesora.materialize.gas.presentation.GasHazePayload;
 import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.world.level.material.FogType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ViewportEvent;
-
-import com.agsl.elesora.Elesora;
-import com.agsl.elesora.materialize.gas.presentation.GasHazePayload;
 
 @EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT)
 public final class GasFog {

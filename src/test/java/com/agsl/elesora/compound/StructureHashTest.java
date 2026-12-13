@@ -1,16 +1,15 @@
 package com.agsl.elesora.substance.compound;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-
-import java.util.List;
-
-import org.junit.jupiter.api.Test;
-
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableGenerator;
 import com.agsl.elesora.substance.element.MarkovNames;
 import com.agsl.elesora.substance.element.PeriodicLaw;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 class StructureHashTest {
     private static ElementTable table() {

@@ -1,10 +1,10 @@
 package com.agsl.elesora.binding;
 
-import java.util.List;
-import java.util.Map;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import java.util.List;
+import java.util.Map;
 
 public record PotionContentRules(String fallback, Map<String, String> effects) {
     public static final PotionContentRules DEFAULT = new PotionContentRules("potion_base", Map.of());

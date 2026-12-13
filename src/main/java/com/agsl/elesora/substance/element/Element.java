@@ -1,9 +1,9 @@
 package com.agsl.elesora.substance.element;
 
-import java.util.List;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import java.util.List;
 
 public record Element(
         int index,
@@ -22,13 +22,6 @@ public record Element(
         double abundance,
         boolean stable
 ) {
-    public Element(int index, int period, int group, String symbol, String key, int valence,
-                   double affinity, double cohesion, double reactivity, double energy,
-                   List<String> tags, boolean anomalous) {
-        this(index, period, group, symbol, key, valence, affinity, cohesion, reactivity,
-                energy, tags, anomalous, 0, 1.0, true);
-    }
-
     public static final Codec<Element> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("index").forGetter(Element::index),
             Codec.INT.fieldOf("period").forGetter(Element::period),
@@ -46,6 +39,13 @@ public record Element(
             Codec.DOUBLE.optionalFieldOf("abundance", 1.0).forGetter(Element::abundance),
             Codec.BOOL.optionalFieldOf("stable", true).forGetter(Element::stable)
     ).apply(instance, Element::new));
+
+    public Element(int index, int period, int group, String symbol, String key, int valence,
+                   double affinity, double cohesion, double reactivity, double energy,
+                   List<String> tags, boolean anomalous) {
+        this(index, period, group, symbol, key, valence, affinity, cohesion, reactivity,
+                energy, tags, anomalous, 0, 1.0, true);
+    }
 
     public static String isotopeKey(String key, int coreCount) {
         return key + "-" + coreCount;

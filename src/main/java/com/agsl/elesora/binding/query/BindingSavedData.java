@@ -1,10 +1,11 @@
 package com.agsl.elesora.binding.query;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
-
+import com.agsl.elesora.binding.CompositionSolver;
+import com.agsl.elesora.binding.PartLedger;
+import com.agsl.elesora.binding.RecipeGraph;
+import com.agsl.elesora.binding.RootHolder;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -14,14 +15,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
-
-import com.agsl.elesora.binding.CompositionSolver;
-import com.agsl.elesora.binding.PartLedger;
-import com.agsl.elesora.binding.RecipeGraph;
-import com.agsl.elesora.binding.RootHolder;
-import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.substance.element.ElementTable;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 public final class BindingSavedData extends SavedData {
     private static final String NAME = "elesora_bindings";
@@ -58,6 +57,72 @@ public final class BindingSavedData extends SavedData {
         return storage.computeIfAbsent(factory, NAME);
     }
 
+    public static long fingerprint(ElementTable table) {
+        long hash = 1125899906842597L;
+        hash = hash * 31L + table.seed();
+        hash = hash * 31L + SCHEMA;
+        hash = hash * 31L + com.agsl.elesora.rules.RulesReloadListener.contentHash();
+        hash = hash * 31L + RecipeGraph.fingerprint();
+        return hash;
+    }
+
+    static BindingSavedData load(CompoundTag tag, HolderLookup.Provider provider) {
+        long seed = tag.getLong("seed");
+        long fingerprint = tag.getLong("fingerprint");
+        int schema = tag.getInt("schema");
+        int recipes = tag.getInt("recipes");
+        Map<ResourceLocation, List<ElementCount>> compositions = new LinkedHashMap<>();
+        ListTag compositionList = tag.getList("compositions", Tag.TAG_COMPOUND);
+        for (int i = 0; i < compositionList.size(); i++) {
+            CompoundTag item = compositionList.getCompound(i);
+            ResourceLocation id = ResourceLocation.tryParse(item.getString("id"));
+            if (id == null) {
+                continue;
+            }
+            List<ElementCount> counts = new java.util.ArrayList<>();
+            ListTag countList = item.getList("counts", Tag.TAG_COMPOUND);
+            for (int j = 0; j < countList.size(); j++) {
+                CompoundTag one = countList.getCompound(j);
+                counts.add(new ElementCount(one.getInt("element"), one.getInt("count")));
+            }
+            if (!counts.isEmpty()) {
+                compositions.put(id, List.copyOf(counts));
+            }
+        }
+        Map<ResourceLocation, List<ResourceLocation>> parts = new LinkedHashMap<>();
+        ListTag partList = tag.getList("parts", Tag.TAG_COMPOUND);
+        for (int i = 0; i < partList.size(); i++) {
+            CompoundTag item = partList.getCompound(i);
+            ResourceLocation id = ResourceLocation.tryParse(item.getString("id"));
+            if (id == null) {
+                continue;
+            }
+            List<ResourceLocation> slots = new java.util.ArrayList<>();
+            ListTag slotList = item.getList("slots", Tag.TAG_STRING);
+            for (int j = 0; j < slotList.size(); j++) {
+                ResourceLocation slot = ResourceLocation.tryParse(slotList.getString(j));
+                if (slot != null) {
+                    slots.add(slot);
+                }
+            }
+            if (!slots.isEmpty()) {
+                parts.put(id, List.copyOf(slots));
+            }
+        }
+        Map<ResourceLocation, ResourceLocation> roots = new LinkedHashMap<>();
+        ListTag rootList = tag.getList("roots", Tag.TAG_COMPOUND);
+        for (int i = 0; i < rootList.size(); i++) {
+            CompoundTag item = rootList.getCompound(i);
+            ResourceLocation id = ResourceLocation.tryParse(item.getString("id"));
+            ResourceLocation root = ResourceLocation.tryParse(item.getString("root"));
+            if (id != null && root != null) {
+                roots.put(id, root);
+            }
+        }
+        return new BindingSavedData(seed, fingerprint, schema, recipes,
+                new TreeMap<>(compositions), new TreeMap<>(parts), new TreeMap<>(roots));
+    }
+
     public boolean seedMatches(long tableSeed) {
         return schema == SCHEMA && seed == tableSeed && !compositions.isEmpty();
     }
@@ -70,15 +135,6 @@ public final class BindingSavedData extends SavedData {
     public boolean stale(long tableSeed, long tableFingerprint) {
         return !compositions.isEmpty()
                 && (seed != tableSeed || fingerprint != tableFingerprint || schema != SCHEMA);
-    }
-
-    public static long fingerprint(ElementTable table) {
-        long hash = 1125899906842597L;
-        hash = hash * 31L + table.seed();
-        hash = hash * 31L + SCHEMA;
-        hash = hash * 31L + com.agsl.elesora.rules.RulesReloadListener.contentHash();
-        hash = hash * 31L + RecipeGraph.fingerprint();
-        return hash;
     }
 
     public void apply() {
@@ -191,62 +247,5 @@ public final class BindingSavedData extends SavedData {
         }
         tag.put("roots", rootList);
         return tag;
-    }
-
-    static BindingSavedData load(CompoundTag tag, HolderLookup.Provider provider) {
-        long seed = tag.getLong("seed");
-        long fingerprint = tag.getLong("fingerprint");
-        int schema = tag.getInt("schema");
-        int recipes = tag.getInt("recipes");
-        Map<ResourceLocation, List<ElementCount>> compositions = new LinkedHashMap<>();
-        ListTag compositionList = tag.getList("compositions", Tag.TAG_COMPOUND);
-        for (int i = 0; i < compositionList.size(); i++) {
-            CompoundTag item = compositionList.getCompound(i);
-            ResourceLocation id = ResourceLocation.tryParse(item.getString("id"));
-            if (id == null) {
-                continue;
-            }
-            List<ElementCount> counts = new java.util.ArrayList<>();
-            ListTag countList = item.getList("counts", Tag.TAG_COMPOUND);
-            for (int j = 0; j < countList.size(); j++) {
-                CompoundTag one = countList.getCompound(j);
-                counts.add(new ElementCount(one.getInt("element"), one.getInt("count")));
-            }
-            if (!counts.isEmpty()) {
-                compositions.put(id, List.copyOf(counts));
-            }
-        }
-        Map<ResourceLocation, List<ResourceLocation>> parts = new LinkedHashMap<>();
-        ListTag partList = tag.getList("parts", Tag.TAG_COMPOUND);
-        for (int i = 0; i < partList.size(); i++) {
-            CompoundTag item = partList.getCompound(i);
-            ResourceLocation id = ResourceLocation.tryParse(item.getString("id"));
-            if (id == null) {
-                continue;
-            }
-            List<ResourceLocation> slots = new java.util.ArrayList<>();
-            ListTag slotList = item.getList("slots", Tag.TAG_STRING);
-            for (int j = 0; j < slotList.size(); j++) {
-                ResourceLocation slot = ResourceLocation.tryParse(slotList.getString(j));
-                if (slot != null) {
-                    slots.add(slot);
-                }
-            }
-            if (!slots.isEmpty()) {
-                parts.put(id, List.copyOf(slots));
-            }
-        }
-        Map<ResourceLocation, ResourceLocation> roots = new LinkedHashMap<>();
-        ListTag rootList = tag.getList("roots", Tag.TAG_COMPOUND);
-        for (int i = 0; i < rootList.size(); i++) {
-            CompoundTag item = rootList.getCompound(i);
-            ResourceLocation id = ResourceLocation.tryParse(item.getString("id"));
-            ResourceLocation root = ResourceLocation.tryParse(item.getString("root"));
-            if (id != null && root != null) {
-                roots.put(id, root);
-            }
-        }
-        return new BindingSavedData(seed, fingerprint, schema, recipes,
-                new TreeMap<>(compositions), new TreeMap<>(parts), new TreeMap<>(roots));
     }
 }

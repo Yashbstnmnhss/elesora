@@ -1,15 +1,14 @@
 package com.agsl.elesora.materialize.device;
 
-import java.util.Locale;
-
+import com.agsl.elesora.container.FieldManager;
+import com.agsl.elesora.registration.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
-import com.agsl.elesora.container.FieldManager;
-import com.agsl.elesora.registration.ModBlockEntities;
+import java.util.Locale;
 
 public class PressureGaugeBlockEntity extends GaugeBlockEntity {
     public PressureGaugeBlockEntity(BlockPos pos, BlockState state) {

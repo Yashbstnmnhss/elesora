@@ -1,13 +1,12 @@
 package com.agsl.elesora.binding;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DataResult;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public record AtmosphereSpec(ResourceLocation id, Map<String, Double> media,
                              double temperature, double humidity) {

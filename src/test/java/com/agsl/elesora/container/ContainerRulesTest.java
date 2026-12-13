@@ -1,9 +1,10 @@
 package com.agsl.elesora.container;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -17,13 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Test;
-
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.mojang.serialization.JsonOps;
-
-import net.minecraft.resources.ResourceLocation;
+import static org.junit.jupiter.api.Assertions.*;
 
 class ContainerRulesTest {
     static ContainerRules shipped() throws Exception {
@@ -34,17 +29,17 @@ class ContainerRulesTest {
         try (Stream<Path> files = Files.walk(root)) {
             files.filter(path -> path.toString().endsWith(".json"))
                     .forEach(path -> {
-                try (InputStream stream = Files.newInputStream(path)) {
-                    JsonObject json = JsonParser.parseReader(
-                            new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
-                    ResourceLocation id = ResourceLocation.parse(json.get("id").getAsString());
-                    ContainerSpec spec = ContainerSpec.CODEC.parse(JsonOps.INSTANCE, json)
-                            .result().orElseThrow();
-                    containers.put(id, spec);
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                }
-            });
+                        try (InputStream stream = Files.newInputStream(path)) {
+                            JsonObject json = JsonParser.parseReader(
+                                    new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+                            ResourceLocation id = ResourceLocation.parse(json.get("id").getAsString());
+                            ContainerSpec spec = ContainerSpec.CODEC.parse(JsonOps.INSTANCE, json)
+                                    .result().orElseThrow();
+                            containers.put(id, spec);
+                        } catch (Exception e) {
+                            throw new RuntimeException(e);
+                        }
+                    });
         }
         return new ContainerRules(containers);
     }

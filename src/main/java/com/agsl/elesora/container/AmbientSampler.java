@@ -1,12 +1,11 @@
 package com.agsl.elesora.container;
 
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
-
-import com.agsl.elesora.substance.element.ElementTableHolder;
 
 public final class AmbientSampler {
     private static final double STANDARD_TEMPERATURE = 293.0;
@@ -87,6 +86,7 @@ public final class AmbientSampler {
         }
         return round(Math.max(0.0, Math.min(1.0, humidity)));
     }
+
     private static double round(double value) {
         return Math.round(value * 100.0) / 100.0;
     }

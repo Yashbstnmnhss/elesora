@@ -1,1 +1,7 @@
-{ "kind": "physical", "base": "minecraft:cherry_wood", "members": ["minecraft:stripped_cherry_wood"] }
+{
+  "kind": "physical",
+  "base": "minecraft:cherry_wood",
+  "members": [
+    "minecraft:stripped_cherry_wood"
+  ]
+}

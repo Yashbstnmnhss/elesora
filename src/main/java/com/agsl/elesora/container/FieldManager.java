@@ -1,16 +1,15 @@
 package com.agsl.elesora.container;
 
-import java.util.HashMap;
-import java.util.Map;
-
+import com.agsl.elesora.Config;
+import com.agsl.elesora.materialize.gas.engine.GasSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
-import com.agsl.elesora.Config;
-import com.agsl.elesora.materialize.gas.engine.GasSavedData;
+import java.util.HashMap;
+import java.util.Map;
 
 public final class FieldManager {
     private static final Map<ResourceKey<Level>, FieldState> STATES = new HashMap<>();
@@ -70,6 +69,29 @@ public final class FieldManager {
     public static void injectGas(ServerLevel level, double x, double y, double z, String formula,
                                  double amount, double temperature) {
         state(level).inject(x, y, z, formula, amount, temperature);
+    }
+
+    public static String gasFormulaAt(ServerLevel level, BlockPos pos, double radius) {
+        return state(level).gasFormulaAt(pos.getX() + 0.5, pos.getY() + 0.5,
+                pos.getZ() + 0.5, radius);
+    }
+
+    public static double absorbGas(ServerLevel level, BlockPos pos, double radius, String formula,
+                                   double amount) {
+        return state(level).absorbGas(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                radius, formula, amount);
+    }
+
+    public static java.util.Map<String, Double> gasSpeciesAt(ServerLevel level, BlockPos pos,
+                                                             double radius) {
+        return state(level).gasSpeciesAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                radius);
+    }
+
+    public static double gasPartialPressure(ServerLevel level, BlockPos pos, double radius,
+                                            String formula) {
+        return state(level).gasPartialPressure(pos.getX() + 0.5, pos.getY() + 0.5,
+                pos.getZ() + 0.5, radius, formula);
     }
 
     public static void clearGas(ServerLevel level) {

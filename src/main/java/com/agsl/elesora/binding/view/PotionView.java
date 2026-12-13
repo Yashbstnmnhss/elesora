@@ -1,19 +1,16 @@
 package com.agsl.elesora.binding.view;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.alchemy.Potion;
 
-public final class PotionView {
-    public record Variant(ResourceLocation id, int effects, double concentration, boolean water) {
-    }
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
+public final class PotionView {
     private PotionView() {
     }
 
@@ -70,5 +67,8 @@ public final class PotionView {
                 .mapToDouble(Variant::concentration)
                 .average()
                 .orElse(0.0);
+    }
+
+    public record Variant(ResourceLocation id, int effects, double concentration, boolean water) {
     }
 }

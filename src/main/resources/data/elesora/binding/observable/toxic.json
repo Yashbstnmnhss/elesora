@@ -1,1 +1,4 @@
-{ "id": "toxic", "weight": 1.1 }
+{
+  "id": "toxic",
+  "weight": 1.1
+}

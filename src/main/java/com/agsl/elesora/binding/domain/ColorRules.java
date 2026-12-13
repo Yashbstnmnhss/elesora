@@ -1,12 +1,8 @@
 package com.agsl.elesora.binding.domain;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.*;
 
 public final class ColorRules {
     private static volatile List<Map.Entry<String, Integer>> colors = List.of();

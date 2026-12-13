@@ -1,48 +1,12 @@
 package com.agsl.elesora.materialize.gas.engine;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-
 import com.agsl.elesora.container.Boundary;
 import com.agsl.elesora.container.ThermalBoundary;
 import com.agsl.elesora.container.ThermoSystem;
 
+import java.util.*;
+
 public final class GasCompartmentGraph {
-    public interface Cells {
-        boolean blocked(int x, int y, int z);
-
-        double conductance(int fromX, int fromY, int fromZ, int toX, int toY, int toZ);
-
-        String material(int x, int y, int z);
-    }
-
-    public record Compartment(int id, int volume, int minX, int minY, int minZ,
-                              int maxX, int maxY, int maxZ, boolean touchesBorder,
-                              Set<Long> cells) {
-    }
-
-    public record Wall(int a, int b, double area, String material) {
-    }
-
-    public record Graph(List<Compartment> compartments, List<Wall> walls) {
-    }
-
-    public record Thermo(int compartment, ThermoSystem system, double amount,
-                         Map<GasSubstance, GasParcel> parts) {
-    }
-
-    public record Contact(int x, int y, int z, int direction, double area, double pressure,
-                          double temperature, double flow, String surface,
-                          Map<GasSubstance, GasParcel> parts) {
-    }
-
     private static final int[][] DIRECTIONS = {
             {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}
     };
@@ -258,5 +222,33 @@ public final class GasCompartmentGraph {
 
     private static int unpackZ(long key) {
         return (int) ((key >> 12) & 0x3FFFFFFL);
+    }
+
+    public interface Cells {
+        boolean blocked(int x, int y, int z);
+
+        double conductance(int fromX, int fromY, int fromZ, int toX, int toY, int toZ);
+
+        String material(int x, int y, int z);
+    }
+
+    public record Compartment(int id, int volume, int minX, int minY, int minZ,
+                              int maxX, int maxY, int maxZ, boolean touchesBorder,
+                              Set<Long> cells) {
+    }
+
+    public record Wall(int a, int b, double area, String material) {
+    }
+
+    public record Graph(List<Compartment> compartments, List<Wall> walls) {
+    }
+
+    public record Thermo(int compartment, ThermoSystem system, double amount,
+                         Map<GasSubstance, GasParcel> parts) {
+    }
+
+    public record Contact(int x, int y, int z, int direction, double area, double pressure,
+                          double temperature, double flow, String surface,
+                          Map<GasSubstance, GasParcel> parts) {
     }
 }

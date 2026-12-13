@@ -1,20 +1,10 @@
 package com.agsl.elesora.substance.element;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-
-import net.minecraft.util.RandomSource;
-
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.ElementCount;
+import net.minecraft.util.RandomSource;
+
+import java.util.*;
 
 public final class TagRegistry {
     private static TagRules rules = TagRules.DEFAULT;

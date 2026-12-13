@@ -1,1 +1,7 @@
-{ "kind": "physical", "base": "minecraft:jungle_log", "members": ["minecraft:stripped_jungle_log"] }
+{
+  "kind": "physical",
+  "base": "minecraft:jungle_log",
+  "members": [
+    "minecraft:stripped_jungle_log"
+  ]
+}

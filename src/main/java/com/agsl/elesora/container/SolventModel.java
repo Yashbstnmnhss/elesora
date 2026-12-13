@@ -57,6 +57,22 @@ public final class SolventModel {
                 PhaseResolver.boilingPoint(best, rules));
     }
 
+    public static double humidity(double activity, double localSolventFraction, boolean precipitating) {
+        double base = activity * (0.25 + 0.75 * clamp(localSolventFraction));
+        if (precipitating) {
+            base += 0.25;
+        }
+        return round(clamp(base));
+    }
+
+    private static double clamp(double value) {
+        return Math.max(0.0, Math.min(1.0, value));
+    }
+
+    private static double round(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+
     public Compound solvent() {
         return solvent;
     }
@@ -80,21 +96,5 @@ public final class SolventModel {
         double span = Math.max(1.0, boiling - melting);
         double ratio = (temperature - melting) / span;
         return round(Math.max(MIN_ACTIVITY, Math.min(1.0, Math.pow(ratio, 0.6))));
-    }
-
-    public static double humidity(double activity, double localSolventFraction, boolean precipitating) {
-        double base = activity * (0.25 + 0.75 * clamp(localSolventFraction));
-        if (precipitating) {
-            base += 0.25;
-        }
-        return round(clamp(base));
-    }
-
-    private static double clamp(double value) {
-        return Math.max(0.0, Math.min(1.0, value));
-    }
-
-    private static double round(double value) {
-        return Math.round(value * 100.0) / 100.0;
     }
 }

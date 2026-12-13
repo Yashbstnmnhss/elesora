@@ -1,8 +1,7 @@
 package com.agsl.elesora.presentation.client;
 
-import net.minecraft.util.Mth;
-
 import com.agsl.elesora.substance.element.Element;
+import net.minecraft.util.Mth;
 
 public final class ElementColor {
     private ElementColor() {

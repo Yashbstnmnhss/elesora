@@ -1,16 +1,10 @@
 package com.agsl.elesora.binding;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
+
+import java.util.*;
 
 public final class FeatureAllocator {
     private static final int MAX_ATOMS = 8;

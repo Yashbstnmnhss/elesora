@@ -1,1 +1,7 @@
-{ "kind": "physical", "base": "minecraft:acacia_log", "members": ["minecraft:stripped_acacia_log"] }
+{
+  "kind": "physical",
+  "base": "minecraft:acacia_log",
+  "members": [
+    "minecraft:stripped_acacia_log"
+  ]
+}

@@ -1,9 +1,9 @@
 package com.agsl.elesora.binding;
 
-import java.util.Map;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import java.util.Map;
 
 public record ItemBindingSpec(String family, Map<String, Double> profile) {
     public static final Codec<ItemBindingSpec> CODEC = RecordCodecBuilder.create(instance -> instance.group(

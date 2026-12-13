@@ -1,30 +1,18 @@
 package com.agsl.elesora.binding;
 
-import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.compile.BindingSolver;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-
-import net.minecraft.resources.ResourceLocation;
-
+import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.thermo.Phase;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.*;
 
 public final class Operators {
     public static final String COMBINE = "combine";
     public static final String ELIMINATE = "eliminate";
     public static final String REACT = "react";
     public static final String RESHAPE = "reshape";
-
-    public record Report(Map<String, Integer> operators, Map<String, Map<String, Integer>> stations,
-                         List<String> deviations) {
-    }
 
     private Operators() {
     }
@@ -122,5 +110,9 @@ public final class Operators {
             return outAtoms < inAtoms * 0.6 ? ELIMINATE : RESHAPE;
         }
         return inSupport.equals(outSupport) ? COMBINE : ELIMINATE;
+    }
+
+    public record Report(Map<String, Integer> operators, Map<String, Map<String, Integer>> stations,
+                         List<String> deviations) {
     }
 }

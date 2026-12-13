@@ -1,1 +1,7 @@
-{ "kind": "chemical", "base": "minecraft:copper_grate", "members": ["#elesora:variant/chemical/copper_grate"] }
+{
+  "kind": "chemical",
+  "base": "minecraft:copper_grate",
+  "members": [
+    "#elesora:variant/chemical/copper_grate"
+  ]
+}

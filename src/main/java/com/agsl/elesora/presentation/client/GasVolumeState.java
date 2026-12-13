@@ -1,15 +1,9 @@
 package com.agsl.elesora.presentation.client;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-
+import com.agsl.elesora.materialize.gas.presentation.GasRenderPayload;
 import net.minecraft.core.BlockPos;
 
-import com.agsl.elesora.materialize.gas.presentation.GasRenderPayload;
+import java.util.*;
 
 /**
  * Client-side mirror of the server gas cells with temporal smoothing.
@@ -20,6 +14,60 @@ import com.agsl.elesora.materialize.gas.presentation.GasRenderPayload;
  */
 public final class GasVolumeState {
     private static final float FADE_TAU_TICKS = 1.6F;
+    private static final Map<Long, Cell> CELLS = new HashMap<>();
+    private static List<Cell> snapshot = List.of();
+    private GasVolumeState() {
+    }
+
+    public static synchronized void accept(GasRenderPayload payload) {
+        Set<Long> seen = new HashSet<>();
+        for (GasRenderPayload.Cell incoming : payload.cells()) {
+            long key = BlockPos.asLong(incoming.x(), incoming.y(), incoming.z());
+            seen.add(key);
+            Cell cell = CELLS.get(key);
+            if (cell == null) {
+                cell = new Cell(incoming);
+                CELLS.put(key, cell);
+            } else {
+                cell.color = incoming.color();
+                cell.targetAlpha = incoming.alpha();
+                cell.targetSize = incoming.size();
+            }
+        }
+        for (Cell cell : CELLS.values()) {
+            if (!seen.contains(cell.key())) {
+                // Fade out; the update loop removes it once it is invisible.
+                cell.targetAlpha = 0.0F;
+            }
+        }
+        snapshot = List.copyOf(CELLS.values());
+    }
+
+    /**
+     * Advance the display alpha/size; call once per rendered frame.
+     */
+    public static void update(float deltaTicks) {
+        List<Cell> current = snapshot;
+        for (Cell cell : current) {
+            cell.update(deltaTicks);
+        }
+        if (!current.isEmpty()) {
+            boolean removed = CELLS.values().removeIf(
+                    cell -> cell.fadingOut() && cell.alpha() < 0.004F);
+            if (removed) {
+                snapshot = List.copyOf(CELLS.values());
+            }
+        }
+    }
+
+    public static void clear() {
+        CELLS.clear();
+        snapshot = List.of();
+    }
+
+    public static List<Cell> cells() {
+        return snapshot;
+    }
 
     public static final class Cell {
         private final int x;
@@ -82,59 +130,5 @@ public final class GasVolumeState {
             alpha += (targetAlpha - alpha) * factor;
             size += (targetSize - size) * factor;
         }
-    }
-
-    private static final Map<Long, Cell> CELLS = new HashMap<>();
-    private static List<Cell> snapshot = List.of();
-
-    private GasVolumeState() {
-    }
-
-    public static synchronized void accept(GasRenderPayload payload) {
-        Set<Long> seen = new HashSet<>();
-        for (GasRenderPayload.Cell incoming : payload.cells()) {
-            long key = BlockPos.asLong(incoming.x(), incoming.y(), incoming.z());
-            seen.add(key);
-            Cell cell = CELLS.get(key);
-            if (cell == null) {
-                cell = new Cell(incoming);
-                CELLS.put(key, cell);
-            } else {
-                cell.color = incoming.color();
-                cell.targetAlpha = incoming.alpha();
-                cell.targetSize = incoming.size();
-            }
-        }
-        for (Cell cell : CELLS.values()) {
-            if (!seen.contains(cell.key())) {
-                // Fade out; the update loop removes it once it is invisible.
-                cell.targetAlpha = 0.0F;
-            }
-        }
-        snapshot = List.copyOf(CELLS.values());
-    }
-
-    /** Advance the display alpha/size; call once per rendered frame. */
-    public static void update(float deltaTicks) {
-        List<Cell> current = snapshot;
-        for (Cell cell : current) {
-            cell.update(deltaTicks);
-        }
-        if (!current.isEmpty()) {
-            boolean removed = CELLS.values().removeIf(
-                    cell -> cell.fadingOut() && cell.alpha() < 0.004F);
-            if (removed) {
-                snapshot = List.copyOf(CELLS.values());
-            }
-        }
-    }
-
-    public static void clear() {
-        CELLS.clear();
-        snapshot = List.of();
-    }
-
-    public static List<Cell> cells() {
-        return snapshot;
     }
 }

@@ -1,8 +1,7 @@
 package com.agsl.elesora.binding;
 
-import org.junit.jupiter.api.Test;
-
 import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 

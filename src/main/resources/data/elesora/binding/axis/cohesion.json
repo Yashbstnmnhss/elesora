@@ -1,1 +1,10 @@
-{ "id": "cohesion", "weights": { "hardness": 6.0, "blast": 3.0, "durability": 3.0, "volume": 1.0, "yield": 2.5 } }
+{
+  "id": "cohesion",
+  "weights": {
+    "hardness": 6.0,
+    "blast": 3.0,
+    "durability": 3.0,
+    "volume": 1.0,
+    "yield": 2.5
+  }
+}

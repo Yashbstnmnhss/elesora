@@ -1,9 +1,6 @@
 package com.agsl.elesora.binding;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-
+import com.agsl.elesora.thermo.Phase;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -17,25 +14,22 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 
-import com.agsl.elesora.thermo.Phase;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 public final class MaterialKey {
-    private record Rule<T>(TagKey<T> tag, String label) {
-    }
-
     private static final List<Rule<Block>> BLOCK_TOOLS = List.of(
             new Rule<>(BlockTags.MINEABLE_WITH_PICKAXE, "pickaxe"),
             new Rule<>(BlockTags.MINEABLE_WITH_AXE, "axe"),
             new Rule<>(BlockTags.MINEABLE_WITH_SHOVEL, "shovel"),
             new Rule<>(BlockTags.MINEABLE_WITH_HOE, "hoe"));
-
     private static final List<Rule<Item>> ITEM_TOOLS = List.of(
             new Rule<>(ItemTags.PICKAXES, "pickaxe"),
             new Rule<>(ItemTags.AXES, "axe"),
             new Rule<>(ItemTags.SHOVELS, "shovel"),
             new Rule<>(ItemTags.HOES, "hoe"),
             new Rule<>(ItemTags.SWORDS, "sword"));
-
     private static final List<Rule<Item>> ITEM_GROUPS = List.of(
             new Rule<>(ItemTags.PLANKS, "planks"),
             new Rule<>(ItemTags.LOGS, "logs"),
@@ -46,7 +40,6 @@ public final class MaterialKey {
             new Rule<>(ItemTags.FISHES, "fish"),
             new Rule<>(ItemTags.FLOWERS, "flower"),
             new Rule<>(ItemTags.DECORATED_POT_SHERDS, "sherd"));
-
     private static final List<Rule<Block>> BLOCK_GROUPS = List.of(
             new Rule<>(BlockTags.BASE_STONE_OVERWORLD, "stone"),
             new Rule<>(BlockTags.DIRT, "soil"),
@@ -54,9 +47,6 @@ public final class MaterialKey {
             new Rule<>(BlockTags.LEAVES, "leaves"),
             new Rule<>(BlockTags.LOGS, "logs"),
             new Rule<>(BlockTags.WOOL, "wool"));
-
-    public record Key(String id, Map<String, Double> profile, Phase phase) {
-    }
 
     private MaterialKey() {
     }
@@ -167,5 +157,11 @@ public final class MaterialKey {
             case 7 -> "7";
             default -> "x";
         };
+    }
+
+    private record Rule<T>(TagKey<T> tag, String label) {
+    }
+
+    public record Key(String id, Map<String, Double> profile, Phase phase) {
     }
 }

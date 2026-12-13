@@ -12,15 +12,15 @@ public record PropertyRules(double hardnessToCohesion, double lightToEnergy, dou
 
     public static final PropertyRules DEFAULT = new PropertyRules(1.2, 1.5, 2.0);
 
+    private static double clamp(double value) {
+        return Math.max(0.0, Math.min(10.0, value));
+    }
+
     public double cohesionOf(double hardness) {
         return clamp(hardness * hardnessToCohesion);
     }
 
     public double energyOf(double light) {
         return clamp(light * lightToEnergy);
-    }
-
-    private static double clamp(double value) {
-        return Math.max(0.0, Math.min(10.0, value));
     }
 }

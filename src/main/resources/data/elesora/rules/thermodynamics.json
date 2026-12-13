@@ -4,17 +4,44 @@
   "gas_constant": 0.012,
   "rate_prefactor": 1000.0,
   "enthalpy_terms": [
-    { "id": "energy", "weight": 2.4 },
-    { "id": "cohesion", "weight": 0.6 },
-    { "id": "polarity", "weight": -1.1 },
-    { "id": "ring", "weight": 1.8 },
-    { "id": "network", "weight": 2.2 }
+    {
+      "id": "energy",
+      "weight": 2.4
+    },
+    {
+      "id": "cohesion",
+      "weight": 0.6
+    },
+    {
+      "id": "polarity",
+      "weight": -1.1
+    },
+    {
+      "id": "ring",
+      "weight": 1.8
+    },
+    {
+      "id": "network",
+      "weight": 2.2
+    }
   ],
   "entropy_terms": [
-    { "id": "atom_count", "weight": 1.2 },
-    { "id": "molecular", "weight": 2.0 },
-    { "id": "ring", "weight": -1.5 },
-    { "id": "phase", "weight": 1.0 }
+    {
+      "id": "atom_count",
+      "weight": 1.2
+    },
+    {
+      "id": "molecular",
+      "weight": 2.0
+    },
+    {
+      "id": "ring",
+      "weight": -1.5
+    },
+    {
+      "id": "phase",
+      "weight": 1.0
+    }
   ],
   "phase_entropy": {
     "solid": 0.0,

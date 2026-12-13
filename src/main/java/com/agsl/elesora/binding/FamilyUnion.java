@@ -1,12 +1,8 @@
 package com.agsl.elesora.binding;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.*;
 
 public final class FamilyUnion {
     private final Map<ResourceLocation, ResourceLocation> parent = new HashMap<>();

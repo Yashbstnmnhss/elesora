@@ -1,1 +1,8 @@
-{ "replace": false, "values": ["minecraft:exposed_copper_grate", "minecraft:weathered_copper_grate", "minecraft:oxidized_copper_grate"] }
+{
+  "replace": false,
+  "values": [
+    "minecraft:exposed_copper_grate",
+    "minecraft:weathered_copper_grate",
+    "minecraft:oxidized_copper_grate"
+  ]
+}

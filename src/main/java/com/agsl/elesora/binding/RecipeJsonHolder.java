@@ -1,18 +1,14 @@
 package com.agsl.elesora.binding;
 
+import net.minecraft.resources.ResourceLocation;
+
 import java.util.List;
 import java.util.Set;
 
-import net.minecraft.resources.ResourceLocation;
-
 public final class RecipeJsonHolder {
-    public record JsonRecipe(ResourceLocation output, List<ResourceLocation> inputs) {
-    }
-
     private static volatile Set<ResourceLocation> outputs = Set.of();
     private static volatile Set<ResourceLocation> inputs = Set.of();
     private static volatile List<JsonRecipe> recipes = List.of();
-
     private RecipeJsonHolder() {
     }
 
@@ -33,5 +29,8 @@ public final class RecipeJsonHolder {
 
     public static List<JsonRecipe> recipes() {
         return recipes;
+    }
+
+    public record JsonRecipe(ResourceLocation output, List<ResourceLocation> inputs) {
     }
 }

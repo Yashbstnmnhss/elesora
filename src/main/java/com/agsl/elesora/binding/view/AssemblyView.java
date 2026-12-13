@@ -1,26 +1,18 @@
 package com.agsl.elesora.binding.view;
 
+import com.agsl.elesora.binding.*;
 import com.agsl.elesora.binding.compile.BindingSolver;
-import com.agsl.elesora.binding.BindingRulesHolder;
-import com.agsl.elesora.binding.Bundle;
-import com.agsl.elesora.binding.BundleHolder;
-import com.agsl.elesora.binding.PartLedger;
-import com.agsl.elesora.binding.ProfileHolder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
-
 public final class AssemblyView {
-    public record Part(String role, String substance, double fraction, String formula) {
-    }
-
     private AssemblyView() {
     }
 
@@ -108,7 +100,8 @@ public final class AssemblyView {
         return builder.toString();
     }
 
-    public static Map<String, Integer> roles(ResourceLocation id) {        Map<String, Integer> counts = new LinkedHashMap<>();
+    public static Map<String, Integer> roles(ResourceLocation id) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
         for (Part part : parts(id)) {
             counts.merge(part.role(), 1, Integer::sum);
         }
@@ -126,5 +119,8 @@ public final class AssemblyView {
             }
         }
         return 0.0;
+    }
+
+    public record Part(String role, String substance, double fraction, String formula) {
     }
 }

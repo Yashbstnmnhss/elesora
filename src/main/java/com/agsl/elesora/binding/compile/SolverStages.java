@@ -1,8 +1,8 @@
 package com.agsl.elesora.binding.compile;
 
-import java.util.List;
-
 import com.mojang.serialization.Codec;
+
+import java.util.List;
 
 public final class SolverStages {
     public static final List<String> DEFAULT = List.of("direct", "tag", "bundle", "root",

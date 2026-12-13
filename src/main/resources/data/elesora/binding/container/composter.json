@@ -1,1 +1,5 @@
-{ "id": "minecraft:composter", "kind": "COMPOSTER", "conductance": 0.4 }
+{
+  "id": "minecraft:composter",
+  "kind": "COMPOSTER",
+  "conductance": 0.4
+}

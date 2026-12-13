@@ -1,9 +1,9 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.thermo.Phase;
+
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-
-import com.agsl.elesora.thermo.Phase;
 
 public final class SubstancePhase {
     private static final Map<String, Phase> PHASES = new ConcurrentHashMap<>();

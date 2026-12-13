@@ -1,9 +1,9 @@
 package com.agsl.elesora.binding;
 
+import net.minecraft.resources.ResourceLocation;
+
 import java.util.LinkedHashSet;
 import java.util.Set;
-
-import net.minecraft.resources.ResourceLocation;
 
 public final class LootTagCollector {
     private static final Set<ResourceLocation> worldTags = new LinkedHashSet<>();

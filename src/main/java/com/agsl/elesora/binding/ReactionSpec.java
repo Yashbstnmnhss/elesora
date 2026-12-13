@@ -1,13 +1,12 @@
 package com.agsl.elesora.binding;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DataResult;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public record ReactionSpec(ResourceLocation id, ResourceLocation base, ResourceLocation product,
                            Map<String, Double> add, ResourceLocation atmosphere, String kind,

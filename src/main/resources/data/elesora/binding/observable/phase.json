@@ -1,1 +1,4 @@
-{ "id": "phase", "weight": 1.0 }
+{
+  "id": "phase",
+  "weight": 1.0
+}

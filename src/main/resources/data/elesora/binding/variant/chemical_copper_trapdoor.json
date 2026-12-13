@@ -1,1 +1,7 @@
-{ "kind": "chemical", "base": "minecraft:copper_trapdoor", "members": ["#elesora:variant/chemical/copper_trapdoor"] }
+{
+  "kind": "chemical",
+  "base": "minecraft:copper_trapdoor",
+  "members": [
+    "#elesora:variant/chemical/copper_trapdoor"
+  ]
+}

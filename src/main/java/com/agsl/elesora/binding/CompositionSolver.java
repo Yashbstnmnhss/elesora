@@ -1,34 +1,21 @@
 package com.agsl.elesora.binding;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.SortedSet;
-import java.util.TreeMap;
-import java.util.TreeSet;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
-
-import net.minecraft.resources.ResourceLocation;
-
+import com.agsl.elesora.container.PhaseEnvelope;
+import com.agsl.elesora.container.PhaseEnvelopeHolder;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.compound.CompoundMetrics;
 import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.container.PhaseEnvelope;
-import com.agsl.elesora.container.PhaseEnvelopeHolder;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.thermo.Phase;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;
 import com.agsl.elesora.thermo.ThermoRules;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class CompositionSolver {
     private static final int MAX_ATOMS = 6;
@@ -93,18 +80,6 @@ public final class CompositionSolver {
         DEMAND.clear();
         FORCED.clear();
         PHASE_RELAXED.set(0L);
-    }
-
-    public record ContinuityReport(double knnBefore, double knnAfter, double randomMean,
-                                   int distinctBefore, int distinctAfter, List<String> formulas,
-                                   int distinctTargets, String targetSpread) {
-        public double ratioBefore() {
-            return randomMean <= 0.0 ? 1.0 : knnBefore / randomMean;
-        }
-
-        public double ratioAfter() {
-            return randomMean <= 0.0 ? 1.0 : knnAfter / randomMean;
-        }
     }
 
     public static ContinuityReport refine(ElementTable table) {
@@ -308,13 +283,6 @@ public final class CompositionSolver {
         }
         int scale = 2 * Math.max(1, Math.max(atomsLeft, atomsRight));
         return (double) diff / scale;
-    }
-
-    private record Solved(String key, Map<String, Double> targets, Phase phase,
-                          List<List<ElementCount>> candidates, List<ElementCount> chosen) {
-        List<ElementCount> current() {
-            return chosen;
-        }
     }
 
     public static long phaseRelaxed() {
@@ -624,5 +592,24 @@ public final class CompositionSolver {
             }
         }
         return List.copyOf(result);
+    }
+
+    public record ContinuityReport(double knnBefore, double knnAfter, double randomMean,
+                                   int distinctBefore, int distinctAfter, List<String> formulas,
+                                   int distinctTargets, String targetSpread) {
+        public double ratioBefore() {
+            return randomMean <= 0.0 ? 1.0 : knnBefore / randomMean;
+        }
+
+        public double ratioAfter() {
+            return randomMean <= 0.0 ? 1.0 : knnAfter / randomMean;
+        }
+    }
+
+    private record Solved(String key, Map<String, Double> targets, Phase phase,
+                          List<List<ElementCount>> candidates, List<ElementCount> chosen) {
+        List<ElementCount> current() {
+            return chosen;
+        }
     }
 }

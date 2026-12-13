@@ -1,12 +1,8 @@
 package com.agsl.elesora.substance.compound;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
 import com.agsl.elesora.substance.element.ElementTable;
+
+import java.util.*;
 
 public final class CompoundLibrary {
     private static final int MAX_ENTRIES = 2048;

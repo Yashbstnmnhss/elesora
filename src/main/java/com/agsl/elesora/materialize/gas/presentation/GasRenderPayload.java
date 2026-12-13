@@ -1,21 +1,17 @@
 package com.agsl.elesora.materialize.gas.presentation;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
-public record GasRenderPayload(List<Cell> cells) implements CustomPacketPayload {
-    public record Cell(int x, int y, int z, int color, float alpha, float size) {
-    }
+import java.util.ArrayList;
+import java.util.List;
 
+public record GasRenderPayload(List<Cell> cells) implements CustomPacketPayload {
     public static final Type<GasRenderPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath("elesora", "gas_render"));
-
     public static final StreamCodec<RegistryFriendlyByteBuf, GasRenderPayload> CODEC =
             StreamCodec.of((buffer, value) -> {
                 buffer.writeVarInt(value.cells().size());
@@ -40,5 +36,8 @@ public record GasRenderPayload(List<Cell> cells) implements CustomPacketPayload 
     @Override
     public @NotNull Type<GasRenderPayload> type() {
         return TYPE;
+    }
+
+    public record Cell(int x, int y, int z, int color, float alpha, float size) {
     }
 }

@@ -1,19 +1,18 @@
 package com.agsl.elesora.binding;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-
-import org.junit.jupiter.api.Test;
-
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableGenerator;
 import com.agsl.elesora.substance.element.MarkovNames;
 import com.agsl.elesora.substance.element.PeriodicLaw;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FormulaBiasDistributionTest {
     private static final FormulaBias BIOLOGICAL = new FormulaBias(4, 0.3, 0.2, -0.1);
@@ -21,9 +20,6 @@ class FormulaBiasDistributionTest {
 
     private static ElementTable table() {
         return ElementTableGenerator.generate(1234L, PeriodicLaw.DEFAULT, MarkovNames.DEFAULT);
-    }
-
-    private record Sample(int kinds, double cohesion) {
     }
 
     private static List<Sample> solve(ElementTable table, FormulaBias bias) {
@@ -62,5 +58,8 @@ class FormulaBiasDistributionTest {
         ElementTable table = table();
         assertEquals(solve(table, BIOLOGICAL), solve(table, BIOLOGICAL));
         assertEquals(solve(table, MINERAL), solve(table, MINERAL));
+    }
+
+    private record Sample(int kinds, double cohesion) {
     }
 }

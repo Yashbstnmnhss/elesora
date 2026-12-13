@@ -1,22 +1,16 @@
 package com.agsl.elesora.binding;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.List;
-
-import org.junit.jupiter.api.Test;
-
+import com.agsl.elesora.substance.compound.ElementCount;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
-
 import io.netty.buffer.Unpooled;
-
 import net.minecraft.network.FriendlyByteBuf;
+import org.junit.jupiter.api.Test;
 
-import com.agsl.elesora.substance.compound.ElementCount;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class CompositionDataTest {
     private static CompositionData sample() {

@@ -1,15 +1,5 @@
 package com.agsl.elesora.binding;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -21,27 +11,13 @@ import net.minecraft.world.item.crafting.SmithingRecipe;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
+import java.util.*;
+
 public final class RecipeGraph {
-    public record Slot(List<ResourceLocation> candidates) {
-    }
-
-    public record Edge(ResourceLocation output, String type, int count, List<Slot> slots,
-                       boolean selfReferential, String witness) {
-        public double weight() {
-            return Math.max(1, count);
-        }
-
-        public boolean secondary() {
-            return witness != null;
-        }
-    }
-
     private static final int MAX_CANDIDATES = 64;
-
+    private static final Map<ResourceLocation, Boolean> MULTI_KIND = new java.util.concurrent.ConcurrentHashMap<>();
     private static volatile Map<ResourceLocation, List<Edge>> edges = Map.of();
     private static volatile Set<ResourceLocation> sources = Set.of();
-    private static final Map<ResourceLocation, Boolean> MULTI_KIND = new java.util.concurrent.ConcurrentHashMap<>();
-
     private RecipeGraph() {
     }
 
@@ -63,7 +39,7 @@ public final class RecipeGraph {
                         ItemStack candidate = item.getDefaultInstance();
                         boolean match = kind == 0 ? smithing.isTemplateIngredient(candidate)
                                 : kind == 1 ? smithing.isBaseIngredient(candidate)
-                                        : smithing.isAdditionIngredient(candidate);
+                                : smithing.isAdditionIngredient(candidate);
                         if (!match) {
                             continue;
                         }
@@ -307,5 +283,19 @@ public final class RecipeGraph {
         edges = Map.of();
         sources = Set.of();
         MULTI_KIND.clear();
+    }
+
+    public record Slot(List<ResourceLocation> candidates) {
+    }
+
+    public record Edge(ResourceLocation output, String type, int count, List<Slot> slots,
+                       boolean selfReferential, String witness) {
+        public double weight() {
+            return Math.max(1, count);
+        }
+
+        public boolean secondary() {
+            return witness != null;
+        }
     }
 }

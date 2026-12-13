@@ -1,11 +1,10 @@
 package com.agsl.elesora.binding;
 
-import java.util.Map;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.Map;
 
 public record MassRules(double alpha, double kappa, double fallbackRetention,
                         Map<ResourceLocation, Double> retention) {

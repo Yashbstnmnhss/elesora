@@ -1,28 +1,23 @@
 package com.agsl.elesora.binding.view;
 
-import com.agsl.elesora.binding.query.Binding;
-import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.CompositionSolver;
+import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.thermo.Phase;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
-
-import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.substance.element.ElementTable;
-import com.agsl.elesora.thermo.Phase;
-
 public final class DefectView {
-    public record Spectrum(double latticeOrder, double defectCapacity) {
-    }
-
     private DefectView() {
     }
 
@@ -52,9 +47,6 @@ public final class DefectView {
         double span = high - low;
         double normalized = span <= 1.0e-9 ? 0.5 : (reactivity - low) / span;
         return 1.0 - Math.min(1.0, Math.max(0.0, normalized));
-    }
-
-    public record StackSpectrum(int enchant, int fatigue, double order, double capacity) {
     }
 
     public static StackSpectrum spectrumOf(ElementTable table, ItemStack stack) {
@@ -127,5 +119,11 @@ public final class DefectView {
             samples.add(id.getPath() + " order=" + Math.round(latticeOrder(table, binding) * 100) / 100.0);
         }
         return samples;
+    }
+
+    public record Spectrum(double latticeOrder, double defectCapacity) {
+    }
+
+    public record StackSpectrum(int enchant, int fatigue, double order, double capacity) {
     }
 }

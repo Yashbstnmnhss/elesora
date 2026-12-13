@@ -1,15 +1,12 @@
 package com.agsl.elesora.binding;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-
+import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.binding.domain.ColorRules;
+import com.agsl.elesora.binding.domain.Domains;
+import com.agsl.elesora.binding.domain.ViewKeys;
+import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -17,22 +14,18 @@ import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 
-import com.agsl.elesora.binding.query.Binding;
-import com.agsl.elesora.binding.domain.ColorRules;
-import com.agsl.elesora.binding.domain.Domains;
-import com.agsl.elesora.binding.domain.ViewKeys;import com.agsl.elesora.binding.query.CompositionStore;
-import com.agsl.elesora.binding.compile.BindingSolver;
-import com.agsl.elesora.platform.network.BindingSnapshotPayload;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
 
 public final class BindingDump {
-    public record Report(int items, int tabs, int opaque, int mismatch, Path file) {
-    }
-
     private BindingDump() {
     }
 
     public static Report write(MinecraftServer server, Path directory) {
-        Map<ResourceLocation, String> tabs = creativeTabs(server);        List<String> rows = new ArrayList<>();
+        Map<ResourceLocation, String> tabs = creativeTabs(server);
+        List<String> rows = new ArrayList<>();
         rows.add("tab\tid\tformula\telements\tmass\tphase\tprimitive\troot\tedge\tslots\tparts\tflags\tcolor\tpattern\tsound\tresistance\tvolume\tstructure");
         int opaque = 0;
         int mismatch = 0;
@@ -74,13 +67,13 @@ public final class BindingDump {
                     + (root == null ? "-" : root.toString()) + "\t" + edge + "\t" + slots + "\t"
                     + parts + "\t" + flags.trim() + "\t"
                     + (ColorRules.colorOf(id) < 0 ? "-"
-                            : String.format("#%06X", ColorRules.colorOf(id)))
+                    : String.format("#%06X", ColorRules.colorOf(id)))
                     + "\t" + ViewKeys.patternOf(id, BuiltInRegistries.ITEM.get(id).getDefaultInstance())
                     + "\t" + ViewKeys.soundOf(id, BuiltInRegistries.ITEM.get(id).getDefaultInstance())
                     + "\t" + Domains.resistanceOf(id)
                     + "\t" + Math.round(VolumeModel.volumeOf(id) * 1000.0) / 1000.0
                     + "\t" + (com.agsl.elesora.binding.StructureSpec.Holder.match(id) == null
-                            ? "-" : com.agsl.elesora.binding.StructureSpec.Holder.match(id).name()));
+                    ? "-" : com.agsl.elesora.binding.StructureSpec.Holder.match(id).name()));
         }
         Path file = directory.resolve("elesora").resolve("bind_dump.tsv");
         try {
@@ -151,5 +144,8 @@ public final class BindingDump {
             }
         }
         return tabs;
+    }
+
+    public record Report(int items, int tabs, int opaque, int mismatch, Path file) {
     }
 }

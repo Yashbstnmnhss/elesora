@@ -1,32 +1,15 @@
 package com.agsl.elesora.binding;
 
-import java.util.*;
-
 import com.agsl.elesora.binding.source.SourceHolder;
-import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
-
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 
+import java.util.*;
+
 public final class Primitive {
-    public enum Kind {
-        SUBSTANCE,
-        FORM,
-        COMPOSITE,
-        EXTRACT,
-        CONTENT,
-        ANCHOR,
-        VARIANT,
-        STATE,
-        UNSOURCED
-    }
-
-    public record Choice(Kind kind, ResourceLocation source, int cap) {
-    }
-
     private Primitive() {
     }
 
@@ -156,5 +139,20 @@ public final class Primitive {
             }
         }
         return false;
+    }
+
+    public enum Kind {
+        SUBSTANCE,
+        FORM,
+        COMPOSITE,
+        EXTRACT,
+        CONTENT,
+        ANCHOR,
+        VARIANT,
+        STATE,
+        UNSOURCED
+    }
+
+    public record Choice(Kind kind, ResourceLocation source, int cap) {
     }
 }

@@ -1,7 +1,7 @@
 package com.agsl.elesora.content;
 
+import com.agsl.elesora.Elesora;
 import com.mojang.serialization.MapCodec;
-
 import net.minecraft.advancements.critereon.ItemPredicate;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
@@ -14,8 +14,6 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
-
-import com.agsl.elesora.Elesora;
 
 public final class PredicateConditions {
     public static final DeferredRegister<LootItemConditionType> TYPES =
@@ -117,7 +115,7 @@ public final class PredicateConditions {
             ItemStack stack = context.getParamOrNull(LootContextParams.TOOL);
             return stack != null && !stack.isEmpty()
                     && id.equals(net.minecraft.core.registries.BuiltInRegistries.ITEM
-                            .getKey(stack.getItem()));
+                    .getKey(stack.getItem()));
         }
     }
 

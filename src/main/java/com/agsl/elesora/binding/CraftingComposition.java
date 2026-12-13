@@ -1,10 +1,12 @@
 package com.agsl.elesora.binding;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
-
+import com.agsl.elesora.ElesoraComponents;
+import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.binding.compile.Conservation;
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
@@ -12,13 +14,10 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
-import com.agsl.elesora.binding.query.CompositionStore;
-import com.agsl.elesora.binding.compile.BindingSolver;
-import com.agsl.elesora.binding.compile.Conservation;
-import com.agsl.elesora.ElesoraComponents;
-import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.substance.element.ElementTable;
-import com.agsl.elesora.substance.element.ElementTableHolder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 public final class CraftingComposition {
     private CraftingComposition() {
@@ -89,9 +88,6 @@ public final class CraftingComposition {
             return CompositionData.EMPTY;
         }
         return data;
-    }
-
-    public record Probe(int polymorphic, int differing, List<String> samples) {
     }
 
     public static Probe probe() {
@@ -204,5 +200,8 @@ public final class CraftingComposition {
             total += count.count();
         }
         return total;
+    }
+
+    public record Probe(int polymorphic, int differing, List<String> samples) {
     }
 }

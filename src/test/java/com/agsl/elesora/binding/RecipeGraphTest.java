@@ -1,21 +1,12 @@
 package com.agsl.elesora.binding;
 
 import com.agsl.elesora.binding.compile.Conservation;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
-
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
-import net.minecraft.resources.ResourceLocation;
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class RecipeGraphTest {
     private static ResourceLocation id(String path) {
@@ -28,6 +19,22 @@ class RecipeGraphTest {
             result.add(List.of(value.split("\\|")));
         }
         return result;
+    }
+
+    private static Map<ResourceLocation, List<ResourceLocation>> graph(String... pairs) {
+        Map<ResourceLocation, List<ResourceLocation>> adjacency = new LinkedHashMap<>();
+        for (String pair : pairs) {
+            String[] split = pair.split("->");
+            ResourceLocation from = id(split[0]);
+            List<ResourceLocation> targets = new ArrayList<>();
+            if (split.length > 1 && !split[1].isBlank()) {
+                for (String target : split[1].split(",")) {
+                    targets.add(id(target));
+                }
+            }
+            adjacency.put(from, List.copyOf(targets));
+        }
+        return adjacency;
     }
 
     @Test
@@ -80,22 +87,6 @@ class RecipeGraphTest {
                 slots("null"),
                 slots("iron_ingot"));
         assertEquals("iron_ingot", witness);
-    }
-
-    private static Map<ResourceLocation, List<ResourceLocation>> graph(String... pairs) {
-        Map<ResourceLocation, List<ResourceLocation>> adjacency = new LinkedHashMap<>();
-        for (String pair : pairs) {
-            String[] split = pair.split("->");
-            ResourceLocation from = id(split[0]);
-            List<ResourceLocation> targets = new ArrayList<>();
-            if (split.length > 1 && !split[1].isBlank()) {
-                for (String target : split[1].split(",")) {
-                    targets.add(id(target));
-                }
-            }
-            adjacency.put(from, List.copyOf(targets));
-        }
-        return adjacency;
     }
 
     @Test

@@ -1,11 +1,11 @@
 package com.agsl.elesora.substance.compound;
 
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTable;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-
-import com.agsl.elesora.substance.element.Element;
-import com.agsl.elesora.substance.element.ElementTable;
 
 public final class MoleculeGraphBuilder {
     private static final int MAX_BOND_ORDER = 3;

@@ -1,12 +1,12 @@
 package com.agsl.elesora.reaction;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.TagRegistry;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 public record ReactionContext(
         ElementTable table,

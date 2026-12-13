@@ -1,8 +1,5 @@
 package com.agsl.elesora.binding;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -11,6 +8,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 public final class SourceBlocks {
     private static final java.util.Map<net.minecraft.resources.ResourceLocation,
             java.util.Map<String, Double>> FIELD_ABUNDANCE =
@@ -18,6 +18,7 @@ public final class SourceBlocks {
 
     private static volatile Map<ResourceLocation, ResourceLocation> blocks = Map.of();
     private static volatile Map<ResourceLocation, Double> yields = Map.of();
+    private static volatile ResourceLocation currentDimension;
 
     private SourceBlocks() {
     }
@@ -65,8 +66,6 @@ public final class SourceBlocks {
     public static ResourceLocation blockOf(ResourceLocation item) {
         return blocks.get(item);
     }
-
-    private static volatile ResourceLocation currentDimension;
 
     public static void setDimension(ResourceLocation dimension) {
         currentDimension = dimension;

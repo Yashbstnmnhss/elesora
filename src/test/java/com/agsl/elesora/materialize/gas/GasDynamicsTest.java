@@ -1,12 +1,21 @@
 package com.agsl.elesora.materialize.gas;
 
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
+import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.jupiter.api.Test;
-
 class GasDynamicsTest {
+    private static double centerY(GasGrid grid) {
+        double weighted = 0.0;
+        double total = 0.0;
+        for (GasGrid.Node node : grid.nodes()) {
+            weighted += (node.y() + 0.5) * node.amount();
+            total += node.amount();
+        }
+        return total <= 0.0 ? 0.0 : weighted / total;
+    }
+
     @Test
     void lightCloudRisesHeavyCloudSinks() {
         GasGrid light = new GasGrid();
@@ -87,15 +96,5 @@ class GasDynamicsTest {
             grid.tick(300.0, (GasGrid.Conductance) null);
         }
         assertTrue(grid.size() > start, "neutral gas still diffuses: " + start + " -> " + grid.size());
-    }
-
-    private static double centerY(GasGrid grid) {
-        double weighted = 0.0;
-        double total = 0.0;
-        for (GasGrid.Node node : grid.nodes()) {
-            weighted += (node.y() + 0.5) * node.amount();
-            total += node.amount();
-        }
-        return total <= 0.0 ? 0.0 : weighted / total;
     }
 }

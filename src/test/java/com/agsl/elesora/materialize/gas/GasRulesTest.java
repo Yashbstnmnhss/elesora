@@ -2,10 +2,8 @@ package com.agsl.elesora.materialize.gas;
 
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
 import com.agsl.elesora.materialize.gas.engine.GasRules;
-
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
-
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

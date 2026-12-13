@@ -1,7 +1,13 @@
 package com.agsl.elesora.container;
 
-import java.util.*;
-
+import com.agsl.elesora.Config;
+import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.content.GasParticleOptions;
+import com.agsl.elesora.materialize.gas.engine.*;
+import com.agsl.elesora.materialize.gas.presentation.GasHazePayload;
+import com.agsl.elesora.materialize.gas.presentation.GasRenderPayload;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -16,18 +22,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-import com.agsl.elesora.Config;
-import com.agsl.elesora.binding.compile.BindingSolver;
-import com.agsl.elesora.substance.element.ElementTable;
-import com.agsl.elesora.substance.element.ElementTableHolder;
-import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
-import com.agsl.elesora.materialize.gas.engine.GasFormula;
-import com.agsl.elesora.materialize.gas.engine.GasGrid;
-import com.agsl.elesora.materialize.gas.engine.GasRulesHolder;
-import com.agsl.elesora.materialize.gas.engine.GasSavedData;
-import com.agsl.elesora.content.GasParticleOptions;
-import com.agsl.elesora.materialize.gas.presentation.GasHazePayload;
-import com.agsl.elesora.materialize.gas.presentation.GasRenderPayload;
+import java.util.*;
 
 public final class FieldState {
     private static final int SCAN_INTERVAL = 40;
@@ -43,18 +38,56 @@ public final class FieldState {
     private final Set<BlockPos> scanned = new HashSet<>();
     private final Map<Long, Seal> sealedCache = new HashMap<>();
     private final Map<Long, Long> sealedExpiry = new HashMap<>();
-
-    private enum Seal {
-        SEALED, OPEN, LARGE
-    }
-
     private Ambient ambient;
     private int scanTimer;
-
     FieldState(ServerLevel level) {
         this.level = level;
         this.ambient = AmbientSampler.sample(level, level.getSharedSpawnPos());
         GasSavedData.get(level).applyTo(gas);
+    }
+
+    private static double shapeVolume(VoxelShape shape) {
+        double volume = 0.0;
+        for (AABB box : shape.toAabbs()) {
+            volume += (box.maxX - box.minX) * (box.maxY - box.minY) * (box.maxZ - box.minZ);
+        }
+        return volume;
+    }
+
+    private static Direction direction(BlockPos from, BlockPos to) {
+        int dx = to.getX() - from.getX();
+        int dy = to.getY() - from.getY();
+        int dz = to.getZ() - from.getZ();
+        if (dx == 1 && dy == 0 && dz == 0) {
+            return Direction.EAST;
+        }
+        if (dx == -1 && dy == 0 && dz == 0) {
+            return Direction.WEST;
+        }
+        if (dx == 0 && dy == 1 && dz == 0) {
+            return Direction.UP;
+        }
+        if (dx == 0 && dy == -1 && dz == 0) {
+            return Direction.DOWN;
+        }
+        if (dx == 0 && dy == 0 && dz == 1) {
+            return Direction.SOUTH;
+        }
+        if (dx == 0 && dy == 0 && dz == -1) {
+            return Direction.NORTH;
+        }
+        return null;
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static double distanceSq(GasGrid.Node node, double x, double y, double z) {
+        double dx = node.x() + 0.5 - x;
+        double dy = node.y() + 0.5 - y;
+        double dz = node.z() + 0.5 - z;
+        return dx * dx + dy * dy + dz * dz;
     }
 
     public GasGrid gasGrid() {
@@ -210,14 +243,6 @@ public final class FieldState {
         return Math.max(0.02, Math.min(1.0, 1.0 - volume));
     }
 
-    private static double shapeVolume(VoxelShape shape) {
-        double volume = 0.0;
-        for (AABB box : shape.toAabbs()) {
-            volume += (box.maxX - box.minX) * (box.maxY - box.minY) * (box.maxZ - box.minZ);
-        }
-        return volume;
-    }
-
     private double conductance(int fromX, int fromY, int fromZ, int toX, int toY, int toZ) {
         BlockPos from = new BlockPos(fromX, fromY, fromZ);
         BlockPos to = new BlockPos(toX, toY, toZ);
@@ -250,31 +275,6 @@ public final class FieldState {
             };
         }
         return Math.min(1.0, area);
-    }
-
-    private static Direction direction(BlockPos from, BlockPos to) {
-        int dx = to.getX() - from.getX();
-        int dy = to.getY() - from.getY();
-        int dz = to.getZ() - from.getZ();
-        if (dx == 1 && dy == 0 && dz == 0) {
-            return Direction.EAST;
-        }
-        if (dx == -1 && dy == 0 && dz == 0) {
-            return Direction.WEST;
-        }
-        if (dx == 0 && dy == 1 && dz == 0) {
-            return Direction.UP;
-        }
-        if (dx == 0 && dy == -1 && dz == 0) {
-            return Direction.DOWN;
-        }
-        if (dx == 0 && dy == 0 && dz == 1) {
-            return Direction.SOUTH;
-        }
-        if (dx == 0 && dy == 0 && dz == -1) {
-            return Direction.NORTH;
-        }
-        return null;
     }
 
     private boolean pointBlocked(double x, double y, double z) {
@@ -395,10 +395,6 @@ public final class FieldState {
         }
     }
 
-    private static double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(max, value));
-    }
-
     private void sendGasRender() {
         if (level.getGameTime() % 2 != 0) {
             return;
@@ -433,13 +429,6 @@ public final class FieldState {
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
                     new GasRenderPayload(List.copyOf(cells)));
         }
-    }
-
-    private static double distanceSq(GasGrid.Node node, double x, double y, double z) {
-        double dx = node.x() + 0.5 - x;
-        double dy = node.y() + 0.5 - y;
-        double dz = node.z() + 0.5 - z;
-        return dx * dx + dy * dy + dz * dz;
     }
 
     public void addSystemHeat(double x, double y, double z, double power, double falloff) {
@@ -494,6 +483,25 @@ public final class FieldState {
 
     public double gasTemperatureAt(double x, double y, double z, double radius) {
         return gas.sampleTemperature(x, y, z, radius);
+    }
+
+    public String gasFormulaAt(double x, double y, double z, double radius) {
+        return gas.dominantFormula(x, y, z, radius);
+    }
+
+    public java.util.Map<String, Double> gasSpeciesAt(double x, double y, double z,
+                                                      double radius) {
+        return gas.speciesAt(x, y, z, radius);
+    }
+
+    public double gasPartialPressure(double x, double y, double z, double radius,
+                                     String formula) {
+        return gas.partialPressure(x, y, z, radius, formula);
+    }
+
+    public double absorbGas(double x, double y, double z, double radius, String formula,
+                            double amount) {
+        return gas.absorb(x, y, z, radius, formula, amount);
     }
 
     public void inject(double x, double y, double z, double amount, double temperature) {
@@ -574,5 +582,9 @@ public final class FieldState {
 
     public int sourceCount() {
         return heat.size();
+    }
+
+    private enum Seal {
+        SEALED, OPEN, LARGE
     }
 }

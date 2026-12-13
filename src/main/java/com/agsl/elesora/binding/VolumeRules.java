@@ -1,9 +1,9 @@
 package com.agsl.elesora.binding;
 
-import java.util.Map;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import java.util.Map;
 
 public record VolumeRules(double fallback, Map<String, Double> tags) {
     public static final Codec<VolumeRules> CODEC = RecordCodecBuilder.create(instance -> instance.group(

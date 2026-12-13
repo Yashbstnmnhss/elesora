@@ -1,9 +1,9 @@
 package com.agsl.elesora.substance.element;
 
-import java.util.List;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import java.util.List;
 
 public record ElementTable(long seed, List<Element> elements) {
     public static final Codec<ElementTable> CODEC = RecordCodecBuilder.create(instance -> instance.group(

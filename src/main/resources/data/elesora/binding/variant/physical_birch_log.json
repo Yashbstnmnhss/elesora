@@ -1,1 +1,7 @@
-{ "kind": "physical", "base": "minecraft:birch_log", "members": ["minecraft:stripped_birch_log"] }
+{
+  "kind": "physical",
+  "base": "minecraft:birch_log",
+  "members": [
+    "minecraft:stripped_birch_log"
+  ]
+}

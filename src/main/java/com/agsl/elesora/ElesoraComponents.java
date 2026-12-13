@@ -1,11 +1,10 @@
 package com.agsl.elesora;
 
+import com.agsl.elesora.binding.CompositionData;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
-
-import com.agsl.elesora.binding.CompositionData;
 
 public final class ElesoraComponents {
     public static final DeferredRegister.DataComponents COMPONENTS =

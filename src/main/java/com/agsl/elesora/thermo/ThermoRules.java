@@ -1,11 +1,11 @@
 package com.agsl.elesora.thermo;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 public record ThermoRules(
         double standardTemperature,

@@ -38,5 +38,8 @@
   "block.elesora.pressure_gauge": "Pressure Gauge",
   "block.elesora.thermometer.desc": "Reads the temperature of the field around it.",
   "block.elesora.pressure_gauge.desc": "Reads the local gas pressure.",
-  "elesora.gauge.hint": "Aim at it to read the value"
+  "elesora.gauge.hint": "Aim at it to read the value",
+  "fluid_type.elesora.substance": "Substance",
+  "block.elesora.substance": "Substance",
+  "item.elesora.vial": "Vial"
 }

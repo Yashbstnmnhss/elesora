@@ -2,7 +2,6 @@ package com.agsl.elesora.binding;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-
 import net.minecraft.resources.ResourceLocation;
 
 public final class NumberProvider {
@@ -16,14 +15,6 @@ public final class NumberProvider {
 
     public static NumberProvider of(JsonElement raw) {
         return new NumberProvider(raw);
-    }
-
-    public JsonElement raw() {
-        return raw;
-    }
-
-    public double resolve(ResourceLocation context, String salt) {
-        return resolve(raw, context, salt, 0);
     }
 
     private static double resolve(JsonElement element, ResourceLocation context, String salt, int depth) {
@@ -56,5 +47,13 @@ public final class NumberProvider {
                     ? resolve(object.get("id"), context, salt, depth + 1) : 0.0;
             default -> 0.0;
         };
+    }
+
+    public JsonElement raw() {
+        return raw;
+    }
+
+    public double resolve(ResourceLocation context, String salt) {
+        return resolve(raw, context, salt, 0);
     }
 }

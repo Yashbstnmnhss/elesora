@@ -1,22 +1,15 @@
 package com.agsl.elesora.binding.view;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-
-import com.google.gson.JsonElement;
-import com.mojang.serialization.DataResult;
-
-import net.minecraft.resources.ResourceLocation;
-
 import com.agsl.elesora.binding.CompositionSolver;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.thermo.Phase;
+import com.google.gson.JsonElement;
+import com.mojang.serialization.DataResult;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public record ContainerContentSpec(ResourceLocation id, Map<String, Double> profile, Phase phase) {
     public static final ResourceLocation DEFAULT = ResourceLocation.parse("elesora:content/default");
@@ -54,8 +47,8 @@ public record ContainerContentSpec(ResourceLocation id, Map<String, Double> prof
     }
 
     public static final class Holder {
-        private static volatile Map<ResourceLocation, ContainerContentSpec> specs = Map.of();
         private static final Set<String> missing = ConcurrentHashMap.newKeySet();
+        private static volatile Map<ResourceLocation, ContainerContentSpec> specs = Map.of();
 
         private Holder() {
         }

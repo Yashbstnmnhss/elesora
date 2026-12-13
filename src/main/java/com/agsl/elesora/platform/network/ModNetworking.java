@@ -1,13 +1,12 @@
 package com.agsl.elesora.platform.network;
 
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.registration.PayloadRegistrar;
-
+import com.agsl.elesora.materialize.gas.presentation.GasHazePayload;
+import com.agsl.elesora.materialize.gas.presentation.GasRenderPayload;
 import com.agsl.elesora.presentation.client.BindingTooltip;
 import com.agsl.elesora.presentation.client.GasFog;
 import com.agsl.elesora.presentation.client.GasVolumeState;
-import com.agsl.elesora.materialize.gas.presentation.GasHazePayload;
-import com.agsl.elesora.materialize.gas.presentation.GasRenderPayload;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class ModNetworking {
     private ModNetworking() {
@@ -21,5 +20,14 @@ public final class ModNetworking {
                 (payload, context) -> context.enqueueWork(() -> GasVolumeState.accept(payload)));
         registrar.playToClient(BindingSnapshotPayload.TYPE, BindingSnapshotPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> BindingTooltip.accept(payload)));
+
+        registrar.playToClient(
+                com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload.TYPE,
+                com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.agsl.elesora.presentation.client.LiquidFieldState
+                                .accept(payload)));
+
+
     }
 }

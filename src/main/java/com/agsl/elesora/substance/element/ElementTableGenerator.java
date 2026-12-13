@@ -1,19 +1,14 @@
 package com.agsl.elesora.substance.element;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-
-import net.minecraft.util.RandomSource;
-
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.thermo.Phase;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;
 import com.agsl.elesora.thermo.ThermoRules;
+import net.minecraft.util.RandomSource;
+
+import java.util.*;
 
 public final class ElementTableGenerator {
     private ElementTableGenerator() {

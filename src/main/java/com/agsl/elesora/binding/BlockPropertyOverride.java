@@ -3,7 +3,6 @@ package com.agsl.elesora.binding;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DataResult;
-
 import net.minecraft.resources.ResourceLocation;
 
 public record BlockPropertyOverride(ResourceLocation id, Double hardness, Double blast, Double friction,
@@ -32,6 +31,14 @@ public record BlockPropertyOverride(ResourceLocation id, Double hardness, Double
                 optionalDouble(object, "sound_pitch")));
     }
 
+    private static Double optionalDouble(JsonObject object, String key) {
+        return object.has(key) ? object.get(key).getAsDouble() : null;
+    }
+
+    private static Boolean optionalBoolean(JsonObject object, String key) {
+        return object.has(key) ? object.get(key).getAsBoolean() : null;
+    }
+
     public BlockProperties apply(BlockProperties base) {
         return new BlockProperties(
                 hardness == null ? base.hardness() : hardness,
@@ -42,13 +49,5 @@ public record BlockPropertyOverride(ResourceLocation id, Double hardness, Double
                 opacity == null ? base.opacity() : opacity,
                 soundVolume == null ? base.soundVolume() : soundVolume,
                 soundPitch == null ? base.soundPitch() : soundPitch);
-    }
-
-    private static Double optionalDouble(JsonObject object, String key) {
-        return object.has(key) ? object.get(key).getAsDouble() : null;
-    }
-
-    private static Boolean optionalBoolean(JsonObject object, String key) {
-        return object.has(key) ? object.get(key).getAsBoolean() : null;
     }
 }

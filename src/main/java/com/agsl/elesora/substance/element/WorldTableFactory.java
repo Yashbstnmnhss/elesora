@@ -1,14 +1,14 @@
 package com.agsl.elesora.substance.element;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.thermo.Phase;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoRules;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 public final class WorldTableFactory {
     private static final int MAX_ATTEMPTS = 64;

@@ -1,19 +1,11 @@
 package com.agsl.elesora.container;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.function.Predicate;
-
 import net.minecraft.core.BlockPos;
 
-public final class EnclosureScanner {
-    public record Probe(Enclosure enclosure, boolean truncated, boolean leak, boolean sawSolid) {
-    }
+import java.util.*;
+import java.util.function.Predicate;
 
+public final class EnclosureScanner {
     private EnclosureScanner() {
     }
 
@@ -83,11 +75,14 @@ public final class EnclosureScanner {
         Enclosure enclosure = escapes.isEmpty()
                 ? Enclosure.of(visited.size(), visited.size(), min, max, interior)
                 : new Enclosure(false, visited.size(), visited.size(), List.copyOf(escapes), min, max,
-                        interior);
+                interior);
         return new Probe(enclosure, truncated, leak, sawSolid);
     }
 
     private static List<BlockPos> neighbors(BlockPos pos) {
         return List.of(pos.north(), pos.south(), pos.east(), pos.west(), pos.above(), pos.below());
+    }
+
+    public record Probe(Enclosure enclosure, boolean truncated, boolean leak, boolean sawSolid) {
     }
 }

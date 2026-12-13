@@ -1,18 +1,12 @@
 package com.agsl.elesora.binding;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
+
+import java.util.*;
 
 public final class SubstanceGroups {
     private static volatile BindingRules cached;
@@ -39,9 +33,9 @@ public final class SubstanceGroups {
             Set<ResourceLocation> declaredSet = new LinkedHashSet<>();
             for (VariantSpec spec : rules.variants()) {
                 List<ResourceLocation> resolved = resolve(spec.members());
-        if (spec.when() != null) {
-            resolved = resolved.stream().filter(spec::allows).toList();
-        }
+                if (spec.when() != null) {
+                    resolved = resolved.stream().filter(spec::allows).toList();
+                }
                 declaredSet.addAll(resolved);
                 if (spec.physical()) {
                     List<ResourceLocation> combined = new ArrayList<>(

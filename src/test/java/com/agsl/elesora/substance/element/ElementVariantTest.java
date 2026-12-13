@@ -1,11 +1,10 @@
 package com.agsl.elesora.substance.element;
 
+import com.mojang.serialization.JsonOps;
+import org.junit.jupiter.api.Test;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import com.mojang.serialization.JsonOps;
-
-import org.junit.jupiter.api.Test;
 
 class ElementVariantTest {
     @Test

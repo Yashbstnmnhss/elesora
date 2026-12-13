@@ -1,1 +1,5 @@
-{ "id": "minecraft:barrel", "kind": "BARREL", "conductance": 0.2 }
+{
+  "id": "minecraft:barrel",
+  "kind": "BARREL",
+  "conductance": 0.2
+}

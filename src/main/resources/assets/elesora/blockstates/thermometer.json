@@ -1,137 +1,1478 @@
 {
   "multipart": [
-    { "when": { "facing": "up", "rotation": "0" }, "apply": { "model": "elesora:block/thermometer_base", "x": 270, "y": 0 } },
-    { "when": { "facing": "up", "rotation": "0", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_left_0", "x": 270, "y": 0 } },
-    { "when": { "facing": "up", "rotation": "0", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_right_0", "x": 270, "y": 0 } },
-    { "when": { "facing": "up", "rotation": "0", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_left_1", "x": 270, "y": 0 } },
-    { "when": { "facing": "up", "rotation": "0", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_right_1", "x": 270, "y": 0 } },
-    { "when": { "facing": "up", "rotation": "0", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_left_2", "x": 270, "y": 0 } },
-    { "when": { "facing": "up", "rotation": "0", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_right_2", "x": 270, "y": 0 } },
-    { "when": { "facing": "up", "rotation": "0", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_left_3", "x": 270, "y": 0 } },
-    { "when": { "facing": "up", "rotation": "0", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_right_3", "x": 270, "y": 0 } },
-    { "when": { "facing": "up", "rotation": "0", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_left_4", "x": 270, "y": 0 } },
-    { "when": { "facing": "up", "rotation": "0", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_right_4", "x": 270, "y": 0 } },
-    { "when": { "facing": "up", "rotation": "1" }, "apply": { "model": "elesora:block/thermometer_base", "x": 270, "y": 90 } },
-    { "when": { "facing": "up", "rotation": "1", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_left_0", "x": 270, "y": 90 } },
-    { "when": { "facing": "up", "rotation": "1", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_right_0", "x": 270, "y": 90 } },
-    { "when": { "facing": "up", "rotation": "1", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_left_1", "x": 270, "y": 90 } },
-    { "when": { "facing": "up", "rotation": "1", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_right_1", "x": 270, "y": 90 } },
-    { "when": { "facing": "up", "rotation": "1", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_left_2", "x": 270, "y": 90 } },
-    { "when": { "facing": "up", "rotation": "1", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_right_2", "x": 270, "y": 90 } },
-    { "when": { "facing": "up", "rotation": "1", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_left_3", "x": 270, "y": 90 } },
-    { "when": { "facing": "up", "rotation": "1", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_right_3", "x": 270, "y": 90 } },
-    { "when": { "facing": "up", "rotation": "1", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_left_4", "x": 270, "y": 90 } },
-    { "when": { "facing": "up", "rotation": "1", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_right_4", "x": 270, "y": 90 } },
-    { "when": { "facing": "up", "rotation": "2" }, "apply": { "model": "elesora:block/thermometer_base", "x": 270, "y": 180 } },
-    { "when": { "facing": "up", "rotation": "2", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_left_0", "x": 270, "y": 180 } },
-    { "when": { "facing": "up", "rotation": "2", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_right_0", "x": 270, "y": 180 } },
-    { "when": { "facing": "up", "rotation": "2", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_left_1", "x": 270, "y": 180 } },
-    { "when": { "facing": "up", "rotation": "2", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_right_1", "x": 270, "y": 180 } },
-    { "when": { "facing": "up", "rotation": "2", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_left_2", "x": 270, "y": 180 } },
-    { "when": { "facing": "up", "rotation": "2", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_right_2", "x": 270, "y": 180 } },
-    { "when": { "facing": "up", "rotation": "2", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_left_3", "x": 270, "y": 180 } },
-    { "when": { "facing": "up", "rotation": "2", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_right_3", "x": 270, "y": 180 } },
-    { "when": { "facing": "up", "rotation": "2", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_left_4", "x": 270, "y": 180 } },
-    { "when": { "facing": "up", "rotation": "2", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_right_4", "x": 270, "y": 180 } },
-    { "when": { "facing": "up", "rotation": "3" }, "apply": { "model": "elesora:block/thermometer_base", "x": 270, "y": 270 } },
-    { "when": { "facing": "up", "rotation": "3", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_left_0", "x": 270, "y": 270 } },
-    { "when": { "facing": "up", "rotation": "3", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_right_0", "x": 270, "y": 270 } },
-    { "when": { "facing": "up", "rotation": "3", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_left_1", "x": 270, "y": 270 } },
-    { "when": { "facing": "up", "rotation": "3", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_right_1", "x": 270, "y": 270 } },
-    { "when": { "facing": "up", "rotation": "3", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_left_2", "x": 270, "y": 270 } },
-    { "when": { "facing": "up", "rotation": "3", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_right_2", "x": 270, "y": 270 } },
-    { "when": { "facing": "up", "rotation": "3", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_left_3", "x": 270, "y": 270 } },
-    { "when": { "facing": "up", "rotation": "3", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_right_3", "x": 270, "y": 270 } },
-    { "when": { "facing": "up", "rotation": "3", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_left_4", "x": 270, "y": 270 } },
-    { "when": { "facing": "up", "rotation": "3", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_right_4", "x": 270, "y": 270 } },
-    { "when": { "facing": "down", "rotation": "0" }, "apply": { "model": "elesora:block/thermometer_base", "x": 90, "y": 0 } },
-    { "when": { "facing": "down", "rotation": "0", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_left_0", "x": 90, "y": 0 } },
-    { "when": { "facing": "down", "rotation": "0", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_right_0", "x": 90, "y": 0 } },
-    { "when": { "facing": "down", "rotation": "0", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_left_1", "x": 90, "y": 0 } },
-    { "when": { "facing": "down", "rotation": "0", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_right_1", "x": 90, "y": 0 } },
-    { "when": { "facing": "down", "rotation": "0", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_left_2", "x": 90, "y": 0 } },
-    { "when": { "facing": "down", "rotation": "0", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_right_2", "x": 90, "y": 0 } },
-    { "when": { "facing": "down", "rotation": "0", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_left_3", "x": 90, "y": 0 } },
-    { "when": { "facing": "down", "rotation": "0", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_right_3", "x": 90, "y": 0 } },
-    { "when": { "facing": "down", "rotation": "0", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_left_4", "x": 90, "y": 0 } },
-    { "when": { "facing": "down", "rotation": "0", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_right_4", "x": 90, "y": 0 } },
-    { "when": { "facing": "down", "rotation": "1" }, "apply": { "model": "elesora:block/thermometer_base", "x": 90, "y": 90 } },
-    { "when": { "facing": "down", "rotation": "1", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_left_0", "x": 90, "y": 90 } },
-    { "when": { "facing": "down", "rotation": "1", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_right_0", "x": 90, "y": 90 } },
-    { "when": { "facing": "down", "rotation": "1", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_left_1", "x": 90, "y": 90 } },
-    { "when": { "facing": "down", "rotation": "1", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_right_1", "x": 90, "y": 90 } },
-    { "when": { "facing": "down", "rotation": "1", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_left_2", "x": 90, "y": 90 } },
-    { "when": { "facing": "down", "rotation": "1", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_right_2", "x": 90, "y": 90 } },
-    { "when": { "facing": "down", "rotation": "1", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_left_3", "x": 90, "y": 90 } },
-    { "when": { "facing": "down", "rotation": "1", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_right_3", "x": 90, "y": 90 } },
-    { "when": { "facing": "down", "rotation": "1", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_left_4", "x": 90, "y": 90 } },
-    { "when": { "facing": "down", "rotation": "1", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_right_4", "x": 90, "y": 90 } },
-    { "when": { "facing": "down", "rotation": "2" }, "apply": { "model": "elesora:block/thermometer_base", "x": 90, "y": 180 } },
-    { "when": { "facing": "down", "rotation": "2", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_left_0", "x": 90, "y": 180 } },
-    { "when": { "facing": "down", "rotation": "2", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_right_0", "x": 90, "y": 180 } },
-    { "when": { "facing": "down", "rotation": "2", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_left_1", "x": 90, "y": 180 } },
-    { "when": { "facing": "down", "rotation": "2", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_right_1", "x": 90, "y": 180 } },
-    { "when": { "facing": "down", "rotation": "2", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_left_2", "x": 90, "y": 180 } },
-    { "when": { "facing": "down", "rotation": "2", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_right_2", "x": 90, "y": 180 } },
-    { "when": { "facing": "down", "rotation": "2", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_left_3", "x": 90, "y": 180 } },
-    { "when": { "facing": "down", "rotation": "2", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_right_3", "x": 90, "y": 180 } },
-    { "when": { "facing": "down", "rotation": "2", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_left_4", "x": 90, "y": 180 } },
-    { "when": { "facing": "down", "rotation": "2", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_right_4", "x": 90, "y": 180 } },
-    { "when": { "facing": "down", "rotation": "3" }, "apply": { "model": "elesora:block/thermometer_base", "x": 90, "y": 270 } },
-    { "when": { "facing": "down", "rotation": "3", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_left_0", "x": 90, "y": 270 } },
-    { "when": { "facing": "down", "rotation": "3", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_right_0", "x": 90, "y": 270 } },
-    { "when": { "facing": "down", "rotation": "3", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_left_1", "x": 90, "y": 270 } },
-    { "when": { "facing": "down", "rotation": "3", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_right_1", "x": 90, "y": 270 } },
-    { "when": { "facing": "down", "rotation": "3", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_left_2", "x": 90, "y": 270 } },
-    { "when": { "facing": "down", "rotation": "3", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_right_2", "x": 90, "y": 270 } },
-    { "when": { "facing": "down", "rotation": "3", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_left_3", "x": 90, "y": 270 } },
-    { "when": { "facing": "down", "rotation": "3", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_right_3", "x": 90, "y": 270 } },
-    { "when": { "facing": "down", "rotation": "3", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_left_4", "x": 90, "y": 270 } },
-    { "when": { "facing": "down", "rotation": "3", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_right_4", "x": 90, "y": 270 } },
-    { "when": { "facing": "north" }, "apply": { "model": "elesora:block/thermometer_base" } },
-    { "when": { "facing": "north", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_left_0" } },
-    { "when": { "facing": "north", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_right_0" } },
-    { "when": { "facing": "north", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_left_1" } },
-    { "when": { "facing": "north", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_right_1" } },
-    { "when": { "facing": "north", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_left_2" } },
-    { "when": { "facing": "north", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_right_2" } },
-    { "when": { "facing": "north", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_left_3" } },
-    { "when": { "facing": "north", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_right_3" } },
-    { "when": { "facing": "north", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_left_4" } },
-    { "when": { "facing": "north", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_right_4" } },
-    { "when": { "facing": "south" }, "apply": { "model": "elesora:block/thermometer_base", "y": 180 } },
-    { "when": { "facing": "south", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_left_0", "y": 180 } },
-    { "when": { "facing": "south", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_right_0", "y": 180 } },
-    { "when": { "facing": "south", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_left_1", "y": 180 } },
-    { "when": { "facing": "south", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_right_1", "y": 180 } },
-    { "when": { "facing": "south", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_left_2", "y": 180 } },
-    { "when": { "facing": "south", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_right_2", "y": 180 } },
-    { "when": { "facing": "south", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_left_3", "y": 180 } },
-    { "when": { "facing": "south", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_right_3", "y": 180 } },
-    { "when": { "facing": "south", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_left_4", "y": 180 } },
-    { "when": { "facing": "south", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_right_4", "y": 180 } },
-    { "when": { "facing": "east" }, "apply": { "model": "elesora:block/thermometer_base", "y": 90 } },
-    { "when": { "facing": "east", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_left_0", "y": 90 } },
-    { "when": { "facing": "east", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_right_0", "y": 90 } },
-    { "when": { "facing": "east", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_left_1", "y": 90 } },
-    { "when": { "facing": "east", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_right_1", "y": 90 } },
-    { "when": { "facing": "east", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_left_2", "y": 90 } },
-    { "when": { "facing": "east", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_right_2", "y": 90 } },
-    { "when": { "facing": "east", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_left_3", "y": 90 } },
-    { "when": { "facing": "east", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_right_3", "y": 90 } },
-    { "when": { "facing": "east", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_left_4", "y": 90 } },
-    { "when": { "facing": "east", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_right_4", "y": 90 } },
-    { "when": { "facing": "west" }, "apply": { "model": "elesora:block/thermometer_base", "y": 270 } },
-    { "when": { "facing": "west", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_left_0", "y": 270 } },
-    { "when": { "facing": "west", "tier": "0" }, "apply": { "model": "elesora:block/thermometer_dial_right_0", "y": 270 } },
-    { "when": { "facing": "west", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_left_1", "y": 270 } },
-    { "when": { "facing": "west", "tier": "1" }, "apply": { "model": "elesora:block/thermometer_dial_right_1", "y": 270 } },
-    { "when": { "facing": "west", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_left_2", "y": 270 } },
-    { "when": { "facing": "west", "tier": "2" }, "apply": { "model": "elesora:block/thermometer_dial_right_2", "y": 270 } },
-    { "when": { "facing": "west", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_left_3", "y": 270 } },
-    { "when": { "facing": "west", "tier": "3" }, "apply": { "model": "elesora:block/thermometer_dial_right_3", "y": 270 } },
-    { "when": { "facing": "west", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_left_4", "y": 270 } },
-    { "when": { "facing": "west", "tier": "4" }, "apply": { "model": "elesora:block/thermometer_dial_right_4", "y": 270 } }
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_base",
+        "x": 270,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "0",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_0",
+        "x": 270,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "0",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_0",
+        "x": 270,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "0",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_1",
+        "x": 270,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "0",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_1",
+        "x": 270,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "0",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_2",
+        "x": 270,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "0",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_2",
+        "x": 270,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "0",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_3",
+        "x": 270,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "0",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_3",
+        "x": 270,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "0",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_4",
+        "x": 270,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "0",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_4",
+        "x": 270,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_base",
+        "x": 270,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "1",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_0",
+        "x": 270,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "1",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_0",
+        "x": 270,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "1",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_1",
+        "x": 270,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "1",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_1",
+        "x": 270,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "1",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_2",
+        "x": 270,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "1",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_2",
+        "x": 270,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "1",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_3",
+        "x": 270,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "1",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_3",
+        "x": 270,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "1",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_4",
+        "x": 270,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "1",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_4",
+        "x": 270,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_base",
+        "x": 270,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "2",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_0",
+        "x": 270,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "2",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_0",
+        "x": 270,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "2",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_1",
+        "x": 270,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "2",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_1",
+        "x": 270,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "2",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_2",
+        "x": 270,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "2",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_2",
+        "x": 270,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "2",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_3",
+        "x": 270,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "2",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_3",
+        "x": 270,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "2",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_4",
+        "x": 270,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "2",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_4",
+        "x": 270,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_base",
+        "x": 270,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "3",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_0",
+        "x": 270,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "3",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_0",
+        "x": 270,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "3",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_1",
+        "x": 270,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "3",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_1",
+        "x": 270,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "3",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_2",
+        "x": 270,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "3",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_2",
+        "x": 270,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "3",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_3",
+        "x": 270,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "3",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_3",
+        "x": 270,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "3",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_4",
+        "x": 270,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "rotation": "3",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_4",
+        "x": 270,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_base",
+        "x": 90,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "0",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_0",
+        "x": 90,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "0",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_0",
+        "x": 90,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "0",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_1",
+        "x": 90,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "0",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_1",
+        "x": 90,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "0",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_2",
+        "x": 90,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "0",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_2",
+        "x": 90,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "0",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_3",
+        "x": 90,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "0",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_3",
+        "x": 90,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "0",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_4",
+        "x": 90,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "0",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_4",
+        "x": 90,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_base",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "1",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_0",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "1",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_0",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "1",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_1",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "1",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_1",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "1",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_2",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "1",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_2",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "1",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_3",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "1",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_3",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "1",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_4",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "1",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_4",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_base",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "2",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_0",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "2",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_0",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "2",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_1",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "2",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_1",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "2",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_2",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "2",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_2",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "2",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_3",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "2",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_3",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "2",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_4",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "2",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_4",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_base",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "3",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_0",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "3",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_0",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "3",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_1",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "3",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_1",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "3",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_2",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "3",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_2",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "3",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_3",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "3",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_3",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "3",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_4",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "rotation": "3",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_4",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_base"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_0"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_0"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_3"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_3"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_4"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_4"
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_base",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_base",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_base",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "3"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_left_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "4"
+      },
+      "apply": {
+        "model": "elesora:block/thermometer_dial_right_4",
+        "y": 270
+      }
+    }
   ]
 }
 

@@ -1,17 +1,17 @@
 package com.agsl.elesora.binding.compile;
 
+import com.agsl.elesora.Config;
+import com.agsl.elesora.binding.*;
+import com.agsl.elesora.binding.domain.food.FoodSystem;
 import com.agsl.elesora.binding.query.Binding;
-import com.agsl.elesora.binding.FieldSpec;
+import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.binding.view.ContainerView;
-import com.agsl.elesora.binding.query.CompositionStore;
-import com.agsl.elesora.binding.*;
-
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
-import java.util.function.Predicate;
-
+import com.agsl.elesora.container.HeatSpec;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableHolder;
+import com.agsl.elesora.thermo.Phase;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -22,21 +22,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
-import com.agsl.elesora.binding.domain.food.FoodSystem;
-import com.agsl.elesora.Config;
-import com.agsl.elesora.substance.compound.ElementCount;import com.agsl.elesora.container.HeatSpec;
-import com.agsl.elesora.substance.element.ElementTable;
-import com.agsl.elesora.substance.element.ElementTableHolder;
-import com.agsl.elesora.thermo.Phase;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 public final class BindingSolver {
     private static final TagKey<Item> IGNORED = TagKey.create(Registries.ITEM,
             ResourceLocation.fromNamespaceAndPath("elesora", "binding_ignored"));
     private static final Map<String, Integer> SOURCES = new ConcurrentHashMap<>();
-
-    private BindingSolver() {
-    }
-
     private static final Map<String, Function<ResourceLocation, Optional<Binding>>> STAGES = Map.of(
             "direct", BindingSolver::directStage,
             "tag", BindingSolver::tagStage,
@@ -46,6 +40,9 @@ public final class BindingSolver {
             "property", BindingSolver::propertyStage,
             "entity", BindingSolver::entityStage,
             "world", BindingSolver::worldStage);
+
+    private BindingSolver() {
+    }
 
     public static Binding resolve(ResourceLocation target) {
         if (ignoredByTag(target)) {
@@ -250,8 +247,8 @@ public final class BindingSolver {
     }
 
     private static Optional<List<ElementCount>> foodComposition(ElementTable table,
-                                                               ResourceLocation target,
-                                                               Phase phase) {
+                                                                ResourceLocation target,
+                                                                Phase phase) {
         try {
             if (!BuiltInRegistries.ITEM.containsKey(target)) {
                 return Optional.empty();
@@ -269,7 +266,8 @@ public final class BindingSolver {
         }
     }
 
-    public static Map<String, Double> normalizedFeatures(ResourceLocation id) {        Map<String, Double> normalized = FeatureRangesHolder.get().normalize(ItemFeatures.of(id));
+    public static Map<String, Double> normalizedFeatures(ResourceLocation id) {
+        Map<String, Double> normalized = FeatureRangesHolder.get().normalize(ItemFeatures.of(id));
         Map<String, Double> quantized = new HashMap<>();
         for (Map.Entry<String, Double> entry : normalized.entrySet()) {
             quantized.put(entry.getKey(), BindingDetailHolder.quantize(entry.getValue()));
@@ -568,7 +566,7 @@ public final class BindingSolver {
         Double ledger = MassLedger.massOf(target);
         double mass = ledger != null ? ledger
                 : Math.round(unitMass * MassFactorHolder.factorOf(target)
-                        * VolumeModel.volumeOf(target) * 100.0) / 100.0;
+                * VolumeModel.volumeOf(target) * 100.0) / 100.0;
         Phase resolved = CompositionSolver.phaseOf(table, matrixComposition);
         double melting = CompositionSolver.meltingPoint(table, matrixComposition);
         double boiling = CompositionSolver.boilingPoint(table, matrixComposition);
@@ -576,7 +574,7 @@ public final class BindingSolver {
     }
 
     private static List<ElementCount> shapeComposition(ElementTable table, ResourceLocation target,
-                                            List<ElementCount> composition) {
+                                                       List<ElementCount> composition) {
         if (composition == null || composition.isEmpty()) {
             return composition;
         }
@@ -651,7 +649,7 @@ public final class BindingSolver {
             }
             List<ElementCount> source = stored != null && !stored.isEmpty() ? stored
                     : CompositionSolver.solve(table, entry.getKey(),
-                            profileOf(entry.getKey())).orElse(null);
+                    profileOf(entry.getKey())).orElse(null);
             if (source == null || source.isEmpty()) {
                 continue;
             }
@@ -712,13 +710,13 @@ public final class BindingSolver {
         return heatFrom(BindingRulesHolder.get().contributions(), id.toString(),
                 tag -> BuiltInRegistries.BLOCK.containsKey(id)
                         && BuiltInRegistries.BLOCK.get(id).builtInRegistryHolder()
-                                .is(TagKey.create(Registries.BLOCK, ResourceLocation.parse(tag))),
+                        .is(TagKey.create(Registries.BLOCK, ResourceLocation.parse(tag))),
                 name -> propertyValue(state, name));
     }
 
     public static HeatSpec heatFrom(List<ContributionSpec> contributions, String blockId,
-                             Predicate<String> tagMatcher,
-                             Function<String, String> stateLookup) {
+                                    Predicate<String> tagMatcher,
+                                    Function<String, String> stateLookup) {
         double power = 0.0;
         double falloff = 0.0;
         ResourceLocation context = ResourceLocation.tryParse(blockId);

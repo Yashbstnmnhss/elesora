@@ -1,15 +1,13 @@
 package com.agsl.elesora.binding.domain;
 
-import java.util.ArrayList;
-import java.util.List;
-
+import com.agsl.elesora.binding.Predicates;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.DataResult;
-
 import net.minecraft.resources.ResourceLocation;
 
-import com.agsl.elesora.binding.Predicates;
+import java.util.ArrayList;
+import java.util.List;
 
 public record DomainSpec(ResourceLocation id, String relation, ResourceLocation base, List<String> members,
                          List<String> parts, double resistance, JsonElement when) {

@@ -1,8 +1,8 @@
 package com.agsl.elesora.binding;
 
-import java.util.Set;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.Set;
 
 public final class RecipeIndexHolder {
     private static volatile Set<ResourceLocation> outputs = Set.of();

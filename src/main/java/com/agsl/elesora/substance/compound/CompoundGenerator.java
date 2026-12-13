@@ -1,13 +1,13 @@
 package com.agsl.elesora.substance.compound;
 
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.thermo.ThermoHolder;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-
-import com.agsl.elesora.substance.element.Element;
-import com.agsl.elesora.substance.element.ElementTable;
-import com.agsl.elesora.thermo.ThermoHolder;
 
 public final class CompoundGenerator {
     private CompoundGenerator() {

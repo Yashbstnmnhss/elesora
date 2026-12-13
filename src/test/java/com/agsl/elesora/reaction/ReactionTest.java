@@ -1,25 +1,14 @@
 package com.agsl.elesora.reaction;
 
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-
-import org.junit.jupiter.api.Test;
-
-import com.agsl.elesora.substance.compound.Atom;
-import com.agsl.elesora.substance.compound.Bond;
-import com.agsl.elesora.substance.compound.Compound;
-import com.agsl.elesora.substance.compound.CompoundGenerator;
-import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.substance.compound.MoleculeGraph;
+import com.agsl.elesora.substance.compound.*;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableGenerator;
 import com.agsl.elesora.substance.element.MarkovNames;
 import com.agsl.elesora.substance.element.PeriodicLaw;
 import com.agsl.elesora.thermo.ThermoHolder;
+import org.junit.jupiter.api.Test;
+
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -48,6 +37,32 @@ class ReactionTest {
         ElementTable table = table();
         var thermo = ThermoHolder.get();
         return new ReactionContext(table, first, second, temperature, thermo.standardPressure());
+    }
+
+    private static double formationBarrier(ReactionContext context) {
+        return ReactionEngine.evaluate(context).stream()
+                .filter(channel -> channel.kind().equals("formation"))
+                .mapToDouble(ReactionChannel::activationEnergy)
+                .min().orElseThrow();
+    }
+
+    private static Map<Integer, Integer> atomsOf(ReactionContext context, List<StoichEntry> entries) {
+        Map<String, Compound> known = new TreeMap<>();
+        known.put(context.a().formula(), context.a());
+        if (context.b() != null) {
+            known.put(context.b().formula(), context.b());
+        }
+        Map<Integer, Integer> counts = new TreeMap<>();
+        for (StoichEntry entry : entries) {
+            Compound compound = known.get(entry.formula());
+            if (compound == null) {
+                continue;
+            }
+            for (ElementCount count : compound.composition()) {
+                counts.merge(count.elementIndex(), count.count() * entry.coefficient(), Integer::sum);
+            }
+        }
+        return counts;
     }
 
     @Test
@@ -125,13 +140,6 @@ class ReactionTest {
         assertEquals(2, catalyzed.steps().size(), "catalyzed path is two elementary steps");
     }
 
-    private static double formationBarrier(ReactionContext context) {
-        return ReactionEngine.evaluate(context).stream()
-                .filter(channel -> channel.kind().equals("formation"))
-                .mapToDouble(ReactionChannel::activationEnergy)
-                .min().orElseThrow();
-    }
-
     @Test
     void moreFreeSitesProduceMoreChannels() {
         ElementTable table = table();
@@ -140,24 +148,5 @@ class ReactionTest {
         ReactionContext context = context(rich, same, 400.0);
         List<ReactionChannel> channels = ReactionEngine.evaluate(context);
         assertTrue(channels.size() >= 3);
-    }
-
-    private static Map<Integer, Integer> atomsOf(ReactionContext context, List<StoichEntry> entries) {
-        Map<String, Compound> known = new TreeMap<>();
-        known.put(context.a().formula(), context.a());
-        if (context.b() != null) {
-            known.put(context.b().formula(), context.b());
-        }
-        Map<Integer, Integer> counts = new TreeMap<>();
-        for (StoichEntry entry : entries) {
-            Compound compound = known.get(entry.formula());
-            if (compound == null) {
-                continue;
-            }
-            for (ElementCount count : compound.composition()) {
-                counts.merge(count.elementIndex(), count.count() * entry.coefficient(), Integer::sum);
-            }
-        }
-        return counts;
     }
 }

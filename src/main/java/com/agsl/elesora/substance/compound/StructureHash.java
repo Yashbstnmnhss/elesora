@@ -1,10 +1,6 @@
 package com.agsl.elesora.substance.compound;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public final class StructureHash {
     private static final int MAX_PERMUTATIONS = 200000;
@@ -101,10 +97,6 @@ public final class StructureHash {
         }
     }
 
-    private interface Acceptor {
-        void accept(int[] order);
-    }
-
     private static void search(MoleculeGraph graph, List<Integer> sequence, Map<Integer, List<Integer>> groups,
                                int[] colorOf, int[] work, int[] used, int depth, int[] permutations, Acceptor acceptor) {
         if (permutations[0] >= MAX_PERMUTATIONS) {
@@ -161,5 +153,9 @@ public final class StructureHash {
             hash *= 0x100000001B3L;
         }
         return hash;
+    }
+
+    private interface Acceptor {
+        void accept(int[] order);
     }
 }

@@ -1,23 +1,19 @@
 package com.agsl.elesora.substance.element;
 
+import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.thermo.ThermoRules;
+import com.google.gson.JsonElement;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.util.GsonHelper;
+import org.junit.jupiter.api.Test;
+
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import org.junit.jupiter.api.Test;
-
-import com.google.gson.JsonElement;
-import com.mojang.serialization.JsonOps;
-
-import net.minecraft.nbt.NbtOps;
-
-import com.agsl.elesora.substance.compound.CompoundGenerator;
-import com.agsl.elesora.thermo.ThermoRules;
-
-import net.minecraft.util.GsonHelper;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -99,7 +95,7 @@ class ElementTableGeneratorTest {
             ElementTable table = WorldTableFactory.generateHealthy(current,
                     PeriodicLaw.DEFAULT, MarkovNames.DEFAULT, ThermoRules.DEFAULT);
             assertTrue(WorldTableFactory.isHealthy(table,
-                    CompoundGenerator.sample(table, 200), ThermoRules.DEFAULT),
+                            CompoundGenerator.sample(table, 200), ThermoRules.DEFAULT),
                     () -> "unhealthy seed=" + current);
         }
     }

@@ -18,17 +18,6 @@ public final class ElementTableSavedData extends SavedData {
         this.table = table;
     }
 
-    public ElementTable table() {
-        return table;
-    }
-
-    @Override
-    public @NotNull CompoundTag save(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider provider) {
-        ElementTable.CODEC.encodeStart(NbtOps.INSTANCE, table).result()
-                .ifPresent(value -> tag.put("table", value));
-        return tag;
-    }
-
     public static ElementTableSavedData getOrCreate(ServerLevel level, ElementTable generated) {
         SavedData.Factory<ElementTableSavedData> factory = new SavedData.Factory<>(
                 () -> new ElementTableSavedData(generated),
@@ -40,5 +29,16 @@ public final class ElementTableSavedData extends SavedData {
         ElementTableSavedData data = storage.computeIfAbsent(factory, NAME);
         data.setDirty();
         return data;
+    }
+
+    public ElementTable table() {
+        return table;
+    }
+
+    @Override
+    public @NotNull CompoundTag save(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider provider) {
+        ElementTable.CODEC.encodeStart(NbtOps.INSTANCE, table).result()
+                .ifPresent(value -> tag.put("table", value));
+        return tag;
     }
 }

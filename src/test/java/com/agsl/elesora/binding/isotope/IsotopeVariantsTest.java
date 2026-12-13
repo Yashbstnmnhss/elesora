@@ -1,17 +1,12 @@
 package com.agsl.elesora.binding.isotope;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.agsl.elesora.substance.element.*;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import org.junit.jupiter.api.Test;
-
-import com.agsl.elesora.substance.element.Element;
-import com.agsl.elesora.substance.element.ElementTable;
-import com.agsl.elesora.substance.element.ElementTableGenerator;
-import com.agsl.elesora.substance.element.MarkovNames;
-import com.agsl.elesora.substance.element.PeriodicLaw;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class IsotopeVariantsTest {
     private static ElementTable table(long seed) {

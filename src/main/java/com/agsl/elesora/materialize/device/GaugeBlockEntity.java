@@ -1,12 +1,6 @@
 package com.agsl.elesora.materialize.device;
 
-import java.util.Locale;
-
-import org.jetbrains.annotations.NotNull;
-import org.slf4j.Logger;
-
 import com.mojang.logging.LogUtils;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -16,6 +10,10 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.NotNull;
+import org.slf4j.Logger;
+
+import java.util.Locale;
 
 /**
  * Measures one field value and exposes it as an 8-step (or 5-step) {@code tier}. The tier lives
@@ -63,7 +61,7 @@ public abstract class GaugeBlockEntity extends BlockEntity {
 
     @Override
     public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener>
-            getUpdatePacket() {
+    getUpdatePacket() {
         return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
     }
 

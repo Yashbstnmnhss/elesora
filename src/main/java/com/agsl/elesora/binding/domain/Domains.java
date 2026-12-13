@@ -1,26 +1,24 @@
 package com.agsl.elesora.binding.domain;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-
+import com.agsl.elesora.binding.CompositionSolver;
+import com.agsl.elesora.binding.PartLedger;
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.substance.compound.ElementCount;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 
-import com.agsl.elesora.binding.CompositionSolver;
-import com.agsl.elesora.binding.PartLedger;
-import com.agsl.elesora.binding.query.CompositionStore;
-import com.agsl.elesora.substance.compound.ElementCount;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 public final class Domains {
-    public record Report(int domains, int members) {
-    }
-
     private static volatile java.util.Set<ResourceLocation> exactMembers = java.util.Set.of();
     private static volatile java.util.Set<ResourceLocation> formMembers = java.util.Set.of();
     private static volatile java.util.Map<ResourceLocation, Double> resistances = java.util.Map.of();
+    private Domains() {
+    }
 
     public static boolean isExactMember(ResourceLocation id) {
         return !exactMembers.contains(id);
@@ -32,9 +30,6 @@ public final class Domains {
 
     public static double resistanceOf(ResourceLocation id) {
         return resistances.getOrDefault(id, 0.0);
-    }
-
-    private Domains() {
     }
 
     public static Report apply() {
@@ -210,5 +205,8 @@ public final class Domains {
             }
         }
         return result;
+    }
+
+    public record Report(int domains, int members) {
     }
 }

@@ -1,9 +1,18 @@
 {
   "altitude_factor": 0.35,
   "min_pressure": 0.15,
-  "fallback": { "pressure": 1.0, "atmosphere": "oxidizing" },
+  "fallback": {
+    "pressure": 1.0,
+    "atmosphere": "oxidizing"
+  },
   "dimensions": {
-    "minecraft:the_nether": { "pressure": 1.45, "atmosphere": "reducing" },
-    "minecraft:the_end": { "pressure": 0.60, "atmosphere": "delocalized" }
+    "minecraft:the_nether": {
+      "pressure": 1.45,
+      "atmosphere": "reducing"
+    },
+    "minecraft:the_end": {
+      "pressure": 0.60,
+      "atmosphere": "delocalized"
+    }
   }
 }

@@ -1,15 +1,12 @@
 package com.agsl.elesora.binding.isotope;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
 
-public final class IsotopeVariants {
-    public record Variant(int coreCount, double abundance, boolean stable) {
-    }
+import java.util.ArrayList;
+import java.util.List;
 
+public final class IsotopeVariants {
     private IsotopeVariants() {
     }
 
@@ -55,5 +52,8 @@ public final class IsotopeVariants {
 
     private static double lerp(double min, double max, double t) {
         return min + (max - min) * t;
+    }
+
+    public record Variant(int coreCount, double abundance, boolean stable) {
     }
 }

@@ -1,7 +1,7 @@
 package com.agsl.elesora.content;
 
+import com.agsl.elesora.Elesora;
 import com.mojang.serialization.MapCodec;
-
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -9,8 +9,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
-
-import com.agsl.elesora.Elesora;
 import org.jetbrains.annotations.NotNull;
 
 public final class GasParticles {

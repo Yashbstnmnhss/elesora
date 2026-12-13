@@ -1,8 +1,8 @@
 package com.agsl.elesora.binding;
 
-import java.util.Map;
-
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.Map;
 
 public final class BlockPropertiesHolder {
     private static volatile Map<ResourceLocation, BlockProperties> properties = Map.of();
@@ -26,9 +26,6 @@ public final class BlockPropertiesHolder {
         return properties.size();
     }
 
-    public record Summary(int blocks, int gravity, int waterloggable, int lowFriction) {
-    }
-
     public static Summary summary() {
         int gravity = 0;
         int waterloggable = 0;
@@ -49,5 +46,8 @@ public final class BlockPropertiesHolder {
 
     public static void clear() {
         properties = Map.of();
+    }
+
+    public record Summary(int blocks, int gravity, int waterloggable, int lowFriction) {
     }
 }

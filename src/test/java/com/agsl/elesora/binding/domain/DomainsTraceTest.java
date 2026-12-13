@@ -1,12 +1,11 @@
 package com.agsl.elesora.binding.domain;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.agsl.elesora.substance.compound.ElementCount;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import org.junit.jupiter.api.Test;
-
-import com.agsl.elesora.substance.compound.ElementCount;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class DomainsTraceTest {
     @Test

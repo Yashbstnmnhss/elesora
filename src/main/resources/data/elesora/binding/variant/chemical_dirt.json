@@ -1,1 +1,7 @@
-{ "kind": "chemical", "base": "minecraft:dirt", "members": ["#elesora:variant/chemical/dirt"] }
+{
+  "kind": "chemical",
+  "base": "minecraft:dirt",
+  "members": [
+    "#elesora:variant/chemical/dirt"
+  ]
+}

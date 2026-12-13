@@ -1,38 +1,31 @@
 package com.agsl.elesora.platform.network;
 
-import java.util.*;
-
+import com.agsl.elesora.binding.PartLedger;
+import com.agsl.elesora.binding.RecipeGraph;
+import com.agsl.elesora.binding.VolumeModel;
+import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.binding.compile.MassAudit;
+import com.agsl.elesora.binding.domain.ColorRules;
+import com.agsl.elesora.binding.domain.ViewKeys;
+import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.view.ArtifactView;
+import com.agsl.elesora.binding.view.AssemblyView;
+import com.agsl.elesora.binding.view.ContainerView;
+import com.agsl.elesora.substance.compound.ElementCount;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-
-import com.agsl.elesora.binding.view.ArtifactView;
-import com.agsl.elesora.binding.domain.ColorRules;
-import com.agsl.elesora.binding.domain.ViewKeys;
-import com.agsl.elesora.binding.view.AssemblyView;
-import com.agsl.elesora.binding.query.Binding;
-import com.agsl.elesora.binding.compile.BindingSolver;
-import com.agsl.elesora.binding.query.CompositionStore;
-import com.agsl.elesora.binding.view.ContainerView;
-import com.agsl.elesora.binding.compile.MassAudit;
-import com.agsl.elesora.binding.PartLedger;
-import com.agsl.elesora.binding.RecipeGraph;
-import com.agsl.elesora.binding.VolumeModel;
-import com.agsl.elesora.substance.compound.ElementCount;
 import org.jetbrains.annotations.NotNull;
 
-public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacketPayload {
-    public record Entry(ResourceLocation id, String formula, int color, String pattern, String sound,
-                        int phase, float mass, float volume, float melting, float boiling,
-                        boolean artifact, boolean massUnstable, List<String> parts) {
-    }
+import java.util.*;
 
+public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacketPayload {
     public static final Type<BindingSnapshotPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath("elesora", "binding_snapshot"));
-
     public static final StreamCodec<RegistryFriendlyByteBuf, BindingSnapshotPayload> CODEC =
             new StreamCodec<>() {
                 @Override
@@ -274,5 +267,10 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
     @Override
     public @NotNull Type<BindingSnapshotPayload> type() {
         return TYPE;
+    }
+
+    public record Entry(ResourceLocation id, String formula, int color, String pattern, String sound,
+                        int phase, float mass, float volume, float melting, float boiling,
+                        boolean artifact, boolean massUnstable, List<String> parts) {
     }
 }

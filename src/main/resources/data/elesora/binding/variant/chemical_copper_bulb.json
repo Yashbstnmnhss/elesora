@@ -1,1 +1,7 @@
-{ "kind": "chemical", "base": "minecraft:copper_bulb", "members": ["#elesora:variant/chemical/copper_bulb"] }
+{
+  "kind": "chemical",
+  "base": "minecraft:copper_bulb",
+  "members": [
+    "#elesora:variant/chemical/copper_bulb"
+  ]
+}

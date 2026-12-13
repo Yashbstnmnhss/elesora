@@ -1,12 +1,13 @@
 package com.agsl.elesora.presentation.client;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-
-import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
-
+import com.agsl.elesora.presentation.text.FormulaText;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.substance.compound.MoleculeGraph;
+import com.agsl.elesora.substance.element.*;
+import com.agsl.elesora.thermo.Phase;
+import com.agsl.elesora.thermo.PhaseResolver;
+import com.agsl.elesora.thermo.ThermoHolder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -14,25 +15,16 @@ import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.NotNull;
+import org.lwjgl.glfw.GLFW;
 
-import com.agsl.elesora.substance.compound.Compound;
-import com.agsl.elesora.substance.compound.CompoundGenerator;
-import com.agsl.elesora.substance.compound.MoleculeGraph;
-import com.agsl.elesora.substance.element.Element;
-import com.agsl.elesora.substance.element.ElementTable;
-import com.agsl.elesora.substance.element.ElementTableGenerator;
-import com.agsl.elesora.substance.element.ElesoraRules;
-import com.agsl.elesora.substance.element.PeriodicCell;
-import com.agsl.elesora.substance.element.PeriodicLayout;
-import com.agsl.elesora.presentation.text.FormulaText;
-import com.agsl.elesora.thermo.Phase;
-import com.agsl.elesora.thermo.PhaseResolver;
-import com.agsl.elesora.thermo.ThermoHolder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 public class ElebookScreen extends Screen {
     public static final int BOARD_COMPOUND = 0;
@@ -130,6 +122,21 @@ public class ElebookScreen extends Screen {
         }
     }
 
+    private static String number(double value) {
+        return String.format("%.2f", value);
+    }
+
+    private static String galactic(long seed) {
+        long state = seed;
+        StringBuilder builder = new StringBuilder(7);
+        for (int i = 0; i < 7; i++) {
+            state = state * 6364136223846793005L + 1442695040888963407L;
+            int letter = Math.floorMod(state >>> 33, 26);
+            builder.append((char) ('a' + letter));
+        }
+        return builder.toString();
+    }
+
     @Override
     protected void init() {
         originX = (width - SHEET_W - (TAB_W - TAB_OVERLAP)) / 2 + (TAB_W - TAB_OVERLAP);
@@ -138,24 +145,6 @@ public class ElebookScreen extends Screen {
                 false, button -> browse(-1)));
         addRenderableWidget(new PageButton(originX + PAGE_RIGHT_X + PAGE_W - 24, originY + PAGE_Y + PAGE_H - 14,
                 true, button -> browse(1)));
-    }
-
-    private static final class PageButton extends Button {
-        private final boolean forward;
-
-        private PageButton(int x, int y, boolean forward, OnPress onPress) {
-            super(x, y, ARROW_W, ARROW_H, Component.empty(), onPress, DEFAULT_NARRATION);
-            this.forward = forward;
-        }
-
-        @Override
-        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            boolean hot = mouseX >= getX() && mouseX < getX() + width
-                    && mouseY >= getY() && mouseY < getY() + height;
-            int u = hot ? ARROW_U_HOVER : ARROW_U_NORMAL;
-            int v = forward ? ARROW_V_NEXT : ARROW_V_PREV;
-            graphics.blit(BOOK, getX(), getY(), u, v, ARROW_W, ARROW_H, 512, 256);
-        }
     }
 
     private Element element() {
@@ -407,21 +396,6 @@ public class ElebookScreen extends Screen {
         return font.width(value);
     }
 
-    private static String number(double value) {
-        return String.format("%.2f", value);
-    }
-
-    private static String galactic(long seed) {
-        long state = seed;
-        StringBuilder builder = new StringBuilder(7);
-        for (int i = 0; i < 7; i++) {
-            state = state * 6364136223846793005L + 1442695040888963407L;
-            int letter = Math.floorMod(state >>> 33, 26);
-            builder.append((char) ('a' + letter));
-        }
-        return builder.toString();
-    }
-
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_TAB) {
@@ -492,5 +466,23 @@ public class ElebookScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    private static final class PageButton extends Button {
+        private final boolean forward;
+
+        private PageButton(int x, int y, boolean forward, OnPress onPress) {
+            super(x, y, ARROW_W, ARROW_H, Component.empty(), onPress, DEFAULT_NARRATION);
+            this.forward = forward;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            boolean hot = mouseX >= getX() && mouseX < getX() + width
+                    && mouseY >= getY() && mouseY < getY() + height;
+            int u = hot ? ARROW_U_HOVER : ARROW_U_NORMAL;
+            int v = forward ? ARROW_V_NEXT : ARROW_V_PREV;
+            graphics.blit(BOOK, getX(), getY(), u, v, ARROW_W, ARROW_H, 512, 256);
+        }
     }
 }

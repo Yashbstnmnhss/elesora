@@ -1,23 +1,19 @@
 package com.agsl.elesora.binding.domain.food;
 
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTable;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.ItemStack;
-
-import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.substance.element.Element;
-import com.agsl.elesora.substance.element.ElementTable;
-
 public final class FoodSystem {
     private static final int MAX_ATOMS = 8;
-
-    public record Nutrients(int hydrogen, int oxygen, int carbon, int protein) {
-    }
 
     private FoodSystem() {
     }
@@ -82,5 +78,8 @@ public final class FoodSystem {
             }
         }
         composition.add(new ElementCount(element.index(), count));
+    }
+
+    public record Nutrients(int hydrogen, int oxygen, int carbon, int protein) {
     }
 }

@@ -1,16 +1,9 @@
 package com.agsl.elesora.binding;
 
-import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.compile.BindingSolver;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
-
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -29,21 +22,18 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 
-import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.substance.element.ElementTable;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class Composites {
     private static final int MAX_ATOMS = 8;
     private static final Set<ResourceLocation> APPLIED = ConcurrentHashMap.newKeySet();
 
+    private Composites() {
+    }
+
     public static boolean applied(ResourceLocation id) {
         return APPLIED.contains(id);
-    }
-
-    public record Report(int blocks, int applied, List<String> samples) {
-    }
-
-    private Composites() {
     }
 
     public static Report solve(MinecraftServer server, ElementTable table) {
@@ -201,7 +191,7 @@ public final class Composites {
                     .calculateRGBColor(MapColor.Brightness.NORMAL);
         }
         int mix = Math.floorMod(MaterialKey.tagHash(item) * 31
-                + (colour & 0xFF) * 7 + ((colour >> 8) & 0xFF) * 3 + ((colour >> 16) & 0xFF),
+                        + (colour & 0xFF) * 7 + ((colour >> 8) & 0xFF) * 3 + ((colour >> 16) & 0xFF),
                 candidates.size());
         return candidates.get(mix);
     }
@@ -242,5 +232,8 @@ public final class Composites {
             result.add(new ElementCount(entry.getKey(), entry.getValue()));
         }
         return List.copyOf(result);
+    }
+
+    public record Report(int blocks, int applied, List<String> samples) {
     }
 }

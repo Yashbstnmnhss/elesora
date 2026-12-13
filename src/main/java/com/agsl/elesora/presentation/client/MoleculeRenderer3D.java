@@ -1,22 +1,19 @@
 package com.agsl.elesora.presentation.client;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-
-import org.joml.Matrix4f;
-
-import com.mojang.blaze3d.vertex.VertexConsumer;
-
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.Util;
-
 import com.agsl.elesora.substance.compound.Atom;
 import com.agsl.elesora.substance.compound.Bond;
 import com.agsl.elesora.substance.compound.MoleculeGraph;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.Util;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
+import org.joml.Matrix4f;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 public final class MoleculeRenderer3D {
     private static final double[] LIGHT = normalize(0.35, 0.80, 0.55);

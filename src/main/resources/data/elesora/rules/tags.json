@@ -3,80 +3,201 @@
     {
       "id": "conductive",
       "category": "electrical",
-      "group_weights": [8, 2, 1, 1, 1, 1, 1, 1],
-      "effects": { "conductivity": 1.0, "hardness": -0.2 },
-      "antagonists": ["insulating"],
+      "group_weights": [
+        8,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "effects": {
+        "conductivity": 1.0,
+        "hardness": -0.2
+      },
+      "antagonists": [
+        "insulating"
+      ],
       "synergies": {}
     },
     {
       "id": "insulating",
       "category": "electrical",
-      "group_weights": [1, 1, 1, 1, 1, 1, 1, 6],
-      "effects": { "insulation": 1.0 },
+      "group_weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        6
+      ],
+      "effects": {
+        "insulation": 1.0
+      },
       "antagonists": [],
       "synergies": {}
     },
     {
       "id": "hard",
       "category": "mechanical",
-      "group_weights": [1, 8, 2, 2, 1, 1, 1, 1],
-      "effects": { "hardness": 1.0, "blast_resistance": 0.5 },
+      "group_weights": [
+        1,
+        8,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1
+      ],
+      "effects": {
+        "hardness": 1.0,
+        "blast_resistance": 0.5
+      },
       "antagonists": [],
       "synergies": {}
     },
     {
       "id": "catalytic",
       "category": "reaction",
-      "group_weights": [1, 1, 8, 2, 2, 1, 1, 1],
-      "effects": { "catalysis": 1.0 },
+      "group_weights": [
+        1,
+        1,
+        8,
+        2,
+        2,
+        1,
+        1,
+        1
+      ],
+      "effects": {
+        "catalysis": 1.0
+      },
       "antagonists": [],
       "synergies": {}
     },
     {
       "id": "skeletal",
       "category": "structural",
-      "group_weights": [1, 1, 2, 8, 2, 1, 1, 1],
-      "effects": { "strength": 1.0 },
+      "group_weights": [
+        1,
+        1,
+        2,
+        8,
+        2,
+        1,
+        1,
+        1
+      ],
+      "effects": {
+        "strength": 1.0
+      },
       "antagonists": [],
       "synergies": {}
     },
     {
       "id": "toxic",
       "category": "biological",
-      "group_weights": [1, 1, 1, 2, 8, 2, 1, 1],
-      "effects": { "poison": 1.0 },
-      "antagonists": ["antidote"],
-      "synergies": { "toxic+volatile": { "poison": 0.5, "volatility": 0.5 } }
+      "group_weights": [
+        1,
+        1,
+        1,
+        2,
+        8,
+        2,
+        1,
+        1
+      ],
+      "effects": {
+        "poison": 1.0
+      },
+      "antagonists": [
+        "antidote"
+      ],
+      "synergies": {
+        "toxic+volatile": {
+          "poison": 0.5,
+          "volatility": 0.5
+        }
+      }
     },
     {
       "id": "antidote",
       "category": "biological",
-      "group_weights": [1, 1, 1, 1, 1, 1, 2, 1],
-      "effects": { "antidote": 1.0 },
+      "group_weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1
+      ],
+      "effects": {
+        "antidote": 1.0
+      },
       "antagonists": [],
       "synergies": {}
     },
     {
       "id": "luminescent",
       "category": "optical",
-      "group_weights": [1, 1, 1, 1, 2, 8, 1, 1],
-      "effects": { "light": 1.0 },
+      "group_weights": [
+        1,
+        1,
+        1,
+        1,
+        2,
+        8,
+        1,
+        1
+      ],
+      "effects": {
+        "light": 1.0
+      },
       "antagonists": [],
       "synergies": {}
     },
     {
       "id": "volatile",
       "category": "thermal",
-      "group_weights": [1, 1, 1, 1, 2, 1, 8, 1],
-      "effects": { "volatility": 1.0 },
+      "group_weights": [
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        8,
+        1
+      ],
+      "effects": {
+        "volatility": 1.0
+      },
       "antagonists": [],
       "synergies": {}
     },
     {
       "id": "inert",
       "category": "reaction",
-      "group_weights": [1, 1, 1, 1, 1, 1, 1, 8],
-      "effects": { "stability": 1.0 },
+      "group_weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        8
+      ],
+      "effects": {
+        "stability": 1.0
+      },
       "antagonists": [],
       "synergies": {}
     }

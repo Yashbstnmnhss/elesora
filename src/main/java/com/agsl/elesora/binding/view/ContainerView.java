@@ -1,9 +1,7 @@
 package com.agsl.elesora.binding.view;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-
+import com.agsl.elesora.binding.PotionContentRules;
+import com.agsl.elesora.binding.Predicates;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -13,23 +11,12 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
 
-import com.agsl.elesora.binding.PotionContentRules;
-import com.agsl.elesora.binding.Predicates;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 public final class ContainerView {
-    public record Content(String shell, ResourceLocation shellId, String content) {
-        public boolean present() {
-            return content != null;
-        }
-    }
-
-    @FunctionalInterface
-    private interface Reader {
-        String read(ContainerViewSpec spec, ItemStack stack, ResourceLocation id);
-    }
-
     public static final Content NONE = new Content(null, null, null);
-
     private static final Map<String, Reader> READERS = Map.of(
             "fluid", ContainerView::fluid,
             "potion", ContainerView::potion,
@@ -90,5 +77,16 @@ public final class ContainerView {
         }
         effects.sort(String::compareTo);
         return PotionContentRules.contentFor(effects);
+    }
+
+    @FunctionalInterface
+    private interface Reader {
+        String read(ContainerViewSpec spec, ItemStack stack, ResourceLocation id);
+    }
+
+    public record Content(String shell, ResourceLocation shellId, String content) {
+        public boolean present() {
+            return content != null;
+        }
     }
 }

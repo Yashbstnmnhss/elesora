@@ -1,11 +1,7 @@
 package com.agsl.elesora.binding;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
-
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.RegistryOps;
@@ -19,10 +15,13 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 public final class Predicates {
+    private static final Map<String, LootItemCondition> cache = new ConcurrentHashMap<>();
     private static volatile HolderLookup.Provider registries;
     private static volatile ServerLevel level;
-    private static final Map<String, LootItemCondition> cache = new ConcurrentHashMap<>();
 
     private Predicates() {
     }

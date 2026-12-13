@@ -1,5 +1,7 @@
 package com.agsl.elesora.presentation.client;
 
+import com.agsl.elesora.Elesora;
+import com.agsl.elesora.materialize.device.GaugeBlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
@@ -12,9 +14,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-
-import com.agsl.elesora.Elesora;
-import com.agsl.elesora.materialize.device.GaugeBlockEntity;
 
 @EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT)
 public final class GaugeHover {

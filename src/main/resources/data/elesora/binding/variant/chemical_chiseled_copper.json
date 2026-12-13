@@ -1,1 +1,7 @@
-{ "kind": "chemical", "base": "minecraft:chiseled_copper", "members": ["#elesora:variant/chemical/chiseled_copper"] }
+{
+  "kind": "chemical",
+  "base": "minecraft:chiseled_copper",
+  "members": [
+    "#elesora:variant/chemical/chiseled_copper"
+  ]
+}

@@ -1,9 +1,9 @@
 package com.agsl.elesora.binding;
 
+import net.minecraft.resources.ResourceLocation;
+
 import java.util.HashSet;
 import java.util.Set;
-
-import net.minecraft.resources.ResourceLocation;
 
 public final class InheritedHolder {
     private static final Set<ResourceLocation> INHERITED = new HashSet<>();

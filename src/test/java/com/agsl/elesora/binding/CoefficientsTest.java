@@ -1,15 +1,13 @@
 package com.agsl.elesora.binding;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-import java.util.Map;
-
+import com.google.gson.JsonParser;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import com.google.gson.JsonParser;
+import java.util.Map;
 
-import net.minecraft.resources.ResourceLocation;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class CoefficientsTest {
     private static final ResourceLocation CONTEXT = ResourceLocation.fromNamespaceAndPath("elesora", "test");

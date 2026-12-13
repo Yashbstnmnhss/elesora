@@ -205,3 +205,87 @@ bodies: 连通分量，体积=节点数
 - 压力流只做节点间均衡，未做“破口喷流”的定向冲量；
 - 大气只作汇，未作为可交互储层；
 - 分子组成目前只体现为颜色/密度，未接元素组成。
+
+---
+
+---
+
+## 8. 液体载体（单一注册项）
+
+**一个载体，所有液体**：`ModFluids` 只注册一组 `elesora:substance`（`FluidType` + `SubstanceFlowing` source/flowing + `SubstanceLiquidBlock`），不按物质注册，不写物质分支。
+
+### 8.1 数据 → 游戏
+
+放置时把 `CompositionData`（身份）与 `LiquidProperties`（派生性质）写进 block entity，之后只读：
+
+| 数据 | 现实映射 |
+|---|---|
+| `density` / `density_cohesion` | `FluidType.getDensity(pos)` |
+| `viscosity` / `viscosity_cohesion` | `getViscosity(pos)`，同时决定 hot 档（贴图/音效/亮度） |
+| `light_base` / `light_energy` | `getLightLevel(pos)`（0..15） |
+| `motion_base` / `motion_cohesion` | `motionScale(Entity)`（阻力/推进） |
+| `buoyancy_base` / `buoyancy_cohesion` | `LiquidProperties.buoyancy`（浮力，供后续气液/物体沉浮消费） |
+| `fall_base` / `fall_cohesion` | `getFallDistanceModifier(Entity)`（落液减伤） |
+| `flow.distance` / `flow.drop_off` / `flow.rate` | `getSlopeFindDistance` / `getDropOff` / `getTickDelay`（流长、每格衰减、流速） |
+| `can_swim` / `can_drown` | `canSwim(Entity)` / `canDrownIn(LivingEntity)` |
+| `anchors.neutral` / `anchors.hot` | 世界锚点：水/岩浆的密度、黏度、亮度、温度、tint；空组成回退 neutral，hot 档取 hot 的亮度与 tint |
+| `sounds.*` | `FluidType.getSound(SoundAction)`：`bucket_fill` / `bucket_empty` / `vaporize` / `cauldron_drip` |
+| `tint` | 程序化上色：`getTintColor(pos)`、水下雾色 |
+
+位置相关的 getter 用 `LiquidProbe` 读 BE，所以**同一注册项，每个液体 body 性质不同**；`flow.*`/`can_*` 仍是全局规则（原版接口只给 `LevelReader`，不给坐标）。
+
+### 8.2 贴图怎么处理
+
+1. 取锚点材质：`assets/minecraft/textures/block/water_still|water_flow|lava_still|lava_flow`（原版动画条带，16×512 / 32×1024 / 16×320 / 32×512）。
+2. **去色成灰度**：转亮度 `0.45 + L·0.55`，保留 alpha 与每一帧的高度（帧数不变），另存为 `fluid_still_cool` / `fluid_flow_cool` / `fluid_still_hot` / `fluid_flow_hot`。
+3. **连同 `.mcmeta` 一起复制**，所以动画节奏与原版一致，不是静止贴图。
+4. 渲染时颜色来自数据：`getTintColor` 返回 `properties.tint()`，GPU 做 multiply，于是同一张灰度条带能表现任意液体。
+5. 档位由数据选：`properties.hot()`（黏度 ≥ `hot_viscosity`）用 hot 条带，否则 cool 条带；`getStillTexture(pos)` / `getFlowingTexture(pos)` 按坐标取。
+6. 水/岩浆原贴图保持原样（`assets/minecraft`），作为世界锚点，不被我们改写。
+
+### 8.3 声音与粒子
+
+- 声音走 `rules/fluid.json` 的 `sounds` 表（动作 → 声音 id），运行时 `BuiltInRegistries.SOUND_EVENT` 查表；没有就返回 `null`，让原版回退。
+- 粒子暂未接入：原版 `FluidType` 没有环境粒子钩子，需要客户端 tick 采样 + `effects` 数据（粒子 id、频率、条件），属于下一步。
+
+### 8.4 氧气
+
+`LivingEntity.baseTick` 把呼吸交给 `CommonHooks.onLivingBreathe`：眼睛所在格的 `FluidType` 若不是空气，且 `canDrownInFluidType(...)` 为真，就扣氧气；`ILivingEntityExtension.canDrownInFluidType` 直接调 `FluidType.canDrownIn(entity)`。
+我们的实现读 `rules/fluid.json` 的 `can_drown`（当前 `true`），所以玩家眼睛进入本模组液体即开始掉氧气、耗尽后受伤。后续按组成（溶解氧/可呼吸性）逐 body 决定，接口已就位。
+
+### 8.5 容器（暂缓）
+
+桶/罐/锅能不能装属于“材料问题”（shell 耐蚀/耐温/密封），等 `container` 的 `Boundary`/`enclosure` 判定接上再做，避免先写死白名单。
+
+### 8.6 测试
+
+`LiquidPropertiesTest`：内聚度↑ → 密度/黏度/阻力↑、浮力↓；能量↑ → 亮度↑且夹 0..15；黏度跨阈值 → hot 档并使用 hot 锚点亮度；空组成回退 neutral 锚点；tint 确定性且 24 位；codec 往返；`FluidRules` 部分字段可解析；锚点与声音按名取。
+
+---
+
+## 9. 广义含水（LiquidField）与混合
+
+### 9.1 数据
+
+- `LiquidCell`：`volume`（原版 level 即体积）+ `Map<组成身份, 摩尔数>`，支持同格多组分；
+- `LiquidField`：每维度 `SavedData`，`BlockPos -> LiquidCell`，只存有液体的位置；
+- `LiquidFieldManager`：`add`（容量溢出按方向推送）/ `remove` / `mix` / `sync`；
+- `LiquidVolume`：`level 0 = 1.0`、`1..7 = (8-level)/8`、`level 8 = 1.0`。
+
+### 9.2 行为
+
+- 任意可容方块（空气 / 可替换 / 带 `WATERLOGGED`）都能含任意液体；
+- 账本格每 20 tick 向相邻格扩散（1/4 体积，按组分比例，拒绝量不扣）；
+- 扩散到**空气格**时转成真实流体方块（`LEVEL` 由体积换算），之后由原版流动接管；
+- 采样瓶（`elesora:vial`）读写账本；水桶对水类液体可装/倒；
+- 反应锚（`rules/fluid.json` 的 `reactions`）在混合后触发，水+岩浆 → 蒸汽，质量进气体场；
+- 浸入效果：减速、掉氧、游泳上浮、游泳/入水音效与气泡粒子。
+
+### 9.3 渲染现状（已知边界）
+
+- 开放液体：原版 `LiquidBlockRenderer` + 我们的灰度贴图 × 组成 tint（正常）；
+- 账本液体在**干燥方块**上：自写 `LiquidFieldRenderer` 按 `shape.toAabbs()` 画顶面/侧面，tint 取主导组分（可用）；
+- 账本液体在 `WATERLOGGED` 方块上：**原版只画蓝色水**，我们的 tint 层与原版水会重叠，观感不完整；
+- 空气格不再绘制（避免孤立方块）。
+
+**结论**：任意液体在任意原版方块形状内的 tint 渲染，需要重写等价于 `LiquidBlockRenderer` 的形状感知渲染器，成本高、收益低。推荐路线是**只在我们自己注册的容器方块（锅/罐/槽）上做带 tint 的液面**，原版楼梯/台阶接受原版水色。该限制在实现容器系统时一并处理。

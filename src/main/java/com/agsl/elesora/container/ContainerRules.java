@@ -1,38 +1,23 @@
 package com.agsl.elesora.container;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.function.Predicate;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 
+import java.util.*;
+import java.util.function.Predicate;
+
 public record ContainerRules(Map<ResourceLocation, ContainerSpec> containers,
                              List<TagRule> tags,
                              List<ConditionalRule> conditions) {
-    public record TagRule(ResourceLocation tag, ContainerSpec spec, Predicate<ResourceLocation> when) {
-        public TagRule(ResourceLocation tag, ContainerSpec spec) {
-            this(tag, spec, null);
-        }
-    }
-
-    public record ConditionalRule(ContainerSpec spec, Predicate<ResourceLocation> when) {
-    }
-
     public static final Codec<ContainerRules> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.unboundedMap(ResourceLocation.CODEC, ContainerSpec.CODEC).fieldOf("containers")
                     .forGetter(ContainerRules::containers)
     ).apply(instance, map -> new ContainerRules(map, List.of(), List.of())));
-
     public static final ContainerRules EMPTY = new ContainerRules(Map.of(), List.of(), List.of());
 
     public ContainerRules(Map<ResourceLocation, ContainerSpec> containers) {
@@ -41,6 +26,17 @@ public record ContainerRules(Map<ResourceLocation, ContainerSpec> containers,
 
     public ContainerRules(Map<ResourceLocation, ContainerSpec> containers, List<TagRule> tags) {
         this(containers, tags, List.of());
+    }
+
+    private static void validate(String label, ContainerSpec spec, List<String> errors) {
+        try {
+            ContainerKind.valueOf(spec.kind().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            errors.add(label + ": unknown kind " + spec.kind());
+        }
+        if (spec.conductance() < 0.0) {
+            errors.add(label + ": conductance must be >= 0");
+        }
     }
 
     public Optional<ContainerSpec> specOf(ResourceLocation id) {
@@ -96,14 +92,12 @@ public record ContainerRules(Map<ResourceLocation, ContainerSpec> containers,
         return List.copyOf(errors);
     }
 
-    private static void validate(String label, ContainerSpec spec, List<String> errors) {
-        try {
-            ContainerKind.valueOf(spec.kind().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            errors.add(label + ": unknown kind " + spec.kind());
+    public record TagRule(ResourceLocation tag, ContainerSpec spec, Predicate<ResourceLocation> when) {
+        public TagRule(ResourceLocation tag, ContainerSpec spec) {
+            this(tag, spec, null);
         }
-        if (spec.conductance() < 0.0) {
-            errors.add(label + ": conductance must be >= 0");
-        }
+    }
+
+    public record ConditionalRule(ContainerSpec spec, Predicate<ResourceLocation> when) {
     }
 }

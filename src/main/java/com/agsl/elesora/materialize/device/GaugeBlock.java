@@ -39,7 +39,9 @@ import org.jetbrains.annotations.NotNull;
 public abstract class GaugeBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final IntegerProperty TIER = IntegerProperty.create("tier", 0, GaugeBlockEntity.TIERS - 1);
-    /** Horizontal orientation for floor/ceiling mounts (0..3). Ignored on walls. */
+    /**
+     * Horizontal orientation for floor/ceiling mounts (0..3). Ignored on walls.
+     */
     public static final IntegerProperty ROTATION = IntegerProperty.create("rotation", 0, 3);
 
     private static final VoxelShape SHAPE_UP = Shapes.box(3.0 / 16.0, 0.0, 3.0 / 16.0,
@@ -61,6 +63,17 @@ public abstract class GaugeBlock extends BaseEntityBlock {
                 .setValue(FACING, Direction.UP)
                 .setValue(TIER, 0)
                 .setValue(ROTATION, 0));
+    }
+
+    public static VoxelShape shapeFor(Direction facing) {
+        return switch (facing) {
+            case UP -> SHAPE_UP;
+            case DOWN -> SHAPE_DOWN;
+            case NORTH -> SHAPE_NORTH;
+            case SOUTH -> SHAPE_SOUTH;
+            case EAST -> SHAPE_EAST;
+            case WEST -> SHAPE_WEST;
+        };
     }
 
     @Override
@@ -108,17 +121,6 @@ public abstract class GaugeBlock extends BaseEntityBlock {
     protected @NotNull VoxelShape getShape(BlockState state, @NotNull BlockGetter level, @NotNull BlockPos pos,
                                            @NotNull CollisionContext context) {
         return shapeFor(state.getValue(FACING));
-    }
-
-    public static VoxelShape shapeFor(Direction facing) {
-        return switch (facing) {
-            case UP -> SHAPE_UP;
-            case DOWN -> SHAPE_DOWN;
-            case NORTH -> SHAPE_NORTH;
-            case SOUTH -> SHAPE_SOUTH;
-            case EAST -> SHAPE_EAST;
-            case WEST -> SHAPE_WEST;
-        };
     }
 
     @Override

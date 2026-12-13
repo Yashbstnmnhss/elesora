@@ -1,1 +1,7 @@
-{ "kind": "chemical", "base": "minecraft:copper_door", "members": ["#elesora:variant/chemical/copper_door"] }
+{
+  "kind": "chemical",
+  "base": "minecraft:copper_door",
+  "members": [
+    "#elesora:variant/chemical/copper_door"
+  ]
+}
