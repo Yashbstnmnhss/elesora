@@ -10,7 +10,13 @@ import com.mojang.serialization.DataResult;
 import net.minecraft.resources.ResourceLocation;
 
 public record ReactionSpec(ResourceLocation id, ResourceLocation base, ResourceLocation product,
-                           Map<String, Double> add, ResourceLocation atmosphere, String kind) {
+                           Map<String, Double> add, ResourceLocation atmosphere, String kind,
+                           String primitive) {
+    public ReactionSpec(ResourceLocation id, ResourceLocation base, ResourceLocation product,
+                        Map<String, Double> add, ResourceLocation atmosphere, String kind) {
+        this(id, base, product, add, atmosphere, kind, "STATE");
+    }
+
     public static DataResult<ReactionSpec> decode(JsonElement element) {
         if (element == null || !element.isJsonObject()) {
             return DataResult.error(() -> "reaction must be a json object");
@@ -34,6 +40,8 @@ public record ReactionSpec(ResourceLocation id, ResourceLocation base, ResourceL
         ResourceLocation atmosphere = object.has("atmosphere")
                 ? ResourceLocation.tryParse(object.get("atmosphere").getAsString()) : null;
         String kind = object.has("kind") ? object.get("kind").getAsString() : "reaction";
-        return DataResult.success(new ReactionSpec(id, base, product, Map.copyOf(add), atmosphere, kind));
+        String primitive = object.has("primitive") ? object.get("primitive").getAsString() : "STATE";
+        return DataResult.success(new ReactionSpec(id, base, product, Map.copyOf(add), atmosphere,
+                kind, primitive));
     }
 }

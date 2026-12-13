@@ -36,15 +36,4 @@ class NumberProviderTest {
                 .resolve(CONTEXT, "test"));
     }
 
-    @Test
-    void predicateCompositionUsesVanillaShape() {
-        JsonElement all = JsonParser.parseString("""
-                { "condition": "minecraft:all_of", "terms": [
-                    { "condition": "elesora:item_id", "id": "minecraft:barrel" },
-                    { "condition": "minecraft:inverted", "term": { "condition": "elesora:item_id", "id": "minecraft:furnace" } }
-                ] }
-                """);
-        assertTrue(Predicates.test(all, ResourceLocation.parse("minecraft:barrel")));
-        assertFalse(Predicates.test(all, ResourceLocation.parse("minecraft:furnace")));
-    }
 }

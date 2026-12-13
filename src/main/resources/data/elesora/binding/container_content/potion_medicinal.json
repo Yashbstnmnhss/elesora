@@ -1,0 +1,5 @@
+{
+  "id": "elesora:content/potion_medicinal",
+  "phase": "LIQUID",
+  "profile": { "cohesion": 2.5, "affinity": 7.5, "energy": 4.0, "reactivity": 2.0, "valence": 2.0 }
+}

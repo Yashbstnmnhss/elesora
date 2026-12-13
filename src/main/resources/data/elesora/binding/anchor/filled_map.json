@@ -3,7 +3,7 @@
   "origin": "trade",
   "mode": "soft",
   "require": {
-    "type": "elesora:item_id",
-    "id": "minecraft:filled_map"
+    "id": "minecraft:filled_map",
+    "condition": "elesora:item_id"
   }
 }

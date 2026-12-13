@@ -191,6 +191,21 @@ public final class CompoundGenerator {
                 - shape.branchAtoms() * weights.weight("stability_branch")
                 + shape.averageBondOrder() * weights.weight("stability_bond_energy");
 
+        int atomCount = 0;
+        double unstableAtoms = 0.0;
+        for (ElementCount count : composition) {
+            atomCount += count.count();
+            if (count.variantId() > 0) {
+                var variant = table.variantView(count.elementIndex(), count.variantId());
+                if (variant != null && !variant.stable()) {
+                    unstableAtoms += count.count();
+                }
+            }
+        }
+        if (atomCount > 0 && unstableAtoms > 0.0) {
+            stability *= 1.0 - unstableAtoms / atomCount;
+        }
+
         double extent = 0.0;
         for (Atom atom : graph.atoms()) {
             extent = Math.max(extent, Math.max(Math.abs(atom.x()), Math.max(Math.abs(atom.y()), Math.abs(atom.z()))));

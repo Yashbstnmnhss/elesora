@@ -3,7 +3,7 @@
   "origin": "entity",
   "mode": "soft",
   "require": {
-    "type": "elesora:item_id",
-    "id": "minecraft:armadillo_scute"
+    "id": "minecraft:armadillo_scute",
+    "condition": "elesora:item_id"
   }
 }

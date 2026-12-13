@@ -31,6 +31,11 @@ public final class Primitive {
     }
 
     public static Choice of(ResourceLocation id, int baseCap) {
+        PrimitiveSpec override = PrimitiveSpec.Holder.match(id);
+        if (override != null) {
+            Kind overrideKind = Kind.valueOf(override.kind());
+            return new Choice(overrideKind, null, overrideKind == Kind.ANCHOR ? 2 : baseCap);
+        }
         ResourceLocation physical = SubstanceGroups.physicalSource(id);
         if (physical != null) {
             return new Choice(Kind.VARIANT, physical, baseCap);
@@ -41,17 +46,9 @@ public final class Primitive {
         }
         ReactionSpec reaction = ReactionHolder.byProduct(id);
         if (reaction != null) {
-            if ("coating".equals(reaction.kind())) {
-                return new Choice(Kind.COMPOSITE, null, baseCap);
-            }
-            return new Choice(Kind.STATE, reaction.base(), baseCap);
-        }
-        ContainerView.Content content = ContainerView.of(id);
-        if (content.present()) {
-            return new Choice(Kind.CONTENT, null, baseCap);
-        }
-        if (Anchors.anchored(id)) {
-            return new Choice(Kind.ANCHOR, null, 2);
+            Kind reactionKind = Kind.valueOf(reaction.primitive());
+            return new Choice(reactionKind,
+                    reactionKind == Kind.STATE ? reaction.base() : null, baseCap);
         }
         if (RecipeGraph.hasSingleCraftingSlot(id)) {
             return new Choice(Kind.EXTRACT, null, baseCap);
@@ -95,10 +92,6 @@ public final class Primitive {
             return composition;
         }
         List<ElementCount> result = composition;
-        ContainerView.Content content = ContainerView.of(target);
-        if (content.present()) {
-            result = contentShape(table, content, result);
-        }
         String rawClass = rawMaterialClass(target);
         if (rawClass == null && Anchors.anchored(target)) {
             rawClass = Anchors.originOf(target) + ":" + target.getPath();
@@ -117,30 +110,6 @@ public final class Primitive {
                     : choice.cap();
             default -> pureMaterial(target) ? Math.min(baseCap <= 0 ? 2 : baseCap, 2) : baseCap;
         };
-    }
-
-    private static List<ElementCount> contentShape(ElementTable table, ContainerView.Content content,
-                                                   List<ElementCount> composition) {
-        int size = composition.size();
-        int slot = Math.floorMod(content.hash(), size);
-        int elements = Math.max(1, table.elements().size());
-        int replacement = Math.floorMod(content.hash() / Math.max(1, size), elements);
-        List<ElementCount> shaped = new ArrayList<>();
-        for (int i = 0; i < size; i++) {
-            ElementCount count = composition.get(i);
-            int element = i == slot ? replacement : count.elementIndex();
-            boolean duplicate = false;
-            for (ElementCount other : shaped) {
-                if (other.elementIndex() == element) {
-                    duplicate = true;
-                    break;
-                }
-            }
-            shaped.add(duplicate
-                    ? new ElementCount(count.elementIndex(), count.count() + 1)
-                    : new ElementCount(element, count.count()));
-        }
-        return shaped;
     }
 
     private static List<ElementCount> rawShape(ElementTable table, String rawClass,

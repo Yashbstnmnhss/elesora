@@ -57,8 +57,15 @@ public final class ElementTableGenerator {
                     valence = clamp(valence + (up ? 1 : -1));
                 }
 
-                elements.add(new Element(index, period, group, symbol, name, valence,
-                        affinity, cohesion, reactivity, energy, List.copyOf(tags), anomalous));
+                Element element = new Element(index, period, group, symbol, name, valence,
+                        affinity, cohesion, reactivity, energy, List.copyOf(tags), anomalous);
+                List<com.agsl.elesora.binding.isotope.IsotopeVariants.Variant> variants =
+                        com.agsl.elesora.binding.isotope.IsotopeVariants.of(seed, element);
+                if (!variants.isEmpty()) {
+                    com.agsl.elesora.binding.isotope.IsotopeVariants.Variant main = variants.get(0);
+                    element = element.withVariant(main.coreCount(), main.abundance(), main.stable());
+                }
+                elements.add(element);
                 index++;
             }
         }
@@ -78,7 +85,8 @@ public final class ElementTableGenerator {
             String suffix = names.suffixFor(phase.name().toLowerCase(Locale.ROOT));
             decorated.add(new Element(element.index(), element.period(), element.group(), element.symbol(),
                     element.key() + suffix, element.valence(), element.affinity(), element.cohesion(),
-                    element.reactivity(), element.energy(), element.tags(), element.anomalous()));
+                    element.reactivity(), element.energy(), element.tags(), element.anomalous(),
+                    element.coreCount(), element.abundance(), element.stable()));
         }
         return new ElementTable(table.seed(), List.copyOf(decorated));
     }

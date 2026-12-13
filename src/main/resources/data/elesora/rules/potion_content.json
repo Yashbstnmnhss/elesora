@@ -1,0 +1,9 @@
+{
+  "fallback": "potion_base",
+  "effects": {
+    "minecraft:poison": "potion_toxic",
+    "minecraft:regeneration": "potion_medicinal",
+    "minecraft:fire_resistance": "potion_insulating",
+    "minecraft:speed": "potion_stimulant"
+  }
+}

@@ -1,12 +1,20 @@
 {
   "id": "elesora:entity_bucket",
-  "when": {
-    "type": "tag",
-    "tag": "#c:buckets/entity_water"
-  },
   "shell": "minecraft:bucket",
   "content": {
-    "type": "component",
-    "component": "minecraft:bucket_entity_data"
+    "type": "item"
+  },
+  "when": {
+    "condition": "elesora:item",
+    "predicate": {
+      "items": [
+        "minecraft:axolotl_bucket",
+        "minecraft:cod_bucket",
+        "minecraft:pufferfish_bucket",
+        "minecraft:tadpole_bucket",
+        "minecraft:tropical_fish_bucket",
+        "minecraft:salmon_bucket"
+      ]
+    }
   }
 }

@@ -11,6 +11,16 @@ public record ElementTable(long seed, List<Element> elements) {
             Element.CODEC.listOf().fieldOf("elements").forGetter(ElementTable::elements)
     ).apply(instance, ElementTable::new));
 
+    public com.agsl.elesora.binding.isotope.IsotopeVariants.Variant variantView(
+            int elementIndex, int variantId) {
+        if (elementIndex < 0 || elementIndex >= elements.size()) {
+            return null;
+        }
+        java.util.List<com.agsl.elesora.binding.isotope.IsotopeVariants.Variant> variants =
+                com.agsl.elesora.binding.isotope.IsotopeVariants.of(seed, elements.get(elementIndex));
+        return variantId >= 0 && variantId < variants.size() ? variants.get(variantId) : null;
+    }
+
     public int periods() {
         return elements.stream().mapToInt(Element::period).max().orElse(0);
     }

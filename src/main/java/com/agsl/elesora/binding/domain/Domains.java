@@ -51,6 +51,9 @@ public final class Domains {
                         new java.util.LinkedHashMap<>(resistances);
                 java.util.List<ResourceLocation> extraParts = resolve(spec.parts());
                 for (ResourceLocation member : resolve(spec.members())) {
+                    if (!spec.allows(member)) {
+                        continue;
+                    }
                     applied++;
                     if (isForm) {
                         form.add(member);
@@ -63,6 +66,16 @@ public final class Domains {
                         parts.add(spec.base());
                         parts.addAll(extraParts);
                         PartLedger.put(member, parts);
+                        java.util.List<com.agsl.elesora.substance.compound.ElementCount> merged =
+                                CompositionStore.get(spec.base());
+                        for (ResourceLocation part : extraParts) {
+                            merged = com.agsl.elesora.binding.compile.BindingSolver.merge(
+                                    merged, CompositionStore.get(part));
+                        }
+                        if (merged != null && !merged.isEmpty()) {
+                            CompositionSolver.force(member, merged);
+                            CompositionStore.put(member, merged);
+                        }
                     }
                 }
                 resistances = java.util.Collections.unmodifiableMap(next);
@@ -87,10 +100,25 @@ public final class Domains {
             members.add(spec.base());
             boolean trace = "trace".equalsIgnoreCase(spec.relation());
             for (ResourceLocation member : resolve(spec.members())) {
+                if (!spec.allows(member)) {
+                    continue;
+                }
                 if (member.equals(spec.base())) {
                     continue;
                 }
-                List<ElementCount> value = List.copyOf(base);
+                List<ResourceLocation> finishParts = resolve(spec.parts());
+                List<ElementCount> mergedBase = base;
+                for (ResourceLocation part : finishParts) {
+                    mergedBase = com.agsl.elesora.binding.compile.BindingSolver.merge(
+                            mergedBase, CompositionStore.get(part));
+                }
+                if (!finishParts.isEmpty()) {
+                    List<ResourceLocation> recorded = new ArrayList<>();
+                    recorded.add(spec.base());
+                    recorded.addAll(finishParts);
+                    PartLedger.put(member, recorded);
+                }
+                List<ElementCount> value = List.copyOf(mergedBase);
                 if (trace) {
                     List<ElementCount> current = CompositionSolver.forced(member);
                     if (current == null || current.isEmpty()) {

@@ -55,19 +55,30 @@ public final class CompositionSolver {
 
     public static Optional<List<ElementCount>> solve(ElementTable table, String familyKey,
                                                      Map<String, Double> targets, Phase phase) {
+        return solve(table, familyKey, targets, phase, FormulaBias.NONE);
+    }
+
+    public static Optional<List<ElementCount>> solve(ElementTable table, String familyKey,
+                                                     Map<String, Double> targets, Phase phase,
+                                                     FormulaBias bias) {
         if (table == null || table.elements().isEmpty()) {
             return Optional.empty();
+        }
+        if (bias == null) {
+            bias = FormulaBias.NONE;
         }
         PhaseEnvelope envelope = PhaseEnvelopeHolder.get();
         String key = table.seed() + ":" + familyKey + ":" + targets.hashCode()
                 + ":" + (phase == null ? "-" : phase.name())
-                + ":" + envelope.minTemperature() + "/" + envelope.maxTemperature();
+                + ":" + envelope.minTemperature() + "/" + envelope.maxTemperature()
+                + ":b" + bias.hashCode();
         List<ElementCount> refined = OVERRIDES.get(key);
         if (refined != null) {
             return Optional.of(refined);
         }
+        FormulaBias seedBias = bias;
         return CACHE.computeIfAbsent(key, ignored -> Optional.ofNullable(
-                pick(table, familyKey, targets, phase, envelope, key)));
+                pick(table, familyKey, targets, phase, envelope, key, seedBias)));
     }
 
     public static void invalidate() {
@@ -429,6 +440,11 @@ public final class CompositionSolver {
         StringBuilder builder = new StringBuilder();
         for (ElementCount entry : composition) {
             builder.append(table.at(entry.elementIndex()).symbol());
+            if (entry.variantId() > 0) {
+                var variant = table.variantView(entry.elementIndex(), entry.variantId());
+                builder.append('-').append(variant == null
+                        ? entry.variantId() : variant.coreCount());
+            }
             if (entry.count() > 1) {
                 builder.append(entry.count());
             }
@@ -443,7 +459,11 @@ public final class CompositionSolver {
         double total = 0.0;
         for (ElementCount entry : composition) {
             Element element = table.at(entry.elementIndex());
-            total += entry.count() * (10.0 + element.cohesion() * 2.0);
+            double unit = 10.0 + element.cohesion() * 2.0;
+            if (element.coreCount() > 0) {
+                unit *= 1.0 + element.coreCount() / 100.0;
+            }
+            total += entry.count() * unit;
         }
         return Math.round(total * 100.0) / 100.0;
     }
@@ -475,7 +495,8 @@ public final class CompositionSolver {
 
     private static List<ElementCount> pick(ElementTable table, String familyKey,
                                            Map<String, Double> targets, Phase phase,
-                                           PhaseEnvelope envelope, String key) {
+                                           PhaseEnvelope envelope, String key,
+                                           FormulaBias bias) {
         List<List<ElementCount>> candidates = candidates(table);
         int[] top = new int[PHASE_CANDIDATES];
         double[] scores = new double[PHASE_CANDIDATES];
@@ -487,7 +508,7 @@ public final class CompositionSolver {
             if (!CompoundGenerator.validComposition(table, candidate)) {
                 continue;
             }
-            double score = score(table, candidate, targets);
+            double score = score(table, candidate, targets, bias);
             if (score < bestAnyScore) {
                 bestAnyScore = score;
                 bestAny = i;
@@ -546,6 +567,11 @@ public final class CompositionSolver {
 
     private static double score(ElementTable table, List<ElementCount> composition,
                                 Map<String, Double> targets) {
+        return score(table, composition, targets, FormulaBias.NONE);
+    }
+
+    private static double score(ElementTable table, List<ElementCount> composition,
+                                Map<String, Double> targets, FormulaBias bias) {
         int atoms = 0;
         for (ElementCount entry : composition) {
             atoms += entry.count();
@@ -558,6 +584,20 @@ public final class CompositionSolver {
         for (String axis : axes) {
             double diff = mean(table, composition, axis) - targets.get(axis);
             total += diff * diff;
+        }
+        if (bias != null && bias.active()) {
+            int kinds = composition.size();
+            if (bias.elementsMax() > 0 && kinds > bias.elementsMax()) {
+                total += 1000.0 * (kinds - bias.elementsMax());
+            }
+            total -= bias.hetero() * kinds;
+            if (bias.chain() != 0.0) {
+                total -= bias.chain() * (10.0 - mean(table, composition, "cohesion")) / 10.0;
+            }
+            if (bias.ring() != 0.0) {
+                total -= bias.ring() * (mean(table, composition, "cohesion")
+                        + mean(table, composition, "valence")) / 20.0;
+            }
         }
         return total;
     }

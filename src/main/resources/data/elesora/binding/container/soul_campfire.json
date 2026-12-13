@@ -1,1 +1,5 @@
-{ "id": "minecraft:soul_campfire", "kind": "CAMPFIRE", "conductance": 1.2 }
+{
+  "id": "minecraft:soul_campfire",
+  "kind": "CAMPFIRE",
+  "conductance": 1.2
+}

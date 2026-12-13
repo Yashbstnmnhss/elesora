@@ -33,7 +33,7 @@ public final class BindingDump {
 
     public static Report write(MinecraftServer server, Path directory) {
         Map<ResourceLocation, String> tabs = creativeTabs(server);        List<String> rows = new ArrayList<>();
-        rows.add("tab\tid\tformula\telements\tmass\tphase\tprimitive\troot\tedge\tslots\tparts\tflags\tcolor\tpattern\tsound\tresistance\tvolume");
+        rows.add("tab\tid\tformula\telements\tmass\tphase\tprimitive\troot\tedge\tslots\tparts\tflags\tcolor\tpattern\tsound\tresistance\tvolume\tstructure");
         int opaque = 0;
         int mismatch = 0;
         for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
@@ -64,7 +64,9 @@ public final class BindingDump {
                     .mapToInt(candidate -> candidate.slots().size())
                     .max().orElse(0);
             String parts = String.join(" | ", BindingSnapshotPayload.partsOf(id));
-            String flags = (bad ? "mismatch " : "") + (counts.size() > 8 ? "long" : "").trim();
+            boolean contentBad = contentPartsMismatch(id);
+            String flags = (bad ? "mismatch " : "") + (contentBad ? "content_parts " : "")
+                    + (counts.size() > 8 ? "long" : "").trim();
             rows.add(tab + "\t" + id + "\t" + binding.formula() + "\t" + counts.size() + "\t"
                     + Math.round(binding.mass() * 100.0) / 100.0 + "\t"
                     + (binding.phase() == null ? "-" : binding.phase().name()) + "\t"
@@ -76,7 +78,9 @@ public final class BindingDump {
                     + "\t" + ViewKeys.patternOf(id, BuiltInRegistries.ITEM.get(id).getDefaultInstance())
                     + "\t" + ViewKeys.soundOf(id, BuiltInRegistries.ITEM.get(id).getDefaultInstance())
                     + "\t" + Domains.resistanceOf(id)
-                    + "\t" + Math.round(VolumeModel.volumeOf(id) * 1000.0) / 1000.0);
+                    + "\t" + Math.round(VolumeModel.volumeOf(id) * 1000.0) / 1000.0
+                    + "\t" + (com.agsl.elesora.binding.StructureSpec.Holder.match(id) == null
+                            ? "-" : com.agsl.elesora.binding.StructureSpec.Holder.match(id).name()));
         }
         Path file = directory.resolve("elesora").resolve("bind_dump.tsv");
         try {
@@ -87,6 +91,36 @@ public final class BindingDump {
         }
         return new Report(rows.size() - 1, new java.util.LinkedHashSet<>(tabs.values()).size(),
                 opaque, mismatch, file);
+    }
+
+    private static boolean contentPartsMismatch(ResourceLocation id) {
+        com.agsl.elesora.binding.view.ContainerView.Content content =
+                com.agsl.elesora.binding.view.ContainerView.of(id);
+        if (!content.present() || content.shellId() == null) {
+            return false;
+        }
+        var table = com.agsl.elesora.substance.element.ElementTableHolder.get();
+        var shell = CompositionStore.get(content.shellId());
+        var contentComposition = com.agsl.elesora.binding.view.ContainerContentSpec
+                .composition(table, content.content()).orElse(java.util.List.of());
+        var expected = BindingSolver.merge(shell, contentComposition);
+        var stored = CompositionStore.get(id);
+        if (stored.size() != expected.size()) {
+            return true;
+        }
+        for (var count : expected) {
+            boolean matched = false;
+            for (var other : stored) {
+                if (other.elementIndex() == count.elementIndex()) {
+                    matched = other.count() == count.count();
+                    break;
+                }
+            }
+            if (!matched) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static Map<String, Integer> summary(Path file) {

@@ -1,6 +1,8 @@
 package com.agsl.elesora.binding.compile;
 
 import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.binding.FieldSpec;
+import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.*;
@@ -175,11 +177,69 @@ public final class BindingSolver {
             return Optional.empty();
         }
         ElementTable table = ElementTableHolder.get();
-        List<ElementCount> shaped = shapeComposition(table, target, base);
-        CompositionStore.put(target, shaped);
+        List<ElementCount> contentBase = ContainerContentSpec.composition(table, content.content())
+                .orElse(List.of());
+        List<ElementCount> merged = merge(base, contentBase);
+        double contentMass = CompositionSolver.mass(table, contentBase);
+        CompositionStore.put(target, merged);
         return Optional.of(Binding.of(target, target.toString(), Bundle.EMPTY,
-                CompositionSolver.formula(table, shaped), shell.mass(),
+                CompositionSolver.formula(table, merged), shell.mass() + contentMass,
                 List.of("elesora:container"), shell.phase(), shell.melting(), shell.boiling()));
+    }
+
+
+    private static List<ElementCount> normalizeParts(List<ElementCount> counts, int budget) {
+        java.util.Map<Integer, Integer> map = new java.util.TreeMap<>();
+        for (ElementCount count : counts) {
+            map.merge(count.elementIndex(), count.count(), Integer::sum);
+        }
+        List<ElementCount> reducedCounts = Conservation.reduceCounts(map);
+        map.clear();
+        for (ElementCount count : reducedCounts) {
+            map.put(count.elementIndex(), count.count());
+        }
+        int total = 0;
+        for (int value : map.values()) {
+            total += value;
+        }
+        while (total > budget) {
+            boolean reduced = false;
+            for (java.util.Map.Entry<Integer, Integer> entry : map.entrySet()) {
+                if (total <= budget) {
+                    break;
+                }
+                if (entry.getValue() > 1) {
+                    entry.setValue(entry.getValue() - 1);
+                    total--;
+                    reduced = true;
+                }
+            }
+            if (!reduced) {
+                break;
+            }
+        }
+        List<ElementCount> result = new ArrayList<>();
+        for (java.util.Map.Entry<Integer, Integer> entry : map.entrySet()) {
+            result.add(new ElementCount(entry.getKey(), entry.getValue()));
+        }
+        return List.copyOf(result);
+    }
+
+
+    public static List<ElementCount> merge(List<ElementCount> left, List<ElementCount> right) {
+        if (right.isEmpty()) {
+            return left;
+        }
+        Map<Integer, Integer> counts = new java.util.TreeMap<>();
+        for (ElementCount count : left) {
+            counts.merge(count.elementIndex(), count.count(), Integer::sum);
+        }
+        for (ElementCount count : right) {
+            counts.merge(count.elementIndex(), count.count(), Integer::sum);
+        }
+        List<ElementCount> merged = new ArrayList<>();
+        counts.forEach((element, count) -> merged.add(new ElementCount(element, count)));
+        return List.copyOf(merged);
     }
 
     public static String substanceFormula(String substance) {
@@ -231,6 +291,13 @@ public final class BindingSolver {
                     }
                 }
                 return Map.copyOf(adjusted);
+            }
+            ClassSpec classSpec = ClassSpec.Holder.match(id);
+            if (classSpec != null && !classSpec.profile().isEmpty()) {
+                Map<String, Double> biased = new HashMap<>(projected);
+                classSpec.profile().forEach((axis, value) -> biased.merge(axis, value,
+                        (left, right) -> Math.max(0.0, Math.min(1.0, left + right))));
+                projected = Map.copyOf(biased);
             }
             return projected;
         } catch (RuntimeException | LinkageError e) {
@@ -438,7 +505,9 @@ public final class BindingSolver {
             matrix = Optional.of(allocated);
             CompositionSolver.record(matrixName + "|alloc", allocated);
         } else {
-            matrix = CompositionSolver.solve(table, matrixName, matrixTargets, solvePhase);
+            matrix = CompositionSolver.solve(table, matrixName, matrixTargets, solvePhase,
+                    com.agsl.elesora.binding.FormulaBias.of(
+                            com.agsl.elesora.binding.ClassSpec.Holder.match(target)));
         }
         if (matrix.isEmpty()) {
             return new Binding(target, label, Bundle.EMPTY, "", 0.0, 0.0, true,
@@ -467,6 +536,27 @@ public final class BindingSolver {
             List<ElementCount> alias = CompositionStore.get(primitive.source());
             if (!alias.isEmpty()) {
                 matrixComposition = alias;
+            }
+        }
+        java.util.List<net.minecraft.resources.ResourceLocation> partSlots =
+                com.agsl.elesora.binding.PartLedger.slotsOf(target);
+        if (partSlots.size() >= 2) {
+            List<ElementCount> summed = List.of();
+            boolean complete = true;
+            for (net.minecraft.resources.ResourceLocation part : partSlots) {
+                List<ElementCount> composition = CompositionStore.get(part);
+                if (composition.isEmpty()) {
+                    composition = CompositionSolver.forced(part);
+                }
+                if (composition == null || composition.isEmpty()) {
+                    complete = false;
+                    break;
+                }
+                summed = merge(summed, composition);
+            }
+            if (complete && !summed.isEmpty()) {
+                matrixComposition = normalizeParts(summed,
+                        Coefficients.count("composite_atom_budget", null, 8));
             }
         }
         CompositionStore.put(target, matrixComposition);
@@ -501,6 +591,11 @@ public final class BindingSolver {
         }
         List<ElementCount> reshaped = Primitive.reshape(table, target, composition);
         int cap = Primitive.capOf(choice, target, baseCap);
+        com.agsl.elesora.binding.ClassSpec classSpec =
+                com.agsl.elesora.binding.ClassSpec.Holder.match(target);
+        if (classSpec != null && classSpec.elementsMax() > 0) {
+            cap = cap <= 0 ? classSpec.elementsMax() : Math.min(cap, classSpec.elementsMax());
+        }
         if (cap <= 0 || reshaped.size() <= cap) {
             return reshaped;
         }
@@ -546,20 +641,29 @@ public final class BindingSolver {
         Map<Integer, Double> accumulator = new HashMap<>();
         int target = 10;
         for (Map.Entry<String, Double> entry : bundle.fractions().entrySet()) {
-            Optional<List<ElementCount>> composition =
-                    CompositionSolver.solve(table, entry.getKey(), profileOf(entry.getKey()));
-            if (composition.isEmpty()) {
+            List<ElementCount> stored = null;
+            ResourceLocation key = ResourceLocation.tryParse(entry.getKey());
+            if (key != null) {
+                stored = CompositionStore.get(key);
+                if (stored.isEmpty()) {
+                    stored = CompositionSolver.forced(key);
+                }
+            }
+            List<ElementCount> source = stored != null && !stored.isEmpty() ? stored
+                    : CompositionSolver.solve(table, entry.getKey(),
+                            profileOf(entry.getKey())).orElse(null);
+            if (source == null || source.isEmpty()) {
                 continue;
             }
             int atoms = 0;
-            for (ElementCount count : composition.get()) {
+            for (ElementCount count : source) {
                 atoms += count.count();
             }
             if (atoms <= 0) {
                 continue;
             }
             double scale = entry.getValue() * target / atoms;
-            for (ElementCount count : composition.get()) {
+            for (ElementCount count : source) {
                 accumulator.merge(count.elementIndex(), count.count() * scale, Double::sum);
             }
         }
@@ -715,6 +819,9 @@ public final class BindingSolver {
     }
 
     private static boolean matches(ProjectionSpec projection, ResourceLocation target) {
+        if (!projection.allows(target)) {
+            return false;
+        }
         String tag = projection.tagId();
         if (tag.isBlank()) {
             return false;

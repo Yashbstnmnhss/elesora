@@ -293,6 +293,33 @@ public final class Conservation {
     }
 
     public static void resyncStoredParts() {
+        for (ResourceLocation id : RecipeGraph.edges().keySet()) {
+            if (Primitive.of(id, 12).kind() != Primitive.Kind.COMPOSITE) {
+                continue;
+            }
+            if (PartLedger.slotsOf(id).size() >= 2) {
+                continue;
+            }
+            List<RecipeGraph.Edge> usable = RecipeGraph.primaryEdges(id);
+            if (usable.isEmpty()) {
+                usable = RecipeGraph.edgesOf(id);
+            }
+            for (RecipeGraph.Edge edge : usable) {
+                if (edge.selfReferential() || edge.slots().size() < 2) {
+                    continue;
+                }
+                List<ResourceLocation> slots = new ArrayList<>();
+                for (RecipeGraph.Slot slot : edge.slots()) {
+                    if (!slot.candidates().isEmpty()) {
+                        slots.add(slot.candidates().getFirst());
+                    }
+                }
+                if (slots.size() >= 2) {
+                    PartLedger.put(id, slots);
+                    break;
+                }
+            }
+        }
         for (ResourceLocation id : PartLedger.slotsAll().keySet()) {
             Primitive.Kind kind = Primitive.of(id, 3).kind();
             if (kind != Primitive.Kind.COMPOSITE && kind != Primitive.Kind.CONTENT
@@ -319,10 +346,27 @@ public final class Conservation {
             if (counts.isEmpty()) {
                 continue;
             }
-            List<ElementCount> value = reduce(counts);
+            List<ElementCount> value = keepParts(counts, reduce(counts));
             CompositionSolver.force(id, value);
             CompositionStore.put(id, value);
         }
+    }
+
+
+    private static List<ElementCount> keepParts(Map<Integer, Integer> counts,
+                                                List<ElementCount> value) {
+        java.util.Set<Integer> present = new java.util.HashSet<>();
+        for (ElementCount count : value) {
+            present.add(count.elementIndex());
+        }
+        if (present.containsAll(counts.keySet())) {
+            return value;
+        }
+        List<ElementCount> kept = new ArrayList<>();
+        for (Map.Entry<Integer, Integer> entry : counts.entrySet()) {
+            kept.add(new ElementCount(entry.getKey(), 1));
+        }
+        return List.copyOf(kept);
     }
 
     private static void resyncParts(Map<ResourceLocation, List<ElementCount>> resolved) {
@@ -345,7 +389,7 @@ public final class Conservation {
             if (counts.isEmpty()) {
                 continue;
             }
-            List<ElementCount> value = reduce(counts);
+            List<ElementCount> value = keepParts(counts, reduce(counts));
             CompositionSolver.force(id, value);
             CompositionStore.put(id, value);
             resolved.put(id, value);

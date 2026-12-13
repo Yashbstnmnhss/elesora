@@ -1,0 +1,11 @@
+{
+  "id": "elesora:field_overworld",
+  "dimension": "minecraft:overworld",
+  "bias": {
+    "affinity": 0.05
+  },
+  "abundance": {
+    "role:solvent": 1.2,
+    "tag:nutrient": 1.1
+  }
+}

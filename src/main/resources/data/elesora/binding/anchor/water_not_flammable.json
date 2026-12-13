@@ -3,12 +3,12 @@
   "mode": "hard",
   "require": [
     {
-      "type": "elesora:target_tag",
-      "tag": "#minecraft:water"
+      "tag": "#minecraft:water",
+      "condition": "elesora:target_tag"
     },
     {
-      "type": "elesora:lacks_tag",
-      "tag": "volatile"
+      "tag": "volatile",
+      "condition": "elesora:lacks_tag"
     }
   ]
 }

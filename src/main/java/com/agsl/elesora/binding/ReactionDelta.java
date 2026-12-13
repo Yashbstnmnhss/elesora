@@ -20,11 +20,26 @@ public final class ReactionDelta {
             counts.merge(count.elementIndex(), count.count(), Integer::sum);
         }
         for (Map.Entry<String, Double> entry : reaction.add().entrySet()) {
+            int amount = Math.max(1, (int) Math.round(entry.getValue()));
+            String source = MediumHolder.itemOf(entry.getKey());
+            net.minecraft.resources.ResourceLocation item = source == null
+                    ? null : net.minecraft.resources.ResourceLocation.tryParse(source);
+            java.util.List<ElementCount> medium = item == null ? java.util.List.of()
+                    : com.agsl.elesora.binding.query.CompositionStore.get(item);
+            if (medium == null || medium.isEmpty()) {
+                medium = item == null ? java.util.List.of()
+                        : com.agsl.elesora.binding.CompositionSolver.forced(item);
+            }
+            if (medium != null && !medium.isEmpty()) {
+                for (ElementCount count : medium) {
+                    counts.merge(count.elementIndex(), count.count() * amount, Integer::sum);
+                }
+                continue;
+            }
             int element = RoleHolder.select(table, MediumHolder.roleOf(entry.getKey()));
             if (element < 0) {
                 continue;
             }
-            int amount = Math.max(1, (int) Math.round(entry.getValue()));
             counts.merge(element, amount, Integer::sum);
         }
         return Conservation.reduceCounts(counts);

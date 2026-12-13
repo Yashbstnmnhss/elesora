@@ -1,0 +1,12 @@
+{
+  "id": "elesora:field_end",
+  "dimension": "minecraft:the_end",
+  "bias": {
+    "cohesion": 0.15,
+    "affinity": -0.1
+  },
+  "abundance": {
+    "role:inert": 1.5,
+    "tag:luminescent": 1.3
+  }
+}

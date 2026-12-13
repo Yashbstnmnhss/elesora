@@ -1,0 +1,5 @@
+{
+  "id": "elesora:content/potion_toxic",
+  "phase": "LIQUID",
+  "profile": { "cohesion": 3.0, "affinity": 4.0, "energy": 3.0, "reactivity": 8.0, "valence": 2.0 }
+}

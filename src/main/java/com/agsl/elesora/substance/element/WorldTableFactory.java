@@ -30,6 +30,34 @@ public final class WorldTableFactory {
         return last;
     }
 
+
+    public static ElementTable generateHealthy(long seed, String dimension,
+                                               PeriodicLaw law, MarkovNames names,
+                                               ThermoRules rules) {
+        ElementTable table = generateHealthy(seed, law, names, rules);
+        net.minecraft.resources.ResourceLocation id =
+                net.minecraft.resources.ResourceLocation.tryParse(dimension);
+        java.util.Map<String, Double> bias = com.agsl.elesora.binding.FieldSpec.Holder.biasFor(id);
+        if (bias.isEmpty()) {
+            return table;
+        }
+        java.util.List<Element> adjusted = new java.util.ArrayList<>();
+        for (Element element : table.elements()) {
+            adjusted.add(new Element(element.index(), element.period(), element.group(),
+                    element.symbol(), element.key(), element.valence(),
+                    clampAxis(element.affinity() + bias.getOrDefault("affinity", 0.0)),
+                    clampAxis(element.cohesion() + bias.getOrDefault("cohesion", 0.0)),
+                    clampAxis(element.reactivity() + bias.getOrDefault("reactivity", 0.0)),
+                    clampAxis(element.energy() + bias.getOrDefault("energy", 0.0)),
+                    element.tags(), element.anomalous()));
+        }
+        return new ElementTable(table.seed(), java.util.List.copyOf(adjusted));
+    }
+
+    private static double clampAxis(double value) {
+        return Math.max(0.0, Math.min(10.0, value));
+    }
+
     public static boolean isHealthy(ElementTable table, List<Compound> compounds, ThermoRules rules) {
         Set<Integer> valences = new HashSet<>();
         Set<String> tags = new HashSet<>();

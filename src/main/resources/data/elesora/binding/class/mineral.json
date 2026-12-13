@@ -1,0 +1,26 @@
+{
+  "id": "elesora:class_mineral",
+  "when": {
+    "condition": "elesora:item",
+    "predicate": {
+      "items": [
+        "minecraft:iron_ore",
+        "minecraft:copper_ore",
+        "minecraft:gold_ore",
+        "minecraft:diamond_ore",
+        "minecraft:redstone_ore",
+        "minecraft:lapis_ore"
+      ]
+    }
+  },
+  "profile": {
+    "cohesion": 0.25,
+    "reactivity": -0.1
+  },
+  "formula_bias": {
+    "elements_max": 6,
+    "hetero_bias": -0.1,
+    "chain_bias": -0.2,
+    "ring_bias": 0.15
+  }
+}

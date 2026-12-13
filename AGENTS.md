@@ -116,3 +116,18 @@ L5 发现与命名                discovery
 10. **物化 = material × form**：`Assembly` 部件（head/handle/shell/content/mixture/bulk），`shell ⊕ content` 由 `use_remainder`/`potion_contents` 推导，不写名单。
 11. **结构态**（非晶/多晶/单晶/颗粒/纤维）由冷却速率与成核速率之比判定，不查表。
 12. **改设计先改文档**：`docs/DESIGN.md`（总纲）→ `docs/BINDINGS.md` / `docs/DATAPACK.md`（分系统）→ 再动代码。
+
+## 12. 物质概念（写死，不许混用）
+
+三种身份，判定是**可计算谓词**，不是存储字段：
+
+| 概念 | 构成 | 身份 | 守恒/分离 |
+|---|---|---|---|
+| **化合物**（含**单质**，广义） | 元素按固定配比成键；单质是 `fractions = {自身:1}` 且图连通的退化情形 | 组成 + 结构哈希（同组成不同结构 = 不同物质） | 按计量守恒；断键才算分离 |
+| **组合物**（装配，`COMPOSITE`） | 有角色的部件集合（`head/handle/shell/content/bulk/mixture`） | 部件列表 + 角色；`parts ⊆ formula`，Σparts = 式 | 部件**可分离**；工具可拆、容器可倒空 |
+| **混合物**（`Bundle` / `Formulation`） | 多组分**无键**，分数归一 `Σf = 1`；每个组分自带相态 | 组分集合 + 分数 | 分离 = `Bundle` 的逆运算（按相/溶解度/沸点拆）；质量按分数加权 |
+
+- 单质 ≠ 第四类：它只是化合物的退化，代码里不建第二套模型。
+- 是否混合物 = `fractions.size() > 1`；是否稳定 = `ΔG_mix < 0`；是否分相 = `ΔG_mix > 0`（binodal）——全部**派生**，不写 `isMixture` 字段。
+- 矿石 = `(1−g)·脉石 + g·矿物`；合金/溶液/熔液/食物/药水统一为 `Formulation`（`medium + actives + state + responses`）。
+- 随机性与数据边界：数据只给**约束/先验/分类**（predicate、profile、phase、`primitive` kind），**不得写最终组成**（`formula`/元素计数）；组成由世界种子 + 求解器确定性采样得到。唯一允许写死组成的是：`anchor`（世界事实）、`item` 显式覆盖、玩家覆盖。数据里出现“答案”就是把涌现性换成查表。

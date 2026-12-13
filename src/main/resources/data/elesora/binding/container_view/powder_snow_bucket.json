@@ -1,12 +1,16 @@
 {
   "id": "elesora:powder_snow_bucket",
-  "when": {
-    "type": "tag",
-    "tag": "#c:buckets/powder_snow"
-  },
   "shell": "minecraft:bucket",
   "content": {
     "type": "literal",
     "name": "powder_snow"
+  },
+  "when": {
+    "condition": "elesora:item",
+    "predicate": {
+      "items": [
+        "minecraft:powder_snow_bucket"
+      ]
+    }
   }
 }

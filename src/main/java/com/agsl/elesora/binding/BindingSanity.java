@@ -60,6 +60,9 @@ public final class BindingSanity {
                     && row.length > 16 && parseDouble(row[16]) <= 0.0) {
                 add(findings, categories, "form_volume", id, row[2]);
             }
+            if (row.length > 11 && row[11].contains("content_parts")) {
+                add(findings, categories, "content_parts", id, row[2]);
+            }
         }
         for (Map.Entry<String, List<String[]>> entry : byFormula.entrySet()) {
             if (entry.getValue().size() < 4) {

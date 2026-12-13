@@ -1,11 +1,17 @@
 {
   "id": "elesora:potion",
-  "when": {
-    "type": "component",
-    "component": "minecraft:potion_contents"
-  },
   "shell": "minecraft:glass_bottle",
   "content": {
     "type": "potion"
+  },
+  "when": {
+    "condition": "elesora:item",
+    "predicate": {
+      "items": [
+        "minecraft:potion",
+        "minecraft:splash_potion",
+        "minecraft:lingering_potion"
+      ]
+    }
   }
 }

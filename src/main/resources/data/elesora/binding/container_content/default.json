@@ -1,0 +1,11 @@
+{
+  "id": "elesora:content/default",
+  "phase": "LIQUID",
+  "profile": {
+    "cohesion": 3.0,
+    "affinity": 5.0,
+    "energy": 3.0,
+    "reactivity": 4.0,
+    "valence": 2.0
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "id": "elesora:content/potion_base",
+  "phase": "LIQUID",
+  "profile": { "cohesion": 2.0, "affinity": 6.0, "energy": 2.0, "reactivity": 3.0, "valence": 2.0 }
+}

@@ -162,14 +162,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             KineticsRules kinetics = load(manager, "rules/kinetics.json", KineticsRules.CODEC, KineticsRules.DEFAULT);
             Observables observables = loadObservables(manager);
             Map<ResourceLocation, JsonElement> tree = loadTree(manager, "binding");
-            Map<ResourceLocation, JsonElement> preds = new java.util.TreeMap<>();
-            loadTree(manager, "preds").forEach((id, json) -> preds.put(
-                    ResourceLocation.fromNamespaceAndPath(id.getNamespace(),
-                            id.getPath().substring("preds/".length())), json));
-            Predicates.setNamed(preds);
-            Elesora.LOGGER.info("preds: {}", Predicates.namedCount());
             List<ProjectionSpec> projections = decodeAll(tree, "projection",
-                    json -> ProjectionSpec.CODEC.parse(JsonOps.INSTANCE, json));
+                    ProjectionSpec::decode);
             List<AnchorSpec> anchors = decodeAll(tree, "anchor", AnchorSpec::decode);
             List<ContributionSpec> contributions = new ArrayList<>(
                     decodeAll(tree, "contribution", ContributionSpec::decode));
@@ -207,6 +201,28 @@ public final class RulesReloadListener implements PreparableReloadListener {
             com.agsl.elesora.binding.view.ContainerViewSpec.Holder.set(
                     decodeAll(tree, "container_view",
                             com.agsl.elesora.binding.view.ContainerViewSpec::decode));
+            com.agsl.elesora.binding.view.ContainerContentSpec.Holder.set(
+                    decodeAll(tree, "container_content",
+                            com.agsl.elesora.binding.view.ContainerContentSpec::decode));
+            com.agsl.elesora.binding.PrimitiveSpec.Holder.set(
+                    decodeAll(tree, "exception",
+                            com.agsl.elesora.binding.PrimitiveSpec::decode));
+            com.agsl.elesora.binding.FieldSpec.Holder.set(
+                    decodeAll(tree, "field",
+                            com.agsl.elesora.binding.FieldSpec::decode));
+            com.agsl.elesora.binding.StructureSpec.Holder.set(
+                    decodeAll(tree, "structure",
+                            com.agsl.elesora.binding.StructureSpec::decode));
+            com.agsl.elesora.binding.ClassSpec.Holder.set(
+                    decodeAll(tree, "class",
+                            com.agsl.elesora.binding.ClassSpec::decode));
+            com.agsl.elesora.binding.isotope.IsotopeRules.set(
+                    load(manager, "rules/isotopes.json",
+                            com.agsl.elesora.binding.isotope.IsotopeRules.CODEC,
+                            com.agsl.elesora.binding.isotope.IsotopeRules.DEFAULT));
+            com.agsl.elesora.binding.PotionContentRules.set(load(manager, "rules/potion_content.json",
+                    com.agsl.elesora.binding.PotionContentRules.CODEC,
+                    com.agsl.elesora.binding.PotionContentRules.DEFAULT));
             com.agsl.elesora.binding.compile.SolverStages.set(load(manager, "rules/solver.json",
                     com.agsl.elesora.binding.compile.SolverStages.CODEC,
                     com.agsl.elesora.binding.compile.SolverStages.DEFAULT));

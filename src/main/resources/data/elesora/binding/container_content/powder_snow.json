@@ -1,0 +1,11 @@
+{
+  "id": "elesora:content/powder_snow",
+  "phase": "SOLID",
+  "profile": {
+    "cohesion": 1.5,
+    "affinity": 5.0,
+    "energy": 1.0,
+    "reactivity": 1.0,
+    "valence": 1.0
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "elesora:content/milk",
+  "phase": "LIQUID",
+  "profile": {
+    "cohesion": 2.5,
+    "affinity": 7.0,
+    "energy": 4.0,
+    "reactivity": 2.0,
+    "valence": 2.0
+  }
+}

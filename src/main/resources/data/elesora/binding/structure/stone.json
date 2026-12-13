@@ -1,0 +1,14 @@
+{
+  "id": "elesora:structure_stone",
+  "when": {
+    "condition": "elesora:item",
+    "predicate": {
+      "items": [
+        "minecraft:stone",
+        "minecraft:stone_bricks",
+        "minecraft:cobblestone"
+      ]
+    }
+  },
+  "structure": "POLYCRYSTAL"
+}

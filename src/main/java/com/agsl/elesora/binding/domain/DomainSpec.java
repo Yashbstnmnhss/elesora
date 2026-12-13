@@ -9,8 +9,10 @@ import com.mojang.serialization.DataResult;
 
 import net.minecraft.resources.ResourceLocation;
 
+import com.agsl.elesora.binding.Predicates;
+
 public record DomainSpec(ResourceLocation id, String relation, ResourceLocation base, List<String> members,
-                         List<String> parts, double resistance) {
+                         List<String> parts, double resistance, JsonElement when) {
     public static DataResult<DomainSpec> decode(JsonElement element) {
         try {
             var object = element.getAsJsonObject();
@@ -30,9 +32,13 @@ public record DomainSpec(ResourceLocation id, String relation, ResourceLocation 
                 }
             }
             return DataResult.success(new DomainSpec(id, relation, base, List.copyOf(members),
-                    List.copyOf(parts), resistance));
+                    List.copyOf(parts), resistance, object.get("when")));
         } catch (RuntimeException error) {
             return DataResult.error(() -> "bad domain: " + error.getMessage());
         }
+    }
+
+    public boolean allows(ResourceLocation target) {
+        return when == null || Predicates.test(when, target);
     }
 }

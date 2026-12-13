@@ -1,0 +1,13 @@
+{
+  "id": "elesora:structure_sand",
+  "when": {
+    "condition": "elesora:item",
+    "predicate": {
+      "items": [
+        "minecraft:sand",
+        "minecraft:red_sand"
+      ]
+    }
+  },
+  "structure": "GRANULAR"
+}

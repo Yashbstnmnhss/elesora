@@ -1,0 +1,11 @@
+{
+  "id": "elesora:content/lava",
+  "phase": "LIQUID",
+  "profile": {
+    "cohesion": 6.0,
+    "affinity": 4.0,
+    "energy": 9.0,
+    "reactivity": 9.0,
+    "valence": 3.0
+  }
+}

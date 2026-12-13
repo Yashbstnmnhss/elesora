@@ -1,0 +1,8 @@
+{
+  "id": "elesora:anchor",
+  "when": {
+    "condition": "elesora:is_anchor"
+  },
+  "kind": "ANCHOR",
+  "priority": 50
+}

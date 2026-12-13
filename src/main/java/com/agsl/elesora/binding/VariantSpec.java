@@ -9,7 +9,8 @@ import com.mojang.serialization.DataResult;
 
 import net.minecraft.resources.ResourceLocation;
 
-public record VariantSpec(String kind, ResourceLocation base, List<String> members) {
+public record VariantSpec(String kind, ResourceLocation base, List<String> members,
+                          JsonElement when) {
     public static DataResult<VariantSpec> decode(JsonElement element) {
         if (element == null || !element.isJsonObject()) {
             return DataResult.error(() -> "variant must be a json object");
@@ -33,10 +34,15 @@ public record VariantSpec(String kind, ResourceLocation base, List<String> membe
         if (members.isEmpty()) {
             return DataResult.error(() -> "variant members is empty");
         }
-        return DataResult.success(new VariantSpec(kind, base, List.copyOf(members)));
+        return DataResult.success(new VariantSpec(kind, base, List.copyOf(members),
+                object.get("when")));
     }
 
     public boolean physical() {
         return "physical".equals(kind);
+    }
+
+    public boolean allows(ResourceLocation target) {
+        return when == null || Predicates.test(when, target);
     }
 }

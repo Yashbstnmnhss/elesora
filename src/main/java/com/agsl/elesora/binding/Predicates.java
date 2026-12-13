@@ -1,116 +1,82 @@
 package com.agsl.elesora.binding;
 
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 
-import net.minecraft.advancements.critereon.ItemPredicate;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
 public final class Predicates {
-    private static volatile Map<ResourceLocation, JsonElement> named = Map.of();
+    private static volatile HolderLookup.Provider registries;
+    private static volatile ServerLevel level;
+    private static final Map<String, LootItemCondition> cache = new ConcurrentHashMap<>();
 
     private Predicates() {
     }
 
-    public static void setNamed(Map<ResourceLocation, JsonElement> value) {
-        named = value == null ? Map.of() : Map.copyOf(value);
+    public static void setRegistries(HolderLookup.Provider value) {
+        registries = value;
+        cache.clear();
     }
 
-    public static int namedCount() {
-        return named.size();
+    public static void setLevel(ServerLevel value) {
+        level = value;
     }
 
-    public static boolean test(JsonElement element, ResourceLocation context) {
-        return test(element, context, 0);
-    }
-
-    private static boolean test(JsonElement element, ResourceLocation context, int depth) {
-        if (element == null || element.isJsonNull() || context == null || depth > 16) {
+    public static boolean test(JsonElement element, ResourceLocation target) {
+        if (element == null || element.isJsonNull() || target == null) {
             return false;
         }
-        if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()) {
-            return resolve(element.getAsString(), context, depth);
-        }
-        if (element.isJsonArray()) {
-            for (JsonElement child : element.getAsJsonArray()) {
-                if (test(child, context, depth)) {
-                    return true;
-                }
-            }
+        LootItemCondition condition = parse(element);
+        if (condition == null) {
             return false;
         }
-        if (!element.isJsonObject()) {
+        Item item = BuiltInRegistries.ITEM.get(target);
+        if (item == null) {
             return false;
         }
-        JsonObject object = element.getAsJsonObject();
-        String type = object.has("condition") ? object.get("condition").getAsString()
-                : object.has("type") ? object.get("type").getAsString() : "";
-        if (type.contains(":")) {
-            type = type.substring(type.indexOf(':') + 1);
-        }
-        return switch (type) {
-            case "item" -> itemPredicate(context, object);
-            case "item_id" -> object.has("id") && context.toString().equals(object.get("id").getAsString());
-            case "not", "inverted" -> !test(object.get("term"), context, depth + 1);
-            case "all_of" -> all(object, context, depth);
-            case "any_of" -> any(object, context, depth);
-            case "reference", "ref" -> resolve(nameOf(object), context, depth);
-            default -> false;
-        };
+        LootContext context = context(item.getDefaultInstance());
+        return context != null && condition.test(context);
     }
 
-    private static String nameOf(JsonObject object) {
-        if (object.has("name")) {
-            return object.get("name").getAsString();
+    private static LootItemCondition parse(JsonElement spec) {
+        HolderLookup.Provider provider = registries;
+        if (provider == null) {
+            return null;
         }
-        return object.has("id") ? object.get("id").getAsString() : "";
+        return cache.computeIfAbsent(spec.toString(), ignored -> {
+            var ops = RegistryOps.create(JsonOps.INSTANCE, provider);
+            return LootItemCondition.DIRECT_CODEC.parse(ops, spec).result().orElse(null);
+        });
     }
 
-    private static boolean resolve(String raw, ResourceLocation context, int depth) {
-        ResourceLocation id = ResourceLocation.tryParse(raw.startsWith("#") ? raw.substring(1) : raw);
-        JsonElement target = id == null ? null : named.get(id);
-        return target != null && test(target, context, depth + 1);
-    }
-
-    private static boolean itemPredicate(ResourceLocation context, JsonObject object) {
-        JsonElement spec = object.get("predicate");
-        if (spec == null) {
-            return false;
+    private static LootContext context(ItemStack stack) {
+        ServerLevel serverLevel = level;
+        if (serverLevel == null) {
+            return null;
         }
-        ItemPredicate predicate = ItemPredicate.CODEC.parse(JsonOps.INSTANCE, spec)
-                .result().orElse(null);
-        Item item = BuiltInRegistries.ITEM.get(context);
-        return predicate != null && item != null && predicate.test(item.getDefaultInstance());
-    }
-
-    private static boolean all(JsonObject object, ResourceLocation context, int depth) {
-        JsonElement terms = object.get("terms");
-        if (terms == null || !terms.isJsonArray()) {
-            return false;
+        try {
+            LootParams params = new LootParams.Builder(serverLevel)
+                    .withParameter(LootContextParams.TOOL, stack)
+                    .create(LootContextParamSets.EMPTY);
+            return new LootContext.Builder(params)
+                    .withOptionalRandomSource(serverLevel.getRandom())
+                    .create(java.util.Optional.empty());
+        } catch (Throwable error) {
+            return null;
         }
-        for (JsonElement element : terms.getAsJsonArray()) {
-            if (!test(element, context, depth + 1)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean any(JsonObject object, ResourceLocation context, int depth) {
-        JsonElement terms = object.get("terms");
-        if (terms == null || !terms.isJsonArray()) {
-            return false;
-        }
-        for (JsonElement element : terms.getAsJsonArray()) {
-            if (test(element, context, depth + 1)) {
-                return true;
-            }
-        }
-        return false;
     }
 }

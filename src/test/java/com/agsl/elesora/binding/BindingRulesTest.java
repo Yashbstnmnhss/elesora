@@ -19,7 +19,7 @@ import net.minecraft.util.GsonHelper;
 
 class BindingRulesTest {
     private static ProjectionSpec projection(String json) {
-        return ProjectionSpec.CODEC.parse(JsonOps.INSTANCE, GsonHelper.parse(json)).result().orElseThrow();
+        return ProjectionSpec.decode(GsonHelper.parse(json)).result().orElseThrow();
     }
 
     private static AnchorSpec anchor(String json) {

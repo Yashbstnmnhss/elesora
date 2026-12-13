@@ -1,0 +1,11 @@
+{
+  "id": "elesora:content/water",
+  "phase": "LIQUID",
+  "profile": {
+    "cohesion": 2.0,
+    "affinity": 8.0,
+    "energy": 2.0,
+    "reactivity": 3.0,
+    "valence": 2.0
+  }
+}

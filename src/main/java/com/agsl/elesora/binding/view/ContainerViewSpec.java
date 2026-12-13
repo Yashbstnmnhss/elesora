@@ -7,22 +7,19 @@ import com.mojang.serialization.DataResult;
 
 import net.minecraft.resources.ResourceLocation;
 
-public record ContainerViewSpec(ResourceLocation id, String selector, String target,
-                                ResourceLocation shell, String reader, String name,
-                                String component) {
+public record ContainerViewSpec(ResourceLocation id, ResourceLocation shell, String reader,
+                                String name, JsonElement predicate) {
     public static DataResult<ContainerViewSpec> decode(JsonElement element) {
         try {
             var object = element.getAsJsonObject();
             ResourceLocation id = ResourceLocation.parse(object.get("id").getAsString());
-            var when = object.getAsJsonObject("when");
-            String selector = when.get("type").getAsString();
-            String target = when.has("tag") ? when.get("tag").getAsString()
-                    : when.has("component") ? when.get("component").getAsString()
-                    : when.get("item").getAsString();
+            JsonElement when = object.get("when");
+            if (when == null || !when.isJsonObject()) {
+                return DataResult.error(() -> "container view requires a predicate when");
+            }
             ResourceLocation shell = ResourceLocation.parse(object.get("shell").getAsString());
             String reader = "item";
             String name = null;
-            String component = null;
             JsonElement content = object.get("content");
             if (content != null && content.isJsonPrimitive()) {
                 reader = content.getAsString();
@@ -30,10 +27,8 @@ public record ContainerViewSpec(ResourceLocation id, String selector, String tar
                 var value = content.getAsJsonObject();
                 reader = value.has("type") ? value.get("type").getAsString() : reader;
                 name = value.has("name") ? value.get("name").getAsString() : null;
-                component = value.has("component") ? value.get("component").getAsString() : null;
             }
-            return DataResult.success(new ContainerViewSpec(id, selector, target, shell,
-                    reader, name, component));
+            return DataResult.success(new ContainerViewSpec(id, shell, reader, name, when));
         } catch (RuntimeException error) {
             return DataResult.error(() -> "bad container view: " + error.getMessage());
         }

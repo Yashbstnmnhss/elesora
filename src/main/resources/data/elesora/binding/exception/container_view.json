@@ -1,0 +1,8 @@
+{
+  "id": "elesora:container_view",
+  "when": {
+    "condition": "elesora:is_container"
+  },
+  "kind": "CONTENT",
+  "priority": 50
+}

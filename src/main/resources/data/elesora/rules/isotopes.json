@@ -1,0 +1,10 @@
+{
+  "min_variants": 1,
+  "max_variants": 3,
+  "main_min": 0.6,
+  "main_max": 0.95,
+  "rare_min": 0.01,
+  "rare_max": 0.25,
+  "core_jitter": 0.1,
+  "unstable_below": 0.2
+}

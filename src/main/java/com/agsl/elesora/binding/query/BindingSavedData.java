@@ -25,7 +25,7 @@ import org.jetbrains.annotations.NotNull;
 
 public final class BindingSavedData extends SavedData {
     private static final String NAME = "elesora_bindings";
-    private static final int SCHEMA = 27;
+    private static final int SCHEMA = 29;
 
     private long seed;
     private long fingerprint;

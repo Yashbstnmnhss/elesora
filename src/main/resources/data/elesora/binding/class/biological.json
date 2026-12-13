@@ -1,0 +1,29 @@
+{
+  "id": "elesora:class_biological",
+  "when": {
+    "condition": "elesora:item",
+    "predicate": {
+      "items": [
+        "minecraft:oak_log",
+        "minecraft:oak_sapling",
+        "minecraft:wheat",
+        "minecraft:beef",
+        "minecraft:porkchop",
+        "minecraft:leather",
+        "minecraft:bone",
+        "minecraft:string"
+      ]
+    }
+  },
+  "profile": {
+    "affinity": 0.25,
+    "cohesion": -0.15,
+    "reactivity": 0.15
+  },
+  "formula_bias": {
+    "elements_max": 4,
+    "hetero_bias": 0.3,
+    "chain_bias": 0.2,
+    "ring_bias": -0.1
+  }
+}

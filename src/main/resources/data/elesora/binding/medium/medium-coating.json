@@ -1,4 +1,5 @@
 {
   "id": "coating",
-  "role": "elesora:coating"
+  "role": "elesora:coating",
+  "item": "minecraft:honeycomb"
 }

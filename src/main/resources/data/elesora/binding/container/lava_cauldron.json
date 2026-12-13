@@ -1,1 +1,5 @@
-{ "id": "minecraft:lava_cauldron", "kind": "CAULDRON", "conductance": 1.0 }
+{
+  "id": "minecraft:lava_cauldron",
+  "kind": "CAULDRON",
+  "conductance": 1.0
+}

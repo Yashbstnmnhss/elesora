@@ -1,0 +1,13 @@
+{
+  "id": "elesora:field_nether",
+  "dimension": "minecraft:the_nether",
+  "bias": {
+    "energy": 0.2,
+    "reactivity": 0.15
+  },
+  "abundance": {
+    "role:oxidizer": 1.6,
+    "tag:volatile": 1.4,
+    "tag:logs": 2.0
+  }
+}

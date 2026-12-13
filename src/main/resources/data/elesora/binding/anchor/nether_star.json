@@ -3,7 +3,7 @@
   "origin": "boss",
   "mode": "hard",
   "require": {
-    "type": "elesora:item_id",
-    "id": "minecraft:nether_star"
+    "id": "minecraft:nether_star",
+    "condition": "elesora:item_id"
   }
 }

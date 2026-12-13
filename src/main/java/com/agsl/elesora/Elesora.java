@@ -161,6 +161,7 @@ public class Elesora {
         ModBlockEntities.register(modEventBus);
         ElesoraComponents.COMPONENTS.register(modEventBus);
         GasParticles.register(modEventBus);
+        com.agsl.elesora.content.PredicateConditions.register(modEventBus);
         modEventBus.addListener(ModNetworking::register);
         NeoForge.EVENT_BUS.addListener(CraftingComposition::onCrafted);
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RulesReloadListener.INSTANCE));
@@ -173,16 +174,37 @@ public class Elesora {
             FieldManager.saveAll(event.getServer());
             FieldManager.clear();
         });
+        NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) -> {
+                    if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel placed) {
+                        net.minecraft.resources.ResourceLocation dimension = placed.dimension().location();
+                        com.agsl.elesora.binding.SourceBlocks.setDimension(dimension);
+                        try {
+                            net.minecraft.world.item.Item item = event.getPlacedBlock()
+                                    .getBlock().asItem();
+                            net.minecraft.resources.ResourceLocation itemId =
+                                    net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+                            LOGGER.debug("field source weight {}@{} = {}", itemId, dimension,
+                                    com.agsl.elesora.binding.SourceBlocks.yieldOf(itemId, placed));
+                        } catch (RuntimeException ignored) {
+                        }
+                    }
+                });
+
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> {
             FieldManager.applyConfig();
+            com.agsl.elesora.binding.Predicates.setRegistries(event.getServer().registryAccess());
             ServerLevel level = event.getServer().getLevel(Level.OVERWORLD);
             if (level != null) {
                 ElementTable generated = WorldTableFactory.generateHealthy(level.getSeed(),
+                        level.dimension().location().toString(),
                         ElesoraRules.law(), ElesoraRules.names(), ThermoHolder.get());
                 ElementTable table = ElementTableSavedData.getOrCreate(level, generated).table();
                 ElementTableHolder.set(table);
+                com.agsl.elesora.binding.Predicates.setLevel(level);
                 LootSourceHolder.expandTags();
                 SourceBlocks.build(event.getServer());
+                SourceBlocks.setDimension(level.dimension().location());
                 updatePhaseEnvelope(event.getServer());
                 CompoundLibrary.clear();
                 CompoundHolder.set(List.of());
@@ -201,11 +223,13 @@ public class Elesora {
                 boolean snapshotStale = compatible && !bindings.matches(table.seed(), fingerprint);
                 SNAPSHOT_STALE = snapshotStale;
                 if (compatible) {
-                    bindings.apply();
                     if (snapshotStale) {
-                        LOGGER.warn("binding snapshot: stale (saved fingerprint={} current={}); keeping old values, run /elesora bindings verify|reset",
-                                bindings.fingerprint(), fingerprint);
+                        long saved = bindings.fingerprint();
+                        bindings.reset();
+                        LOGGER.warn("binding snapshot: stale (saved fingerprint={} current={}); reset and rebuilding",
+                                saved, fingerprint);
                     } else {
+                        bindings.apply();
                         LOGGER.info("binding snapshot: loaded {} compositions, {} part ledgers (seed={}, fingerprint={})",
                                 bindings.compositions(), bindings.parts(), table.seed(), fingerprint);
                     }
@@ -341,7 +365,7 @@ public class Elesora {
                 LOGGER.info("binding domains: applied {} domains, {} members", domains.domains(),
                         domains.members());
                 LOGGER.info("binding assets: {} indexed", com.agsl.elesora.binding.domain.AssetIndex.size());
-                if (!snapshotStale) {
+                if (true) {
                     bindings.capture(table.seed(), fingerprint);
                     level.getDataStorage().save();
                     LOGGER.info("binding snapshot: saved {} compositions, {} part ledgers (seed={}, fingerprint={})",
@@ -372,6 +396,9 @@ public class Elesora {
                     LOGGER.info("  sanity e.g. {}", line);
                 }
                 LOGGER.info("binding sources: {}", BindingSolver.sources());
+            LOGGER.info("container content: {} specs, missing={}",
+                    com.agsl.elesora.binding.view.ContainerContentSpec.Holder.size(),
+                    com.agsl.elesora.binding.view.ContainerContentSpec.Holder.missingNames());
                 List<String> topFamilies = familyCounts.entrySet().stream()
                         .sorted((a, b) -> b.getValue() - a.getValue())
                         .limit(10)
