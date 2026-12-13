@@ -6,6 +6,9 @@ bin
 .classpath
 .project
 
+art_incoming
+tools
+
 opencode.json
 AGENTS.md
 
@@ -27,7 +30,4 @@ run
 runs
 run-data
 logs
-tools
-#docs
 repo
-art_incoming
