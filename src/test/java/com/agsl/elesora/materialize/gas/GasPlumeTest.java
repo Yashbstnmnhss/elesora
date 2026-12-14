@@ -1,7 +1,9 @@
 package com.agsl.elesora.materialize.gas;
 
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
+import com.agsl.elesora.ThermoRulesExtension;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.List;
 
@@ -13,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * eventually dissipate below a critical concentration. These are the properties that were
  * missing when gas froze into a static vertical column.
  */
+@ExtendWith(ThermoRulesExtension.class)
 class GasPlumeTest {
     private static final int RED = 0xFF0000;
     private static final double VENT_RATE = 0.006;

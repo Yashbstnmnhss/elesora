@@ -9,7 +9,9 @@ import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.presentation.text.DetailsHint;
 import com.agsl.elesora.presentation.text.ElementShare;
 import com.agsl.elesora.presentation.text.LiquidLayerChips;
+import com.agsl.elesora.presentation.text.PartNames;
 import com.agsl.elesora.presentation.text.SegmentBar;
+import com.agsl.elesora.presentation.text.SubstanceNames;
 import com.agsl.elesora.presentation.text.SubstanceText;
 import com.agsl.elesora.presentation.text.SubstanceView;
 import com.agsl.elesora.substance.compound.ElementCount;
@@ -40,6 +42,7 @@ public final class BindingTooltip {
     private static final int GRAY = 0xAAAAAA;
     private static final int FAINT = 0x555555;
     private static volatile Map<ResourceLocation, BindingSnapshotPayload.Entry> entries = Map.of();
+    private static volatile boolean forceDetails;
 
     private BindingTooltip() {
     }
@@ -56,6 +59,14 @@ public final class BindingTooltip {
         entries = Map.of();
     }
 
+    public static void forceDetails(boolean value) {
+        forceDetails = value;
+    }
+
+    static boolean detailsVisible() {
+        return forceDetails || Screen.hasShiftDown();
+    }
+
     @SubscribeEvent
     public static void onTooltip(ItemTooltipEvent event) {
         if (!Config.TOOLTIP_ENABLED.get()) {
@@ -70,6 +81,11 @@ public final class BindingTooltip {
             return;
         }
         DetailsSelection.remember(stack);
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (SubstanceNames.has(itemId)) {
+            tooltip.add(Component.translatable(SubstanceNames.key(itemId))
+                    .withStyle(ChatFormatting.WHITE));
+        }
         if (entry == null) {
             if (data == null || data.empty()) {
                 return;
@@ -90,7 +106,7 @@ public final class BindingTooltip {
         }
         tooltip.add(SubstanceText.formula(formula, shares, colorOf(stack, entry)));
         addCellLines(tooltip, cell);
-        if (!Screen.hasShiftDown()) {
+        if (!detailsVisible()) {
             tooltip.add(Component.translatable("elesora.tooltip.more")
                     .withStyle(ChatFormatting.DARK_GRAY));
             return;
@@ -98,7 +114,8 @@ public final class BindingTooltip {
         addDetails(tooltip, entry, cell);
         if (!entry.parts().isEmpty()) {
             tooltip.add(SubstanceText.labeled("elesora.tooltip.parts",
-                    String.join(" / ", entry.parts()), FAINT));
+                    String.join(" / ", entry.parts().stream().map(PartNames::line).toList()),
+                    FAINT));
         }
     }
 
@@ -126,6 +143,9 @@ public final class BindingTooltip {
             return;
         }
         List<Either<FormattedText, TooltipComponent>> elements = event.getTooltipElements();
+        if (!detailsVisible()) {
+            return;
+        }
         List<ElementShare> shares = sharesOf(data, entry);
         LiquidLayerChips layers = cell != null && !cell.empty() && ElementTableState.ready()
                 ? LiquidLayerTooltip.of(ElementTableState.table(), cell)
@@ -144,10 +164,10 @@ public final class BindingTooltip {
                                     String formula, List<ElementShare> shares, ContentCell cell) {
         if (!entry.parts().isEmpty()) {
             tooltip.add(SubstanceText.labeled("elesora.tooltip.assembly",
-                    String.join(" · ", entry.parts()), GRAY));
+                    String.join(" · ", entry.parts().stream().map(PartNames::line).toList()), GRAY));
         }
         addCellLines(tooltip, cell);
-        if (!Screen.hasShiftDown()) {
+        if (!detailsVisible()) {
             tooltip.add(Component.translatable("elesora.tooltip.more")
                     .withStyle(ChatFormatting.DARK_GRAY));
             return;

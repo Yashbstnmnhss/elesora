@@ -3,9 +3,11 @@ package com.agsl.elesora.presentation.client;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.materialize.liquid.LiquidProbe;
 import com.agsl.elesora.materialize.liquid.LiquidProperties;
+import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.content.ModFluids;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.BlockAndTintGetter;
@@ -58,7 +60,12 @@ public final class LiquidClientExtensions {
 
             @Override
             public int getTintColor(FluidState state, BlockAndTintGetter level, BlockPos pos) {
-                return 0xFF000000 | LiquidProbe.tint(level, pos);
+                int tint = LiquidProbe.tint(level, pos);
+                if (tint == FluidRules.get().anchor("neutral").tint()) {
+                    int biome = BiomeColors.getAverageWaterColor(level, pos);
+                    tint = biome < 0 ? FluidRules.get().anchor("neutral").tint() : biome;
+                }
+                return 0xFF000000 | tint;
             }
 
             @Override
@@ -73,6 +80,11 @@ public final class LiquidClientExtensions {
                 LiquidProperties properties = LiquidProbe.properties(level,
                         camera.getBlockPosition());
                 int tint = properties.tint();
+                if (tint == FluidRules.get().anchor("neutral").tint()) {
+                    int biome = BiomeColors.getAverageWaterColor(level,
+                            camera.getBlockPosition());
+                    tint = biome < 0 ? FluidRules.get().anchor("neutral").tint() : biome;
+                }
                 float viscosity = Math.min(1.0F, properties.viscosity() / 6000.0F);
                 float r = ((tint >> 16) & 0xFF) / 255.0F;
                 float g = ((tint >> 8) & 0xFF) / 255.0F;

@@ -26,7 +26,7 @@ GasGrid
 | 扩散 | **按组分**各向同性梯度扩散：`gasDiffusionRate`（默认 0.05）× 迁移率 × 温度因子；6 个方向同等对待 |
 | 湍流/搅拌 | `gasTurbulence`（默认 0.004）：无浓度差也会把质量搅进邻格，负责"边界横向蠕变" |
 | 卷吸 | `gasEntrainment`（默认 0.8）× `|v_y|`：上升/下沉越快，横向卷吸越强，羽流越升越宽 |
-| 压力 | `P = amount·T / 300 / volume`；只有 `P > 1` 才产生压力膨胀/平流，低压不再无限稀释 |
+| 压力 | `P = amount·R·T / volume`（`R = rules/thermodynamics.json` 的 `gas_constant`，唯一真相）；只有 `P > ambient_pressure` 才产生压力膨胀/平流，低压不再无限稀释 |
 | 浮力 | 相对 `gasAtmosphereDensity`（默认 0.5）：低于大气上浮、高于下沉 |
 | 浮力稀释 | 有效密度随浓度趋近大气：`(density-0.5)×min(1, amount/0.2)`，稀薄气团自然停止上升 |
 | 平流 | 节点速度场：压力梯度 + 浮力驱动，阻尼/限速后按 x/y/z 三个分量搬运质量（不是只沿主轴） |
@@ -160,7 +160,7 @@ Cells: blocked(x,y,z) / conductance(from,to) / material(x,y,z)
 - 隔一面墙的两个舱室 → `Wall(a,b,area,material)`；
 - 门/活板门打开（conductance>0）→ 两舱合并；
 - 嵌套：内舱与外舱是不同 compartment，靠 `Wall` 边相邻；
-- `thermos(graph, nodes)`：每舱一个 `ThermoSystem`（volume / temperature / pressure / contents），`P = Σ amount·T/300/volume`；
+- `thermos(graph, nodes)`：每舱一个 `ThermoSystem`（volume / temperature / pressure / contents），`P = Σ amount·R·T/volume`；
 - `contacts(nodes, cells)`：每节点对每个非开放面生成 `GasContact`（面积、压强、温度、表面材质、parts），供后续反应动力学使用。
 
 命令：
@@ -177,13 +177,14 @@ Cells: blocked(x,y,z) / conductance(from,to) / material(x,y,z)
 
 ```
 mass: injected - vented = stored
-pressure: P = amount·T / 300 / volume
+pressure: P = amount·R·T / volume
 bodies: 连通分量，体积=节点数
 ```
 
 - 只有 `ventBody`（未密封）会减少质量；
 - 密封区质量守恒；
 - 节点数受 `gasNodeBudget`（默认 4096）限制。
+- 液体分层同步受 `liquidLayerBudget`（默认 8）限制：按摩尔数保留最大的层，丢弃数按 200 tick 节流记日志。
 
 ---
 
@@ -268,7 +269,7 @@ bodies: 连通分量，体积=节点数
 ### 9.1 数据
 
 - `ContentCell`：`volume`（原版 level 即体积）+ `Map<组成身份, 摩尔数>`；**不存层**，层是派生视图；
-- `LiquidLayers.of(table, cell)`：按 `mixing.density_gap` 做并查集分组，按密度降序（索引 0 为最重/最底层），体积按摩尔份额分摊；Σ层体积 = cell 体积、Σ层摩尔 = cell 摩尔，不落存档；
+- `LiquidLayers.of(table, cell)`：先按 `liquidSpeciesBudget`（默认 24）取摩尔最大的物种，其余按“最接近的已选物种密度”并入；再按 `mixing.density_gap` 做并查集分组，并对每组按密度跨度二次切分（避免传递闭包把跨度大的组分进一层）；按密度降序（索引 0 为最重/最底层），层体积按**质量份额**（moles × density）分摊，无质量时回落摩尔份额；Σ层体积 = cell 体积、Σ层摩尔 = cell 摩尔，不落存档；
 - `ContentField`：每维度 `SavedData`，`BlockPos -> ContentCell`，只存有液体/内容的位置；只持久化组成与体积；
 - `LiquidFieldManager`：`add`（容量溢出按方向推送）/ `remove` / `mix`（只转移，不堆层）/ `takeLayer`（按点击高度选层）/ `spill`（方块放入时挤开液体）/ `sync`；
 - `ContentCapacity`：自由方块容量 1.0；固体按 `Porosity` 算孔隙容量；`AbsorbentSpec` 可覆盖海绵类容量；
@@ -290,13 +291,20 @@ bodies: 连通分量，体积=节点数
 
 - 开放液体：原版 `LiquidBlockRenderer` + 我们的灰度贴图 × 组成 tint（正常）；
 - 账本液体在**干燥方块**上：自写 `LiquidFieldRenderer` 按 `shape.toAabbs()` 画顶面/侧面；payload 带每层高度与 tint，客户端从下往上堆叠；单层时高度=体积（不再用 `0.5+0.5*volume`）；
-- 账本液体在 `WATERLOGGED` 方块上：层高度映射到 `shape` 的 Y 范围（不再画到方块上方）；客户端 mixin `LiquidBlockRendererMixin` 对账本格跳过 `LiquidBlockRenderer.tesselate`，**保留 waterlogged 方块形状**并抑制原版蓝色水；层渲染器在账本格上关闭深度测试，使双层在不透明台阶形状内可见；截图 `run/screenshots/liquid_scene_a.png` / `b.png`；
-- 准星注视 ≥2 层的液体格时，`LiquidHover` 在准星上方画 `LiquidLayerChips` 色条（按层体积占比，颜色来自 payload tint）；日志 `liquid hover: ... layers=2 tints=[...]`，截图同上；
+- 账本液体在 `WATERLOGGED` 方块上：**含水 = 空腔**。容量取 `1 − shape AABB 体积`（满方块空腔 0，只湿不存水）；水只画在空腔（`complement(shape)`，16³ 采样缓存），不画进实体 AABB；含水是封闭的，`add` 不向邻居溢出，抽空后把 `WATERLOGGED` 清回 false；mixin 仍只对“账本格且不是 `SubstanceLiquidBlock`”抑制原版水，避免原版整块水盖住实体；
+- 浸润：`Wetting.of(state)` 派生（waterlogged=1；带 `MOISTURE` 的耕地按湿度；吸收体湿态按 `binding/absorbent` 的 `wet`）；`LiquidFieldRenderer` 在实体表面外扩 `0.003` 画低透明度水色薄壳，吸收体（海绵）存液也只画浸润层，不画内部液柱；
+- 不完整方块的容量分类：`WATERLOGGED` → 空腔（含水）；可替换方块（草、雪层等）→ 整块；吸收体 → 吸收容量；其余**非 waterlogged 的不完整实体**（门/墙/栅栏板/地毯/漏斗/酿造台等）→ 容量 0，只允许表面浸润，不把水塞进实体；
+- 蒸发：`LiquidFieldTicker.evaporate` 每 20 tick 最多处理 64 格；用 `max(cell温度, 方块环境温度)` + `PhaseResolver` 判 GAS/PLASMA，按 `FluidRules.evaporation.fraction × 0.05` 逐物种移出并注入气体场，同时按 `LatentHeat` 扣显热；低于沸点不蒸发；
+- 准星不再画世界内色条；分层信息只在按住 Shift 的物品/液体 tooltip 里显示；
 - 干净预览/容器也可直接用 `elesora:content_display`（透明块，无原版水），层按 `shape` 的 Y 范围绘制；
-- 调试场景：`/elesora debugscene <pos> <radius>` 清空半径内账本格、铺石台、放 waterlogged 台阶并注入两层，用于重复验证；`ELESORA_LIQUID_SCENE=1` + quickplay 可自动跑并截图；
+- 含水渲染细节：水面高度取原版 `LEVELS/(LEVELS+1)`（8/9），不再画到方块顶（消除“多一层”）；纯水（neutral anchor tint）用 `BiomeColors.getAverageWaterColor` 取群系水色，非水液体仍用组成 tint；只画朝向空气/外的面，实体内部与相邻空腔之间的面被剔除，光照取 `LevelRenderer.getLightColor`；
+- 无账本格的自然 waterlogged 方块：客户端 `NaturalWaterlogged` 每 20 tick 扫描玩家 16 格内、`ContentCapacity.containedVoid` 成立的方块，绕过原版整块水，按同一套“空腔水 + 浸润壳”渲染；满方块（空腔 0）仍保留原版；
+- 相邻 waterlogged 方块不再触发原版水扩散：`WaterloggedFluidMixin` 在 `FlowingFluid.tick` HEAD 处，对 `WATERLOGGED=true` 的位置直接 cancel（含相邻方块 `updateShape` 调度的 water tick）；因此含水始终封闭，`debugscene` 的相邻自然方块也不需要拉开距离；
+- 调试场景：`/elesora debugscene <pos> <radius> confirm` 清空半径内账本格、铺石台、放相邻 waterlogged 台阶并注入两层；不带 `confirm` 只返回提示、不改世界；`ELESORA_LIQUID_SCENE=1` + quickplay 输出 `liquid_scene_a/b.png` 与液体内部 `liquid_inside.png`；`ELESORA_TOOLTIP_SCENE=1` 输出 `tooltip_closed.png` / `tooltip_open.png` 对比 Shift 门控；
+- 覆盖：`WaterloggedWettingGameTests` 枚举注册表中全部 `WATERLOGGED` 方块（当前 337 种）与全部非 waterlogged 不完整实体（当前 287 种），校验“waterlogged 容量 = 空腔、solid 容量 = 0、waterlogged 必湿”；`partialBlockCategoriesBehaveByKind` 再按 18 个大类（楼梯/台阶/栅栏/活板门/铁轨/门/墙/板/地毯/箱子/炼药锅/漏斗/酿造台/草/雪/海绵×2/耕地）逐类断言；`naturalWaterloggedUsesContainedVoidPolicy` 锁定“无账本格的自然 waterlogged 部分方块也走空腔策略，满方块保留原版”；另测含水不溢出、破坏后下一 tick 流出、海绵 BFS 不穿墙、耕地湿度单调、热液体蒸发并注入气体场、冷液体不蒸发；
 - 空气格不再绘制（避免孤立方块）。
 
-**结论**：任意液体在任意原版方块形状内的 tint 渲染，需要重写等价于 `LiquidBlockRenderer` 的形状感知渲染器，成本高、收益低。推荐路线是**只在我们自己注册的容器方块（锅/罐/槽）上做带 tint 的液面**，原版楼梯/台阶接受原版水色。该限制在实现容器系统时一并处理。
+**结论**：waterlogged 方块现在按“空腔含水 + 实体浸润”处理，不再把整块水或实体内部液柱画出来；自然生成、没有账本格的水logged 方块仍由原版渲染。自定义容器（锅/罐/槽）后续沿用同一套 void/wetting 视图。
 
 ### 9.4 验证
 
@@ -359,6 +367,9 @@ bodies: 连通分量，体积=节点数
 - reservoir 按**连通流体体**分状态：`ReservoirBody` 做有界 BFS（2048 格），key = `fluid|anchor`；
   - 超出预算时不再用 `large:` 区域键：按 16³ section 坐标维护 `SectionUnionFind` 索引（每维度每 fluid 一份），`flood` 只用 16×16 共享面（两侧都要有流体）判定邻居并合并，key = `fluid|body:<root 的 section 坐标>`，root 取最小 section；
   - 索引按 section 打内容哈希（`sectionHash`）：缓存命中前重算查询 section 的流体位哈希，变化就清空该 bucket 的并查集/缓存并重扫；`STALE_TICKS` 降为 20；
+  - 每次 `flood` 为**所有访问过的 section** 记录 `SIGNATURES`（不再只记录被查询那一个，避免从另一侧查询时误清并查集根）；并查集 root 取最小 section，查询顺序不影响 key；
+  - 维度版本号 `VERSIONS` 在 `invalidate` 时自增，命中缓存的条目带版本；版本变化即清空并查集/签名/缓存，跨 section 的改动必然触发重扫；
+  - `ReservoirBodyGameTests.sectionIndexSplitsOnBlockRemoval` 复现并锁定该场景：两 section 水体同 key → 共享面整列改为石头 → 两侧 key 分离且多次查询稳定；去掉版本/失效两条路径时该测试失败；
   - 方块放置/破坏（`BlockEvent`）、`BlockEvent.NeighborNotifyEvent`（靠水的邻居变更）与服务器启动都会让索引失效；每 20 tick 的 ticker 不再清空索引；
   - `ReservoirBody.floodCount()` / `resetFloodCount()` 暴露 flood 次数用于测试；
   - **没有分区数量上限**（`max_partitions` 已从 datapack 删除），索引本身不截断；
@@ -386,6 +397,7 @@ bodies: 连通分量，体积=节点数
 - **活度系数（Margules 二尾式 + 三元项，带温度依赖）**：`χ_ij = interaction · (p_norm_i − p_norm_j)²`；`χ_ij(T) = χ_ij · (chi_temperature / T + chi_entropy)`（焓项 1/T + 熵项常数）；`γ_i = exp(Σ_j χ_ij(T) · x_j² + ternary · Σ_{j<k, j,k≠i} (p_i−p_j)(p_i−p_k)·x_j·x_k)`；取液打分 `score_i = x_i · s_i / γ_i`。
   - `ternary` 默认 0.0 —— 为 0 时第三项被完全跳过，行为与只算二尾式一致；`mixture.size() < 3` 时也返回 0（两项模型下不存在三元项）。
   - 三元项对 `j<k` 按 `CompositionData.toString()` 排序后求和，避免 HashMap 迭代顺序影响浮点和。
+  - `ContentCell` 在构造器里按物种签名（`formula` + `counts`）排序后存入不可变 `LinkedHashMap`，`moles()/fractions()` 迭代顺序与插入顺序无关；下游传输、热容、分层不再受哈希顺序影响。
   - 验证：`SolubilityTest.ternaryTermNeedsThirdSpecies`（二元混合体里 γ 与三元模型完全相同；加入第三组分后 γ 变大）、`ternaryContributionMatchesFormula`（`ln γ_三元 − ln γ_二元` 精确等于 `ternary·(p_i−p_j)(p_i−p_k)·x_j·x_k`）。
   - `pairs` 显式覆盖按三级身份匹配：① `a_species` / `b_species` = `[{period, group, variant, count}]`（**与种子无关**，运行时按当前 `ElementTable` 的 period/group 解析成元素索引）；② `a` / `b` = `[{element, variant, count}]` 计数表（按 (element,variant) 合并排序后比较）；③ `a_formula` / `b_formula` 字符串兜底。前一级存在但不匹配时不会降级到下一级，只有字段为空才继续降级。
   - `a_species` 的同槽位歧义（异常元素）不再做组合枚举：每个 key 的候选元素索引与物种条目做**二分匹配**（增广路，要求变体/计数一致且元素索引在候选集内），无候选数上限、不会因候选多而漏匹配。
@@ -399,6 +411,9 @@ bodies: 连通分量，体积=节点数
   - cell 热 = `C·T`，来源两处：`ContentField` 的格子账本 + `LiquidCellIndex` 里**已加载**的 `SubstanceLiquidBlockEntity`（真实流体方块；区块未加载则不计，避免总量跳动）；
   - gas 热 = `Σ_parts moles·HeatCapacity(species, "gas")·T`（same formula as liquid, gas phase coefficient；synthetic 无组成的气体才退回 `amount·density·phaseSpecific`）；reservoir 热 = `heat`；
   - `LiquidGameTests.heatLedgerConservesCellAndReservoir` 验证 cell↔reservoir 传导前后 `cells+reservoirs` 不变；`heatLedgerTracksLatentHeat` 验证 latent 账。
+
+- `ContentLedger`（每维度 `SavedData`，`elesora_content_ledger`）：记录液体环境损失 `environmentMoles` / `environmentVolume`；`spill` 未能安置的剩余与 `add` 溢出被拒的部分都写入该账本（不再只打 debug log）；`LiquidSpillGameTests.unrecoverableLossEntersTheContentLedger` 验证。
+- 非玩家方块变更（活塞/爆炸/命令 `/setblock`）：`BlockEvent.NeighborNotifyEvent` 在 `pos` 上发现“有 content cell 但新方块无法容纳”时调用 `spill`，不再留幽灵格；`LiquidSpillGameTests.nonPlayerPlacementSpillsInsteadOfLeavingAGhostCell` 用 `setBlockAndUpdate(barrier)` 验证。
   - 相变闭环：`evolve`/`condense`/`evaporateUnchecked` 在操作前后取 `HeatLedger.Report`，`balanceSensible` 把 `cells+gas` 的变化写回 latent，因此总量在蒸发/冷凝前后守恒。
   - 验证：`LiquidGameTests.evaporationConservesEnthalpyLedger`、`condensationConservesEnthalpyLedger`。
   - 环境交换进账：`LiquidFieldTicker.relax` 与 `SubstanceLiquidBlockEntity.diffuse` 用 relax 前后的 `C·T` 差写 `environment = −Δ(C·T)`；`ReservoirHeat.tick` 的 `recharge` 把 reservoir `heat` 增量同样写进 `environment`。因此一次 `LiquidFieldTicker.tick` 前后 `cells+gas+reservoirs+latent+environment` 守恒。

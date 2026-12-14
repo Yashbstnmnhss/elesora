@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -38,6 +39,56 @@ public final class LiquidFieldManager {
         return capacity(level, pos) > 0.0;
     }
 
+    public static List<BlockPos> reachable(ServerLevel level, BlockPos start, int radius) {
+        List<BlockPos> visited = new ArrayList<>();
+        Set<BlockPos> seen = new HashSet<>();
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        ContentField field = ContentField.get(level);
+        queue.add(start);
+        seen.add(start);
+        while (!queue.isEmpty()) {
+            BlockPos current = queue.poll();
+            visited.add(current);
+            for (Direction direction : Direction.values()) {
+                BlockPos next = current.relative(direction);
+                if (seen.contains(next)) {
+                    continue;
+                }
+                if (Math.abs(next.getX() - start.getX()) > radius
+                        || Math.abs(next.getY() - start.getY()) > radius
+                        || Math.abs(next.getZ() - start.getZ()) > radius) {
+                    continue;
+                }
+                boolean passable = passable(level, next);
+                if (!passable && field.cell(next).empty()) {
+                    continue;
+                }
+                seen.add(next);
+                if (passable) {
+                    queue.add(next);
+                } else {
+                    visited.add(next);
+                }
+            }
+        }
+        return visited;
+    }
+
+    public static boolean passable(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof SubstanceLiquidBlock) {
+            return true;
+        }
+        if (ContentCapacity.free(level, pos)) {
+            return true;
+        }
+        if (state.hasProperty(BlockStateProperties.WATERLOGGED)
+                && state.getValue(BlockStateProperties.WATERLOGGED)) {
+            return true;
+        }
+        return AbsorbentSpec.Holder.match(state.getBlock()) != null;
+    }
+
     public static double capacity(ServerLevel level, BlockPos pos) {
         return ContentCapacity.of(level, pos);
     }
@@ -55,6 +106,11 @@ public final class LiquidFieldManager {
     public static double add(ServerLevel level, BlockPos pos, CompositionData species,
                              double moles, double volume, double temperature) {
         double rejected = add(level, pos, species, moles, volume, temperature, SPILL_BUDGET);
+        if (rejected > 0.0) {
+            double rejectedMoles = moles * Math.min(1.0, rejected / Math.max(1.0e-9, volume));
+            com.agsl.elesora.materialize.liquid.ContentLedger.addEnvironment(level,
+                    rejectedMoles, rejected);
+        }
         ElementTable table = ElementTableHolder.get();
         if (table != null) {
             ContentField field = ContentField.get(level);
@@ -86,11 +142,16 @@ public final class LiquidFieldManager {
         }
         field.put(pos, nextCell);
         BlockState state = level.getBlockState(pos);
-        if (state.hasProperty(BlockStateProperties.WATERLOGGED)
-                && !state.getValue(BlockStateProperties.WATERLOGGED)) {
-            level.setBlock(pos, state.setValue(BlockStateProperties.WATERLOGGED, true), 3);
+        boolean waterloggable = state.hasProperty(BlockStateProperties.WATERLOGGED);
+        boolean grew = nextCell.volume() > current.volume() + 1.0e-9;
+        if (waterloggable && grew && !state.getValue(BlockStateProperties.WATERLOGGED)) {
+            state = state.setValue(BlockStateProperties.WATERLOGGED, true);
+            level.setBlock(pos, state, 2);
         }
         if (transfer.rejectedVolume() <= 0.0 || budget <= 0) {
+            return transfer.rejectedVolume();
+        }
+        if (waterloggable) {
             return transfer.rejectedVolume();
         }
         double remaining = transfer.rejectedVolume();
@@ -119,6 +180,7 @@ public final class LiquidFieldManager {
         }
         ContentField field = ContentField.get(level);
         field.put(pos, ContentCell.EMPTY);
+        clearWaterlogged(level, pos);
         double remaining = cell.volume();
         for (Direction direction : SPILL_ORDER) {
             if (remaining <= 1.0e-9) {
@@ -146,8 +208,11 @@ public final class LiquidFieldManager {
             remaining -= accepted;
         }
         if (remaining > 1.0e-6) {
+            double lostMoles = cell.totalMoles() * Math.min(1.0, remaining / Math.max(1.0e-9, cell.volume()));
+            ContentLedger.addEnvironment(level, lostMoles, remaining);
             com.agsl.elesora.Elesora.LOGGER.debug(
-                    "displaced liquid at {} lost {} volume to the environment", pos, remaining);
+                    "displaced liquid at {} lost {} volume / {} moles to the environment",
+                    pos, remaining, lostMoles);
         }
     }
 
@@ -190,6 +255,9 @@ public final class LiquidFieldManager {
             return ContentCell.EMPTY;
         }
         field.put(pos, cell.remove(amounts));
+        if (field.cell(pos).empty()) {
+            clearWaterlogged(level, pos);
+        }
         ContentCell taken = new ContentCell(takenVolume, amounts, cell.temperature());
         sync(level, pos);
         return taken;
@@ -233,6 +301,9 @@ public final class LiquidFieldManager {
         ContentCell removed = new ContentCell(taken, scaled(current, taken / current.volume()),
                 current.temperature());
         field.put(pos, remaining);
+        if (remaining.empty()) {
+            clearWaterlogged(level, pos);
+        }
         sync(level, pos);
         return removed;
     }
@@ -254,6 +325,19 @@ public final class LiquidFieldManager {
         double volume = Math.min(LiquidVolume.FULL, current.volume() + cell.volume());
         field.put(pos, new ContentCell(volume, merged, mixed));
         sync(level, pos);
+    }
+
+    private static void clearWaterlogged(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (state.hasProperty(BlockStateProperties.WATERLOGGED)
+                && state.getValue(BlockStateProperties.WATERLOGGED)) {
+            level.setBlock(pos, state.setValue(BlockStateProperties.WATERLOGGED, false), 2);
+        }
+    }
+
+    public static boolean waterlogged(BlockState state) {
+        return state.hasProperty(BlockStateProperties.WATERLOGGED)
+                && state.getValue(BlockStateProperties.WATERLOGGED);
     }
 
     private static Map<CompositionData, Double> scaled(ContentCell cell, double ratio) {

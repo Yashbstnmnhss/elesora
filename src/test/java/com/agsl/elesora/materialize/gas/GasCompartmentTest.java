@@ -2,12 +2,15 @@ package com.agsl.elesora.materialize.gas;
 
 import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
+import com.agsl.elesora.ThermoRulesExtension;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(ThermoRulesExtension.class)
 class GasCompartmentTest {
     private static GasCompartmentGraph.Cells wallAt(int doorY) {
         return new GasCompartmentGraph.Cells() {

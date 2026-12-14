@@ -11,9 +11,9 @@
 
 已确认的缺陷有同一个根：**封装概念被当成原语，或一个封装有两个 owner**。
 
-- T1 `setPressure`：派生量 `P` 被存成可写字段 → 视图变成原语；
-- T3 双份 `0.012`：同一事实两个 owner → 改一处另一处不动；
-- T2 `S_mix` 未接线：正确的派生量不存在，分相退回密度代理（另一个错误视图）；
+- T1 `setPressure`：派生量 `P` 被存成可写字段 → 视图变成原语（已修，`ThermoSystem` 派生 `P`）；
+- T3 双份 `0.012`：同一事实两个 owner → 改一处另一处不动（已修，常量只留 datapack）；
+- T2 `S_mix` 未接线：正确的派生量不存在，分相退回密度代理（已修：`FreeEnergy.mixingEntropy/mixingGibbs` + datapack `mix` 项）；
 - B6 `query` 写 `CompositionStore`：视图回写真相；
 - B10 两个 `mass()`：同一派生量两份实现；
 - D3 两个 `volume` 值：同一概念两个规则 owner；
@@ -103,9 +103,9 @@
 
 | 病例 | 等级错误 |
 |---|---|
-| T1 `setPressure` | ④ 派生量当成 ③ 状态原语（且可写） |
-| T3 双份 `0.012` | 一个封装两个 owner |
-| T2 `S_mix` 未接线 | ④ 缺失，被另一个错误 ④（密度）顶替 |
+| T1 `setPressure` | ④ 派生量当成 ③ 状态原语（且可写）— 已修 |
+| T3 双份 `0.012` | 一个封装两个 owner — 已修 |
+| T2 `S_mix` 未接线 | ④ 缺失，被另一个错误 ④（密度）顶替 — 已接线 `FreeEnergy.mixingEntropy` + datapack `mix` |
 | B6 `query` 写快照 | ⑤/④ 回写 ③ |
 | B10 两个 `mass()` | 同一 ④ 两份实现 |
 | B4 `preds/` 缺失 | ⑤ codec 视图缺失，代码里写死 `if` |

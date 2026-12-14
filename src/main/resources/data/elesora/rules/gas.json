@@ -1,5 +1,4 @@
 {
-  "pressure_scale": 0.0033333333333333335,
   "ambient_pressure": 1.0,
   "diffusion": 0.05,
   "turbulence": 0.004,

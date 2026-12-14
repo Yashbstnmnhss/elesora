@@ -3,17 +3,15 @@ package com.agsl.elesora.materialize.gas.engine;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-public record GasRules(double pressureScale, double ambientPressure, double diffusion,
+public record GasRules(double ambientPressure, double diffusion,
                        double turbulence, double entrainment, double buoyancy,
                        double atmosphereDensity, double criticalAmount,
                        double boundaryVentRate, double throttleCooling,
                        double minFreeVolume, boolean boundaryVent) {
-    public static final GasRules DEFAULT = new GasRules(1.0 / 300.0, 1.0, 0.05, 0.004, 0.8,
+    public static final GasRules DEFAULT = new GasRules(1.0, 0.05, 0.004, 0.8,
             0.6, 0.5, 0.006, 0.003, 0.5, 0.02, true);
 
     public static final Codec<GasRules> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.DOUBLE.optionalFieldOf("pressure_scale", DEFAULT.pressureScale())
-                    .forGetter(GasRules::pressureScale),
             Codec.DOUBLE.optionalFieldOf("ambient_pressure", DEFAULT.ambientPressure())
                     .forGetter(GasRules::ambientPressure),
             Codec.DOUBLE.optionalFieldOf("diffusion", DEFAULT.diffusion())

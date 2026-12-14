@@ -115,7 +115,7 @@
 |---|---|---|
 | G1 | 气体用稀疏 1 格节点模拟，`GasBody`（连通分量）是逻辑/渲染的整体 | 已实现 |
 | G2 | 无风；只有扩散、浮力、压力 | 已实现 |
-| G3 | 压力 `P = amount·T/300/volume`，高压向低压传质 | 已实现 |
+| G3 | 压力 `P = amount·R·T/volume`（`R` 取 `thermodynamics.json` 的 `gas_constant`），高压向低压传质 | 已实现 |
 | G4 | 碰撞按 `getCollisionShape`：门/玻璃/台阶按形状阻挡 | 已实现 |
 | G5 | 密封区不逸散；未密封气团每 tick 2% 进入大气 | 已实现 |
 | G6 | 无时间衰减（`particleDecay=0`）；低于阈值只隐藏，不删质量 | 已实现 |
@@ -132,7 +132,7 @@
 | G17 | 粒子改为自定义 `GasParticle`（generic sprite + ARGB alpha），不再用 `ENTITY_EFFECT` | 已实现 |
 | G18 | `gasThrottleCooling` 控制节流温降；默认 0.5 | 已实现 |
 | G19 | `GasCompartmentGraph`：按 conductance 分舱，共用壁/嵌套/开门合并；命令 `/elesora gas rooms` | 已实现 |
-| G20 | 每舱接 `ThermoSystem`（volume/T/P/contents），`P=Σamount·T/300/volume` | 已实现 |
+| G20 | 每舱接 `ThermoSystem`（volume/T/P/contents），`P=Σamount·R·T/volume` | 已实现 |
 | G21 | `GasContact` 快照：面积/压强/温度/表面材质/parts，供反应动力学 | 已实现 |
 | G22 | 质量衰减新键 `gasMassDecay=0`；旧 `particleDecay` 不再读取 | 已实现 |
 | G23 | 粒子位置夹取在自由格内、尺度上限 0.72，避免越过 debug 框/容器壁 | 已实现 |
@@ -238,7 +238,7 @@
 | PD9 | 组成条：`CompositionBar implements TooltipComponent` 由 `RenderTooltipEvent.GatherComponents` 注入（无 mixin），`ClientCompositionBar` 画按原子分数分段的色条；未知元素段灰色 + `?`；组成来源优先栈上 `COMPOSITION`，否则用快照 `counts` | 已实现 |
 | PD10 | 点击动作：v1 用 `ClickEvent.Action.COPY_TO_CLIPBOARD` 复制纯 ASCII 式子；"点击打开详情页"需要独立详情界面，押后到 elebook 整合 | 已实现（copy）/ 押后（open） |
 | PD11 | 详情行：质量/体积/熔点/沸点显示 1 位小数，hover 显示 4 位原始值；相态用 palette 相色，缺失显示 `?`；未绑定但带 `COMPOSITION` 的载体（`compound_sample`）也显示式子与组成条 | 已实现 |
-| PD12 | 液体分层色块：`LiquidLayerChips` 作为 `TooltipComponent`，由 `LiquidLayerTooltip.of(ElementTable, ContentCell)` 经 `LiquidLayers` 生成（按层体积占比、层主导物种 tint、密度降序）；世界内 `LiquidHover` 用 `LiquidFieldPayload.Cell` 在准星上方绘制同款色条（≥2 层才显示） | 已实现 |
+| PD12 | 液体分层色块：`LiquidLayerChips` 作为 `TooltipComponent`，由 `LiquidLayerTooltip.of(ElementTable, ContentCell)` 经 `LiquidLayers` 生成（按层体积占比、层主导物种 tint、密度降序）；只在按住 Shift 的 tooltip 出现，不画世界内色条 | 已实现 |
 | PD13 | 客户端可复现证据：`ELESORA_TEXT_SCENE=1` 用真实 tooltip 管线渲染式子/组成条/层块并截图 `text_scene.png`；`ELESORA_LIQUID_SCENE=1` 截图 `liquid_scene_a/b.png`；`ELESORA_SCENE_EXIT=1` 自动退出。仅客户端、环境变量开启，不进存档/网络 | 已实现 |
 | PD14 | 首个 Ponder 机制场景 `elesora:layered_liquids`：入口 `elesora:content_display`（新增 BlockItem），schematic 9×5×9 玻璃槽 + 棕色/青色两层；`showBasePlate` 只显示 y=0 底板，必须 `showSection` 才显示槽体；`PonderScene.begin()` 会重置兴趣点，固定在场景指令里设置 | 已实现 |
 | PD15 | GameTest 隔离：`ambientRelaxConservesLedger` 会累加 `run/world` 里持久化的 `LiquidCellArchive` 残留热（可达 1e21），导致浮点比较恒等；测试前 `LiquidCellIndex.clear()` + `LiquidCellArchive.clear(level)`，并新增清理入口 | 已实现（隔离修复） |
@@ -272,7 +272,7 @@
 
 | ID | 结论 | 状态 |
 |---|---|---|
-| OT9 | 压力的唯一真相 = 热力学标准（`ThermoRules.gasConstant`，`rules/thermodynamics.json`）。`GasRules.pressureScale` 不得独立配置，必须由它派生或删除；不对齐已记 `docs/BUGS.md` T7 | 已定 |
+| OT9 | 压力的唯一真相 = 热力学标准（`ThermoRules.gasConstant`，`rules/thermodynamics.json`）。`GasRules` 不再有 `pressureScale` 字段，气体引擎（`GasGrid`/`GasCompartmentGraph`）与 `ThermoSystem` 一律直接读 `ThermoHolder.get().gasConstant()`；`rules/gas.json` 只留 `ambient_pressure` 边界条件 | 已实现 |
 | OT10 | `S_mix`/`μ` 的归属 = 方案 B：L0 只出纯算子（理想混合熵、活度修正、`μ_i`、`ΔG_mix`、Gibbs–Duhem 一致性）；L1 给 `x_i` 与“无键多组分才适用”并缓存；L2/L4 只消费 `Δμ` | 已定 |
 | OT11 | 属性轴先最小集 `density/opacity/lubricity`，按实际消费者需要再扩展，不一次加满 | 已定 |
 | OT12 | 反向模型两种都可接受；默认线性加权 + 少量阈值（文档既有倾向），不作为硬约束 | 已定 |
@@ -331,13 +331,23 @@
 | ID | 结论 | 状态 |
 |---|---|---|
 | DV1 | 仪器优先复用原版物品；只有真正的新原语概念才新增物品（温度计/压强表已加入） | 已定 |
-| DV2 | 阶段②“标注”需要一套专门语言，是大板块，另开设计（当前不定） | 待定 |
+| DV2 | 阶段②“标注”语言：A 输入式（token 列表，编译为谓词）+ B 渲染式（Component，不序列化）；完整规格见 `docs/systems/09-notation.md` | 已定（NT1–NT10） |
 | DV3 | 阶段③ 允许扫描残留/前后状态差，不强制慢反应 | 已定 |
 | DV4 | 预测面板定位 = 工程应用（类似工业流程），不是解密游戏；`?` 只用于未测定字段，以可用性为先 | 已定 |
 | DV5 | 多人共享押后；方向为可共享发现，命名甚至可投票 | 押后 |
 | DV6 | 误标**不惩罚**：标注是玩家自己的记录，不做对错判定（修正 `DESIGN #10` 的“乱标惩罚”） | 已定 |
 | DV7 | 发现只给信息，不门控配方/权限 | 已定 |
 | DV8 | v1 范围 = ① 察觉 + ② 辨认 + 手册 | 已定 |
+| NT1 | 字形先原版 Unicode，后换自定义 bitmap font | 已定 |
+| NT2 | 二维结构预览 v1 就做 | 已定 |
+| NT3 | `~`（构型未知）显示为灰色斜体（MC 无波浪下划线） | 已定 |
+| NT4 | tooltip 默认摘要，Shift 展开（与 FMT2 一致） | 已定 |
+| NT5 | 规范文本 = ASCII token 文本；唯一真相是 token 列表 | 已定 |
+| NT6 | `P/N/Z` 复用现有 affinity 轴 | 已定 |
+| NT7 | 未解锁 token 显示可配置（锁定剪影 / 完全隐藏） | 已定 |
+| NT8 | 编辑器 = 文本行 + 调色板 | 已定 |
+| NT9 | `@name` 缩写 = datapack 定义 + 玩家自定义 | 已定 |
+| NT10 | 记法 v1 用途 = 发现日志 + 玩家命名 | 已定 |
 
 ## 附魔（2026-12-14）
 

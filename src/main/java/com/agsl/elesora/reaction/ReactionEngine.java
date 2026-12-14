@@ -200,6 +200,8 @@ public final class ReactionEngine {
         activation = round(activation);
 
         double temperature = Math.max(1.0, context.temperature());
+        double quotient = FreeEnergy.reactionQuotient(reactants.size(), products.size(),
+                context.pressure(), rules.standardPressure());
         out.add(new ReactionChannel(
                 kind,
                 stoich(reactants),
@@ -210,7 +212,7 @@ public final class ReactionEngine {
                 deltaG,
                 activation,
                 round(FreeEnergy.rate(activation, temperature, rules) * context.barrierFactor()),
-                round(FreeEnergy.equilibriumConstant(deltaG, temperature, rules)),
+                round(FreeEnergy.equilibriumConstant(deltaG, temperature, rules, quotient)),
                 deltaG < 0.0,
                 observables
         ));

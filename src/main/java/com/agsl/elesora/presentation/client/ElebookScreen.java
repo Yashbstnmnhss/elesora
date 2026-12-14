@@ -1,5 +1,6 @@
 package com.agsl.elesora.presentation.client;
 
+import com.agsl.elesora.presentation.lang.LocalizedNames;
 import com.agsl.elesora.presentation.text.FormulaText;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
@@ -264,7 +265,11 @@ public class ElebookScreen extends Screen {
             if (tagLine > ly + PAGE_H - 10) {
                 break;
             }
-            text(graphics, "- " + tag, lx + margin + 2, tagLine, INK);
+            String key = "tag." + tag;
+            String localized = LocalizedNames.get(
+                    Minecraft.getInstance().getLanguageManager().getSelected(), key);
+            text(graphics, "- " + (localized.equals(key) ? tag : localized),
+                    lx + margin + 2, tagLine, INK);
             tagLine += 10;
         }
 
@@ -318,7 +323,14 @@ public class ElebookScreen extends Screen {
         text(graphics, Component.translatable("elebook.substance.name_label"), lx + margin, ly + 8, INK_SOFT);
         frame(graphics, lx + margin, ly + 17, inner, 13);
         text(graphics, "<", lx + margin + 4, ly + 20, INK_SOFT);
-        text(graphics, Component.literal(galactic(compound.structureHash())).withStyle(UNKNOWN), lx + margin + 9, ly + 20, INK);
+        long hash = compound.structureHash();
+        String hashKey = "substance." + hash;
+        String language = Minecraft.getInstance().getLanguageManager().getSelected();
+        String named = LocalizedNames.get(language, hashKey);
+        Component shownName = named.equals(hashKey)
+                ? Component.literal(galactic(hash)).withStyle(UNKNOWN)
+                : Component.literal(named);
+        text(graphics, shownName, lx + margin + 9, ly + 20, INK);
         text(graphics, ">", lx + margin + 54, ly + 20, INK_SOFT);
 
         graphics.pose().pushPose();

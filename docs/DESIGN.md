@@ -1627,8 +1627,10 @@ surprise(binding) = Σ_i  w_i · |predicted_i(binding) − perceived_i(vanilla)|
 物理上真正决定隔热的是**孔隙率** `φ` 与固体骨架导热，不是质量：
 
 ```
-k_eff = k_solid · (1 − φ)^1.5 + k_gas · φ
+k_poro = k_solid · (1 − φ)^1.5 + k_gas · φ
 ```
+
+> 这是本项目的**孔隙率经验混合**（指数 1.5 为经验值，代码 `InsulationModel.porosityConductivity`），不是 Maxwell / Maxwell–Eucken 有效介质公式，文档与日志都不要按后者称呼它。
 
 | 量 | 关系 | 说明 |
 |---|---|---|
@@ -1870,7 +1872,7 @@ Formulation {
 
 ```
 x_sat(T) = exp(−ΔH_mix / (R·T)) · …
-x > x_sat  →  binodal 分相（与 §5 的多相系统是同一个函数）
+x > x_sat  →  过饱和析出（x_sat 是溶解度线，不是 binodal；binodal 由 μ_i(x) 公切线给出，口径见 `ONTOLOGY.md §9`）
 ```
 
 ## 四种系统的响应曲线
@@ -3505,7 +3507,7 @@ protection → 面密度/韧性修正
 | 是否混合物 | `fractions.size() > 1` | 立即 |
 | 是否单质/化合物 | `fractions.size() == 1` 且图连通 | 立即 |
 | 是否稳定 | `ΔG_mix < 0` | 等混合自由能公式（已规划） |
-| 是否会分相 | `ΔG_mix > 0` → binodal | 等多相系统 |
+| 是否会分相 | `ΔG_mix > 0` 只给“不稳定倾向”，不等于 binodal；binodal = `μ_i(x)` 公切线共存区，spinodal = `d²G/dx² = 0` | 等多相系统 |
 
 这样地基是**可扩展的**：今天先只用"是否混合物"，将来加 `ΔG_mix` 不需要改 Bundle 的结构。
 
@@ -4061,7 +4063,7 @@ Solubility(溶质, 相极性) × 相体积 → 各相份量（允许跨相分配
 
 每一步可单独测、单独关掉：关掉溶解度分配只剩分液，打开就出现萃取——不是加了一个功能，是加了一条局部规则，整体行为自己变了。`D`（分配系数）是两份 `Solubility` 的比值，是派生量，不是写死的数字。
 
-**必须守住的失败模式**："各管各的"成立的前提是没有人写别人的状态，否则涌现退化成第二真相。现存三条正是这类病灶——`ThermoSystem.setPressure`（T1，写了本该派生的 P）、Java/datapack 双份 `0.012`（T3，同一事实两个 owner）、`S_mix` 无人接线（T2，分相判据只能靠密度代理）。因此本节明确：**相结构不落存档、分配结果不落存档，只有取出后的 `compound_sample` 进账本**。
+**必须守住的失败模式**："各管各的"成立的前提是没有人写别人的状态，否则涌现退化成第二真相。历史上出现过三条这类病灶——`ThermoSystem.setPressure`（T1）、Java/datapack 双份 `0.012`（T3）、`S_mix` 无人接线（T2），三者均已在 2026-12-14 修复（P 派生、常量只留 datapack、`FreeEnergy.mixingEntropy` + `mix` 项）。因此本节明确：**相结构不落存档、分配结果不落存档，只有取出后的 `compound_sample` 进账本**。
 
 **前置债务**（不补则玩法一上手就漏质量或不确定）：BUGS `L3`（`mix()` 丢 `rejectedVolume`）、`L8`（`Map.copyOf` 顺序不确定）、`L4`（并查集 O(k²) 无预算）。改成按相分数分配后，复杂度反而降为 O(物种×相数)。
 

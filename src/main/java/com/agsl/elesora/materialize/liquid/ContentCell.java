@@ -8,6 +8,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +51,7 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
 
     public ContentCell {
         volume = LiquidVolume.clamp(volume);
-        moles = Map.copyOf(moles);
+        moles = canonical(moles);
         temperature = HeatRules.Holder.get().clamp(temperature);
     }
 
@@ -86,6 +87,29 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
             entries.add(new Entry(entry.getKey(), entry.getValue()));
         }
         return List.copyOf(entries);
+    }
+
+    private static Map<CompositionData, Double> canonical(Map<CompositionData, Double> moles) {
+        Map<String, CompositionData> sorted = new TreeMap<>();
+        for (Map.Entry<CompositionData, Double> entry : moles.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() > 0.0) {
+                sorted.put(signature(entry.getKey()), entry.getKey());
+            }
+        }
+        Map<CompositionData, Double> ordered = new LinkedHashMap<>();
+        for (CompositionData species : sorted.values()) {
+            ordered.put(species, moles.get(species));
+        }
+        return Collections.unmodifiableMap(ordered);
+    }
+
+    private static String signature(CompositionData species) {
+        StringBuilder key = new StringBuilder(species.formula());
+        key.append('|');
+        for (ElementCount count : species.counts()) {
+            key.append(count.elementIndex()).append(':').append(count.count()).append(',');
+        }
+        return key.toString();
     }
 
     public record Entry(CompositionData species, double moles) {
@@ -207,7 +231,7 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
         for (Map.Entry<CompositionData, Double> entry : moles.entrySet()) {
             fractions.put(entry.getKey(), entry.getValue() / total);
         }
-        return Map.copyOf(fractions);
+        return Collections.unmodifiableMap(fractions);
     }
 
     public List<ElementCount> mixture() {

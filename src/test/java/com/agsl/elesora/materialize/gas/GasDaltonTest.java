@@ -7,13 +7,17 @@ import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.thermo.ThermoHolder;
+import com.agsl.elesora.ThermoRulesExtension;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@ExtendWith(ThermoRulesExtension.class)
 class GasDaltonTest {
     private static ElementTable table() {
         Element first = new Element(0, 1, 1, "X", "x", 1, 2.0, 3.0, 4.0, 5.0,
@@ -44,9 +48,10 @@ class GasDaltonTest {
         GasSubstance second = GasSubstance.of(table, GasFormula.parse(table, "Y2"));
         double firstPressure = grid.partialPressureAt(0, 0, 0, first);
         double secondPressure = grid.partialPressureAt(0, 0, 0, second);
-        assertEquals(2.0, firstPressure, 1.0e-6);
-        assertEquals(1.0, secondPressure, 1.0e-6);
-        assertEquals(3.0, firstPressure + secondPressure, 1.0e-6);
+        double unit = 300.0 * ThermoHolder.get().gasConstant();
+        assertEquals(2.0 * unit, firstPressure, 1.0e-6);
+        assertEquals(1.0 * unit, secondPressure, 1.0e-6);
+        assertEquals(3.0 * unit, firstPressure + secondPressure, 1.0e-6);
     }
 
     @Test

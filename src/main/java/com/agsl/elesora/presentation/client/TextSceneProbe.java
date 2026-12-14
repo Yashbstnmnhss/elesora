@@ -63,7 +63,7 @@ public final class TextSceneProbe {
                     });
             Elesora.LOGGER.info("text scene: screenshot requested");
         }
-        if (ticks == 120 && System.getenv("ELESORA_SCENE_EXIT") != null) {
+        if (ticks == 240 && System.getenv("ELESORA_SCENE_EXIT") != null) {
             ProbeOptions.restore(minecraft);
             Elesora.LOGGER.info("text scene: exit requested");
             minecraft.stop();

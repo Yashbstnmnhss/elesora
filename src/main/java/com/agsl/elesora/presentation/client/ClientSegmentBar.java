@@ -1,5 +1,6 @@
 package com.agsl.elesora.presentation.client;
 
+import com.agsl.elesora.presentation.text.PartNames;
 import com.agsl.elesora.presentation.text.SegmentBar;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -43,10 +44,11 @@ public final class ClientSegmentBar implements ClientTooltipComponent {
             int color = segment.known() ? segment.color() & 0xFFFFFF : 0x5C5C5C;
             graphics.fill(left, y, right, y + BAR, 0xFF000000 | color);
             String label = segment.label();
-            if (!label.isEmpty() && label.length() <= 3
-                    && font.width(label) <= right - left - 3) {
-                int textX = left + (right - left - font.width(label)) / 2;
-                graphics.drawString(font, label, textX, y + (BAR - 8) / 2,
+            String shown = PartNames.label(label);
+            if (!shown.isEmpty() && shown.length() <= 3
+                    && font.width(shown) <= right - left - 3) {
+                int textX = left + (right - left - font.width(shown)) / 2;
+                graphics.drawString(font, shown, textX, y + (BAR - 8) / 2,
                         bright(color) ? 0xFF202020 : 0xFFFFFFFF, false);
             }
             if (right < x + WIDTH) {
@@ -60,8 +62,9 @@ public final class ClientSegmentBar implements ClientTooltipComponent {
             for (SegmentBar.Segment segment : segments) {
                 int width = (int) Math.round(Math.max(0.0, segment.fraction()) * WIDTH);
                 String label = segment.label();
-                if (label.length() > 3 && font.width(label) <= width - 2) {
-                    graphics.drawString(font, label, cursor + (width - font.width(label)) / 2,
+                String shown = PartNames.label(label);
+                if (shown.length() > 3 && font.width(shown) <= width - 2) {
+                    graphics.drawString(font, shown, cursor + (width - font.width(shown)) / 2,
                             y + BAR + 2, 0xFFAAAAAA, false);
                 }
                 cursor += width;

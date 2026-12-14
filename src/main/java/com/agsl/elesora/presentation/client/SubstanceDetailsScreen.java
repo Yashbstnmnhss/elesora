@@ -6,13 +6,16 @@ import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.presentation.text.ElementShare;
 import com.agsl.elesora.presentation.text.LiquidLayerChips;
+import com.agsl.elesora.presentation.text.SubstanceNames;
 import com.agsl.elesora.presentation.text.SubstanceText;
 import com.agsl.elesora.presentation.text.SubstanceView;
 import com.mojang.datafixers.util.Either;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -50,6 +53,10 @@ public class SubstanceDetailsScreen extends Screen {
         graphics.fill(0, 0, width, height, 0x70000000);
         List<Either<FormattedText, TooltipComponent>> elements = new ArrayList<>();
         elements.add(Either.left(Component.translatable("elesora.details.title")));
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (SubstanceNames.has(itemId)) {
+            elements.add(Either.left(Component.translatable(SubstanceNames.key(itemId))));
+        }
         String formula = data != null && !data.empty() ? data.formula()
                 : entry != null ? entry.formula() : "";
         elements.add(Either.left(SubstanceText.formula(formula, shares, 0xFFFFFF)));

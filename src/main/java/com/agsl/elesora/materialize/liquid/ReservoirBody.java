@@ -20,10 +20,11 @@ public final class ReservoirBody {
     private static final Map<String, SectionUnionFind> UNIONS = new ConcurrentHashMap<>();
     private static final Map<String, Map<Long, Long>> STAMPS = new ConcurrentHashMap<>();
     private static final Map<String, Map<Long, Integer>> SIGNATURES = new ConcurrentHashMap<>();
+    private static final Map<String, Long> VERSIONS = new ConcurrentHashMap<>();
     private static final Set<String> DIRTY = ConcurrentHashMap.newKeySet();
     private static long floods;
 
-    private record Cached(Body body, long tick, long section, int mask) {
+    private record Cached(Body body, long tick, long section, int mask, long version) {
     }
 
     public record Body(String key, String partition, List<BlockPos> members, boolean large,
@@ -56,10 +57,12 @@ public final class ReservoirBody {
         }
         if (touchesFluid) {
             DIRTY.add(level.dimension().location().toString());
+            VERSIONS.merge(level.dimension().location().toString(), 1L, Long::sum);
         }
     }
 
-    private static void flushDirty(String dimension) {        if (DIRTY.remove(dimension)) {
+    private static void flushDirty(String dimension) {
+        if (DIRTY.remove(dimension)) {
             UNIONS.clear();
             STAMPS.clear();
             CACHE.clear();
@@ -73,8 +76,16 @@ public final class ReservoirBody {
         long now = level.getGameTime();
         String dimension = level.dimension().location().toString();
         flushDirty(dimension);
+        long version = VERSIONS.getOrDefault(dimension, 0L);
         String cacheKey = dimension + "|" + pos.asLong();
         Cached cached = CACHE.get(cacheKey);
+        if (cached != null && cached.version() != version) {
+            CACHE.clear();
+            UNIONS.clear();
+            STAMPS.clear();
+            SIGNATURES.clear();
+            cached = null;
+        }
         if (cached != null && now >= cached.tick() && now - cached.tick() < STALE_TICKS
                 && (cached.section() < 0
                 || sectionHash(level, entry, cached.section()) == cached.mask())) {
@@ -137,13 +148,12 @@ public final class ReservoirBody {
                     signatures.clear();
                     CACHE.clear();
                 }
-                flood(level, entry, section, union, stamps, now);
+                flood(level, entry, section, union, stamps, now, signatures);
                 signatures.put(section, mask);
             }
             long root = union.find(section);
             key = entry.fluid() + "|body:" + SectionPos.x(root) + ","
-                    + SectionPos.y(root) + "," + SectionPos.z(root);
-        } else {
+                    + SectionPos.y(root) + "," + SectionPos.z(root);        } else {
             key = entry.fluid() + "|" + anchor;
         }
         Body body = new Body(key, partition, List.copyOf(members), large,
@@ -152,7 +162,7 @@ public final class ReservoirBody {
         if (CACHE.size() > 16384) {
             CACHE.clear();
         }
-        CACHE.put(cacheKey, new Cached(body, now, section, mask));
+        CACHE.put(cacheKey, new Cached(body, now, section, mask, version));
         return body;
     }
 
@@ -182,6 +192,7 @@ public final class ReservoirBody {
         UNIONS.clear();
         STAMPS.clear();
         SIGNATURES.clear();
+        VERSIONS.clear();
         DIRTY.clear();
     }
 
@@ -204,7 +215,8 @@ public final class ReservoirBody {
     }
 
     private static void flood(ServerLevel level, ReservoirRules.Entry entry, long start,
-                              SectionUnionFind union, Map<Long, Long> stamps, long now) {
+                              SectionUnionFind union, Map<Long, Long> stamps, long now,
+                              Map<Long, Integer> signatures) {
         floods++;
         ArrayDeque<Long> queue = new ArrayDeque<>();
         Set<Long> seen = new HashSet<>();
@@ -215,6 +227,7 @@ public final class ReservoirBody {
                 continue;
             }
             stamps.put(current, now);
+            signatures.put(current, sectionHash(level, entry, current));
             int sectionX = SectionPos.x(current);
             int sectionY = SectionPos.y(current);
             int sectionZ = SectionPos.z(current);

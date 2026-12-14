@@ -47,6 +47,11 @@ public final class Config {
             .comment("Maximum liquid layers sent per cell; the largest layers by moles survive")
             .defineInRange("liquidLayerBudget", 8, 1, 32);
 
+    public static final ModConfigSpec.IntValue LIQUID_SPECIES_BUDGET = BUILDER
+            .comment("Maximum distinct species considered when grouping a liquid cell into layers")
+            .defineInRange("liquidSpeciesBudget",
+                    com.agsl.elesora.materialize.liquid.LiquidLayers.DEFAULT_SPECIES_BUDGET, 2, 128);
+
     public static final ModConfigSpec.BooleanValue TOOLTIP_ENABLED = BUILDER
             .comment("Show the chemical formula on item tooltips (hold shift for details)")
             .define("tooltipEnabled", true);

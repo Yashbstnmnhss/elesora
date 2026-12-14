@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.gas.engine;
 import com.agsl.elesora.container.Boundary;
 import com.agsl.elesora.container.ThermalBoundary;
 import com.agsl.elesora.container.ThermoSystem;
+import com.agsl.elesora.thermo.ThermoHolder;
 
 import java.util.*;
 
@@ -10,7 +11,6 @@ public final class GasCompartmentGraph {
     private static final int[][] DIRECTIONS = {
             {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}
     };
-    private static final double PRESSURE_SCALE = 1.0 / 300.0;
 
     private GasCompartmentGraph() {
     }
@@ -167,7 +167,7 @@ public final class GasCompartmentGraph {
                 }
             }
             double average = amount <= 0.0 ? 300.0 : temperature / amount;
-            double pressure = amount * average * GasRulesHolder.get().pressureScale()
+            double pressure = amount * average * ThermoHolder.get().gasConstant()
                     / Math.max(1, compartment.volume());
             Boundary boundary = compartment.touchesBorder() ? Boundary.SEMI : Boundary.SEALED;
             ThermoSystem system = new ThermoSystem(boundary, ThermalBoundary.CONDUCTIVE,

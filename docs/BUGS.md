@@ -2,9 +2,9 @@
 
 > 记录时间：2026-12-14
 > 二次复核：2026-12-14 下午（跟随 `gradlew test --rerun-tasks` / `runGameTestServer` / `clean build` 复核）
-> 清理：2026-12-14 删除已修复的 `content_display`、B4、B5、B6、B7、B8、B9、B10、B12、B13、B15、B16、B18、B20、B21、B22、A1、A2、A3、A4、A5、A6、D1、D3、D5、D6、L6、T1、T3 条目（含 X8/X9/X10/X20/X21 重复项）；更新 X4/X19/L13/T5 的当前行号与状态。
+> 清理：2026-12-14 删除已修复的 `content_display`、B4、B5、B6、B7、B8、B9、B10、B12、B13、B15、B16、B18、B20、B21、B22、A1、A2、A3、A4、A5、A6、D1、D3、D4、D5、D6、L1、L2、L4、L5、L6、L7、L9、L11、L12、L13、T1、T2、T3、T4、T5、T6、T7 条目（含 X2/X3/X8/X9/X10/X20/X21/X-MP3 重复项）；更新 X4/X19/X22 的当前行号与状态。
 > 说明：只记录已用 `file:line` 或运行日志确认的问题；未提交的推测不写入。已修复条目已从本清单删除。
-> 当前已验证：349 单测 / 0 失败，60 GameTest 全通过，clean build 成功；`java.*` 全限定名 0 行。
+> 当前已验证：373 单测 / 0 失败，70 GameTest 全通过，clean build 成功；`java.*` 全限定名 0 行。
 
 ---
 
@@ -36,7 +36,6 @@
 
 | # | 问题 | 证据 |
 |---|---|---|
-| D4 | 未提交数据文件：`binding/absorbent/`、`rules/porosity.json`、`rules/reservoir.json`、`rules/heat.json`、`rules/assets.json` | `git status`：untracked |
 
 ---
 
@@ -46,11 +45,6 @@
 
 | # | 问题 | 证据 |
 |---|---|---|
-| T2 | 混合熵 `S_mix` 未接线：`FreeEnergy.entropy()` 只对 `entropy_terms` 求和，数据里只有 `atom_count/molecular/ring/phase`，没有混合项，因此 `ΔG_mix` 无法驱动 Bundle 稳定性/分相 | `thermo/FreeEnergy.java:18-25`；`src/main/resources/data/elesora/rules/thermodynamics.json:28-45` |
-| T4 | `binodal` 定义错：把 `ΔG_mix>0` 称为 binodal 不准确；严格应为公切线共存区，spinodal 才是 `d²G/dx²=0`。先改文档，再改代码 | `docs/REFERENCES.md §4`；`docs/ANCHORS.md §7.3` |
-| T5 | R5/Le Chatelier 仍未闭环：`equilibriumConstant` 只有标准态 `exp(−ΔG/RT)`，缺 `ΔG=ΔG°+RT ln Q`；气体场现在已有 ΔP 梯度与摩尔目标扩散，原“气体场是时间漂移”描述已过时 | `thermo/FreeEnergy.java:34-36`；`materialize/gas/engine/GasGrid.java:621-625,686-717`；`deferred.md:11,19`（开放项） |
-| T6 | `k_eff` 是自创近似 `solid·(1−φ)^1.5 + gas·φ`，不要冒称 Maxwell/Maxwell–Eucken | `container/InsulationModel.java:12` |
-| T7 | 同一个 `P` 两套常数：热力学标准 `gasConstant=0.012`（`P=nRT/V`）与气体引擎独立配置 `pressureScale=1/300`（`P=amount·T/300/V`），相差 3.6 倍。已定：热力学标准是唯一真相，`pressureScale` 必须派生或删除（`DECISIONS.md` OT9） | `thermo/ThermoRules.java:13`（字段）；`materialize/gas/engine/GasRules.java:11`（`1.0/300.0`）；`materialize/gas/engine/GasGrid.java:138`；`materialize/gas/engine/GasCompartmentGraph.java:170`；`container/ThermoSystem.java:124-128`；`data/elesora/rules/thermodynamics.json:4` |
 
 ---
 
@@ -58,15 +52,6 @@
 
 | # | 问题 | 证据 |
 |---|---|---|
-| L1 | 分层渲染器常驻 `RenderSystem.disableDepthTest()`（try/finally 恢复），属于 x-ray 覆盖，不是严格正确深度 | `presentation/client/LiquidFieldRenderer.java:51` |
-| L2 | `LiquidBlockRendererMixin` 对所有账本格取消 `tesselate`，同格有自有 `SubstanceLiquidBlock` 会误伤 | `mixin/LiquidBlockRendererMixin.java` |
-| L4 | 物种数无上限，`LiquidLayers` O(k²) 无预算；层体积按 mole 份额而非质量/密度；传递混溶并查集近似 | `LiquidLayers.java:28-60` |
-| L5 | 环境损失只打 debug log，不进守恒账；非玩家 setBlock（活塞/爆炸/命令）不触发 `spill`，会留幽灵格 | `LiquidFieldManager.java`（`add` 的 spill 分支）；`Elesora.java:EntityPlaceEvent` |
-| L7 | 海绵吸收舍入可能丢摩尔；挤液只接受 `compound_sample` | `SpongeContent.java` |
-| L9 | 层同步上限 8，超出少画 | `LiquidFieldPayload.java`；`LiquidFieldManager.sync():278` |
-| L11 | `debugscene` 用石头/空气覆盖半径内区域，破坏性调试命令 | `Elesora.debugScene()` |
-| L13 | `ContentCell` 在构造器里把物种表换成 `Map.copyOf`，迭代顺序未指定；下游按该顺序做浮点累加和容量分配，容量不足时「哪个物种被拒」取决于顺序，因此传输/反应结果不确定（同类的 `ContentField.snapshot` 同步问题见既有条目） | `materialize/liquid/ContentCell.java:53`（另 `:210` fractions）；消费方 `materialize/liquid/LiquidFieldTicker.java:178-184`（按顺序 `add` 并累加 `accepted`）、`materialize/liquid/HeatCapacity.java:43`、`materialize/liquid/LiquidLayers.java:23` |
-| L12 | reservoir 分区索引在同一 tick 内拆连接时不可靠：`sectionIndexSplitsOnBlockRemoval` 曾反复出现「两段 section 已断开但 key 仍相同」，无法稳定复现通过，GameTest 已移除。`ReservoirBody.clear()` + `NeighborNotifyEvent` + section 内容哈希都在位，但总有竞态/顺序问题待查（可能涉及 `CACHE` 与 `SIGNATURES` 的两级缓存） | `ReservoirBody.java`（`CACHE`/`SIGNATURES`/`flushDirty`）；GameTest 已删除 |
 
 ---
 
@@ -105,9 +90,9 @@ ConservationTest 扩展        端到端三律：支撑⊆输入 / 计数不增 
 
 ## 九、建议优先级
 
-1. **P0**：无（B4 已修，见上）。
-2. **P1**：B14、B17、B19、L1–L5、L7、L9、L11–L13、D4、T2（派生量接线与守恒）。
-3. **P2**：T4–T6（先改文档/正名）；补上述测试；文档同步；把未提交数据文件落库。
+1. **P0**：无。
+2. **P1**：无（B14、B17、B19 已修，D4 数据文件已入库）。
+3. **P2**：无（T4 文档口径已修）。
 
 ---
 
@@ -122,15 +107,12 @@ ConservationTest 扩展        端到端三律：支撑⊆输入 / 计数不增 
 | # | 问题 | 证据 |
 |---|---|---|
 | X-MP1 **[新]** | 同一"质量"有三条路径且不一致可被分类掩盖：①`MassLedger` 沿配方边推导，失败即回落 `volume(id)`；②`BindingSolver` 用账本值否则体积质量；③审计在 `ledgerError` 之前先用 `multiYield`/`convention` 归类，于是"两路径不一致"可能被报成多产率或单位环而不是错误。`BINDINGS.md:473` 已自认"两条路径未强制一致" | `MassLedger.java:76-125,170`；`BindingAudit.java:172-189`；`BINDINGS.md:473`；`DESIGN.md:3867` |
-| X-MP3 **[复核]** | 压力两套常数：热力学 `0.012` 与气体引擎 `1/300`，相差约 3.6×；`DECISIONS.md` OT9 已定唯一真相 | `ThermoRules.java:13`；`GasRules.java:11`；`GasGrid.java:134-139`；`GasCompartmentGraph.java:170`；`rules/gas.json:2`；`rules/thermodynamics.json:4`；`DECISIONS.md:237` |
 
 ### 10.2 P0 语义 / 不变量
 
 | # | 问题 | 证据 |
 |---|---|---|
 | X1 **[新]** | 互溶判据用密度差，而 `DESIGN.md` 已定"极性差判互溶、密度只管排序"，且 `fluid.json` 无 `polarity_gap` | `Miscibility.java:19-20`；`LiquidLayers.java:75-76`；`rules/fluid.json:98`；`DESIGN.md:4026,4030-4035` |
-| X2 **[复核]** | `S_mix` 未接线：`FreeEnergy.entropy()` 只求 `entropy_terms`，数据无混合项 | `FreeEnergy.java:18-25`；`rules/thermodynamics.json:28-45`；`REFERENCES.md:369,551`；`DECISIONS.md:238` |
-| X3 **[复核]** | 平衡常数只有标准态 `exp(−ΔG/RT)`，缺 `ΔG=ΔG°+RT ln Q`；另 T5 原文"气体场是时间漂移"已部分过时（`GasGrid` 现有 ΔP 梯度与摩尔目标扩散） | `FreeEnergy.java:34-36`；`GasGrid.java:621-625,686-717`；`REFERENCES.md:372` |
 | X4 **[扩]** | 同一数值 Java 默认值与 datapack 双份：`GasRules↔gas.json`、`FluidRules↔fluid.json`、`PorosityRules↔porosity.json`；另 `InsulationModel` 的 `k_gas=0.03` 写死在 Java（`DESIGN.md:1643` 要求系数进数据）。（`config↔thermodynamics` 的 `sealedPressureConstant` 已随 T3 删除） | `GasRules.java:11`；`FluidRules.java:14-37`；`PorosityRules.java:10-13`；`InsulationModel.java:4,12`；对应 `rules/{gas,fluid,porosity}.json` |
 | X5 **[扩]** | 材质带当身份：`MaterialKey` 的身份键由 sound id、light emission、食物营养/饱和度、耐久、tag 签名拼成，且 `Primitive`/`RecipeGraph` 用它决定 Kind。`BINDINGS.md:70`、`ANCHORS.md:368`（食物是 view）、`ONTOLOGY.md:59`（禁止由名字/颜色/族反推）均高于 `DESIGN.md:2577,3042-3047` | `MaterialKey.java:64-69,81-94`；`Primitive.java:64`；`RecipeGraph.java:177,193`；`BindingAudit.java:472`；`ItemFeatures.java:81-92` |
 | X6 **[新]** | 已确认决定"删掉 `mass.json` 的 smelting 常数"，代码仍在用 | `rules/mass.json:6`；`MassRules.java:21-22`；`Elesora.java:927-928`；`DESIGN.md:1818,2049` |
@@ -158,7 +140,8 @@ ConservationTest 扩展        端到端三律：支撑⊆输入 / 计数不增 
 | # | 问题 | 证据 |
 |---|---|---|
 | X19 **[复核+缩]** | `java.util`/`java.nio`/`java.io`/`java.lang`/`java.security` 全限定名已清零（A6 已修，含未跟踪文件复测）；剩余为非 java 类型的全限定名 211 行：`Elesora.java` 89、`materialize/liquid/LiquidGameTests.java` 61、`binding/BindingDump.java` 7、`materialize/liquid/ReservoirHeat.java` 6、`materialize/liquid/SubstanceLiquidBlock.java` 4、`binding/BindingSanity.java` 4 等 | 文件系统搜索 `net\.minecraft\.\|com\.agsl\.elesora\.`（排除 import/package 行） |
-| X22 **[复核]** | `debugscene` 用具体方块覆盖区域 | `Elesora.java:1123-1138` |
+| X22 **[复核]** | `debugscene` 仍用具体方块覆盖区域（内容硬编码；已加 `confirm` 门禁，不带确认只提示不改世界） | `Elesora.debugScene()` |
+| X23 **[新]** | 液体面频闪/z-fighting：每个 quad 被**正反两次**发射（顶点位置完全相同、法线相反），且 `disableCull`，共面重复几何在 translucent 通道排序不稳定时逐帧闪烁；顶面只抬高 `0.002`，与方块顶面在远距离/掠射角仍落在同一深度精度内 | `LiquidFieldRenderer.java:51,92-94,113,118-127,136-139` |
 
 ### 10.6 不列为违规（已按权威顺序裁决，勿据此改代码）
 

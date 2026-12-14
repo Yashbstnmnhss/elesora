@@ -1,10 +1,13 @@
 package com.agsl.elesora.materialize.gas;
 
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
+import com.agsl.elesora.ThermoRulesExtension;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@ExtendWith(ThermoRulesExtension.class)
 class GasDynamicsTest {
     private static double centerY(GasGrid grid) {
         double weighted = 0.0;

@@ -73,7 +73,7 @@ public final class PonderScenes {
         scene.idle(90);
 
         scene.overlay().showText(70)
-                .text("Aim at a layered cell to read the same order in the HUD chips.")
+                .text("Hold Shift over a layered cell to read the same order in the tooltip.")
                 .independent(0);
         scene.idle(80);
         scene.markAsFinished();

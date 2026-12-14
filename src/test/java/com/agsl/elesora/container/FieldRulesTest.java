@@ -7,7 +7,9 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
+import com.agsl.elesora.ThermoRulesExtension;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -22,6 +24,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(ThermoRulesExtension.class)
 class FieldRulesTest {
     private static List<ContributionSpec> shippedHeat() throws Exception {
         URL url = FieldRulesTest.class.getResource("/data/elesora/binding");

@@ -1,6 +1,8 @@
 package com.agsl.elesora.presentation.client.mixin;
 
+import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock;
 import com.agsl.elesora.presentation.client.LiquidFieldState;
+import com.agsl.elesora.presentation.client.NaturalWaterlogged;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.block.LiquidBlockRenderer;
 import net.minecraft.core.BlockPos;
@@ -18,7 +20,9 @@ public class LiquidBlockRendererMixin {
     private void elesora$skipLedgerWater(BlockAndTintGetter level, BlockPos pos,
                                          VertexConsumer consumer, BlockState state,
                                          FluidState fluid, CallbackInfo callback) {
-        if (LiquidFieldState.has(pos)) {
+        if (LiquidFieldState.skipVanillaWater(LiquidFieldState.has(pos),
+                NaturalWaterlogged.has(pos),
+                state.getBlock() instanceof SubstanceLiquidBlock)) {
             callback.cancel();
         }
     }

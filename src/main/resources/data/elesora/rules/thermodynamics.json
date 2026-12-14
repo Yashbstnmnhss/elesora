@@ -41,6 +41,10 @@
     {
       "id": "phase",
       "weight": 1.0
+    },
+    {
+      "id": "mix",
+      "weight": 1.0
     }
   ],
   "phase_entropy": {

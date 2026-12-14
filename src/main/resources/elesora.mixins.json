@@ -6,6 +6,9 @@
   "client": [
     "LiquidBlockRendererMixin"
   ],
+  "mixins": [
+    "WaterloggedFluidMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

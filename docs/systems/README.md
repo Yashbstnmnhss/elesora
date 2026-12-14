@@ -18,6 +18,7 @@
 | `06-plants-crops.md` | 植物与作物 | 根茎叶果种花、生长关系、催熟与堆肥 |
 | `07-materialize.md` | 物质体现 · 气液 | 气体节点/气团、液体 ContentCell/分层、孔隙与海绵、温度与 Reservoir（v1） |
 | `08-text-ponder.md` | 文本展示与 Ponder | 元素表同步、组成条、tooltip 富文本、Ponder 软依赖骨架（v1） |
+| `09-notation.md` | 符记记法 | A 输入语言（token→谓词）、B 渲染语言（Component/二维预览）、编辑器 hint（草案 v1） |
 | `DECISIONS.md` | 决策记录 | 已定/提案/待定，讨论结论只记这里 |
 
 ---

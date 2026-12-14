@@ -28,5 +28,6 @@ public final class TooltipComponents {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         BindingTooltip.reset();
         ElementTableState.clear();
+        NaturalWaterlogged.clear();
     }
 }

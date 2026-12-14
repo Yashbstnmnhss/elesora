@@ -4,8 +4,15 @@ import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.content.ModFluids;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.container.FieldManager;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
+import com.agsl.elesora.thermo.Phase;
+import com.agsl.elesora.thermo.PhaseResolver;
+import com.agsl.elesora.thermo.ThermoHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -14,11 +21,15 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 public final class LiquidFieldTicker {
     private static final double SHARE = 0.4;
+    private static final double EVAPORATION_SCALE = 0.05;
+    private static final long EVAPORATION_INTERVAL = 20L;
+    private static final int EVAPORATION_BUDGET = 64;
 
     private LiquidFieldTicker() {
     }
@@ -29,11 +40,89 @@ public final class LiquidFieldTicker {
         }
         conduct(level);
         relax(level);
+        if (level.getGameTime() % EVAPORATION_INTERVAL == 0L) {
+            evaporate(level);
+        }
         ReservoirHeat.tick(level);
         ContentField field = ContentField.get(level);
         for (Map.Entry<BlockPos, ContentCell> entry : field.snapshot().entrySet()) {
             spread(level, field, entry.getKey(), entry.getValue());
         }
+    }
+
+    static void evaporate(ServerLevel level) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        ContentField field = ContentField.get(level);
+        int budget = EVAPORATION_BUDGET;
+        for (Map.Entry<BlockPos, ContentCell> entry : field.snapshot().entrySet()) {
+            if (budget-- <= 0) {
+                break;
+            }
+            BlockPos pos = entry.getKey();
+            ContentCell cell = entry.getValue();
+            if (cell.empty() || cell.volume() <= 1.0e-3) {
+                continue;
+            }
+            if (!exposed(level, pos)) {
+                continue;
+            }
+            Compound compound = CompoundGenerator.create(table, cell.mixture());
+            if (compound == null) {
+                continue;
+            }
+            double ambient = FieldManager.temperatureAt(level, pos);
+            double temperature = Math.max(cell.temperature(), ambient);
+            double pressure = FieldManager.state(level).gasPressureAt(pos.getX() + 0.5,
+                    pos.getY() + 0.5, pos.getZ() + 0.5);
+            Phase phase = PhaseResolver.resolve(compound, temperature, pressure,
+                    ThermoHolder.get());
+            if (phase != Phase.GAS && phase != Phase.PLASMA) {
+                continue;
+            }
+            double fraction = Math.min(0.25,
+                    FluidRules.get().evaporation().fraction() * EVAPORATION_SCALE);
+            if (fraction <= 0.0) {
+                continue;
+            }
+            Map<CompositionData, Double> removed = new LinkedHashMap<>();
+            double atoms = 0.0;
+            for (Map.Entry<CompositionData, Double> species : cell.moles().entrySet()) {
+                double amount = species.getValue() * fraction;
+                if (amount <= 0.0) {
+                    continue;
+                }
+                removed.put(species.getKey(), amount);
+                atoms += amount * LiquidPhaseChange.atoms(species.getKey().counts());
+            }
+            if (removed.isEmpty()) {
+                continue;
+            }
+            HeatLedger.Report ledgerBefore = HeatLedger.report(level);
+            ContentCell remaining = cell.remove(removed);
+            int heatAtoms = Math.max(1, (int) Math.round(atoms));
+            double heatDrop = LatentHeat.drop(table, remaining.mixture(), heatAtoms);
+            field.put(pos, remaining.withTemperature(HeatRules.Holder.get().clamp(
+                    cell.temperature() - heatDrop)));
+            for (Map.Entry<CompositionData, Double> species : removed.entrySet()) {
+                String vapor = GasSubstance.of(table, species.getKey().counts()).formula();
+                FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 1.0,
+                        pos.getZ() + 0.5, vapor, species.getValue(), temperature);
+            }
+            HeatLedger.balanceSensible(level, ledgerBefore);
+        }
+    }
+
+    private static boolean exposed(ServerLevel level, BlockPos pos) {
+        for (Direction direction : Direction.values()) {
+            BlockPos next = pos.relative(direction);
+            if (!level.getBlockState(next).isSolidRender(level, next)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void relax(ServerLevel level) {

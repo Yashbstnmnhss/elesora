@@ -754,8 +754,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             for (String warning : ReservoirRules.warnings(reservoir)) {
                 Elesora.LOGGER.warn(warning);
             }
-            Elesora.LOGGER.info("gas rules: pressure_scale={} diffusion={} turbulence={} vent={}",
-                    gas.pressureScale(), gas.diffusion(), gas.turbulence(), gas.boundaryVent());
+            Elesora.LOGGER.info("gas rules: ambient={} diffusion={} turbulence={} vent={}",
+                    gas.ambientPressure(), gas.diffusion(), gas.turbulence(), gas.boundaryVent());
             ContainerRules containers = loadContainers(manager);
             MaterialClasses materialClasses = load(manager, "rules/material_classes.json",
                     MaterialClasses.CODEC, MaterialClasses.EMPTY);

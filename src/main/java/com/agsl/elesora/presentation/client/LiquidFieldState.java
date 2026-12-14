@@ -27,6 +27,11 @@ public final class LiquidFieldState {
         return cells;
     }
 
+    public static boolean skipVanillaWater(boolean ledgerCell, boolean naturalContained,
+                                           boolean ownLiquidBlock) {
+        return (ledgerCell || naturalContained) && !ownLiquidBlock;
+    }
+
     public static LiquidFieldPayload.Cell cellAt(BlockPos pos) {
         long key = pos.asLong();
         if (!positions.contains(key)) {

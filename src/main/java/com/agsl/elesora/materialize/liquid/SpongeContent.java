@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class SpongeContent {
@@ -29,21 +30,16 @@ public final class SpongeContent {
         }
         boolean absorbed = false;
         int radius = Math.max(1, spec.radius());
-        for (Map.Entry<BlockPos, ContentCell> entry : field.snapshot().entrySet()) {
-            BlockPos source = entry.getKey();
-            if (source.equals(pos) || entry.getValue().empty()) {
-                continue;
-            }
-            if (Math.abs(source.getX() - pos.getX()) > radius
-                    || Math.abs(source.getY() - pos.getY()) > radius
-                    || Math.abs(source.getZ() - pos.getZ()) > radius) {
+        for (BlockPos source : LiquidFieldManager.reachable(level, pos, radius)) {
+            ContentCell cell = field.cell(source);
+            if (source.equals(pos) || cell.empty()) {
                 continue;
             }
             double free = capacity - sponge.volume();
             if (free <= 1.0e-9) {
                 break;
             }
-            double volume = Math.min(free, entry.getValue().volume());
+            double volume = Math.min(free, cell.volume());
             if (volume <= 1.0e-9) {
                 continue;
             }
@@ -52,10 +48,21 @@ public final class SpongeContent {
                 continue;
             }
             double total = Math.max(1.0e-9, taken.totalMoles());
+            double rejectedVolume = 0.0;
+            Map<CompositionData, Double> rejected = new LinkedHashMap<>();
             for (Map.Entry<CompositionData, Double> species : taken.moles().entrySet()) {
                 double share = species.getValue() / total;
-                sponge = sponge.add(species.getKey(), species.getValue(),
-                        volume * share, capacity).cell();
+                ContentCell.Transfer transfer = sponge.add(species.getKey(), species.getValue(),
+                        taken.volume() * share, capacity);
+                sponge = transfer.cell();
+                rejectedVolume += transfer.rejectedVolume();
+                for (Map.Entry<CompositionData, Double> left : transfer.rejectedMoles().entrySet()) {
+                    rejected.merge(left.getKey(), left.getValue(), Double::sum);
+                }
+            }
+            if (rejectedVolume > 1.0e-9) {
+                LiquidFieldManager.restore(level, source,
+                        new ContentCell(rejectedVolume, rejected, taken.temperature()));
             }
             absorbed = true;
         }
@@ -76,11 +83,13 @@ public final class SpongeContent {
             return InteractionResult.PASS;
         }
         ItemStack stack = player.getItemInHand(hand);
-        if (!(stack.getItem() instanceof CompoundSampleItem)
-                || stack.get(ElesoraComponents.COMPOSITION.get()) != null) {
+        if (!(stack.getItem() instanceof ContentCarrier)
+                || stack.get(ElesoraComponents.COMPOSITION.get()) != null
+                || stack.get(ElesoraComponents.CONTENT_CELL.get()) != null) {
             return InteractionResult.PASS;
         }
         stack.set(ElesoraComponents.COMPOSITION.get(), LiquidCarrier.sampleOf(cell));
+        stack.set(ElesoraComponents.CONTENT_CELL.get(), cell);
         field.put(pos, ContentCell.EMPTY);
         LiquidFieldManager.sync(level, pos);
         setBlock(level, pos, spec.dry());

@@ -96,6 +96,13 @@ public final class HeatLedger extends SavedData {
         data.setDirty();
     }
 
+    public static void clear(ServerLevel level) {
+        HeatLedger data = get(level);
+        data.latent = 0.0;
+        data.environment = 0.0;
+        data.setDirty();
+    }
+
     public static HeatLedger load(CompoundTag tag, HolderLookup.Provider registries) {
         HeatLedger data = new HeatLedger();
         data.latent = tag.getDouble(LATENT);

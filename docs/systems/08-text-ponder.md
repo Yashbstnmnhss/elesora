@@ -56,8 +56,10 @@ RenderTooltipEvent.GatherComponents
 | 按住 Shift | 质量/体积/熔点/沸点/相态 + 构件/组分 |
 | 未绑定但有组成 | 只显示式子与组成条，不伪造质量/相态 |
 | 缺字段 | 显示 `?` |
-| 注视有 ≥2 层的液体格 | 准星上方显示层色条（`LiquidHover`），按层体积占比分段 |
+| 注视有 ≥2 层的液体格 | 不再画准星 HUD 色条；按住 Shift 的 tooltip 才显示层色条与组成条 |
 | 容器/GUI 需要层数据 | `LiquidLayerTooltip.of(ElementTable, ContentCell)` 或 `of(LiquidFieldPayload.Cell)` 返回可渲染的 `LiquidLayerChips` |
+| 组合物种有译名 | `elesora.substance.<namespace>.<path>`（`/`→`.`）存在时，tooltip/详情页在图式前显示译名；`PartsBar`/tooltip 的 `head/handle/binding` 走 `elesora.part.*`，容器 `content <id>` 走物品/方块/流体的本地化名 |
+| 真实 tooltip 证据 | `ELESORA_TOOLTIP_SCENE=1` 用真实 `Iron Sword` 物品栈调用 `GuiGraphics.renderTooltip`，输出 `tooltip_closed.png`（无 Shift：无条、只有“按住 Shift”）与 `tooltip_open.png`（条 + 详情 + 紧凑“详情”入口）；`elesora.substance.minecraft.iron_sword` 为示例译名 |
 | 点击 tooltip 底部“详情” | `DetailsHint` → `TooltipClickHandler` → `SubstanceDetailsScreen`（客户端，无命令/权限依赖） |
 
 ### 3.1 组成形式 → 渲染模式
@@ -120,7 +122,7 @@ RenderTooltipEvent.GatherComponents
 
 - 客户端在退出世界时清空 `ElementTableState` 与 `BindingTooltip.entries`；登录/`/reload` 再覆盖。
 - 物品 tooltip 的分层只对带 `elesora:content_cell` 的载体（`compound_sample`）成立；旧样本只有 `composition` 时退回单组成展示。
-- 世界内 `LiquidHover` 的 payload 层只有 tint/体积，没有物种名，所以只画色块；`ContentCell` builder 的层块带 `Cd2` 这类标签。
+- 世界内不再有 `LiquidHover` 色条；层信息只走 tooltip（Shift）与 `content_display`，payload 层只有 tint/体积，没有物种名。
 - `ELESORA_TEXT_SCENE` 的 tooltip 是客户端固定演示数据（真实管线、真实组件），不读当前存档组成；`ELESORA_SAMPLE_SCENE` 的样本是真实 `content_cell` 组件但物种是演示值。
 - 详情页是客户端只读投影；`DetailsHint` 通过 `TooltipClickHandler` 打开，不发送命令、不依赖权限。
 - Ponder 目前有四个固定演示场景，`content_display` 与 `compound_sample` 各两个，共用一个标签 `elesora:fluids`；章节/封面受 Ponder 1.0.69 API 限制未实现，不读当前存档数据。

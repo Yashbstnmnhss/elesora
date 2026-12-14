@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.gas.engine;
 
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.thermo.ThermoHolder;
 import net.minecraft.core.BlockPos;
 
 import java.util.*;
@@ -34,7 +35,6 @@ public final class GasGrid {
     private double atmosphereDensity = 0.5;
     private double criticalAmount = 0.006;
     private double throttleCooling = 0.0;
-    private double pressureScale = GasRules.DEFAULT.pressureScale();
     private double ambientPressure = GasRules.DEFAULT.ambientPressure();
     private double minFreeVolume = GasRules.DEFAULT.minFreeVolume();
 
@@ -130,13 +130,17 @@ public final class GasGrid {
         return total;
     }
 
+    private static double gasConstant() {
+        return ThermoHolder.get().gasConstant();
+    }
+
     public static double partialPressure(GasParcel parcel, double temperature, double volume) {
-        return parcel.moles() * temperature * GasRulesHolder.get().pressureScale()
+        return parcel.moles() * temperature * gasConstant()
                 / Math.max(GasRulesHolder.get().minFreeVolume(), volume);
     }
 
     public static double pressure(double amount, double temperature) {
-        return amount * temperature * GasRulesHolder.get().pressureScale();
+        return amount * temperature * gasConstant();
     }
 
     private static List<Body> mergeBodies(List<Body> bodies) {
@@ -287,7 +291,6 @@ public final class GasGrid {
         setAtmosphereDensity(rules.atmosphereDensity());
         setCriticalAmount(rules.criticalAmount());
         setThrottleCooling(rules.throttleCooling());
-        pressureScale = Math.max(1.0e-6, rules.pressureScale());
         ambientPressure = Math.max(0.0, rules.ambientPressure());
         minFreeVolume = Math.max(0.002, Math.min(0.5, rules.minFreeVolume()));
     }
@@ -836,7 +839,7 @@ public final class GasGrid {
     }
 
     public double pressureOf(Node node) {
-        return node.amount() * node.temperature() * pressureScale
+        return node.amount() * node.temperature() * gasConstant()
                 / volumeAt(node.x(), node.y(), node.z());
     }
 
@@ -871,7 +874,7 @@ public final class GasGrid {
                 if (!entry.getKey().formula().equals(formula)) {
                     continue;
                 }
-                total += entry.getValue().moles() * node.temperature() * pressureScale
+                total += entry.getValue().moles() * node.temperature() * gasConstant()
                         / volumeAt(node.x(), node.y(), node.z());
             }
         }

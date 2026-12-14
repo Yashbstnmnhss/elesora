@@ -332,13 +332,51 @@ public final class LiquidGameTests {
         BlockPos pos = helper.absolutePos(CENTER);
         level.setBlock(pos, Blocks.OAK_STAIRS.defaultBlockState()
                 .setValue(BlockStateProperties.WATERLOGGED, true), 3);
+        double cap = ContentCapacity.of(level, pos);
+        if (cap <= 0.0 || cap >= 1.0) {
+            helper.fail("waterlogged stairs must only hold the void fraction, got " + cap);
+            return;
+        }
         String formula = GasSubstance.of(table, List.of(new ElementCount(0, 2))).formula();
         LiquidFieldManager.add(level, pos, new CompositionData(formula,
-                List.of(new ElementCount(0, 2))), 2.0, 1.0);
+                List.of(new ElementCount(0, 2))), 2.0, cap);
         ContentCell cell = LiquidFieldManager.cell(level, pos);
-        if (cell.empty() || Math.abs(cell.volume() - 1.0) > 1.0e-6
+        if (cell.empty() || Math.abs(cell.volume() - cap) > 1.0e-6
                 || cell.moles().size() != 1) {
             helper.fail("ledger cell not filled");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void waterloggedStairsDoNotSpill(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("no element table");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER);
+        BlockPos neighbor = pos.east();
+        level.setBlock(pos, Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(BlockStateProperties.WATERLOGGED, true), 3);
+        level.setBlock(neighbor, Blocks.AIR.defaultBlockState(), 3);
+        String formula = GasSubstance.of(table, List.of(new ElementCount(0, 2))).formula();
+        double rejected = LiquidFieldManager.add(level, pos,
+                new CompositionData(formula, List.of(new ElementCount(0, 2))), 8.0, 1.0);
+        if (rejected <= 0.0) {
+            helper.fail("stairs void cannot take a full block without rejecting");
+            return;
+        }
+        if (!LiquidFieldManager.cell(level, neighbor).empty()) {
+            helper.fail("contained waterlogged liquid leaked to a neighbor");
+            return;
+        }
+        LiquidFieldManager.remove(level, pos, LiquidVolume.FULL);
+        if (LiquidFieldManager.cell(level, pos).empty()
+                && level.getBlockState(pos).getValue(BlockStateProperties.WATERLOGGED)) {
+            helper.fail("emptied waterlogged block still claims to be waterlogged");
             return;
         }
         helper.succeed();
@@ -697,7 +735,8 @@ public final class LiquidGameTests {
                 .setValue(BlockStateProperties.WATERLOGGED, true), 3);
         List<ElementCount> counts = List.of(new ElementCount(0, 2));
         String formula = GasSubstance.of(table, counts).formula();
-        LiquidFieldManager.add(level, pos, new CompositionData(formula, counts), 2.0, 1.0);
+        double cap = ContentCapacity.of(level, pos);
+        LiquidFieldManager.add(level, pos, new CompositionData(formula, counts), 2.0, cap);
         net.minecraft.world.entity.player.Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         net.minecraft.world.item.ItemStack stack =
                 new net.minecraft.world.item.ItemStack(item);
@@ -724,7 +763,7 @@ public final class LiquidGameTests {
                         net.minecraft.world.InteractionHand.MAIN_HAND, hit);
         stack.getItem().useOn(pourContext);
         ContentCell afterPour = LiquidFieldManager.cell(level, pos);
-        if (Math.abs(afterPour.volume() - 1.0) > 1.0e-6
+        if (Math.abs(afterPour.volume() - cap) > 1.0e-6
                 || stack.get(com.agsl.elesora.content.ElesoraComponents.COMPOSITION.get()) != null) {
             helper.fail(name + " did not pour back");
             return;
@@ -1514,6 +1553,7 @@ public final class LiquidGameTests {
         LiquidCellIndex.clear();
         LiquidCellArchive.clear(level);
         field.put(pos, ContentCell.of(species(table, 0), 2.0, LiquidVolume.FULL, 1200.0));
+        HeatLedger.clear(level);
         HeatLedger.Report before = HeatLedger.report(level);
         LiquidFieldTicker.tick(level);
         HeatLedger.Report after = HeatLedger.report(level);
@@ -1527,7 +1567,9 @@ public final class LiquidGameTests {
             return;
         }
         if (Math.abs(after.environment() - before.environment()) < 1.0e-9) {
-            helper.fail("environment did not take the exchanged heat");
+            helper.fail("environment did not take the exchanged heat: " + before.environment()
+                    + " -> " + after.environment() + " cells " + before.cells() + " -> "
+                    + after.cells() + " latent " + before.latent() + " -> " + after.latent());
             return;
         }
         helper.succeed();

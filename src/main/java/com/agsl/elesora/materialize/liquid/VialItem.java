@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
-public class VialItem extends Item {
+public class VialItem extends Item implements ContentCarrier {
     public VialItem(Properties properties) {
         super(properties);
     }

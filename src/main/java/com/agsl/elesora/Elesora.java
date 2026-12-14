@@ -159,6 +159,39 @@ public class Elesora {
                     }
                 });
         NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent event) -> {
+                    if (!(event.getLevel() instanceof ServerLevel level)) {
+                        return;
+                    }
+                    BlockPos pos = event.getPos();
+                    com.agsl.elesora.materialize.liquid.ContentCell cell =
+                            com.agsl.elesora.materialize.liquid.ContentField.get(level).cell(pos);
+                    if (cell.empty()) {
+                        return;
+                    }
+                    if (level.getBlockState(pos).isAir()) {
+                        com.agsl.elesora.materialize.liquid.ContentField.get(level)
+                                .put(pos, com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
+                        net.minecraft.world.level.block.state.BlockState fluid =
+                                com.agsl.elesora.content.ModFluids.SUBSTANCE.get()
+                                        .defaultFluidState().createLegacyBlock();
+                        level.setBlock(pos, fluid, 3);
+                        if (level.getBlockEntity(pos)
+                                instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity holder) {
+                            holder.setCell(cell);
+                        } else {
+                            com.agsl.elesora.materialize.liquid.ContentField.get(level)
+                                    .put(pos, cell);
+                        }
+                        return;
+                    }
+                    if (com.agsl.elesora.materialize.liquid.LiquidFieldManager.canHold(level, pos)) {
+                        return;
+                    }
+                    com.agsl.elesora.materialize.liquid.LiquidFieldManager.spill(level, pos, cell);
+                });
+
+        NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) -> {
                     com.agsl.elesora.materialize.liquid.ReservoirBody.clear();
                     if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel placed) {
@@ -665,13 +698,30 @@ public class Elesora {
                                                         "formula"))))))
                 .then(Commands.literal("debugscene")
                         .executes(context -> debugScene(context.getSource(),
-                                BlockPos.containing(context.getSource().getPosition()), 6))
+                                BlockPos.containing(context.getSource().getPosition()), 6, false))
+                        .then(Commands.literal("confirm")
+                                .executes(context -> debugScene(context.getSource(),
+                                        BlockPos.containing(context.getSource().getPosition()), 6, true))
+                                .then(Commands.argument("pos",
+                                                net.minecraft.commands.arguments.coordinates.BlockPosArgument
+                                                        .blockPos())
+                                        .executes(context -> debugScene(context.getSource(),
+                                                net.minecraft.commands.arguments.coordinates
+                                                        .BlockPosArgument.getBlockPos(context, "pos"), 6, true))
+                                        .then(Commands.argument("radius",
+                                                        IntegerArgumentType.integer(2, 16))
+                                                .executes(context -> debugScene(context.getSource(),
+                                                        net.minecraft.commands.arguments.coordinates
+                                                                .BlockPosArgument.getBlockPos(context,
+                                                                        "pos"),
+                                                        IntegerArgumentType.getInteger(context,
+                                                                "radius"), true)))))
                         .then(Commands.argument("pos",
                                         net.minecraft.commands.arguments.coordinates.BlockPosArgument
                                                 .blockPos())
                                 .executes(context -> debugScene(context.getSource(),
                                         net.minecraft.commands.arguments.coordinates
-                                                .BlockPosArgument.getBlockPos(context, "pos"), 6))
+                                                .BlockPosArgument.getBlockPos(context, "pos"), 6, false))
                                 .then(Commands.argument("radius",
                                                 IntegerArgumentType.integer(2, 16))
                                         .executes(context -> debugScene(context.getSource(),
@@ -679,7 +729,14 @@ public class Elesora {
                                                         .BlockPosArgument.getBlockPos(context,
                                                                 "pos"),
                                                 IntegerArgumentType.getInteger(context,
-                                                        "radius"))))))
+                                                        "radius"), false))
+                                        .then(Commands.literal("confirm")
+                                                .executes(context -> debugScene(context.getSource(),
+                                                        net.minecraft.commands.arguments.coordinates
+                                                                .BlockPosArgument.getBlockPos(context,
+                                                                        "pos"),
+                                                        IntegerArgumentType.getInteger(context,
+                                                                "radius"), true))))))
                 .then(Commands.literal("liquidlayers")
                         .executes(context -> fillLiquidLayersAt(context.getSource(),
                                 BlockPos.containing(context.getSource().getPosition())))
@@ -1216,9 +1273,15 @@ public class Elesora {
         return 1;
     }
 
-    private static int debugScene(CommandSourceStack source, BlockPos center, int radius) {
-        ServerLevel level = source.getLevel();
+    private static int debugScene(CommandSourceStack source, BlockPos center, int radius, boolean confirm) {
         int size = Math.max(2, Math.min(16, radius));
+        if (!confirm) {
+            source.sendFailure(Component.literal("debug scene is destructive: it clears liquids and "
+                    + "overwrites blocks within " + size + " blocks of " + center.toShortString()
+                    + "; re-run with 'confirm' to apply"));
+            return 0;
+        }
+        ServerLevel level = source.getLevel();
         com.agsl.elesora.materialize.liquid.ContentField field =
                 com.agsl.elesora.materialize.liquid.ContentField.get(level);
         for (Map.Entry<BlockPos, com.agsl.elesora.materialize.liquid.ContentCell> entry
@@ -1241,9 +1304,22 @@ public class Elesora {
                             center.getZ() + z), net.minecraft.world.level.block.Blocks.AIR
                             .defaultBlockState(), 3);
                 }
+                if (Math.abs(x) == size || Math.abs(z) == size) {
+                    for (int y = 0; y <= 5; y++) {
+                        level.setBlock(new BlockPos(center.getX() + x, center.getY() + y,
+                                center.getZ() + z), net.minecraft.world.level.block.Blocks.STONE
+                                .defaultBlockState(), 3);
+                    }
+                }
+                level.setBlock(new BlockPos(center.getX() + x, center.getY() + 5,
+                        center.getZ() + z), net.minecraft.world.level.block.Blocks.STONE
+                        .defaultBlockState(), 3);
             }
         }
         level.setBlock(center, net.minecraft.world.level.block.Blocks.OAK_STAIRS
+                .defaultBlockState().setValue(net.minecraft.world.level.block.state.properties
+                        .BlockStateProperties.WATERLOGGED, true), 3);
+        level.setBlock(center.east(), net.minecraft.world.level.block.Blocks.OAK_STAIRS
                 .defaultBlockState().setValue(net.minecraft.world.level.block.state.properties
                         .BlockStateProperties.WATERLOGGED, true), 3);
         fillLiquidLayersAt(source, center);
@@ -1295,10 +1371,11 @@ public class Elesora {
         field.put(pos, com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
         field.put(pos.above(), com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
         field.put(pos.below(), com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
+        double cap = com.agsl.elesora.materialize.liquid.ContentCapacity.of(level, pos);
         com.agsl.elesora.materialize.liquid.LiquidFieldManager.add(level, pos,
-                species(table, firstCounts), 2.0, 0.5);
+                species(table, firstCounts), 2.0, cap * 0.5);
         com.agsl.elesora.materialize.liquid.LiquidFieldManager.add(level, pos,
-                species(table, secondCounts), 2.0, 0.5);
+                species(table, secondCounts), 2.0, cap * 0.5);
         com.agsl.elesora.materialize.liquid.ContentCell cell =
                 com.agsl.elesora.materialize.liquid.LiquidFieldManager.cell(level, pos);
         int layers = com.agsl.elesora.materialize.liquid.LiquidLayers
@@ -1368,8 +1445,9 @@ public class Elesora {
             return 0;
         }
         boolean changed = holder.condense(level, table);
+        String formula = holder.composition().formula();
         source.sendSuccess(() -> Component.literal("liquid condense: changed=" + changed
-                + " formula=" + holder.composition().formula()
+                + " formula=" + (formula.isEmpty() ? "-" : formula)
                 + " viscosity=" + holder.properties().viscosity()), false);
         return changed ? 1 : 0;
     }
@@ -1388,8 +1466,9 @@ public class Elesora {
             return 0;
         }
         boolean changed = holder.evolve(level, table);
+        String formula = holder.composition().formula();
         source.sendSuccess(() -> Component.literal("liquid evolve: changed=" + changed
-                + " formula=" + holder.composition().formula()
+                + " formula=" + (formula.isEmpty() ? "-" : formula)
                 + " viscosity=" + holder.properties().viscosity()
                 + " tint=#" + String.format(Locale.ROOT, "%06X",
                 holder.properties().tint())), false);
@@ -2340,6 +2419,24 @@ public class Elesora {
                     + " G=" + g + " H=" + FreeEnergy.enthalpy(compound, phase, rules)
                     + " S=" + FreeEnergy.entropy(compound, phase, rules)), false);
         }
+        int mixtures = 0;
+        double strongest = 0.0;
+        String sample = "";
+        for (var entry : com.agsl.elesora.binding.BundleHolder.all().entrySet()) {
+            var fractions = entry.getValue().fractions();
+            if (fractions.size() < 2) {
+                continue;
+            }
+            mixtures++;
+            double entropy = FreeEnergy.mixingEntropy(fractions, rules);
+            double gibbs = FreeEnergy.mixingGibbs(fractions, rules.standardTemperature(), rules);
+            if (Math.abs(gibbs) >= Math.abs(strongest)) {
+                strongest = gibbs;
+                sample = entry.getKey().getPath() + " S=" + entropy + " dG=" + gibbs;
+            }
+        }
+        String mixing = "mixing: " + mixtures + " mixtures, strongest " + sample;
+        source.sendSuccess(() -> Component.literal(mixing), false);
         return 1;
     }
 
