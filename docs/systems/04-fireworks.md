@@ -132,10 +132,12 @@ binding audit: unsourced=0 mismatch=0
 
 ---
 
-## 8. 待定
+## 8. 已定（2026-12-14）
 
-1. 只保留原版 5 花型预设，还是新增程序化花型？
-2. seed 由组成哈希（推荐）还是每次随机？
-3. 参数先 7 个还是先砍到 4 个（symmetry/energy/cohesion/colors）？
-4. 服务端算并同步（推荐）还是客户端算？
-5. 粒子上限/层数上限。
+1. 花型 = 原版 5 预设 + 程序化生成器（FW8）。
+2. seed = 组成哈希（FW5）。
+3. 参数先 4 个：symmetry/energy/cohesion/colors（FW9）。
+4. 服务端算并同步（FW7）。
+5. 上限走 config：`rays×layers ≤ 64`、`layers ≤ 3`、`colors ≤ 8`（FW10）。
+
+补充：item 级组成 + observable，无 `(item, data)` 键（FW11）；`trail`/`twinkle` 是 observable（FW12）；`flight` 是 metadata（FW13）。

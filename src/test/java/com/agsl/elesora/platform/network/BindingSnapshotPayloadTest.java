@@ -1,5 +1,6 @@
 package com.agsl.elesora.platform.network;
 
+import com.agsl.elesora.substance.compound.ElementCount;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -18,7 +19,8 @@ class BindingSnapshotPayloadTest {
                 new BindingSnapshotPayload.Entry(ResourceLocation.parse("minecraft:iron_ingot"),
                         "Fe2", 0xA12722, "piglin", "music_disc_13", 1, 12.5F, 0.111F,
                         1811.0F, 3134.0F, true, true,
-                        List.of("head Fe2", "handle C6"))));
+                        List.of("head Fe2", "handle C6"),
+                        List.of(new ElementCount(3, 0, 2), new ElementCount(7, 1, 1)))));
 
         RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         BindingSnapshotPayload.CODEC.encode(buffer, payload);
@@ -37,6 +39,7 @@ class BindingSnapshotPayloadTest {
         assertEquals(1811.0F, entry.melting(), 0.001F);
         assertEquals(3134.0F, entry.boiling(), 0.001F);
         assertEquals(List.of("head Fe2", "handle C6"), entry.parts());
+        assertEquals(List.of(new ElementCount(3, 0, 2), new ElementCount(7, 1, 1)), entry.counts());
         assertTrue(entry.artifact());
         assertTrue(entry.massUnstable());
     }

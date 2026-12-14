@@ -9,8 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class RareVariantStabilityTest {
     @Test
@@ -44,6 +43,6 @@ class RareVariantStabilityTest {
                 return;
             }
         }
-        assertTrue(false, "no unstable variant found in seed range; check IsotopeRules");
+        fail("no unstable variant found in seed range; check IsotopeRules");
     }
 }

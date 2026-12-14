@@ -1,27 +1,37 @@
 package com.agsl.elesora.container;
 
+import com.agsl.elesora.thermo.ThermoHolder;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class ThermoSystem {
     private final int volume;
+    private final double gasConstant;
     private final Map<String, Integer> contents = new LinkedHashMap<>();
     private Boundary boundary;
     private ThermalBoundary thermal;
     private double temperature;
-    private double pressure;
+    private double ambientPressure;
 
     public ThermoSystem(Boundary boundary, double temperature, double pressure, int volume) {
-        this(boundary, ThermalBoundary.CONDUCTIVE, temperature, pressure, volume);
+        this(boundary, ThermalBoundary.CONDUCTIVE, temperature, pressure, volume,
+                ThermoHolder.get().gasConstant());
     }
 
     public ThermoSystem(Boundary boundary, ThermalBoundary thermal,
                         double temperature, double pressure, int volume) {
+        this(boundary, thermal, temperature, pressure, volume, ThermoHolder.get().gasConstant());
+    }
+
+    public ThermoSystem(Boundary boundary, ThermalBoundary thermal, double temperature,
+                        double pressure, int volume, double gasConstant) {
         this.boundary = boundary;
         this.thermal = thermal;
         this.temperature = temperature;
-        this.pressure = pressure;
+        this.ambientPressure = pressure;
         this.volume = volume;
+        this.gasConstant = gasConstant;
     }
 
     public Boundary boundary() {
@@ -37,7 +47,10 @@ public final class ThermoSystem {
     }
 
     public double pressure() {
-        return pressure;
+        if (boundary == Boundary.SEALED && volume > 0) {
+            return total() * gasConstant * temperature / volume;
+        }
+        return ambientPressure;
     }
 
     public int volume() {
@@ -107,25 +120,14 @@ public final class ThermoSystem {
         temperature = newTemperature;
     }
 
-    public void setPressure(double newPressure) {
-        pressure = newPressure;
-    }
-
     public void relaxTowards(Ambient ambient, double coolingRate) {
         double rate = thermal == ThermalBoundary.INSULATING
                 ? Math.max(0.0, Math.min(1.0, coolingRate)) * 0.15
                 : Math.max(0.0, Math.min(1.0, coolingRate));
         temperature = temperature + (ambient.temperature() - temperature) * rate;
         if (boundary != Boundary.SEALED) {
-            pressure = ambient.pressure();
+            ambientPressure = ambient.pressure();
         }
-    }
-
-    public void recomputeSealedPressure(double gasConstant) {
-        if (boundary != Boundary.SEALED || volume <= 0) {
-            return;
-        }
-        pressure = total() * gasConstant * temperature / volume;
     }
 
     public double leakRate(Boundary mass, double baseLeak) {

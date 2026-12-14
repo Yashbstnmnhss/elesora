@@ -50,8 +50,14 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
                         for (int part = 0; part < partCount; part++) {
                             parts.add(buf.readUtf(96));
                         }
+                        int countSize = buf.readVarInt();
+                        List<ElementCount> counts = new ArrayList<>(countSize);
+                        for (int atom = 0; atom < countSize; atom++) {
+                            counts.add(ElementCount.STREAM_CODEC.decode(buf));
+                        }
                         entries.add(new Entry(id, formula, color, pattern, sound, phase, mass, volume,
-                                melting, boiling, artifact, massUnstable, List.copyOf(parts)));
+                                melting, boiling, artifact, massUnstable, List.copyOf(parts),
+                                List.copyOf(counts)));
                     }
                     return new BindingSnapshotPayload(List.copyOf(entries));
                 }
@@ -75,6 +81,10 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
                         buf.writeVarInt(entry.parts().size());
                         for (String part : entry.parts()) {
                             buf.writeUtf(part, 96);
+                        }
+                        buf.writeVarInt(entry.counts().size());
+                        for (ElementCount count : entry.counts()) {
+                            ElementCount.STREAM_CODEC.encode(buf, count);
                         }
                     }
                 }
@@ -105,7 +115,7 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
                     binding.phase() == null ? -1 : binding.phase().ordinal(),
                     (float) binding.mass(), (float) VolumeModel.volumeOf(id),
                     (float) binding.melting(), (float) binding.boiling(), artifact,
-                    MassAudit.unstable(id), parts(id, binding, artifact)));
+                    MassAudit.unstable(id), parts(id, binding, artifact), CompositionStore.get(id)));
         }
         return new BindingSnapshotPayload(List.copyOf(entries));
     }
@@ -207,8 +217,8 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
         return List.copyOf(parts);
     }
 
-    public static java.util.Set<Integer> partsElements(ResourceLocation id) {
-        java.util.Set<Integer> elements = new java.util.HashSet<>();
+    public static Set<Integer> partsElements(ResourceLocation id) {
+        Set<Integer> elements = new HashSet<>();
         List<ResourceLocation> parts = PartLedger.partsOf(id);
         for (ResourceLocation part : parts) {
             for (ElementCount count : CompositionStore.get(part)) {
@@ -271,6 +281,7 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
 
     public record Entry(ResourceLocation id, String formula, int color, String pattern, String sound,
                         int phase, float mass, float volume, float melting, float boiling,
-                        boolean artifact, boolean massUnstable, List<String> parts) {
+                        boolean artifact, boolean massUnstable, List<String> parts,
+                        List<ElementCount> counts) {
     }
 }

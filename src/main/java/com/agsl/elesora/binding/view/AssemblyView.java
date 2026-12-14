@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 public final class AssemblyView {
     private AssemblyView() {
@@ -72,7 +73,7 @@ public final class AssemblyView {
         return stoichiometry(id, part -> BindingSolver.resolve(part).formula());
     }
 
-    public static String stoichiometry(ResourceLocation id, java.util.function.Function<ResourceLocation, String> formulaOf) {
+    public static String stoichiometry(ResourceLocation id, Function<ResourceLocation, String> formulaOf) {
         List<ResourceLocation> slots = PartLedger.slotsOf(id);
         if (slots.size() < 2) {
             return "";

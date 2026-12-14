@@ -82,7 +82,7 @@ public final class FieldManager {
                 radius, formula, amount);
     }
 
-    public static java.util.Map<String, Double> gasSpeciesAt(ServerLevel level, BlockPos pos,
+    public static Map<String, Double> gasSpeciesAt(ServerLevel level, BlockPos pos,
                                                              double radius) {
         return state(level).gasSpeciesAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                 radius);

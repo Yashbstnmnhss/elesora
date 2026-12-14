@@ -39,7 +39,7 @@ public final class BindingDump {
                 continue;
             }
             List<com.agsl.elesora.substance.compound.ElementCount> counts = CompositionStore.get(id);
-            Set<Integer> formulaElements = new java.util.HashSet<>();
+            Set<Integer> formulaElements = new HashSet<>();
             for (var count : counts) {
                 formulaElements.add(count.elementIndex());
             }
@@ -82,7 +82,7 @@ public final class BindingDump {
         } catch (IOException error) {
             throw new RuntimeException(error);
         }
-        return new Report(rows.size() - 1, new java.util.LinkedHashSet<>(tabs.values()).size(),
+        return new Report(rows.size() - 1, new LinkedHashSet<>(tabs.values()).size(),
                 opaque, mismatch, file);
     }
 
@@ -95,7 +95,7 @@ public final class BindingDump {
         var table = com.agsl.elesora.substance.element.ElementTableHolder.get();
         var shell = CompositionStore.get(content.shellId());
         var contentComposition = com.agsl.elesora.binding.view.ContainerContentSpec
-                .composition(table, content.content()).orElse(java.util.List.of());
+                .composition(table, content.content()).orElse(List.of());
         var expected = BindingSolver.merge(shell, contentComposition);
         var stored = CompositionStore.get(id);
         if (stored.size() != expected.size()) {

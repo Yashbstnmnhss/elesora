@@ -4,9 +4,6 @@ import com.agsl.elesora.thermo.Phase;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.ItemTags;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -19,35 +16,6 @@ import java.util.List;
 import java.util.Map;
 
 public final class MaterialKey {
-    private static final List<Rule<Block>> BLOCK_TOOLS = List.of(
-            new Rule<>(BlockTags.MINEABLE_WITH_PICKAXE, "pickaxe"),
-            new Rule<>(BlockTags.MINEABLE_WITH_AXE, "axe"),
-            new Rule<>(BlockTags.MINEABLE_WITH_SHOVEL, "shovel"),
-            new Rule<>(BlockTags.MINEABLE_WITH_HOE, "hoe"));
-    private static final List<Rule<Item>> ITEM_TOOLS = List.of(
-            new Rule<>(ItemTags.PICKAXES, "pickaxe"),
-            new Rule<>(ItemTags.AXES, "axe"),
-            new Rule<>(ItemTags.SHOVELS, "shovel"),
-            new Rule<>(ItemTags.HOES, "hoe"),
-            new Rule<>(ItemTags.SWORDS, "sword"));
-    private static final List<Rule<Item>> ITEM_GROUPS = List.of(
-            new Rule<>(ItemTags.PLANKS, "planks"),
-            new Rule<>(ItemTags.LOGS, "logs"),
-            new Rule<>(ItemTags.WOOL, "wool"),
-            new Rule<>(ItemTags.LEAVES, "leaves"),
-            new Rule<>(ItemTags.SAND, "sand"),
-            new Rule<>(ItemTags.COALS, "coal"),
-            new Rule<>(ItemTags.FISHES, "fish"),
-            new Rule<>(ItemTags.FLOWERS, "flower"),
-            new Rule<>(ItemTags.DECORATED_POT_SHERDS, "sherd"));
-    private static final List<Rule<Block>> BLOCK_GROUPS = List.of(
-            new Rule<>(BlockTags.BASE_STONE_OVERWORLD, "stone"),
-            new Rule<>(BlockTags.DIRT, "soil"),
-            new Rule<>(BlockTags.SAND, "sand"),
-            new Rule<>(BlockTags.LEAVES, "leaves"),
-            new Rule<>(BlockTags.LOGS, "logs"),
-            new Rule<>(BlockTags.WOOL, "wool"));
-
     private MaterialKey() {
     }
 
@@ -61,10 +29,12 @@ public final class MaterialKey {
         double hardness = Math.max(0.0, block.defaultDestroyTime());
         double blast = block.getExplosionResistance();
         double friction = block.getFriction();
-        String id = "elesora:mat/" + soundKey(state.getSoundType())
-                + "_" + firstBlock(BLOCK_TOOLS, block)
-                + "_" + firstItem(ITEM_GROUPS, item)
-                + "_" + firstBlock(BLOCK_GROUPS, block)
+        MaterialClasses classes = MaterialClassesHolder.get();
+        ItemStack stack = item.getDefaultInstance();
+        String id = "elesora:mat/" + soundClass(state.getSoundType())
+                + "_" + classes.blockTool(block)
+                + "_" + classes.itemGroup(stack)
+                + "_" + classes.blockGroup(block)
                 + "_" + (state.canOcclude() ? "solid" : "open")
                 + "_" + band(hardness);
         PropertyRules rules = PropertyRulesHolder.get();
@@ -83,10 +53,10 @@ public final class MaterialKey {
             nutrition = Math.min(20, foodData.nutrition());
             saturation = Math.min(4, Math.round(foodData.saturation()));
         }
-        int damage = stack.getMaxDamage();
-        int durability = damage <= 0 ? 0 : damage < 100 ? 1 : damage < 500 ? 2 : damage < 2000 ? 3 : 4;
-        String id = "elesora:mat/item_" + firstItem(ITEM_TOOLS, item)
-                + "_" + firstItem(ITEM_GROUPS, item)
+        int durability = durabilityBand(stack);
+        MaterialClasses classes = MaterialClassesHolder.get();
+        String id = "elesora:mat/item_" + classes.itemTool(stack)
+                + "_" + classes.itemGroup(stack)
                 + "_" + band(item.getDefaultMaxStackSize())
                 + "_n" + nutrition
                 + "_s" + saturation
@@ -95,7 +65,20 @@ public final class MaterialKey {
         return new Key(id, ObjectRulesHolder.get().profile(), null);
     }
 
-    private static int tagSignature(Item item) {
+    public static int variantOf(Item item) {
+        return Math.floorMod(tagSignature(item), 3);
+    }
+
+    public static int identityHash(Item item) {
+        return tagSignature(item);
+    }
+
+    private static int durabilityBand(ItemStack stack) {
+        int damage = stack.getMaxDamage();
+        return damage <= 0 ? 0 : damage < 100 ? 1 : damage < 500 ? 2 : damage < 2000 ? 3 : 4;
+    }
+
+    public static int tagSignature(Item item) {
         List<String> ids = new ArrayList<>();
         item.builtInRegistryHolder().tags().forEach(tag -> ids.add(tag.location().toString()));
         ids.sort(String::compareTo);
@@ -106,15 +89,7 @@ public final class MaterialKey {
         return Math.floorMod(hash, 97);
     }
 
-    public static int variantOf(Item item) {
-        return Math.floorMod(tagSignature(item), 3);
-    }
-
-    public static int tagHash(Item item) {
-        return tagSignature(item);
-    }
-
-    private static String soundKey(SoundType sound) {
+    private static String soundClass(SoundType sound) {
         ResourceLocation id = BuiltInRegistries.SOUND_EVENT.getKey(sound.getBreakSound());
         if (id == null) {
             return "unknown";
@@ -124,42 +99,14 @@ public final class MaterialKey {
         return dot < 0 ? path : path.substring(0, dot);
     }
 
-    private static <T> String firstBlock(List<Rule<Block>> rules, Block block) {
-        var holder = block.builtInRegistryHolder();
-        for (Rule<Block> rule : rules) {
-            if (holder.is(rule.tag())) {
-                return rule.label();
-            }
-        }
-        return "none";
-    }
-
-    private static String firstItem(List<Rule<Item>> rules, Item item) {
-        var holder = item.builtInRegistryHolder();
-        for (Rule<Item> rule : rules) {
-            if (holder.is(rule.tag())) {
-                return rule.label();
-            }
-        }
-        return "none";
-    }
-
     private static String band(double value) {
         int step = value <= 0.0 ? 0 : Math.min(7, 1 + (int) Math.floor(Math.log(value) / Math.log(2.0)));
-        return switch (step) {
-            case 0 -> "0";
-            case 1 -> "1";
-            case 2 -> "2";
-            case 3 -> "3";
-            case 4 -> "4";
-            case 5 -> "5";
-            case 6 -> "6";
-            case 7 -> "7";
-            default -> "x";
-        };
+        return Integer.toString(step);
     }
 
-    private record Rule<T>(TagKey<T> tag, String label) {
+    private static String band(int value) {
+        int step = value <= 0 ? 0 : Math.min(7, 1 + (int) Math.floor(Math.log(value) / Math.log(2.0)));
+        return Integer.toString(step);
     }
 
     public record Key(String id, Map<String, Double> profile, Phase phase) {

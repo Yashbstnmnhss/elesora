@@ -1,0 +1,13 @@
+{
+  "condition": "minecraft:all_of",
+  "terms": [
+    {
+      "condition": "elesora:target_tag",
+      "tag": "#minecraft:water"
+    },
+    {
+      "condition": "elesora:lacks_tag",
+      "tag": "minecraft:volatile"
+    }
+  ]
+}

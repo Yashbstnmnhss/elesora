@@ -50,6 +50,7 @@ L5 发现与命名                discovery
 - 原语：`Element`、`ElementCount`（组成）、`MoleculeGraph/Compound`、`Bundle`、`Phase`、`T/P/V/n_i`。
 - 视图：式子、family、质量/密度/熔沸点/颜色、溶液/合金/食物/药水（Formulation）、Assembly、缺陷、命名。
 - 视图可以缓存，但不得成为第二真相；身份只由原语决定。
+- 概念等级判定（原语/状态原语/派生封装/codec 视图/domain 投影）见 `docs/ONTOLOGY.md`；派生量不落盘。
 
 ## 5. Bindings
 
@@ -94,9 +95,9 @@ L5 发现与命名                discovery
 |---|---|---|
 | 谓词 | `data/elesora/preds/<id>.json` | 原版 predicate 语义：`condition` 键 + `all_of` / `any_of` / `inverted` / `reference`（`name`）；我们只**扩展**条件类型（`elesora:item_id` / `has_tag` / `lacks_tag` / `match_block`），不另造选择器语言 |
 | 基础规则 | `data/elesora/rules/<id>.json` | 全局单例（thermo/kinetics/naming/gas/ambient/mass/properties/biology/objects/continuity/palette/assets/solver） |
-| 类型化规则 | `data/elesora/binding/<type>__<id>.json` | 一个目录装所有 per-target 规则；文件名前缀就是 `type`（projection/anchor/variant/domain/container/container_view/conversion/reaction/role/medium/source/contribution/generated/...） |
+| 类型化规则 | `data/elesora/binding/<type>/<id>.json` | 一个 `binding/` 目录装所有 per-target 规则；`<type>` 是 `binding/` 下的子目录，目录名即类型前缀（projection/anchor/variant/domain/container/container_view/conversion/reaction/role/medium/source/contribution/generated/...） |
 
-- 新增概念 = 新前缀 + 新 decoder；**不新增顶层目录**。
+- 新增概念 = 新类型子目录 + 新 decoder；**不新增顶层目录**。
 - 不写 `minecraft/` 目标命名空间目录：目标 id 写在 JSON 的 `id`/`ids`/`tags` 里。
 - 同一机制必须贯穿到底：谓词可复用、引用可嵌套、报错有 WARN；不许某处 JSON 化、某处又写 `if`。
 - config 只放运行时标量；身份/关系/组成/表现一律进 datapack。

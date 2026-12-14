@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "elesora:block/content_display"
+    }
+  }
+}

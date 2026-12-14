@@ -29,6 +29,11 @@ public record LiquidProperties(int density, int viscosity, int temperature, int 
     ).apply(instance, LiquidProperties::new));
 
     public static LiquidProperties of(ElementTable table, List<ElementCount> counts) {
+        return of(table, counts, FluidRules.get().temperature());
+    }
+
+    public static LiquidProperties of(ElementTable table, List<ElementCount> counts,
+                                      double temperature) {
         FluidRules rules = FluidRules.get();
         double cohesion = mean(table, counts, "cohesion");
         double energy = mean(table, counts, "energy");
@@ -41,7 +46,7 @@ public record LiquidProperties(int density, int viscosity, int temperature, int 
         LiquidCalibration.Mapping fit = LiquidCalibration.get();
         int density = fit.density(cohesion);
         int viscosity = fit.viscosity(cohesion);
-        boolean hot = viscosity >= fit.hotViscosity();
+        boolean hot = temperature >= FluidRules.get().phase().hotTemperature();
         int light = fit.light(energy);
         float motion = (float) (rules.motionBase() + cohesion * rules.motionCohesion());
         double buoyancy = rules.buoyancyBase() + cohesion * rules.buoyancyCohesion();
@@ -52,8 +57,8 @@ public record LiquidProperties(int density, int viscosity, int temperature, int 
                 tint = rules.anchor("hot").tint();
             }
         }
-        return new LiquidProperties(density, viscosity, rules.temperature(), light, motion,
-                buoyancy, hot, tint);
+        return new LiquidProperties(density, viscosity, (int) Math.round(temperature), light,
+                motion, buoyancy, hot, tint);
     }
 
     private static double mean(ElementTable table, List<ElementCount> counts, String axis) {

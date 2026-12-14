@@ -3,8 +3,6 @@ package com.agsl.elesora.binding;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -86,25 +84,14 @@ public final class ItemFeatures {
     }
 
     private static boolean isTool(Item item) {
-        var holder = item.builtInRegistryHolder();
-        return holder.is(ItemTags.PICKAXES) || holder.is(ItemTags.AXES)
-                || holder.is(ItemTags.SHOVELS) || holder.is(ItemTags.HOES)
-                || holder.is(ItemTags.SWORDS);
+        return !"none".equals(MaterialClassesHolder.get().itemTool(item.getDefaultInstance()));
     }
 
     private static boolean isOrganic(Item item, Block block) {
-        var holder = item.builtInRegistryHolder();
-        if (holder.is(ItemTags.LOGS) || holder.is(ItemTags.PLANKS) || holder.is(ItemTags.LEAVES)
-                || holder.is(ItemTags.WOOL) || holder.is(ItemTags.FLOWERS)
-                || holder.is(ItemTags.FISHES) || holder.is(ItemTags.SAPLINGS)) {
+        MaterialClasses classes = MaterialClassesHolder.get();
+        if (classes.organicItem(item.getDefaultInstance())) {
             return true;
         }
-        if (block == Blocks.AIR) {
-            return false;
-        }
-        var blockHolder = block.builtInRegistryHolder();
-        return blockHolder.is(BlockTags.LOGS) || blockHolder.is(BlockTags.LEAVES)
-                || blockHolder.is(BlockTags.WOOL) || blockHolder.is(BlockTags.CROPS)
-                || blockHolder.is(BlockTags.FLOWERS);
+        return block != Blocks.AIR && classes.organicBlock(block);
     }
 }

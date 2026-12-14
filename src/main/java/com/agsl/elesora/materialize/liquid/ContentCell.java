@@ -1,0 +1,234 @@
+package com.agsl.elesora.materialize.liquid;
+
+import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+public record ContentCell(double volume, Map<CompositionData, Double> moles,
+                          double temperature) {
+    public static final ContentCell EMPTY = new ContentCell(0.0, Map.of(),
+            HeatRules.Holder.get().standard());
+
+    public static final Codec<ContentCell> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.DOUBLE.optionalFieldOf("volume", 0.0).forGetter(ContentCell::volume),
+            Entry.CODEC.listOf().optionalFieldOf("species", List.of())
+                    .forGetter(cell -> entries(cell.moles())),
+            Codec.DOUBLE.optionalFieldOf("temperature", 300.0)
+                    .forGetter(ContentCell::temperature)
+    ).apply(instance, ContentCell::fromEntries));
+
+    public static final StreamCodec<FriendlyByteBuf, ContentCell> STREAM_CODEC = StreamCodec.of(
+            (buf, cell) -> {
+                buf.writeDouble(cell.volume());
+                buf.writeDouble(cell.temperature());
+                buf.writeVarInt(cell.moles().size());
+                for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
+                    CompositionData.STREAM_CODEC.encode(buf, entry.getKey());
+                    buf.writeDouble(entry.getValue());
+                }
+            },
+            buf -> {
+                double volume = buf.readDouble();
+                double temperature = buf.readDouble();
+                int size = buf.readVarInt();
+                Map<CompositionData, Double> moles = new LinkedHashMap<>();
+                for (int index = 0; index < size; index++) {
+                    CompositionData species = CompositionData.STREAM_CODEC.decode(buf);
+                    moles.put(species, buf.readDouble());
+                }
+                return new ContentCell(volume, moles, temperature);
+            });
+
+    public ContentCell {
+        volume = LiquidVolume.clamp(volume);
+        moles = Map.copyOf(moles);
+        temperature = HeatRules.Holder.get().clamp(temperature);
+    }
+
+    public ContentCell(double volume, Map<CompositionData, Double> moles) {
+        this(volume, moles, HeatRules.Holder.get().standard());
+    }
+
+    public static ContentCell of(CompositionData species, double amount, double volume) {
+        return of(species, amount, volume, HeatRules.Holder.get().standard());
+    }
+
+    public static ContentCell of(CompositionData species, double amount, double volume,
+                                 double temperature) {
+        if (species == null || species.empty() || amount <= 0.0) {
+            return EMPTY;
+        }
+        return new ContentCell(volume, Map.of(species, amount), temperature);
+    }
+
+    public static ContentCell fromEntries(double volume, List<Entry> entries, double temperature) {
+        Map<CompositionData, Double> moles = new LinkedHashMap<>();
+        for (Entry entry : entries) {
+            if (entry.species() != null && !entry.species().empty() && entry.moles() > 0.0) {
+                moles.merge(entry.species(), entry.moles(), Double::sum);
+            }
+        }
+        return new ContentCell(volume, moles, temperature);
+    }
+
+    private static List<Entry> entries(Map<CompositionData, Double> moles) {
+        List<Entry> entries = new ArrayList<>(moles.size());
+        for (Map.Entry<CompositionData, Double> entry : moles.entrySet()) {
+            entries.add(new Entry(entry.getKey(), entry.getValue()));
+        }
+        return List.copyOf(entries);
+    }
+
+    public record Entry(CompositionData species, double moles) {
+        public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                CompositionData.CODEC.fieldOf("species").forGetter(Entry::species),
+                Codec.DOUBLE.fieldOf("moles").forGetter(Entry::moles)
+        ).apply(instance, Entry::new));
+    }
+
+    public ContentCell withTemperature(double value) {
+        return new ContentCell(volume, moles, value);
+    }
+
+    public ContentCell relaxTo(double ambient, double rate) {
+        return withTemperature(HeatCapacity.relax(temperature, ambient, rate));
+    }
+
+    public Transfer add(CompositionData species, double amount, double volume, double capacity) {
+        if (species == null || species.empty() || amount <= 0.0 || volume <= 0.0) {
+            return new Transfer(this, 0.0, Map.of());
+        }
+        double free = Math.max(0.0, capacity - this.volume);
+        double acceptedVolume = Math.min(volume, free);
+        double ratio = acceptedVolume / volume;
+        double acceptedMoles = amount * ratio;
+        double rejectedVolume = volume - acceptedVolume;
+        Map<CompositionData, Double> rejected = rejectedVolume <= 0.0
+                ? Map.of()
+                : Map.of(species, amount - acceptedMoles);
+        if (acceptedVolume <= 0.0) {
+            return new Transfer(this, rejectedVolume, rejected);
+        }
+        Map<CompositionData, Double> merged = new LinkedHashMap<>(moles);
+        merged.merge(species, acceptedMoles, Double::sum);
+        return new Transfer(new ContentCell(this.volume + acceptedVolume, merged, temperature),
+                rejectedVolume, rejected);
+    }
+
+    public ContentCell remove(double volume) {
+        double taken = Math.min(Math.max(0.0, volume), this.volume);
+        if (taken <= 0.0 || this.volume <= 0.0) {
+            return this;
+        }
+        double keep = 1.0 - taken / this.volume;
+        Map<CompositionData, Double> remaining = new LinkedHashMap<>();
+        for (Map.Entry<CompositionData, Double> entry : moles.entrySet()) {
+            double amount = entry.getValue() * keep;
+            if (amount > 1.0e-9) {
+                remaining.put(entry.getKey(), amount);
+            }
+        }
+        return new ContentCell(this.volume - taken, remaining, temperature);
+    }
+
+    public ContentCell remove(Map<CompositionData, Double> amounts) {
+        if (amounts == null || amounts.isEmpty()) {
+            return this;
+        }
+        double total = totalMoles();
+        if (total <= 0.0) {
+            return this;
+        }
+        Map<CompositionData, Double> remaining = new LinkedHashMap<>(moles);
+        double removed = 0.0;
+        for (Map.Entry<CompositionData, Double> entry : amounts.entrySet()) {
+            Double current = remaining.get(entry.getKey());
+            if (current == null) {
+                continue;
+            }
+            double taken = Math.min(Math.max(0.0, entry.getValue()), current);
+            removed += taken;
+            if (current - taken <= 1.0e-9) {
+                remaining.remove(entry.getKey());
+            } else {
+                remaining.put(entry.getKey(), current - taken);
+            }
+        }
+        if (removed <= 0.0) {
+            return this;
+        }
+        return new ContentCell(this.volume * (1.0 - removed / total), remaining, temperature);
+    }
+
+    public ContentCell remove(CompositionData species, double amount) {
+        Double current = moles.get(species);
+        if (current == null || amount <= 0.0) {
+            return this;
+        }
+        double taken = Math.min(amount, current);
+        double total = totalMoles();
+        Map<CompositionData, Double> remaining = new LinkedHashMap<>(moles);
+        if (current - taken <= 1.0e-9) {
+            remaining.remove(species);
+        } else {
+            remaining.put(species, current - taken);
+        }
+        double volumeShare = total <= 0.0 ? 0.0 : taken / total;
+        return new ContentCell(this.volume * (1.0 - volumeShare), remaining, temperature);
+    }
+
+    public double totalMoles() {
+        double total = 0.0;
+        for (double amount : moles.values()) {
+            total += amount;
+        }
+        return total;
+    }
+
+    public boolean empty() {
+        return volume <= 0.0 || moles.isEmpty();
+    }
+
+    public Map<CompositionData, Double> fractions() {
+        double total = totalMoles();
+        Map<CompositionData, Double> fractions = new LinkedHashMap<>();
+        if (total <= 0.0) {
+            return Map.of();
+        }
+        for (Map.Entry<CompositionData, Double> entry : moles.entrySet()) {
+            fractions.put(entry.getKey(), entry.getValue() / total);
+        }
+        return Map.copyOf(fractions);
+    }
+
+    public List<ElementCount> mixture() {
+        Map<Integer, Double> totals = new TreeMap<>();
+        for (Map.Entry<CompositionData, Double> entry : moles.entrySet()) {
+            for (ElementCount count : entry.getKey().counts()) {
+                totals.merge(count.elementIndex(), count.count() * entry.getValue(),
+                        Double::sum);
+            }
+        }
+        List<ElementCount> merged = new ArrayList<>(totals.size());
+        for (Map.Entry<Integer, Double> entry : totals.entrySet()) {
+            int atoms = (int) Math.round(entry.getValue());
+            if (atoms > 0) {
+                merged.add(new ElementCount(entry.getKey(), atoms));
+            }
+        }
+        return List.copyOf(merged);
+    }
+
+    public record Transfer(ContentCell cell, double rejectedVolume,
+                           Map<CompositionData, Double> rejectedMoles) {
+    }
+}

@@ -9,8 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class FormulaBiasTest {
     private static ElementTable table() {
@@ -38,6 +37,6 @@ class FormulaBiasTest {
         assertEquals(0.2, bias.chain(), 1.0e-9);
         assertEquals(-0.1, bias.ring(), 1.0e-9);
         assertTrue(bias.active());
-        assertEquals(false, FormulaBias.of(null).active());
+        assertFalse(FormulaBias.of(null).active());
     }
 }

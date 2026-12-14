@@ -3,8 +3,10 @@ package com.agsl.elesora.binding;
 import com.agsl.elesora.binding.compile.Conservation;
 import com.agsl.elesora.binding.medium.MediumHolder;
 import com.agsl.elesora.binding.medium.RoleHolder;
+import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
 import java.util.Map;
@@ -22,13 +24,12 @@ public final class ReactionDelta {
         for (Map.Entry<String, Double> entry : reaction.add().entrySet()) {
             int amount = Math.max(1, (int) Math.round(entry.getValue()));
             String source = MediumHolder.itemOf(entry.getKey());
-            net.minecraft.resources.ResourceLocation item = source == null
-                    ? null : net.minecraft.resources.ResourceLocation.tryParse(source);
-            java.util.List<ElementCount> medium = item == null ? java.util.List.of()
-                    : com.agsl.elesora.binding.query.CompositionStore.get(item);
+            ResourceLocation item = source == null ? null : ResourceLocation.tryParse(source);
+            List<ElementCount> medium = item == null ? List.of()
+                    : CompositionStore.get(item);
             if (medium == null || medium.isEmpty()) {
-                medium = item == null ? java.util.List.of()
-                        : com.agsl.elesora.binding.CompositionSolver.forced(item);
+                medium = item == null ? List.of()
+                        : CompositionSolver.forced(item);
             }
             if (medium != null && !medium.isEmpty()) {
                 for (ElementCount count : medium) {

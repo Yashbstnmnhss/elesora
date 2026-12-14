@@ -10,6 +10,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -17,19 +19,55 @@ public final class LiquidReaction {
     private LiquidReaction() {
     }
 
-    public static LiquidCell react(ServerLevel level, BlockPos pos, LiquidCell cell,
+    public static ContentCell react(ServerLevel level, BlockPos pos, ContentCell cell,
                                    ElementTable table) {
         if (level == null || table == null || cell.moles().size() < 2) {
             return cell;
         }
+        List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
+        if (layers.size() <= 1) {
+            return reactPair(level, pos, cell, table, cell.moles().keySet());
+        }
+        for (int index = 0; index + 1 < layers.size(); index++) {
+            List<CompositionData> adjacent = new ArrayList<>();
+            adjacent.addAll(layers.get(index).species());
+            adjacent.addAll(layers.get(index + 1).species());
+            ContentCell reacted = reactPair(level, pos, cell, table, adjacent);
+            if (reacted != cell) {
+                return reacted;
+            }
+        }
+        return cell;
+    }
+
+    public static boolean matches(ElementTable table, ContentCell first, ContentCell second) {
         for (FluidRules.ReactionAnchor anchor : FluidRules.get().reactions()) {
             CompositionData left = speciesOf(anchor.a());
             CompositionData right = speciesOf(anchor.b());
             if (left == null || right == null) {
                 continue;
             }
-            Map.Entry<CompositionData, Double> first = find(cell, left);
-            Map.Entry<CompositionData, Double> second = find(cell, right);
+            if ((find(first, left, first.moles().keySet()) != null
+                    && find(second, right, second.moles().keySet()) != null)
+                    || (find(first, right, first.moles().keySet()) != null
+                    && find(second, left, second.moles().keySet()) != null)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static ContentCell reactPair(ServerLevel level, BlockPos pos, ContentCell cell,
+                                        ElementTable table,
+                                        Collection<CompositionData> allowed) {
+        for (FluidRules.ReactionAnchor anchor : FluidRules.get().reactions()) {
+            CompositionData left = speciesOf(anchor.a());
+            CompositionData right = speciesOf(anchor.b());
+            if (left == null || right == null) {
+                continue;
+            }
+            Map.Entry<CompositionData, Double> first = find(cell, left, allowed);
+            Map.Entry<CompositionData, Double> second = find(cell, right, allowed);
             if (first == null || second == null) {
                 continue;
             }
@@ -65,8 +103,13 @@ public final class LiquidReaction {
         return counts.isEmpty() ? null : new CompositionData("", counts);
     }
 
-    private static Map.Entry<CompositionData, Double> find(LiquidCell cell, CompositionData species) {
+    private static Map.Entry<CompositionData, Double> find(ContentCell cell,
+                                                           CompositionData species,
+                                                           Collection<CompositionData> allowed) {
         for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
+            if (!allowed.contains(entry.getKey())) {
+                continue;
+            }
             if (entry.getKey().counts().equals(species.counts())) {
                 return entry;
             }

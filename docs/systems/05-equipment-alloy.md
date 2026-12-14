@@ -17,13 +17,7 @@
 
 ## 2. 生成源
 
-```json
-// generated/item/tier.json
-{ "source": "item/tier" }
-
-// generated/item/armor.json
-{ "source": "item/armor" }
-```
+工具/护甲属性直接读运行时物品组件（`MAX_DAMAGE`/`MAX_STACK_SIZE`/`Tier` 等），**没有**物品级 `generated/item/*.json` 数据文件；历史草案中的 `generated/item/tier.json`、`generated/item/armor.json` 是未实现路径，现统一为 `binding/generated/item/<name>.json` 仅作将来扩展位。
 
 ### 工具/武器（`Tier` / `TieredItem`）
 
@@ -182,11 +176,12 @@ binding audit: unsourced=0 mismatch=0 ledgerError=0
 
 ---
 
-## 8. 开放问题
+## 8. 已定（2026-12-14）
 
-1. 合金是否新增 `ALLOY` 原语，还是 `STATE` + `alloys/` 足够？先后者。
-2. 纹饰颜色是 tint 还是材料元素？
-3. 装备的“档位”是否影响 `MassFactor`（同体积不同材料）？
-4. 附魔是否完全不进 binding（当前倾向：是）？
-5. 修复的“5% bonus”是否需要 `values/repair_bonus`？
-6. 地质环境的数据来源：矿脉/维度/主岩，能否从 worldgen 数据生成，还是 JSON 标注？
+1. 合金身份 = `Bundle`/`Formulation`，不新增 `ALLOY` 原语（M7）。
+2. 纹饰颜色 = tint 视图（M8）。
+3. 档位影响 `MassFactor`（M9）。
+4. 附魔不进 binding，归附魔子系统（M10）。
+5. 修复 bonus 走 `values/repair_bonus`（M11）。
+6. 地质环境从 worldgen 数据生成 + JSON 覆盖（M12）。
+7. 存储方块单向“块 = 锭 × 9”（M13）。

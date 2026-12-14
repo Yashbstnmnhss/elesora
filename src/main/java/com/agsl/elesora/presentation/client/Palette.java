@@ -1,5 +1,6 @@
 package com.agsl.elesora.presentation.client;
 
+import com.agsl.elesora.substance.element.ElementTintRules;
 import com.agsl.elesora.thermo.Phase;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -7,7 +8,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Locale;
 import java.util.Map;
 
-public record Palette(Map<String, String> phaseColors, ElementTint element, BondTint bond, AtomSize atom) {
+public record Palette(Map<String, String> phaseColors, ElementTintRules element, BondTint bond, AtomSize atom) {
     private static final Map<String, String> DEFAULT_PHASE = Map.of(
             "solid", "#3E5C76",
             "liquid", "#2E6F95",
@@ -17,8 +18,8 @@ public record Palette(Map<String, String> phaseColors, ElementTint element, Bond
     public static final Codec<Palette> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("phase_colors", DEFAULT_PHASE)
                     .forGetter(Palette::phaseColors),
-            ElementTint.CODEC.optionalFieldOf("element", new ElementTint(0.137, 0.089, 0.053, 0.031,
-                    0.32, 0.045, 0.45, 0.52, 0.038, 0.38)).forGetter(Palette::element),
+            ElementTintRules.CODEC.optionalFieldOf("element", ElementTintRules.DEFAULT)
+                    .forGetter(Palette::element),
             BondTint.CODEC.optionalFieldOf("bond", new BondTint(0.52, 0.041, 0.037, 0.011,
                     0.20, 0.035, 0.06, 0.62, 0.40, 0.05, 0.012, 0.80)).forGetter(Palette::bond),
             AtomSize.CODEC.optionalFieldOf("atom", new AtomSize(0.42, 1.10, 0.06, 0.25))
@@ -26,7 +27,7 @@ public record Palette(Map<String, String> phaseColors, ElementTint element, Bond
     ).apply(instance, Palette::new));
     public static final Palette DEFAULT = new Palette(
             DEFAULT_PHASE,
-            new ElementTint(0.137, 0.089, 0.053, 0.031, 0.32, 0.045, 0.45, 0.52, 0.038, 0.38),
+            ElementTintRules.DEFAULT,
             new BondTint(0.52, 0.041, 0.037, 0.011, 0.20, 0.035, 0.06, 0.62, 0.40, 0.05, 0.012, 0.80),
             new AtomSize(0.42, 1.10, 0.06, 0.25)
     );
@@ -43,25 +44,6 @@ public record Palette(Map<String, String> phaseColors, ElementTint element, Bond
     public int phaseColor(Phase phase) {
         String hex = phaseColors.getOrDefault(phase.name().toLowerCase(Locale.ROOT), "#FFFFFF");
         return parse(hex);
-    }
-
-    public record ElementTint(
-            double hueAffinity, double hueEnergy, double hueReactivity, double hueCohesion,
-            double saturationBase, double saturationScale, double saturationMax,
-            double brightnessBase, double brightnessScale, double brightnessMax
-    ) {
-        public static final Codec<ElementTint> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.DOUBLE.optionalFieldOf("hue_affinity", 0.137).forGetter(ElementTint::hueAffinity),
-                Codec.DOUBLE.optionalFieldOf("hue_energy", 0.089).forGetter(ElementTint::hueEnergy),
-                Codec.DOUBLE.optionalFieldOf("hue_reactivity", 0.053).forGetter(ElementTint::hueReactivity),
-                Codec.DOUBLE.optionalFieldOf("hue_cohesion", 0.031).forGetter(ElementTint::hueCohesion),
-                Codec.DOUBLE.optionalFieldOf("saturation_base", 0.32).forGetter(ElementTint::saturationBase),
-                Codec.DOUBLE.optionalFieldOf("saturation_scale", 0.045).forGetter(ElementTint::saturationScale),
-                Codec.DOUBLE.optionalFieldOf("saturation_max", 0.45).forGetter(ElementTint::saturationMax),
-                Codec.DOUBLE.optionalFieldOf("brightness_base", 0.52).forGetter(ElementTint::brightnessBase),
-                Codec.DOUBLE.optionalFieldOf("brightness_scale", 0.038).forGetter(ElementTint::brightnessScale),
-                Codec.DOUBLE.optionalFieldOf("brightness_max", 0.38).forGetter(ElementTint::brightnessMax)
-        ).apply(instance, ElementTint::new));
     }
 
     public record BondTint(

@@ -201,11 +201,11 @@ Binding / Entry {
 
 - 染色前后 composition **完全相等**；颜色只改 `color`；
 - 玻璃、陶瓦、混凝土、羊毛、床、旗帜因此不再出现染料元素汤；
-- `data/elesora/palette/colors.json` 是颜色 token → RGB 的字典（`red`、`light_blue`…），按最长 token 前缀匹配物品 id；组件颜色（`dyed_color`、`potion custom_color`）优先于字典；
+- `data/elesora/rules/palette.json` 是颜色 token → RGB 的字典（`red`、`light_blue`…），按最长 token 前缀匹配物品 id；组件颜色（`dyed_color`、`potion custom_color`）优先于字典；
 - 每栈运行时染色（皮革盔甲）进 `CompositionData`/tooltip，不进静态 binding；
 - 图案/声音同理：`patternKey` / `soundKey` 是视图，不改组成；纯图案物品（陶片、banner pattern）才允许用 pattern key 定义载体；画、床、纹饰有材料输入 → `COMPOSITE`，不挂 domain。
 
-**已落地的 exact 域**（`data/elesora/domains/*.json`）：
+**已落地的 exact 域**（`data/elesora/binding/domain/*.json`）：
 
 | 域 | base | 成员 |
 |---|---|---|
@@ -253,7 +253,7 @@ rate = kinetic_rate / (1 + R_surface)
 
 `BindingSolver` 按序执行，第一个命中的阶段生效；未知阶段名在 reload 时 WARN。容器（`CONTENT`）是独立的首阶段：`#elesora:binding_ignored` 标签 → 容器视图 → 启发式 `unobtainable`，所以“灌装得到的桶”不会被误判为不可获得。
 
-容器规则完全在 `data/elesora/container/view/*.json`：
+容器规则完全在 `data/elesora/binding/container_view/*.json`：
 
 ```json
 {
@@ -284,7 +284,7 @@ Java 侧不再出现 `instanceof BucketItem / MobBucketItem / SolidBucketItem / 
 
 ### 5.2 大气定义
 
-新增 `atmospheres/<id>.json`：
+新增 `binding/atmosphere/<id>.json`：
 
 ```json
 { "gases": { "oxygen": 0.21, "nitrogen": 0.78, "carbon_dioxide": 0.0004, "water_vapor": 0.01 },
@@ -496,11 +496,11 @@ tests 204/0
 12. 代码零具体物品/物质/元素名。
 13. 迭代顺序驱动结果的映射/集合一律用 `LinkedHashMap`/`LinkedHashSet` 包装；`Map.copyOf`/`Set.copyOf` 的迭代顺序随 JVM 随机（ImmutableCollections SALT），不得作为求解输入顺序。
 14. 复合物化学式 = `Σ` 配方槽位构件，gcd 约分，不设原子上限；显示为 `3Fe·2C6` 式配比，大分子由结构自然产生，不用预算压平。
-15. 元素表在建世界时生成并写入 `elesora_element_table`；binding 写入 `elesora_bindings`（`CompositionStore` + `PartLedger` + `RootHolder`，schema=7 + 元素表 seed + datapack 内容哈希 + recipe graph 哈希）。指纹匹配才 `apply()` 并跳过派生；不匹配时保留旧快照、打 WARN 并给进服玩家聊天警告，**不自动 reset**。`/elesora bindings verify` 只报告差异，`/elesora bindings reset` 显式全量重算并立即落盘，`/elesora bindings dump` 按创造模式物品栏导出 `bind_dump.tsv`，`/elesora bindings sanity` 导出语义异常。
+15. 元素表在建世界时生成并写入 `elesora_element_table`；binding 写入 `elesora_bindings`（`CompositionStore` + `PartLedger` + `RootHolder`，`SCHEMA=29` + 元素表 seed + datapack 内容哈希 + recipe graph 指纹）。指纹匹配才 `apply()` 并跳过派生；不匹配时保留旧快照、打 WARN 并给进服玩家聊天警告，**不自动 reset**。`/elesora bindings verify` 只报告差异，`/elesora bindings reset` 显式全量重算并立即落盘，`/elesora bindings dump` 按创造模式物品栏导出 `bind_dump.tsv`，`/elesora bindings sanity` 导出语义异常。
 16. 启动末尾先 `resyncVariants()`（物理变体强制等于基体）→ `Domains.apply()`（领域中间件）→ `resyncStoredParts()`（复合物 = Σ 最终构件，gcd 约分），然后才 capture/audit/dump；避免 refine/继承把式与构件分叉。
-17. 领域中间件不是子系统：它只处理 **身份/表现**（颜色、series、form、图案），关系只有 `view`（只写字段，如颜色/图案/声音/阻隔）、`exact`（同组成）、`form`（组成不变、体积变）、`finish`（同状态、表面处理）。氧化/烹饪走 reactions，合金/食物/药水走各自子系统。数据放 `data/elesora/domains/<id>.json`；首个样板 `domains/wool.json` 把 `#minecraft:wool` + `#minecraft:wool_carpets` 统一到 `minecraft:white_wool` 的组成。颜色视图由 `palette/colors.json`（token→RGB）驱动，写入 `BindingSnapshotPayload.Entry.color`，不参与化学式；运行时 `DyedItemColor` 组件（1.21.1 的 `DataComponents.DYED_COLOR`）优先覆盖，皮革盔甲按栈显示。`Entry` 同时携带 `pattern`/`sound` 视图键：banner 读 `BANNER_PATTERNS` 组件（图案+颜色），唱片读 `JUKEBOX_PLAYABLE` 的 song key；纯图案物品（banner pattern/陶片）优先用构建期资产 hash（`index/assets.json`），最后 id。
+17. 领域中间件不是子系统：它只处理 **身份/表现**（颜色、series、form、图案），关系只有 `view`（只写字段，如颜色/图案/声音/阻隔）、`exact`（同组成）、`form`（组成不变、体积变）、`finish`（同状态、表面处理）。氧化/烹饪走 reactions，合金/食物/药水走各自子系统。数据放 `data/elesora/binding/domain/<id>.json`；首个样板 `binding/domain/wool.json` 把 `#minecraft:wool` + `#minecraft:wool_carpets` 统一到 `minecraft:white_wool` 的组成。颜色视图由 `rules/palette.json`（token→RGB）驱动，写入 `BindingSnapshotPayload.Entry.color`，不参与化学式；运行时 `DyedItemColor` 组件（1.21.1 的 `DataComponents.DYED_COLOR`）优先覆盖，皮革盔甲按栈显示。`Entry` 同时携带 `pattern`/`sound` 视图键：banner 读 `BANNER_PATTERNS` 组件（图案+颜色），唱片读 `JUKEBOX_PLAYABLE` 的 song key；纯图案物品（banner pattern/陶片）优先用构建期资产 hash（`rules/assets.json`；已存在），最后 id。
 
-18. 求解优先级是数据：`data/elesora/binding/stages.json` 的 `order` 决定阶段顺序，容器为独立首阶段；容器视图由 `data/elesora/container/view/*.json` 的 `when`（tag/component/item）+ `shell` + `content` 读取器决定。`BindingSavedData` schema=28。
+18. 求解优先级是数据：阶段顺序由 `rules/solver.json` 的 `order` 决定（`SolverStages`），容器为独立首阶段；容器视图由 `binding/container_view/*.json` 的 `when`（tag/component/item）+ `shell` + `content` 读取器决定。`BindingSavedData` `SCHEMA=29`。
 
 **form 与体积**：`form` 域不乘额外系数，体积/质量直接绑定几何事实——`VolumeModel` 用 `VoxelShape` 的 AABB 体积，质量仍走 `MassLedger`；`bind_sanity` 对 form 成员检查 `volume > 0`（`form_volume`）。
 

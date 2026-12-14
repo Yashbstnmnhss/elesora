@@ -1,0 +1,14 @@
+{
+  "phase_specific": {
+    "solid": 2.0,
+    "liquid": 4.0,
+    "gas": 1.0,
+    "plasma": 0.5
+  },
+  "energy_scale": 0.08,
+  "standard": 300.0,
+  "min": 1.0,
+  "max": 5000.0,
+  "ambient_relax": 0.02,
+  "conduction": 0.25
+}

@@ -8,13 +8,16 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class SourceBlocks {
-    private static final java.util.Map<net.minecraft.resources.ResourceLocation,
-            java.util.Map<String, Double>> FIELD_ABUNDANCE =
-            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Map<String, Double>> FIELD_ABUNDANCE =
+            new ConcurrentHashMap<>();
 
     private static volatile Map<ResourceLocation, ResourceLocation> blocks = Map.of();
     private static volatile Map<ResourceLocation, Double> yields = Map.of();
@@ -72,7 +75,7 @@ public final class SourceBlocks {
     }
 
     static void putYield(ResourceLocation item, double weight) {
-        java.util.Map<ResourceLocation, Double> next = new java.util.HashMap<>(yields);
+        Map<ResourceLocation, Double> next = new HashMap<>(yields);
         next.put(item, weight);
         yields = Map.copyOf(next);
     }
@@ -83,45 +86,42 @@ public final class SourceBlocks {
         if (dimension == null || base <= 0.0) {
             return base;
         }
-        java.util.List<String> tags = new java.util.ArrayList<>();
-        net.minecraft.world.item.Item value =
-                net.minecraft.core.registries.BuiltInRegistries.ITEM.get(item);
+        List<String> tags = new ArrayList<>();
+        Item value = BuiltInRegistries.ITEM.get(item);
         if (value != null) {
             value.builtInRegistryHolder().tags()
                     .map(tag -> tag.location().getPath())
                     .forEach(tags::add);
         }
         return base * FieldSpec.abundanceMultiplier(dimension,
-                java.util.List.of(), tags);
+                List.of(), tags);
     }
 
     public static double yieldOf(ResourceLocation item, ResourceLocation dimension,
-                                 java.util.List<String> roles, java.util.List<String> tags) {
+                                 List<String> roles, List<String> tags) {
         return yieldOf(item) * FieldSpec.abundanceMultiplier(dimension, roles, tags);
     }
 
-    public static double yieldOf(ResourceLocation item,
-                                 net.minecraft.server.level.ServerLevel level) {
+    public static double yieldOf(ResourceLocation item, ServerLevel level) {
         if (level == null) {
             return yieldOf(item);
         }
-        java.util.List<String> tags = new java.util.ArrayList<>();
-        net.minecraft.world.item.Item value = net.minecraft.core.registries.BuiltInRegistries.ITEM
-                .get(item);
+        List<String> tags = new ArrayList<>();
+        Item value = BuiltInRegistries.ITEM.get(item);
         if (value != null) {
             value.builtInRegistryHolder().tags()
                     .map(tag -> tag.location().getPath())
                     .forEach(tags::add);
         }
-        return yieldOf(item, level.dimension().location(), java.util.List.of(), tags);
+        return yieldOf(item, level.dimension().location(), List.of(), tags);
     }
 
-    public static java.util.Map<String, Double> abundanceOf(ResourceLocation dimension) {
-        return FIELD_ABUNDANCE.getOrDefault(dimension, java.util.Map.of());
+    public static Map<String, Double> abundanceOf(ResourceLocation dimension) {
+        return FIELD_ABUNDANCE.getOrDefault(dimension, Map.of());
     }
 
-    public static void applyFields(net.minecraft.server.MinecraftServer server) {
-        for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
+    public static void applyFields(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
             FIELD_ABUNDANCE.put(level.dimension().location(),
                     FieldSpec.Holder.abundanceFor(level.dimension().location()));
         }

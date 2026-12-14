@@ -1,8 +1,9 @@
 # 架构：系统分层与包结构
 
-> 状态：已定分层与边界；包名迁移未执行。
+> 状态：分层与边界已定；§3 是**目标包结构**，不是当前代码的逐字快照。
+> 迁移阶段 P1–P4 已执行（见 §6），但 `registration/` 与根 `ElesoraComponents` 仍有 `DeferredRegister`，新增了 `mixin/`（见 `docs/BUGS.md` A2）。
 > 本文取代 `DESIGN.md` §8 的包结构部分；玩法与数据规格仍以 `DESIGN.md` 为准。
-> 始终生效的工程约束见根目录 `AGENTS.md`。
+> 始终生效的工程约束见根目录 `AGENTS.md`；已确认偏差见 `docs/BUGS.md`。
 
 ---
 

@@ -1,13 +1,17 @@
 package com.agsl.elesora.substance.element;
 
+import com.agsl.elesora.binding.FieldSpec;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.thermo.Phase;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoRules;
+import net.minecraft.resources.ResourceLocation;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public final class WorldTableFactory {
@@ -35,13 +39,12 @@ public final class WorldTableFactory {
                                                PeriodicLaw law, MarkovNames names,
                                                ThermoRules rules) {
         ElementTable table = generateHealthy(seed, law, names, rules);
-        net.minecraft.resources.ResourceLocation id =
-                net.minecraft.resources.ResourceLocation.tryParse(dimension);
-        java.util.Map<String, Double> bias = com.agsl.elesora.binding.FieldSpec.Holder.biasFor(id);
+        ResourceLocation id = ResourceLocation.tryParse(dimension);
+        Map<String, Double> bias = FieldSpec.Holder.biasFor(id);
         if (bias.isEmpty()) {
             return table;
         }
-        java.util.List<Element> adjusted = new java.util.ArrayList<>();
+        List<Element> adjusted = new ArrayList<>();
         for (Element element : table.elements()) {
             adjusted.add(new Element(element.index(), element.period(), element.group(),
                     element.symbol(), element.key(), element.valence(),
@@ -51,7 +54,7 @@ public final class WorldTableFactory {
                     clampAxis(element.energy() + bias.getOrDefault("energy", 0.0)),
                     element.tags(), element.anomalous()));
         }
-        return new ElementTable(table.seed(), java.util.List.copyOf(adjusted));
+        return new ElementTable(table.seed(), List.copyOf(adjusted));
     }
 
     private static double clampAxis(double value) {

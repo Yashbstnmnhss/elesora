@@ -83,7 +83,7 @@ public final class VolumeModel {
 
     private static double clamp(double value, ResourceLocation context) {
         if (value <= 0.0) {
-            return Coefficients.value("volume_fallback", context, 1.0);
+            return VolumeHolder.get().fallback();
         }
         double min = Coefficients.value("volume_min", context, MIN_VOLUME);
         return Math.max(min, Math.min(1.0, value));

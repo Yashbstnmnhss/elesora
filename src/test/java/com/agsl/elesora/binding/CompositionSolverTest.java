@@ -56,11 +56,11 @@ class CompositionSolverTest {
     void massFollowsFromComposition() {
         ElementTable table = table();
         List<ElementCount> composition = CompositionSolver.solve(table, "elesora:planks_family").orElseThrow();
-        double mass = CompositionSolver.mass(table, composition);
+        double mass = CompositionSolver.molarMass(table, composition);
         assertTrue(mass > 0.0, "standard mass must be positive");
         String formula = CompositionSolver.formula(table, composition);
         assertNotNull(formula);
-        assertTrue(!formula.isEmpty());
+        assertFalse(formula.isEmpty());
     }
 
     @Test

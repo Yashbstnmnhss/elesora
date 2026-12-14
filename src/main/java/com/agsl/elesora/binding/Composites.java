@@ -118,9 +118,13 @@ public final class Composites {
         if (table == LootTable.EMPTY) {
             return Map.of();
         }
+        ItemStack tool = MaterialClassesHolder.get().bestTool("pickaxe");
+        if (tool.isEmpty()) {
+            return Map.of();
+        }
         LootParams params = new LootParams.Builder(level)
                 .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(level.getSharedSpawnPos()))
-                .withParameter(LootContextParams.TOOL, new ItemStack(Items.NETHERITE_PICKAXE))
+                .withParameter(LootContextParams.TOOL, tool)
                 .withParameter(LootContextParams.BLOCK_STATE, block.defaultBlockState())
                 .create(LootContextParamSets.BLOCK);
         Map<ResourceLocation, Double> counts = new LinkedHashMap<>();
@@ -190,7 +194,7 @@ public final class Composites {
             colour = block.defaultMapColor()
                     .calculateRGBColor(MapColor.Brightness.NORMAL);
         }
-        int mix = Math.floorMod(MaterialKey.tagHash(item) * 31
+        int mix = Math.floorMod(MaterialKey.identityHash(item) * 31
                         + (colour & 0xFF) * 7 + ((colour >> 8) & 0xFF) * 3 + ((colour >> 16) & 0xFF),
                 candidates.size());
         return candidates.get(mix);

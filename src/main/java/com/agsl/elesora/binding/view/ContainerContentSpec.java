@@ -35,7 +35,12 @@ public record ContainerContentSpec(ResourceLocation id, Map<String, Double> prof
     }
 
     public static Optional<List<ElementCount>> composition(ElementTable table, String content) {
-        ContainerContentSpec spec = Holder.get(ResourceLocation.parse("elesora:content/" + content));
+        ContainerContentSpec spec = null;
+        try {
+            spec = Holder.get(ResourceLocation.parse("elesora:content/" + content));
+        } catch (RuntimeException ignored) {
+            spec = null;
+        }
         if (spec == null) {
             spec = Holder.get(DEFAULT);
         }

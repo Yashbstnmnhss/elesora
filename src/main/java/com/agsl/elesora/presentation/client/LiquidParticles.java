@@ -20,11 +20,14 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.joml.Vector3f;
 
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 @EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT)
 public final class LiquidParticles {
     private static final int PROBES = 16;
-    private static final java.util.concurrent.atomic.AtomicBoolean REPORTED =
-            new java.util.concurrent.atomic.AtomicBoolean();
+    private static final AtomicBoolean REPORTED =
+            new AtomicBoolean();
 
     private LiquidParticles() {
     }
@@ -61,7 +64,7 @@ public final class LiquidParticles {
             if (REPORTED.compareAndSet(false, true)) {
                 Elesora.LOGGER.info("liquid particles: {} at {} tint=#{}", effect.particle(),
                         pos.toShortString(),
-                        String.format(java.util.Locale.ROOT, "%06X", properties.tint()));
+                        String.format(Locale.ROOT, "%06X", properties.tint()));
             }
             level.addParticle(particle, pos.getX() + random.nextDouble(),
                     pos.getY() + 0.9 + random.nextDouble() * 0.1,

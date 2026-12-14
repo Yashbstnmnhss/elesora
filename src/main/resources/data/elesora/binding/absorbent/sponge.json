@@ -1,0 +1,11 @@
+{
+  "id": "elesora:sponge",
+  "blocks": [
+    "minecraft:sponge",
+    "minecraft:wet_sponge"
+  ],
+  "capacity": 1.0,
+  "radius": 6,
+  "wet": "minecraft:wet_sponge",
+  "dry": "minecraft:sponge"
+}

@@ -1,9 +1,9 @@
 package com.agsl.elesora.presentation;
 
-import com.agsl.elesora.presentation.client.ElementColor;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTint;
 
 import java.util.List;
 
@@ -26,7 +26,7 @@ public final class SubstanceTint {
                 continue;
             }
             Element element = table.at(entry.elementIndex());
-            int tint = ElementColor.of(element);
+            int tint = ElementTint.of(element);
             red += ((tint >> 16) & 0xFF) * entry.count();
             green += ((tint >> 8) & 0xFF) * entry.count();
             blue += (tint & 0xFF) * entry.count();

@@ -3,6 +3,8 @@ package com.agsl.elesora.substance.element;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import com.agsl.elesora.binding.isotope.IsotopeVariants;
+
 import java.util.List;
 
 public record ElementTable(long seed, List<Element> elements) {
@@ -16,8 +18,8 @@ public record ElementTable(long seed, List<Element> elements) {
         if (elementIndex < 0 || elementIndex >= elements.size()) {
             return null;
         }
-        java.util.List<com.agsl.elesora.binding.isotope.IsotopeVariants.Variant> variants =
-                com.agsl.elesora.binding.isotope.IsotopeVariants.of(seed, elements.get(elementIndex));
+        List<IsotopeVariants.Variant> variants =
+                IsotopeVariants.of(seed, elements.get(elementIndex));
         return variantId >= 0 && variantId < variants.size() ? variants.get(variantId) : null;
     }
 

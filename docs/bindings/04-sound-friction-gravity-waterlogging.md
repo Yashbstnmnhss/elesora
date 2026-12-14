@@ -26,7 +26,7 @@ ACOUSTIC = acoustic 高 ∧ porosity 高   → 隔音/吸音（多孔、低密�
 
 ### JSON
 
-`contribution/acoustic/<id>.json`：
+`binding/contribution/acoustic/<id>.json`：
 
 ```json
 { "id": "elesora:acoustic_wool", "type": "elesora:acoustic",
@@ -63,7 +63,7 @@ ADHESIVE  = adhesion 高                  → 粘液/蜂蜜
 
 ### JSON
 
-并入 `properties/blocks/<id>.json`：`"friction": 0.98`。
+并入 `binding/block_property/<id>.json`：`"friction": 0.98`。
 
 ---
 
@@ -88,7 +88,7 @@ GRANULAR = density 高 ∧ cohesion 低   → 沙/砾/粉
 
 ### JSON
 
-`properties/blocks/<id>.json`：`"gravity": true`。
+`binding/block_property/<id>.json`：`"gravity": true`。
 
 ---
 
@@ -113,7 +113,7 @@ POROUS = porosity 高   → 可注水/吸附
 
 ### JSON
 
-`properties/blocks/<id>.json`：`"waterloggable": true`。
+`binding/block_property/<id>.json`：`"waterloggable": true`。
 
 ---
 
@@ -130,7 +130,7 @@ POROUS = porosity 高   → 可注水/吸附
 
 ## 6. 不硬编码
 
-- 摩擦/重力/注水由 `generated/block_properties.json` 从 `Block` 生成；隔音由 `generated/block_acoustic.json` 生成；JSON 仅覆盖特例（soul_sand/honey_block/slime_block/soul_soil friction；wool/sculk acoustic）。
+- 摩擦/重力/注水由 `binding/generated/block_properties.json` 从 `Block` 生成；隔音由 `binding/generated/block_acoustic.json` 生成；JSON 仅覆盖特例（`binding/block_property/` 下的 soul_sand/honey_block/slime_block/soul_soil friction；wool/sculk acoustic）。
 
 - 代码只读 `friction`/`gravity`/`waterloggable`/`insulation` 与轴，不列冰/灵魂沙/羊毛。
 - 隔音、摩擦、重力、注水都走同一套 `properties`/`contribution`；差异由数据与轴区间产生。
@@ -139,6 +139,6 @@ POROUS = porosity 高   → 可注水/吸附
 
 ## 7. 验收
 
-- `properties/blocks` / `contribution/acoustic` 覆盖对应方块。
+- `binding/block_property` / `binding/contribution/acoustic` 覆盖对应方块。
 - `predictedLubricity`/`predictedAcoustic`/`predictedDensity` 在容差内，否则 `defect`。
 - 同一方块多次解析一致。

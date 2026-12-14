@@ -29,7 +29,7 @@ public final class Conservation {
             nodes.add(SubstanceGroups.canonical(id));
         }
         if (resolved.isEmpty()) {
-            return new Report(RecipeGraph.outputCount(), 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of());
+            return new Report(RecipeGraph.outputCount(), 0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of());
         }
         for (ReactionSpec reaction : ReactionHolder.reactions()) {
             if (!resolved.containsKey(reaction.product())) {
@@ -65,9 +65,11 @@ public final class Conservation {
         Tally tally = new Tally();
         int unresolved = 0;
         int cyclic = 0;
+        int pooled = 0;
         for (int pass = 0; pass < 2; pass++) {
             tally = new Tally();
             unresolved = 0;
+            cyclic = 0;
             unresolvedSamples.clear();
             for (List<ResourceLocation> component : components) {
                 Map<ResourceLocation, List<ElementCount>> produced = new LinkedHashMap<>();
@@ -108,21 +110,19 @@ public final class Conservation {
                     resolved.put(entry.getKey(), value);
                 }
             }
-            poolFamilies(table, resolved, before, samples, roots);
+            pooled = poolFamilies(table, resolved, before, samples, roots);
             propagateForms(resolved);
         }
         expandGroups(resolved);
         resyncParts(resolved);
         repairSupport(resolved);
-        int pooled = 0;
-        int snapped = 0;
         RootHolder.set(roots);
         Set<String> distinct = new HashSet<>();
         for (List<ElementCount> composition : resolved.values()) {
             distinct.add(formula(table, composition));
         }
         return new Report(RecipeGraph.outputCount(), resolved.size(), tally.repaired, tally.rebuilt,
-                tally.dropped, unresolved, cyclic, pooled, snapped, distinct.size(), List.copyOf(samples),
+                tally.dropped, unresolved, cyclic, pooled, distinct.size(), List.copyOf(samples),
                 List.copyOf(unresolvedSamples));
     }
 
@@ -228,7 +228,7 @@ public final class Conservation {
                 continue;
             }
             Map<Integer, Integer> counts = new TreeMap<>();
-            java.util.Set<Integer> support = new HashSet<>();
+            Set<Integer> support = new HashSet<>();
             for (ElementCount count : composition) {
                 counts.merge(count.elementIndex(), count.count(), Integer::sum);
                 support.add(count.elementIndex());
@@ -277,6 +277,119 @@ public final class Conservation {
                 CompositionStore.put(member, value);
             }
         }
+    }
+
+    public static int enforceSupport() {
+        int adjusted = 0;
+        List<ResourceLocation> ids = new ArrayList<>(RecipeGraph.edges().keySet());
+        ids.sort(ResourceLocation::compareTo);
+        for (ResourceLocation id : ids) {
+            List<ElementCount> product = CompositionStore.get(id);
+            if (product.isEmpty()) {
+                continue;
+            }
+            Set<Integer> inputSupport = inputSupport(id);
+            if (inputSupport.isEmpty()) {
+                continue;
+            }
+            List<ElementCount> clipped = new ArrayList<>();
+            for (ElementCount count : product) {
+                if (inputSupport.contains(count.elementIndex())) {
+                    clipped.add(count);
+                }
+            }
+            if (clipped.size() == product.size() || clipped.isEmpty()) {
+                continue;
+            }
+            List<ElementCount> value = List.copyOf(clipped);
+            CompositionSolver.force(id, value);
+            CompositionStore.put(id, value);
+            adjusted++;
+        }
+        return adjusted;
+    }
+
+    public static int pruneParts() {
+        int pruned = 0;
+        List<ResourceLocation> ids = new ArrayList<>(PartLedger.slotsAll().keySet());
+        ids.sort(ResourceLocation::compareTo);
+        for (ResourceLocation id : ids) {
+            List<ElementCount> product = CompositionStore.get(id);
+            if (product.isEmpty()) {
+                continue;
+            }
+            Set<Integer> support = new HashSet<>();
+            for (ElementCount count : product) {
+                support.add(count.elementIndex());
+            }
+            List<ResourceLocation> parts = PartLedger.partsOf(id);
+            List<ResourceLocation> kept = new ArrayList<>();
+            for (ResourceLocation part : parts) {
+                List<ElementCount> composition = CompositionStore.get(part);
+                if (composition.isEmpty()) {
+                    continue;
+                }
+                boolean inside = true;
+                for (ElementCount count : composition) {
+                    if (!support.contains(count.elementIndex())) {
+                        inside = false;
+                        break;
+                    }
+                }
+                if (inside) {
+                    kept.add(part);
+                }
+            }
+            if (kept.size() == parts.size()) {
+                continue;
+            }
+            if (kept.size() >= 2) {
+                PartLedger.put(id, kept);
+            } else {
+                PartLedger.remove(id);
+            }
+            pruned++;
+        }
+        return pruned;
+    }
+
+    private static Set<Integer> inputSupport(ResourceLocation id) {
+        Set<Integer> support = new HashSet<>();
+        List<RecipeGraph.Edge> edges = RecipeGraph.primaryEdges(id);
+        if (edges.isEmpty()) {
+            edges = RecipeGraph.edgesOf(id);
+        }
+        for (RecipeGraph.Edge edge : edges) {
+            if (edge.selfReferential()) {
+                continue;
+            }
+            Set<Integer> edgeSupport = new HashSet<>();
+            boolean complete = true;
+            for (RecipeGraph.Slot slot : edge.slots()) {
+                boolean seen = false;
+                for (ResourceLocation candidate : slot.candidates()) {
+                    if (candidate.equals(id)) {
+                        continue;
+                    }
+                    List<ElementCount> composition = CompositionStore.get(candidate);
+                    if (composition.isEmpty()) {
+                        continue;
+                    }
+                    seen = true;
+                    for (ElementCount count : composition) {
+                        edgeSupport.add(count.elementIndex());
+                    }
+                }
+                if (!seen) {
+                    complete = false;
+                    break;
+                }
+            }
+            if (complete && !edgeSupport.isEmpty()) {
+                support.addAll(edgeSupport);
+            }
+        }
+        return support;
     }
 
     public static void resyncStoredParts() {
@@ -341,7 +454,7 @@ public final class Conservation {
 
     private static List<ElementCount> keepParts(Map<Integer, Integer> counts,
                                                 List<ElementCount> value) {
-        java.util.Set<Integer> present = new java.util.HashSet<>();
+        Set<Integer> present = new HashSet<>();
         for (ElementCount count : value) {
             present.add(count.elementIndex());
         }
@@ -382,9 +495,9 @@ public final class Conservation {
         }
     }
 
-    private static void poolFamilies(ElementTable table, Map<ResourceLocation, List<ElementCount>> resolved,
-                                     Map<ResourceLocation, String> before, List<String> samples,
-                                     Map<ResourceLocation, ResourceLocation> roots) {
+    private static int poolFamilies(ElementTable table, Map<ResourceLocation, List<ElementCount>> resolved,
+                                    Map<ResourceLocation, String> before, List<String> samples,
+                                    Map<ResourceLocation, ResourceLocation> roots) {
         Map<String, List<ResourceLocation>> families = new LinkedHashMap<>();
         for (ResourceLocation id : resolved.keySet()) {
             if (SubstanceGroups.declared(id)) {
@@ -447,6 +560,7 @@ public final class Conservation {
                 pooled++;
             }
         }
+        return pooled;
     }
 
     private static boolean dropsParts(ResourceLocation id, List<ElementCount> candidate,
@@ -455,7 +569,7 @@ public final class Conservation {
         if (parts.size() < 2) {
             return false;
         }
-        java.util.Set<Integer> support = new HashSet<>();
+        Set<Integer> support = new HashSet<>();
         for (ElementCount count : candidate) {
             support.add(count.elementIndex());
         }
@@ -555,6 +669,8 @@ public final class Conservation {
                 if (contains(base, entry.getKey())) {
                     kept.put(entry.getKey(), entry.getValue());
                     total += entry.getValue();
+                } else {
+                    tally.dropped += (int) Math.round(entry.getValue());
                 }
             }
         }
@@ -622,7 +738,7 @@ public final class Conservation {
         if (edge == null || shaped.isEmpty()) {
             return shaped;
         }
-        java.util.Set<Integer> support = new HashSet<>();
+        Set<Integer> support = new HashSet<>();
         for (ElementCount count : shaped) {
             support.add(count.elementIndex());
         }
@@ -964,7 +1080,7 @@ public final class Conservation {
     }
 
     private static double weightOf(ElementTable table, ResourceLocation id, List<ElementCount> composition) {
-        double unit = CompositionSolver.mass(table, composition);
+        double unit = CompositionSolver.molarMass(table, composition);
         double volume = 1.0;
         double factor = 1.0;
         try {
@@ -1249,7 +1365,7 @@ public final class Conservation {
     }
 
     public record Report(int outputs, int derived, int repaired, int rebuilt, int droppedAtoms,
-                         int unresolved, int cyclic, int pooled, int snapped, int distinct,
+                         int unresolved, int cyclic, int pooled, int distinct,
                          List<String> samples, List<String> unresolvedSamples) {
     }
 

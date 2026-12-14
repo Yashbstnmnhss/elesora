@@ -13,29 +13,45 @@
 | B4 | 生物物质 = `backbone`（链）× `environment`（环境）× `organ`（器官）；**器官即官能团**，不再保留独立 functional 轴；器官的 tag 仅作内部实现 | 已定 |
 | B5 | 动物器官先做 4 大类：`fibrous` 毛/丝/羽、`hide` 皮/膜、`skeletal` 骨/甲、`flesh` 肉/内脏；`toxic`/`gel`/`membrane` 作为修饰 tag | 已定 |
 | B10 | tooltip **不显示官能/类群 tag**；Shift 只显示 `器官 · 环境` | 已定 |
+| B11 | mob conversion **不做质量账**：实体没有组成原语，只记录 drops 变化与 `conversions` 条目；不追求实体级守恒，只要不打破全局守恒 | 已定 |
+| B12 | `entity_trace` 更名为中性的 `trace`；实际元素由器官 tag 决定 | 已定 |
+| B13 | 生物环境 = `category` + 维度（从原版数据推导）；`mobs/<id>.json` 只覆盖例外 | 已定 |
+| B14 | `backbone` 数量（small/medium/large = 1/2/3）按实体/物品体量（hitbox 或 tag）派生 | 已定 |
+| B15 | 每个 biomass 物品恰好命中一个器官（审计强制） | 已定 |
+| B16 | 凡明显来自生物的实体掉落都进 biology 来源链：能命中器官的按器官，其余记 `trace`；无机掉落（红石/萤石/药水等）不进（见 B3） | 已定 |
+| B17 | 侵染痕迹不区分物种，只表示“有生物痕迹” | 已定 |
+| B18 | 直接农作物属于 biology 的子子系统（植物器官）；加工后的食物（奶/蜂蜜/蛋等）归 food | 已定 |
 | B6 | 环境是**组成因子**（role + count），不是纯 observable；aquatic→solvent、nether→thermal | 已定 |
 | B7 | 植物同模型，器官轴：`root/stem/wood/leaf/fruit/seed/flower`；真菌独立 `kingdom=fungus`（器官仍用 stem/fruit） | 已定 |
-| B8 | 植物环境用显式数据字段（aquatic/arid/cold/nether/end），不从群系推导 | 提案 |
+| B8 | 植物环境用显式数据字段（aquatic/arid/cold/nether/end），不从群系推导 | 已定 |
 | B9 | 痕迹复用类群元素（蠹虫=skeletal/chitin），不单独造 trace 元素 | 提案 |
-| C1 | 生长 = `seed + soil + medium → produce + byproduct`；介质（空气/水/养分）**算输入**，从而保住“计数不超” | 提案 |
-| C2 | 骨粉 = 纯催化剂：只推进阶段、被消耗，**不改变作物组成** | 提案 |
-| C3 | 堆肥 = 分解关系 + `mineral` 介质：`7×organic + mineral → bone_meal`，支撑 ⊆ 有机物 ∪ 矿物 | 提案 |
-| C4 | 堆肥桶是方块，组成由配方 7 台阶推导；8 个 level 是 blockstate 属性，不是元素 | 提案 |
-| C5 | 生长/堆肥概率走 `values/` number provider；堆肥成员优先从 `ComposterBlock.COMPOSTABLES` 生成，JSON 只覆盖 | 提案 |
-| L1 | 分层：A 纯描述（当前）→ B 最小内容（新增载体物品）→ C 行为层（改原版方块）；默认先 A | 待定 |
+| C1 | 生长 = `seed + soil + medium → produce + byproduct`；介质（空气/水/养分）**算输入**，从而保住“计数不超” | 已定 |
+| C2 | 骨粉 = 纯催化剂：只推进阶段、被消耗，**不改变作物组成** | 已定（骨粉是否带同位素标记、是否来自耕地，以后再议） |
+| C3 | 堆肥 = 分解关系 + `mineral` 介质：`7×organic + mineral → bone_meal`，支撑 ⊆ 有机物 ∪ 矿物 | 已定 |
+| C4 | 堆肥桶是方块，组成由配方 7 台阶推导；8 个 level 是 blockstate 属性，不是元素 | 已定（堆肥桶属原版反应容器，改行为需另议） |
+| C5 | 生长/堆肥概率走 `values/` number provider；堆肥成员优先从 `ComposterBlock.COMPOSTABLES` 生成，JSON 只覆盖 | 已定 |
+| C6 | 作物 blockstate 阶段不参与组成 | 已定 |
+| C7 | 相似度规则保留：同器官同环境 → 同式；物种只是“器官/环境/王国”的视图 | 已定 |
+| C8 | 树场与作物共用同一条生长关系（sapling → log + leaves，苹果为副产物） | 已定 |
+| C9 | 堆肥桶是原版反应容器；是否改其行为（事件/BlockEntity/mixin）单独讨论，默认不改 | 押后 |
+| L1 | 分层：A 纯描述（当前）→ B 最小内容（新增载体物品）→ C 行为层（改原版方块）；默认先 A，C 默认关闭 | 已定 |
 | L2 | 新增物品只做“加法”：走现有 `sources/reactions/tags/recipes`，不改原版类 | 提案 |
 
 ## 食物（下一轮讨论）
 
 | ID | 议题 | 状态 |
 |---|---|---|
-| F1 | 营养/饱和度是一个 `edible` 双权重，还是两个 observable | 待定 |
-| F2 | 食物效果映射到元素 tag（toxic/antidote）还是 effect registry | 待定 |
-| F3 | 烹饪沿用 `RecipeGraph`（smelting），还是新增 `cooking/` 关系（热/失水） | 待定 |
+| F1 | 营养与饱和度是两个量：营养 observable + 单独 `values/food_saturation` | 已定 |
+| F2 | 食用效果从 `DataComponents.FOOD` 的 `effects` 生成（原版 effect 数据）；元素 tag 只用于 toxic/antidote | 已定 |
+| F3 | 烹饪沿用 `RecipeGraph`（smelting）；烹饪**不是 `VARIANT`**，它改变组成，得到独立物质（STATE 标记） | 已定 |
 | F4 | 金苹果/金胡萝卜：`COMPOSITE`（涂层）还是 `STATE` | 待定 |
-| F5 | 炖菜/牛奶/蜂蜜瓶：`COMPOSITE` 还是 `CONTENT`（返还容器） | 待定 |
+| F5 | 炖菜/牛奶/蜂蜜瓶：`CONTENT`（shell ⊕ content，返还容器） | 已定 |
 | F6 | eat time / 堆叠数：observable 还是 property | 待定 |
-| F0 | 食物讨论**暂缓**，先进入酿造；F1–F6 保留待定 | 已定 |
+| F0 | 食物讨论暂缓解除（2026-12-14 已拷问 F1–F5）；F4/F6 保留待定 | 已定 |
+| F7 | 方块食物（蛋糕/南瓜派）只走 block properties，不进 food 系统 | 已定 |
+| F8 | 食用效果的概率保留原版 `probability` 作为权重 | 已定 |
+| F9 | 营养/饱和度是 observable，不是组成；不额外加“营养元素” | 已定 |
+| F10 | 毒/解药用 `toxic`/`antidote` tag 拮抗 | 已定 |
 
 | ID | 结论 | 状态 |
 |---|---|---|
@@ -48,6 +64,14 @@
 | P7 | 效果由 `tag→effect` 规则预测，并与 `Potion` 注册表做一致性审计 | 提案 |
 | P8 | 反转 = 替换官能组分，替换元素由反转剂输入提供 | 提案 |
 | P9 | 键 `(potionId, form)`，新增 `PotionBinding`，不改核心 `CompositionStore` | 提案 |
+| P10 | 配比用整数 `parts` 并归一化；内层内容物身份 = `Bundle`（混合体系 = 无键多组分），`Formulation` 只作 `medium/actives` 的 domain 投影，不另存 | 已定 |
+| P11 | 浓度由 `parts` 派生（视图），不独立存储 | 已定 |
+| P12 | 反转 = 替换官能组分（P8 延续）：反转剂提供替换用的官能组分；不保留原官能加标记（标记不是组分，会成第二真相） | 已定 |
+| P13 | tooltip 默认只显示摘要，Shift 显示混合物配比（与 FMT2 一致） | 已定 |
+| P14 | 效果预测 + 与原版 `Potion` 注册表的一致性审计作为验收项；偏差只 WARN，不拒绝加载——原版药水只是可能组合的子集，我们鼓励更大的组合空间 | 已定 |
+| P15 | 药水箭时长由 `parts` 归一化自然得到（`count: 8` 进数据），不写特判乘子 | 已定 |
+| P16 | 烈焰粉是燃料，不是药水组分；其消耗可计入酿造台热账，不进入药水组成 | 已定 |
+| P17 | 官能 tag → 效果映射放 datapack（`rules/potion_content.json` 或 `binding/conversion__`），代码只读标签 | 已定 |
 
 ## 烟花
 
@@ -57,9 +81,15 @@
 | FW2 | 颜色/褪色走 `Tint` observable，不造颜色元素 | 提案 |
 | FW3 | flight 由火药 parts 约束的 metadata，非元素 | 提案 |
 | FW4 | 花型程序化：参数（symmetry/energy/cohesion/dispersion/layers/colors/trail）→ 生成器（sphere/ring/star/burst/spiral/shell） | 提案 |
-| FW5 | seed = 组成哈希，保证同组成同花型 | 提案 |
+| FW5 | seed = 组成哈希，保证同组成同花型 | 已定 |
 | FW6 | 原版 5 花型作为预设，模组形状物品通过 tag 参与 | 提案 |
-| FW7 | 服务端算 `(shape, params, seed)` 并同步，客户端只渲染 | 提案 |
+| FW7 | 服务端算 `(shape, params, seed)` 并同步，客户端只渲染 | 已定 |
+| FW8 | 花型 = 原版 5 预设 + 程序化生成器（先做 sphere/ring/star/burst） | 已定 |
+| FW9 | 参数先 4 个（symmetry/energy/cohesion/colors），按需扩展 | 已定 |
+| FW10 | 粒子上限走 config 标量：默认 `rays×layers ≤ 64`、`layers ≤ 3`、`colors ≤ 8` | 已定 |
+| FW11 | 烟花用 item 级组成 + observable，不引入 `(item, data)` 键 | 已定 |
+| FW12 | `trail`/`twinkle` 是 observable，由钻石/萤石 tag 派生 | 已定 |
+| FW13 | `flight` 是 metadata，由火药 parts 经 `values/` 映射约束 | 已定 |
 
 ## 矿物 / 金属材料（硬约束）
 
@@ -70,7 +100,14 @@
 | M3 | 下界合金是游戏内**合金**，按合金（固定配比混合物）建模，不按普通配方拼装 | 已定 |
 | M4 | 原版已有的“阶段式/片段式科学内容”是硬约束：铜氧化 4 态、铁砧 3 段、合金化流程，关系必须保留阶段顺序，不得压平 | 已定 |
 | M5 | 储存方块（9 锭 ↔ 1 块）是数量关系（VARIANT），不是形状/提取；不得让求解器在环里选边 | 已定 |
-| M6 | 数值一致性审计：组成推导出的耐久/速度/防御等，与原版 `Tier`/`ArmorMaterial`/组件值对照，偏差进 review | 提案 |
+| M6 | 数值一致性审计：组成推导出的耐久/速度/防御等，与原版 `Tier`/`ArmorMaterial`/组件值对照，偏差进 review | 已定（2026-12-14 确认） |
+| M7 | 合金身份 = `Bundle`/`Formulation`（固定配比、组分身份保留）；`STATE` 只用于同一物质的化学状态；不新增 `ALLOY` 原语。熔融合金与溶液同构，真正合金也走混合体系 | 已定 |
+| M8 | 纹饰颜色是 tint 视图（沿用现有 color 处理）；纹饰材料元素进组成 | 已定 |
+| M9 | 档位影响 `MassFactor`：按材料密度派生，同体积不同材料质量不同 | 已定 |
+| M10 | 附魔不进 binding 组成；归附魔子系统（结构缺陷视图） | 已定 |
+| M11 | 修复 bonus 走 `values/repair_bonus` | 已定 |
+| M12 | 地质环境从 worldgen 数据生成，JSON 只覆盖例外 | 已定 |
+| M13 | 存储方块单向关系“块 = 锭 × 9”，禁止反向求解成环 | 已定 |
 
 ## 气体 / Materialize
 
@@ -128,3 +165,227 @@
 |---|---|---|
 | FMT1 | 化学式表示随 domain profile 细化：大计数（有机链）如何显示、是否分组/压缩/下标，留到 scale 落地后再定 | 待定 |
 | FMT2 | tooltip 默认只显示“可读摘要”，完整式/配比放 Shift 或引导书 | 提案 |
+
+## 液体 / Materialize（2026-12-13）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| LQ1 | 液体原语只有 `volume + n_i`；分层是 `LiquidLayers` 派生视图，不落存档、不参与身份 | 已实现 |
+| LQ2 | 互溶判据 = 密度差 ≤ `mixing.density_gap`；反应锚按相邻层界面触发 | 已实现 |
+| LQ3 | `mix` 只转移，不再 `stack`；不互溶液体同格后自然派生分层 | 已实现 |
+| LQ4 | 方块放入液体触发 `spill`，挤不下记环境损失并 debug 记录 | 已实现 |
+| LQ5 | 固体内容容量 = φ（`PorosityRules`，由结构+组成涌现）；opaque 方块 φ=0 | 已实现 |
+| LQ6 | 海绵 = 高容量固体 content，数据 `binding/absorbent/<id>.json`；吸/挤守恒 | 已实现 |
+| LQ7 | 通用载体 = `elesora:compound_sample`（`COMPOSITION` 组件）；`vial` 不再进入新路径 | 已实现 |
+| LQ8 | 分层取液按点击局部 Y 选层，量不足按层序继续取 | 已实现 |
+| LQ9 | reservoir 惰性读取：自然水/岩浆按世界纯相读，不逐格记账 | 已实现 |
+| LQ10 | reservoir 容量/回灌/取液扣热已实现（LQ16–LQ19）；“围起来转有限系统（A2/A3）”仍押后 | 部分实现 |
+| LQ11 | 温度进 `ContentCell`，随 cell 存档；旧存档缺省 300K | 已实现 |
+| LQ12 | 热容 = mass × 相态系数 × (1 + energy_scale × 元素能焓)；cell 热容 = Σ n_i·c_i | 已实现 |
+| LQ13 | 混合温度按热容加权；`add/remove/takeLayer/mix/spill` 保留温度 | 已实现 |
+| LQ14 | cell 温度每 tick 向环境温度松弛；`LiquidProperties` 用 cell 温度决定 hot 档 | 已实现 |
+| LQ15 | 相邻 cell 按 `C_a·C_b/(C_a+C_b)` 交换热量，`Σ C·T` 守恒；`HeatRules.conduction` 可调 | 已实现 |
+| LQ16 | reservoir 存 `heat/volume/base_volume/base_temperature/heat_capacity/recharge`；取液扣热、传导扣/加热 | 已实现 |
+| LQ17 | reservoir 每 tick 按 `recharge` 把 volume/温度拉回 base；参数进 `rules/reservoir.json` | 已实现 |
+| LQ18 | reservoir 状态按连通体（有界 BFS + large 兜底）分 key，取液/传导只影响该体 | 已实现 |
+| LQ19 | `HeatLedger` 汇总 cells/gas/reservoirs/latent；相变加减 latent | 已实现 |
+| LQ20 | 相变前后 `balanceSensible` 把 cells+gas 的变化写回 latent，`HeatLedger` 总账守恒；gas 热按 species 级 `HeatCapacity(..., "gas")` 计算 | 已实现 |
+| LQ21 | reservoir 状态存可变 `CompositionData`；取液缩放计数，注入按体积混合；只影响连通体 | 已实现 |
+| LQ22 | reservoir 组成为 species 级 `Map<CompositionData,Double>`；取液按 `DOMINANT/POLAR/NONPOLAR` 选择性扣 species | 已实现 |
+| LQ23 | `POLAR/NONPOLAR` 走 `Solubility`（tanh 归一极性 + 内聚惩罚 + `exp(−ΔG/RT)`）；系数进 `rules/reservoir.json` | 已实现 |
+| LQ35 | 选择性取液打分 = `fraction × solubility(medium)`；极性介质/非极性介质各自一套 | 已实现 |
+| LQ36 | 介质极性 = `(Σ fraction_i·p_norm_i + target)/2`；主导组分在 POLAR/NONPOLAR 中被排除 | 已实现 |
+| LQ37 | 活度系数：`χ_ij = interaction·(p_i−p_j)²`，`γ_i = exp(Σ_j χ_ij·x_j²)`，打分 `x_i·s_i/γ_i` | 已实现 |
+| LQ38 | `pairs` 覆盖匹配顺序：`a_species/b_species`（period/group，跨种子稳定）→ `a/b`（element 计数表）→ `a_formula/b_formula` | 已实现 |
+| LQ39 | `ReservoirHeat.representatives` 写入 `SavedData`（`representative` 字段），重启后无需首次访问即可 prune | 已实现 |
+| LQ40 | 分区 flood 用 section 坐标 ±1 步进 + 16×16 共享面检测（两侧都要有流体）；索引改为 `SectionUnionFind`（每维度每 fluid），按 section 打戳，无数量上限 | 已实现 |
+| LQ41 | χ 有温度依赖：`χ(T) = χ·(chi_temperature/T + chi_entropy)`，焓项 1/T + 熵项常数；`chi_temperature`/`chi_entropy` 进 datapack | 已实现 |
+| LQ42 | `SpeciesKey` 用 period/group/variant/count 描述元素，运行时按当前 `ElementTable` 解析，datapack 不再绑定世界种子索引 | 已实现 |
+| LQ43 | 三元项 `ternary·Σ_{j<k}(p_i−p_j)(p_i−p_k)x_jx_k`，默认 0（关闭时行为不变），<3 组分不生效 | 已实现 |
+| LQ44 | 旧存档缺 `representative` 时 `load` 从 key 反推（anchor 反序列化 / `body:` 取 section 基址）；body key 判定失败先扫 section 找真实流体点再回写 | 已实现 |
+| LQ45 | χ 默认由 Hildebrand 推导：`δ_e = sqrt(cohesion·energy / (10+2·cohesion))`（无权重），`χ_ij = V·(Δδ)²/(R·T)`；`molar_volume=0` 退回极性式；`pairs` 仅作 anchor | 已实现 |
+| LQ51 | `ReservoirRules.warnings` 在 reload 时对只用元素索引/ formula 的 `pairs` 条目打 WARN，提示改用 `a_species`/`b_species` | 已实现 |
+| LQ46 | `SpeciesKey` 同槽位歧义用二分匹配（增广路）代替组合枚举，无 64 候选上限 | 已实现 |
+| LQ47 | `LiquidCellArchive` 按位置存 BE 液体 `C·T`；`report` 只对未加载区块计入，`onRemove` 清除 | 已实现 |
+| LQ48 | `SectionUnionFind` 索引按 section 打戳（`STALE_TICKS`），位置缓存也带时间戳；只有方块变更/启动全量失效，ticker 不再每 20 tick 清空 | 已实现 |
+| LQ49 | 档案对账：`onLoad` 覆盖本格数值；`reconcile` 每 200 tick 删除「已加载但无 BE」条目并修正不一致值 | 已实现 |
+| LQ50 | `floodCount()/resetFloodCount()` 为测试暴露 flood 次数；`bodyIndexIsReusedWithinStaleTicks` 证明窗口内复用、`clear()` 后重算 | 已实现 |
+| LQ52 | 索引失效：`BlockEvent.NeighborNotifyEvent` + 每 section 内容哈希（缓存命中前校验）+ `STALE_TICKS=20` | 已实现 |
+| LQ24 | `PhaseResolver` 按 body 温度 + 取样点本地气压给 species 标相；`extractLiquid/Gas/Solid` 分开入口 | 已实现 |
+| LQ25 | 相态过滤的默认入口仍用标准压力；`Reservoir.extract*` 注入 body 平均压力 | 已实现 |
+| LQ26 | `ReservoirBody` 缓存成员/bbox；平均压力 = avg(gasP + column_pressure·depth)，`column_pressure` 进 data | 已实现 |
+| LQ27 | 超预算 body 先按 16³ 分区收集，再用有界 flood（≤64 分区）+ 并查集合并成逻辑体，key = `fluid\|body:<root>`；分区只是索引，状态按合并体共享 | 已实现 |
+| LQ28 | `ReservoirBody` 缓存每 20 tick 清一次（另有方块放置/破坏/启动时清空），避免流体流动后 key 过期 | 已实现 |
+| LQ29 | `HeatLedger` 增加 `environment` 项；环境松弛/回灌按 `−Δ(C·T)` 入账，一次 tick 总量守恒 | 已实现 |
+| LQ30 | `cells` 覆盖 `ContentField` + 已加载 `SubstanceLiquidBlockEntity`（`LiquidCellIndex`）；未加载区块不计 | 已实现 |
+| LQ31 | 入液混合权重乘摩尔数（`C_species × moles`）；`equalize` 传入来源温度 | 已实现 |
+| LQ32 | `ReservoirHeat` 每 key 记代表位置；`prune` 校验流体是否仍在（未加载跳过），消失则移除状态并把残余 `heat` 记入 `environment` | 已实现 |
+| LQ33 | `spread` 的液体→真实流体交接在同一 tick 内完成（`setCell`），BE 缺失/亚原子份用 `restore` 退回 | 已实现 |
+| LQ34 | `ContentCapacity.of` 对 `SubstanceLiquidBlock` 返回 0，禁止格子账本与 BE 内容重复记同一格 | 已实现 |
+
+## 展示 / Ponder（2026-12-14）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| PD1 | 文本展示分三层：① `translatable` + 派生参数 + `Style`（颜色取 palette 规则、hover 读数、click 开详情）；② 自定义 `Component` 可实现（`Component` 是接口），但 `ComponentContents.type()` 需要 `MapCodec+id`，自定义 contents 无 codec，**不得进网络/NBT/存档**；③ `TooltipComponent`/`ClientTooltipComponent` 是 NeoForge 官方扩展点，画组成条/层色块/`?` 的正路 | 已实现 v1（① 除“click 开详情”外落地；② 未使用；③ `CompositionBar` + `ClientCompositionBar`） |
+| PD2 | 服务端只发原语数据，富文本客户端拼；未知字段显示 `?`。符合 R6（渲染只读）与"视图不得成为第二真相" | 已实现 v1（`ElementTablePayload` 发元素表原语；`BindingSnapshotPayload.Entry.counts` 发组成计数；颜色/文本客户端算） |
+| PD3 | Ponder 定位 = **机制展示**（可选 presentation 方向），不是内容答案源；只讲判据、边界条件和操作，绝不讲具体产物或本存档组成，避免与发现系统剧透冲突 | 提案 |
+| PD4 | Ponder 1.21.1 依赖坐标 `net.createmod.ponder:Ponder-NeoForge-1.21.1:${ponder_version}`，maven `https://maven.createmod.net`；Create 6.0 起为独立库、随 Create jar 发。场景 = 目标组件 + NBT schematic + `PonderStoryBoard`；schematic 打包进 jar，**不能 `/reload`**，按客户端展示资产处理（AGENTS §7 允许 client assets） | 已实现（`ponder_version=1.0.69`，compileOnly + localRuntime；schematic `assets/elesora/ponder/layered_liquids.nbt`） |
+| PD5 | 已核实 API：`PonderIndex.addPlugin(PonderPlugin)`；`PonderPlugin` 钩子 `registerScenes/registerTags/registerSharedText/onPonderLevelRestore/indexExclusions`；`SceneBuilder` 的 `title/addInstruction/idle/rotateCameraY/关键帧`；`OverlayInstructions.showText/showOutlineWithText/showLine`；`WorldInstructions.modifyBlockEntityNBT/modifyBlockEntity/setBlock`。→ 可在场景内注入 `ContentCell` 快照，驱动 `LiquidFieldRenderer` 画出派生层 | 已核实（1.0.69 jar `javap` 复核）；`registerScenes` 已接，`layered_liquids` 场景已实现 |
+| PD6 | Ponder 必须软依赖：`neoforge.mods.toml` 声明 optional dependency + compat 类隔离，仅 `ModList.isLoaded("ponder")` 为真时反射加载，避免 `NoClassDefFoundError` | 已实现（optional `ponder` 依赖；`PonderCompat` 先判 `ModList`，未加载不触碰 Ponder 类） |
+| PD7 | 待定三项：① 入口挂 `ContentDisplayBlock` 还是 `compound_sample`；② 场景快照用固定演示数据（推荐——教学讲规律不讲本存档答案）还是当前世界 SavedData；③ PD6 的软依赖边界是否认可 | 已定：① `content_display`（新增同 id BlockItem）；② 固定演示；③ 软依赖边界采纳 |
+| PD8 | 元素表同步：`ElementTablePayload` 在登录/`/reload` 发完整 `ElementTable`（含 symbol/key/tags/轴/同位素）；客户端 `ElementTableState` 单例；`ElebookScreen` 优先用同步表，缺失才按种子本地重算 | 已实现 |
+| PD9 | 组成条：`CompositionBar implements TooltipComponent` 由 `RenderTooltipEvent.GatherComponents` 注入（无 mixin），`ClientCompositionBar` 画按原子分数分段的色条；未知元素段灰色 + `?`；组成来源优先栈上 `COMPOSITION`，否则用快照 `counts` | 已实现 |
+| PD10 | 点击动作：v1 用 `ClickEvent.Action.COPY_TO_CLIPBOARD` 复制纯 ASCII 式子；"点击打开详情页"需要独立详情界面，押后到 elebook 整合 | 已实现（copy）/ 押后（open） |
+| PD11 | 详情行：质量/体积/熔点/沸点显示 1 位小数，hover 显示 4 位原始值；相态用 palette 相色，缺失显示 `?`；未绑定但带 `COMPOSITION` 的载体（`compound_sample`）也显示式子与组成条 | 已实现 |
+| PD12 | 液体分层色块：`LiquidLayerChips` 作为 `TooltipComponent`，由 `LiquidLayerTooltip.of(ElementTable, ContentCell)` 经 `LiquidLayers` 生成（按层体积占比、层主导物种 tint、密度降序）；世界内 `LiquidHover` 用 `LiquidFieldPayload.Cell` 在准星上方绘制同款色条（≥2 层才显示） | 已实现 |
+| PD13 | 客户端可复现证据：`ELESORA_TEXT_SCENE=1` 用真实 tooltip 管线渲染式子/组成条/层块并截图 `text_scene.png`；`ELESORA_LIQUID_SCENE=1` 截图 `liquid_scene_a/b.png`；`ELESORA_SCENE_EXIT=1` 自动退出。仅客户端、环境变量开启，不进存档/网络 | 已实现 |
+| PD14 | 首个 Ponder 机制场景 `elesora:layered_liquids`：入口 `elesora:content_display`（新增 BlockItem），schematic 9×5×9 玻璃槽 + 棕色/青色两层；`showBasePlate` 只显示 y=0 底板，必须 `showSection` 才显示槽体；`PonderScene.begin()` 会重置兴趣点，固定在场景指令里设置 | 已实现 |
+| PD15 | GameTest 隔离：`ambientRelaxConservesLedger` 会累加 `run/world` 里持久化的 `LiquidCellArchive` 残留热（可达 1e21），导致浮点比较恒等；测试前 `LiquidCellIndex.clear()` + `LiquidCellArchive.clear(level)`，并新增清理入口 | 已实现（隔离修复） |
+| PD16 | 组成形式 → 渲染模式统一：`SubstanceView.Form` 判定 `COMPOUND / MIXTURE / COMPOSITE`；`SegmentBar` 统一分段条，`ClientSegmentBar` 一套渲染；条顺序 COMPOUND=`CompositionBar`，MIXTURE=`LiquidLayerChips→CompositionBar`，COMPOSITE=`PartsBar→CompositionBar`；单元素不画条；详情页用原版 tooltip 背景并显示形式标签 | 已实现 |
+| PD17 | 真实载体数据：新增 `elesora:content_cell` DataComponent（`ContentCell.CODEC` + `STREAM_CODEC`），`compound_sample` 取样/倒回携带 volume/species moles/temperature；tooltip 层条用真实 cell；`DetailsHint` → `TooltipClickHandler` → `SubstanceDetailsScreen`，详情页复用原版 tooltip 管线与背景 | 已实现 |
+| PD18 | Ponder 第二场景与标签：`sample_carrier`（`compound_sample` 入口，复用 `layered_liquids` schematic）讲样本保存/倒回；`elesora:fluids` 标签 `addToIndex`、`addTagToComponent` 绑定两个入口；`ELESORA_PONDER_SAMPLE` / `ELESORA_PONDER_INDEX` / `ELESORA_PONDER_TAG` 可复现截图 | 已实现 |
+| PD19 | 载体统一：`LiquidCarrier.pour(level,pos,stack)` 主路径只读 `content_cell`；旧 composition-only 栈在倒回时迁移成 `ContentCell`；`VialItem`/`CompoundSampleItem` 共用该入口；`SubstanceLiquidBlock.pickupBlock` 同步写 `content_cell`；新增 GameTest `legacyCompositionStackMigratesOnPour` 与 `legacyVialUseOnMigratesAndPours`（直接调 `VialItem.useOn`） | 已实现 |
+| PD20 | 标签关联条目收口：`TagBuilder.item(elebook, true, false)` 只设图标不设 main item，`addTagToComponent` 只绑定 `content_display` / `compound_sample`；`ponder_tag.png` 恰好两个条目 | 已实现 |
+| PD21 | Ponder 多场景与排序：`content_display` 下新增 `content_cell_contract`（cell=V+moles+T、bar 是视图），`orderAfter(elesora:layered_liquids)`；`ELESORA_PONDER_INDEX` 日志输出 `content_display -> [layered_liquids, content_cell_contract]` 验证顺序 | 已实现 |
+| PD22 | 章节/封面调研：Ponder 1.0.69 `PonderChapter.of(ResourceLocation)` 返回 `null`，`PonderChapterRegistry.addChapter` 包私有，`PonderIndex` 无章节访问；不伪造 API，改用 `PonderTag` + `StoryBoardEntry.orderAfter` 分组/排序 | 暂缓（等 Ponder 升级后重新评估；不引入反射/内部 API） |
+| PD23 | demo 干净截图：`ProbeOptions` 在探针内临时关闭 `advancedItemTooltips`，退出前恢复；`SampleTooltipProbe` / `PonderSceneProbe` / `TextSceneProbe` 共用；`indexExclusions` 只保留 `elesora` 条目 | 已实现 |
+| PD24 | 第四个机制场景 `sample_round_trip`（`compound_sample`，`orderAfter(elesora:sample_carrier)`）：样本往返恢复物种、密度分组重建层序；`ELESORA_PONDER_ROUNDTRIP` 用 `mouseScrolled(+1)` 翻到第二场景并截图 | 已实现 |
+
+
+> 2026-12-14 第二轮：文本层 v1 与 Ponder 软依赖骨架已实现（PD1/PD2/PD4–PD6/PD8–PD11），Ponder 场景绑定按用户决定押后到具体物体。
+
+## 模糊点统一处理（核心引擎，2026-12-14）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| OT1 | `Phase` 词汇是原语，某格/某物质的相赋值由 `T/P/规则` 派生（`PhaseResolver` 是视图），消除 §4 与 `PhaseResolver` 的表面冲突 | 已定 |
+| OT2 | `COMPOSITE` 的角色属于身份原语；`Formulation` 的 `medium/actives` 角色由摩尔分数派生。两者不得混用 | 已定 |
+| OT3 | 命名约定（`ONTOLOGY.md` §7）是评审约定，不自动强制；架构测试落地后升级为硬约束 | 已定 |
+| OT4 | 大气来源起步 = 模型 A（无限汇、无组成）；接口为模型 B（每存档生成组成）预留。对应 `BINDINGS.md §14` 开放问题 3 | 已定 |
+| OT5 | 化学反应在物质级求解；family 只是视图/规则复用，不作为反应身份。对应开放问题 4 | 已定 |
+| OT6 | 约束违反默认 `flag`（记录并打标签，如 `nonSynthesis`），不静默 `reject`；解析失败/身份破坏等硬错误才拒绝。对应开放问题 5 | 已定 |
+| OT7 | `generated` 的唯一路径 = `data/elesora/binding/generated/`（AGENTS §10：binding 下的 type 前缀，不新增顶层目录）；`DATAPACK.md`/`bindings/README.md` 的旧路径需同步 | 已定 |
+| OT8 | 活度模型沿用 regular-solution 形式：`ΔG_mix = RT·Σ x ln x + Ω·x(1−x)`，`Ω` 由极性差派生。二元判据：spinodal `Ω = RT/(2x(1−x))`（临界 `Ω_c = 2RT`）；binodal 由 `μ_i` 相等求解（对称情形 `ln(x/(1−x)) + Ω(1−2x)/RT = 0`）。`ΔG_mix > 0` 只称“倾向分相”，不称 binodal | 提案（数学已核对：Atlas of Engineering《Common Tangents and Phase-Equilibrium Free Energy》，`g''=1/(x(1−x))−2χ`、`x±=(1±√(1−2/χ))/2`、临界 `χ=2`） |
+
+> 2026-12-14 第三轮：OT1–OT7 由既有规则/文档直接确定；OT8 是提案。剩余不可确定项已集中为主对话中的问题清单（属性轴、反向模型、容差、两套压力模型、`S_mix` owner、`generated` 文档同步、`ONTOLOGY.md` 并入 `AGENTS.md` 与否）。
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| OT9 | 压力的唯一真相 = 热力学标准（`ThermoRules.gasConstant`，`rules/thermodynamics.json`）。`GasRules.pressureScale` 不得独立配置，必须由它派生或删除；不对齐已记 `docs/BUGS.md` T7 | 已定 |
+| OT10 | `S_mix`/`μ` 的归属 = 方案 B：L0 只出纯算子（理想混合熵、活度修正、`μ_i`、`ΔG_mix`、Gibbs–Duhem 一致性）；L1 给 `x_i` 与“无键多组分才适用”并缓存；L2/L4 只消费 `Δμ` | 已定 |
+| OT11 | 属性轴先最小集 `density/opacity/lubricity`，按实际消费者需要再扩展，不一次加满 | 已定 |
+| OT12 | 反向模型两种都可接受；默认线性加权 + 少量阈值（文档既有倾向），不作为硬约束 | 已定 |
+| OT13 | 容差：默认统一相对百分比，允许按维度覆盖（两种方案的并集） | 已定（若本意不是并集请纠正） |
+| OT14 | 文档同步：`generated` 路径统一为 `binding/generated/`；`AGENTS.md §4` 增加指向 `ONTOLOGY.md` 的引用，不整篇并入 | 已定 |
+
+## 待落地子系统计划（2026-12-14）
+
+> 顺序按依赖：先物理核心，再数据载体，再内容层，发现系统最后（它依赖全部）。
+
+| 子系统 | 现状 | 阻塞 | 下一步 | 优先级 |
+|---|---|---|---|---|
+| 化学势 `μ`/`S_mix` | 未接线（T2） | OT10 已定 | L0 纯算子 + Gibbs–Duhem 测试；`Solubility` 降级为投影 | P0 |
+| 相变 | 接口保留未启用 | R4、饱和蒸气压、`x_sat(T)` | 先纯物质 `P_sat(T)`，再多组分 |
+| 分液 / 萃取 | 分层已实现；分数分配未做 | `μ`、BUGS L3/L5/L13 守恒缺口 | 按 `DESIGN.md §16.87` 落地两相分配 + 取层守恒测试 | P0 |
+| Form（锭/粉/块/瓶） | 未实现 | `material × form` 数据规格 | 先写规格，再做 3–4 个 form |
+| 容器状态持久化 | 未实现 | `ContentCell` 序列化 | 随 `ContentField` SavedData 一起做 |
+| atmosphere 模型 B | 接口预留 | 群系组成生成 | 模型 A 稳定后再做 |
+| 食物 F1–F6 | 暂缓 | 需要 F 决策 | 酿造完成后再开 |
+| 药水 P4–P9 | 提案 | `PotionBinding`、`PotionView` | 先做数据绑定，UI 复用 08 文本层 |
+| 烟花 FW1–FW7 | 提案 | 无 | 低优先，纯表现 |
+| 生物 / 植物 B/C | 提案 | 群系与 atmosphere | 等 `atmosphere`/群系稳定 |
+| 发现系统 | 未实现（L5） | 依赖物理层稳定 + UI 设计 | 先写四阶段规格，再做最小只读 UI（读数 + `?`），最后预测面板 |
+
+> 维护规则：状态变化就更新本表；未列入的 deferred 项（见 `elesora-principles` 的 `deferred.md`）不提前实现。
+
+## 反应（L2，2026-12-14）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| RX1 | 同一反应物集合匹配多个通道时，转化量按 `rate` 归一化分配（各通道份额 = rate / Σrate） | 已定 |
+| RX2 | 每 tick 转化量 = `rate × dt × 可用量`，受最小配平量与库存限制，不凭空消耗 | 已定 |
+| RX3 | 勒夏特列的 `Q` 用活度 `a_i = x_i·γ_i`（气体分压除以标准压力）；与 `μ` 模型同一套（OT8/OT10） | 已定 |
+| RX4 | 催化剂是封装概念，不是新原语、不设专用槽位；由机制从表面材料/溶解物种/酶等派生，净方程不含催化剂 | 已定 |
+| RX5 | 守恒校验容差 = 每维绝对容差 + 统一相对容差兜底（与 OT13 一致） | 已定 |
+| RX6 | 反应在容器/工作站与世界方块两处都发生；世界方块走同一引擎的开放边界模式 | 已定 |
+| RX7 | 产率以摩尔记录，质量由摩尔数派生 | 已定 |
+| RX8 | `μ_e` 与 pH 都是派生量：`pH = −log a_H+` 由 `μ` 模型投影，不另立原语（§15.3 已移除 standard pH） | 已定 |
+| RX9 | 不设通道上限；性能靠预算/缓存/降频处理，不做通道截断。组合爆炸风险由运行期预算监控 | 已定（有性能风险，需观测） |
+
+## 容器 / enclosure（L2.5，2026-12-14）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| CT1 | enclosure 身份 = 内部空间（bbox + interior 格集）；壁面方块变化不改 id（修正 `DESIGN §16.66` 的“边界方块哈希”提案） | 已定 |
+| CT2 | 单格容器用 BlockEntity，多格房间用指纹 + `SavedData`；两者产出同一个 `ThermoSystem` | 已定 |
+| CT3 | `ContainerKind` 的物理属性搬进 JSON（`kinds` + `blocks` 映射），删除 `purpose` 文案字段 | 已定 |
+| CT4 | 破裂由壁材属性决定：部分方块可破（如玻璃类）、部分不可破（如高抗爆方块）；属性进数据，默认温和 | 已定 |
+| CT5 | 槽位 = 同一 `Bundle` 的角色分区（input/fuel/output 等），不是独立账本 | 已定 |
+| CT6 | 允许改原版容器行为；前提是 binding 已从配方推导，先数据化再改行为，控制破坏面 | 已定（方向，未实现） |
+| CT7 | enclosure 状态保留到重扫失败才丢弃，并打日志 | 已定 |
+| CT8 | 泄漏通量由 P 差驱动：`dm/dt ∝ A_leak·(P−P_amb)/√T` | 已定 |
+
+## 发现（L5，2026-12-14）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| DV1 | 仪器优先复用原版物品；只有真正的新原语概念才新增物品（温度计/压强表已加入） | 已定 |
+| DV2 | 阶段②“标注”需要一套专门语言，是大板块，另开设计（当前不定） | 待定 |
+| DV3 | 阶段③ 允许扫描残留/前后状态差，不强制慢反应 | 已定 |
+| DV4 | 预测面板定位 = 工程应用（类似工业流程），不是解密游戏；`?` 只用于未测定字段，以可用性为先 | 已定 |
+| DV5 | 多人共享押后；方向为可共享发现，命名甚至可投票 | 押后 |
+| DV6 | 误标**不惩罚**：标注是玩家自己的记录，不做对错判定（修正 `DESIGN #10` 的“乱标惩罚”） | 已定 |
+| DV7 | 发现只给信息，不门控配方/权限 | 已定 |
+| DV8 | v1 范围 = ① 察觉 + ② 辨认 + 手册 | 已定 |
+
+## 附魔（2026-12-14）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| EN1 | 附魔数值由缺陷轴投影；原版数值只作兼容锚点，冲突时记日志不静默覆盖 | 已定 |
+| EN2 | 效果 → 属性映射进 datapack，代码只读 | 已定 |
+| EN3 | 缺陷/结构轴先做最小集：晶性/纯度/晶格序 | 已定 |
+| EN4 | 先只读：不改原版附魔台行为，先做 tooltip/审计 | 已定 |
+| EN5 | 附魔容量由结构派生（`f(晶性, 纯度, 晶格序)`） | 已定 |
+| EN6 | 保留原版附魔效果 + 附加我们的投影信息 | 已定 |
+| EN7 | 铁砧合并/砂轮祛魔沿用原版代价 + 熵记录，不另建能量账 | 已定 |
+
+## 命名（2026-12-14）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| NM1 | 名字由种子生成（现状保留），同种子可复现 | 已定 |
+| NM2 | 玩家可重命名，包括官能团/motif 等特征命名；覆盖存盘，底层身份不变 | 已定 |
+| NM3 | 原版物品保留原版名；我们的式/组成放 tooltip | 已定 |
+| NM4 | 语言支持单独立项：不同语言性质不同，可能同时涉及 assets 与 datapack；默认英语 | 待定 |
+| NM5 | 物态后缀的启动预建图成本**接受**：每个世界创建时决定一次 | 已定 |
+| NM6 | 音缀过滤：所有语言的真实不雅/歧义词进 `forbidden` 表 | 已定 |
+| NM7 | 元素符号冲突重采样后缀（符号只是视图） | 已定 |
+| NM8 | 生成名不落盘（由种子重算）；只有玩家改名覆盖进存档 | 已定 |
+
+## 世界生成（worldgen，2026-12-14）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| WG1 | 元素表在 worldgen 前生成/读取；worldgen 与 gameplay 用同一份 | 已定 |
+| WG2 | 矿物放置用原版 ore feature + 我们的 configured feature 数据，不重写世界生成 | 已定 |
+| WG3 | 矿石组成 = `(1−g)·脉石 + g·矿物`，品位由世界规则求解 | 已定 |
+| WG4 | 维度/群系用原版数据 + 物理常数投影，不新增维度 | 已定 |
+| WG5 | 原版结构不动；战利品组成由 binding 解释 | 已定 |
+| WG6 | worldgen 与 gameplay 读同一 `SavedData` 快照 | 已定 |
+| WG7 | worldgen 的 datapack 文件用标准 `data/elesora/worldgen/`，视为平台数据；三件套规则只管 `binding/rules/preds` | 已定 |
+| WG8 | 矿物方块及其物品处理归 materialize 系统，worldgen 只负责放置 | 已定 |
+
+## 持久化 / 网络（2026-12-14）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| PS1 | `SavedData` 存全部权威状态（元素表快照、bindings、液体/气体场、热账、发现进度、容器状态）；派生量一律不存 | 已定 |
+| PS2 | schema 不匹配 → 保留旧快照 + WARN，不自动 reset；用显式命令重建 | 已定 |
+| PS3 | 版本哈希 = `SCHEMA` + 元素表 seed + datapack 内容哈希 + recipe 指纹 | 已定 |
+| PS4 | 客户端同步时机 = 登录 / `reload` / 需要时；客户端只读 | 已定 |
+| PS5 | 不允许客户端→服务端写状态；客户端只发输入意图（点击/使用） | 已定 |
+| PS6 | 存档格式 = `SavedData` + codec（NBT），不自造文件格式 | 已定 |
+| PS7 | 开发期不写迁移：schema 变更用显式命令重建 | 已定 |
+| PS8 | `setDirty` 在变更时标记，不每 tick 写盘 | 已定 |

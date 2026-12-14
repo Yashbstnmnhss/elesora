@@ -382,7 +382,7 @@ public final class GasGrid {
 
     public String dominantFormula(double x, double y, double z, double radius) {
         double radiusSq = radius * radius;
-        Map<String, Double> totals = new java.util.TreeMap<>();
+        Map<String, Double> totals = new TreeMap<>();
         for (Node node : nodes.values()) {
             double dx = x - (node.x() + 0.5);
             double dy = y - (node.y() + 0.5);
@@ -420,7 +420,7 @@ public final class GasGrid {
                 candidates.add(node);
             }
         }
-        candidates.sort(java.util.Comparator
+        candidates.sort(Comparator
                 .comparingDouble((Node node) -> {
                     double dx = x - (node.x() + 0.5);
                     double dy = y - (node.y() + 0.5);

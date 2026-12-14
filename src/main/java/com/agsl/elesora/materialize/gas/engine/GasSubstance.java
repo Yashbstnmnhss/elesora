@@ -1,9 +1,9 @@
 package com.agsl.elesora.materialize.gas.engine;
 
-import com.agsl.elesora.presentation.client.ElementColor;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTint;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.FriendlyByteBuf;
@@ -66,7 +66,7 @@ public record GasSubstance(List<ElementCount> counts, String formula, int color,
             double atomMass = 10.0 + 2.0 * element.cohesion();
             mass += atomMass * entry.count();
             atoms += entry.count();
-            int tint = ElementColor.of(element);
+            int tint = ElementTint.of(element);
             red += ((tint >> 16) & 0xFF) * entry.count();
             green += ((tint >> 8) & 0xFF) * entry.count();
             blue += (tint & 0xFF) * entry.count();

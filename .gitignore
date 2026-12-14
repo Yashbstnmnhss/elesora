@@ -9,6 +9,7 @@ bin
 art_incoming
 tools
 
+.opencode
 opencode.json
 AGENTS.md
 

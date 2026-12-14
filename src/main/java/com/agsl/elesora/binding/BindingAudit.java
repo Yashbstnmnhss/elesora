@@ -19,6 +19,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
@@ -234,7 +235,7 @@ public final class BindingAudit {
                 file = dir.resolve("bind_audit.tsv");
                 Files.write(file, lines);
                 Files.write(dir.resolve("bind_review.tsv"), review);
-            } catch (java.io.IOException error) {
+            } catch (IOException error) {
                 file = null;
             }
         }

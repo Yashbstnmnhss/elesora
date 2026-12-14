@@ -12,8 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class FormulaTextTest {
     @Test
@@ -30,6 +29,6 @@ class FormulaTextTest {
                 new ElementCount(0, 2), new ElementCount(1, 1)));
         Component text = FormulaText.of(table, compound);
         assertEquals(table.at(0).symbol() + "₂" + table.at(1).symbol(), text.getString());
-        assertTrue(!text.getString().isEmpty());
+        assertFalse(text.getString().isEmpty());
     }
 }

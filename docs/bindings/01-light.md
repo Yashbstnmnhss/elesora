@@ -55,22 +55,22 @@ TRANSPARENT = opacity 低 ∧ porosity 低（致密但透光）或 porosity 高�
 
 ## 4. 数据来源（生成 + JSON 覆盖）
 
-- **基座（生成）**：`generated/block_light.json`
+- **基座（生成）**：`binding/generated/block_light.json`
   ```json
   { "source": "block/light", "type": "elesora:light" }
   ```
   内部遍历 `BlockState`，读 `getLightEmission()` 生成 contribution。
   原版光级数据**不手写**。
-- **JSON（override / special）**：`contribution/light/<id>.json` 仅用于覆盖某方块或特例（模组方块、特殊状态）。
+- **JSON（override / special）**：`binding/contribution/light/<id>.json` 仅用于覆盖某方块或特例（模组方块、特殊状态）。
   合并规则：同一方块已有 JSON light，则跳过生成项。
-- `properties/blocks/<id>.json` 记录 `opacity`（同样可由方块属性生成或 JSON 覆盖）。
+- `binding/block_property/<id>.json` 记录 `opacity`（同样可由方块属性生成或 JSON 覆盖）。
 
 ---
 
 ## 5. 不硬编码的实现
 
 1. `Primitive`/`BindingSolver` 只读 `energy`/`opacity` 轴，不读物品名。
-2. `contribution/light` 由 loader 加载；`verify` 在审计里比较 `predicted` 与 `observed`。
+2. `binding/contribution/light` 由 loader 加载；`verify` 在审计里比较 `predicted` 与 `observed`。
 3. 无配方发光方块：`FeatureAllocator` 用 `energy` 轴分配元素（seed）。
 4. 透明方块：同一条 `opacity` 约束，不区分玻璃/冰/铁栏杆。
 
@@ -78,7 +78,7 @@ TRANSPARENT = opacity 低 ∧ porosity 低（致密但透光）或 porosity 高�
 
 ## 6. 验收
 
-- `contribution/light` 加载数 > 0，审计 `property consistency(light)` 有统计。
+- `binding/contribution/light` 加载数 > 0，审计 `property consistency(light)` 有统计。
 - 发光方块 `predictedEnergy` 与 `level/15` 在容差内，否则标 `defect`。
 - 同一方块多次 `verify` 结果一致。
 - `binding audit` 不回退（`long=0 noParts=0 ledgerError=0`）。

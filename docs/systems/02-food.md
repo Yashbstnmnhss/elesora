@@ -17,12 +17,7 @@
 
 ## 2. 生成源
 
-```json
-// generated/item/food.json
-{ "source": "item/components/food" }
-```
-
-生成器读 `DataComponents.FOOD`（`FoodProperties`）：
+食物不读 datapack，直接读运行时组件：`FoodSystem.nutrients(ItemStack)` 取 `DataComponents.FOOD`（`FoodProperties`）后换算元素预算，因此不存在食物专用的物品级 generated 数据文件。
 
 - `nutrition`（0..20）
 - `saturation`（modifier）
@@ -78,9 +73,11 @@ binding audit: unsourced=0 mismatch=0
 
 ---
 
-## 6. 开放问题
+## 6. 已定（2026-12-14）
 
-1. 饱和度是否单独作为 `values/food_saturation`，还是并入 `edible` 权重？
-2. 食用后效果用 `Effect` 注册表（生成）还是 wiki 表？
-3. 蛋糕/南瓜派等“方块食物”是否进 food 系统，还是只走 block properties？
-4. 生食/熟食（smelting）是否作为 `VARIANT`？倾向不是：烹饪是 STATE（加热改变组成）。
+1. 饱和度单独走 `values/food_saturation`（F1）。
+2. 食用效果从 `DataComponents.FOOD` 生成（F2）。
+3. 方块食物只走 block properties（F7）。
+4. 生食/熟食**不是 `VARIANT`**：烹饪改变组成，走 `RecipeGraph` smelting，得到独立物质（F3）。
+5. 概率效果保留原版 `probability`（F8）；营养/饱和度是 observable（F9）；毒/解药用 tag 拮抗（F10）；炖菜/奶/蜜为 `CONTENT`（F5）。
+6. 仍待定：F4（金苹果涂层 vs 状态）、F6（eat time/堆叠数 observable vs property）。

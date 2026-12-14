@@ -27,8 +27,17 @@ public final class CompositionSolver {
     private static final Set<List<ElementCount>> DEMAND = ConcurrentHashMap.newKeySet();
     private static final Map<ResourceLocation, List<ElementCount>> FORCED = new ConcurrentHashMap<>();
     private static final AtomicLong PHASE_RELAXED = new AtomicLong();
+    private static final AtomicLong RULES_STAMP = new AtomicLong();
 
     private CompositionSolver() {
+    }
+
+    public static void stampRules(long stamp) {
+        RULES_STAMP.set(stamp);
+    }
+
+    static int cachedCount() {
+        return CACHE.size();
     }
 
     public static Optional<List<ElementCount>> solve(ElementTable table, String familyKey) {
@@ -55,7 +64,7 @@ public final class CompositionSolver {
             bias = FormulaBias.NONE;
         }
         PhaseEnvelope envelope = PhaseEnvelopeHolder.get();
-        String key = table.seed() + ":" + familyKey + ":" + targets.hashCode()
+        String key = table.seed() + ":" + RULES_STAMP.get() + ":" + familyKey + ":" + targets.hashCode()
                 + ":" + (phase == null ? "-" : phase.name())
                 + ":" + envelope.minTemperature() + "/" + envelope.maxTemperature()
                 + ":b" + bias.hashCode();
@@ -420,7 +429,7 @@ public final class CompositionSolver {
         return builder.toString();
     }
 
-    public static double mass(ElementTable table, List<ElementCount> composition) {
+    public static double molarMass(ElementTable table, List<ElementCount> composition) {
         if (composition == null) {
             return 0.0;
         }

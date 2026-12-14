@@ -23,7 +23,12 @@ public final class BindingPrimitives {
             "elesora:item_id",
             "elesora:all_of",
             "elesora:any_of",
-            "elesora:not"
+            "elesora:not",
+            "elesora:inverted",
+            "minecraft:all_of",
+            "minecraft:any_of",
+            "minecraft:inverted",
+            "minecraft:reference"
     );
 
     public static final Set<String> SCORING_TYPES = Set.of(

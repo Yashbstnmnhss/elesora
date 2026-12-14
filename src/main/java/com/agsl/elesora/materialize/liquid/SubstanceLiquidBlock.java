@@ -1,7 +1,7 @@
 package com.agsl.elesora.materialize.liquid;
 
-import com.agsl.elesora.ElesoraComponents;
-import com.agsl.elesora.registration.ModBlockEntities;
+import com.agsl.elesora.content.ElesoraComponents;
+import com.agsl.elesora.content.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
@@ -68,6 +68,16 @@ public class SubstanceLiquidBlock extends LiquidBlock implements EntityBlock {
     }
 
     @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
+                            boolean movedByPiston) {
+        if (level instanceof net.minecraft.server.level.ServerLevel server
+                && !state.is(newState.getBlock())) {
+            LiquidCellArchive.remove(server, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
     public ItemStack pickupBlock(Player player, LevelAccessor level, BlockPos pos, BlockState state) {
         if (state.getValue(LEVEL) != 0 || fluid.getBucket() == Items.AIR) {
             return ItemStack.EMPTY;
@@ -76,6 +86,7 @@ public class SubstanceLiquidBlock extends LiquidBlock implements EntityBlock {
         if (level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
                 && !holder.composition().empty()) {
             stack.set(ElesoraComponents.COMPOSITION.get(), holder.composition());
+            stack.set(ElesoraComponents.CONTENT_CELL.get(), holder.cell());
         }
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), 11);
         return stack;

@@ -3,17 +3,18 @@ package com.agsl.elesora.materialize.liquid;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import java.util.List;
 import java.util.Map;
 
 public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy, Fall fall,
-                         boolean canSwim, boolean canDrown, int hotViscosity,
+                         boolean canSwim, boolean canDrown,
                          Map<String, Anchor> anchors, Map<String, String> sounds,
-                         java.util.List<Effect> effects, Evaporation evaporation,
+                         List<Effect> effects, Evaporation evaporation,
                          Condensation condensation, Phase phase,
-                         java.util.List<ReactionAnchor> reactions) {
-    public static final java.util.List<ReactionAnchor> DEFAULT_REACTIONS = java.util.List.of(
+                         List<ReactionAnchor> reactions, Mixing mixing) {
+    public static final List<ReactionAnchor> DEFAULT_REACTIONS = List.of(
             new ReactionAnchor("minecraft:water_bucket", "minecraft:lava_bucket", "hard"));
-    public static final java.util.List<Effect> DEFAULT_EFFECTS = java.util.List.of(new Effect("minecraft:lava", 0.18, 4000, Integer.MAX_VALUE, 0, true),
+    public static final List<Effect> DEFAULT_EFFECTS = List.of(new Effect("minecraft:lava", 0.18, 4000, Integer.MAX_VALUE, 0, true),
             new Effect("minecraft:smoke", 0.06, 0, Integer.MAX_VALUE, 8, false),
             new Effect("minecraft:bubble", 0.10, 0, 3999, 0, true));
     public static final Map<String, Anchor> DEFAULT_ANCHORS = Map.of(
@@ -32,9 +33,9 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
             new Motion(0.014, 0.004),
             new Buoyancy(0.6, -0.03),
             new Fall(1.0F, -50.0F),
-            false, true, 4000, DEFAULT_ANCHORS, DEFAULT_SOUNDS, DEFAULT_EFFECTS,
-            new Evaporation(0.4), new Condensation(1.0, 1.5), new Phase(60.0, 40.0, 1.5, 0.2, 200.0),
-            DEFAULT_REACTIONS);
+            false, true, DEFAULT_ANCHORS, DEFAULT_SOUNDS, DEFAULT_EFFECTS,
+            new Evaporation(0.4), new Condensation(1.0, 1.5), new Phase(60.0, 40.0, 1.5, 0.2, 200.0, 800.0),
+            DEFAULT_REACTIONS, new Mixing(400.0));
     public static final Codec<FluidRules> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Axes.CODEC.optionalFieldOf("axes", DEFAULT.axes()).forGetter(FluidRules::axes),
             Flow.CODEC.optionalFieldOf("flow", DEFAULT.flow()).forGetter(FluidRules::flow),
@@ -46,8 +47,6 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
                     .forGetter(FluidRules::canSwim),
             Codec.BOOL.optionalFieldOf("can_drown", DEFAULT.canDrown())
                     .forGetter(FluidRules::canDrown),
-            Codec.INT.optionalFieldOf("hot_viscosity", DEFAULT.hotViscosity())
-                    .forGetter(FluidRules::hotViscosity),
             Codec.unboundedMap(Codec.STRING, Anchor.CODEC)
                     .optionalFieldOf("anchors", DEFAULT_ANCHORS).forGetter(FluidRules::anchors),
             Codec.unboundedMap(Codec.STRING, Codec.STRING)
@@ -60,7 +59,8 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
                     .forGetter(FluidRules::condensation),
             Phase.CODEC.optionalFieldOf("phase", DEFAULT.phase()).forGetter(FluidRules::phase),
             ReactionAnchor.CODEC.listOf().optionalFieldOf("reactions", DEFAULT_REACTIONS)
-                    .forGetter(FluidRules::reactions)
+                    .forGetter(FluidRules::reactions),
+            Mixing.CODEC.optionalFieldOf("mixing", DEFAULT.mixing()).forGetter(FluidRules::mixing)
     ).apply(instance, FluidRules::new));
     private static volatile FluidRules current = DEFAULT;
 
@@ -212,7 +212,7 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
 
     public record Phase(double boilingOffset, double condenseOffset,
                         double evaporatePressureFactor, double condensePressureFactor,
-                        double latentScale) {
+                        double latentScale, double hotTemperature) {
         public static final Codec<Phase> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.DOUBLE.optionalFieldOf("boiling_offset", 60.0).forGetter(Phase::boilingOffset),
                 Codec.DOUBLE.optionalFieldOf("condense_offset", 40.0).forGetter(Phase::condenseOffset),
@@ -220,7 +220,9 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
                         .forGetter(Phase::evaporatePressureFactor),
                 Codec.DOUBLE.optionalFieldOf("condense_pressure_factor", 0.2)
                         .forGetter(Phase::condensePressureFactor),
-                Codec.DOUBLE.optionalFieldOf("latent_scale", 200.0).forGetter(Phase::latentScale)
+                Codec.DOUBLE.optionalFieldOf("latent_scale", 200.0).forGetter(Phase::latentScale),
+                Codec.DOUBLE.optionalFieldOf("hot_temperature", 800.0)
+                        .forGetter(Phase::hotTemperature)
         ).apply(instance, Phase::new));
     }
 
@@ -241,6 +243,12 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
                     && properties.viscosity() <= maxViscosity
                     && properties.light() >= minLight;
         }
+    }
+
+    public record Mixing(double densityGap) {
+        public static final Codec<Mixing> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.DOUBLE.optionalFieldOf("density_gap", 400.0).forGetter(Mixing::densityGap)
+        ).apply(instance, Mixing::new));
     }
 
     public record ReactionAnchor(String a, String b, String mode) {

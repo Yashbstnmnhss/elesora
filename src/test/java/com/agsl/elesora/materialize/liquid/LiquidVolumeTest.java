@@ -18,7 +18,7 @@ class LiquidVolumeTest {
     void levelRoundTrip() {
         for (int level = 0; level <= 7; level++) {
             double volume = LiquidVolume.ofLevel(level);
-            assertEquals(level == 0 ? 0 : level, LiquidVolume.toLevel(volume));
+            assertEquals(level, LiquidVolume.toLevel(volume));
         }
     }
 

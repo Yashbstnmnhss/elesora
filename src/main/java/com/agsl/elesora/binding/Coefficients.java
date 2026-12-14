@@ -20,6 +20,7 @@ public final class Coefficients {
         if (NumberProviders.has(id)) {
             return fallback;
         }
-        return (int) Math.round(NumberProviders.value(id, context, "coefficient"));
+        int value = (int) Math.round(NumberProviders.value(id, context, "coefficient"));
+        return value > 0 ? value : fallback;
     }
 }

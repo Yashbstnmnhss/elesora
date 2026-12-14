@@ -63,12 +63,22 @@ public final class LiquidBucketInteraction {
 
     private static InteractionResult fill(ServerLevel level, BlockPos pos, Player player,
                                           InteractionHand hand) {
-        LiquidCell cell = LiquidFieldManager.cell(level, pos);
-        if (cell.empty()) {
-            return InteractionResult.PASS;
-        }
+        ContentCell cell = LiquidFieldManager.cell(level, pos);
         ItemStack held = player.getItemInHand(hand);
         List<ElementCount> water = CompositionStore.get(WATER_ID);
+        if (cell.empty()) {
+            Reservoir.Extraction extraction = Reservoir.extract(level, pos,
+                    LiquidVolume.FULL);
+            if (extraction == null
+                    || !extraction.sample().composition().counts().equals(water)) {
+                return InteractionResult.PASS;
+            }
+            player.setItemInHand(hand, ItemUtils.createFilledResult(held, player,
+                    new ItemStack(Items.WATER_BUCKET)));
+            level.playSound(null, pos, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS,
+                    1.0F, 1.0F);
+            return InteractionResult.CONSUME;
+        }
         for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
             if (entry.getKey().counts().equals(water)) {
                 LiquidFieldManager.remove(level, pos, LiquidVolume.FULL);

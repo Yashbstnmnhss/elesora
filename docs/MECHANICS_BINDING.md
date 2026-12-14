@@ -1,6 +1,6 @@
 # 游戏机制 → Binding 数据纲领（构思稿）
 
-> 状态：**构思，未实现**。
+> 状态：构思稿；Light / Acoustic / Electrical 的生成式 contribution 已实现（见 `bindings/01`–`04` 与 `DATAPACK.md` §13），其余机制仍为提案。
 > 目标：把 `Mechanics` 索引里的机制逐条转成**对组成的约束/证据**，而不是把 wiki 表抄进 JSON。
 > 关联：`docs/BINDINGS.md`（原语/维度/硬律）、`docs/DATAPACK.md`（目录/格式）。
 

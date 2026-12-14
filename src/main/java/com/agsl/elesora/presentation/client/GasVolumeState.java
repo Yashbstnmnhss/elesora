@@ -16,6 +16,7 @@ public final class GasVolumeState {
     private static final float FADE_TAU_TICKS = 1.6F;
     private static final Map<Long, Cell> CELLS = new HashMap<>();
     private static List<Cell> snapshot = List.of();
+
     private GasVolumeState() {
     }
 
@@ -36,7 +37,6 @@ public final class GasVolumeState {
         }
         for (Cell cell : CELLS.values()) {
             if (!seen.contains(cell.key())) {
-                // Fade out; the update loop removes it once it is invisible.
                 cell.targetAlpha = 0.0F;
             }
         }
@@ -88,7 +88,6 @@ public final class GasVolumeState {
             this.color = source.color();
             this.targetSize = source.size();
             this.targetAlpha = source.alpha();
-            // Fade new cells in so the leading edge does not pop.
             this.alpha = 0.0F;
             this.size = source.size();
         }

@@ -1,5 +1,7 @@
 package com.agsl.elesora.binding.view;
 
+import com.agsl.elesora.binding.MaterialClasses;
+import com.agsl.elesora.binding.MaterialClassesHolder;
 import com.agsl.elesora.binding.MineralHolder;
 import com.agsl.elesora.binding.RecipeIndexHolder;
 import com.agsl.elesora.binding.compile.BindingSolver;
@@ -14,7 +16,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -241,9 +242,16 @@ public final class OreView {
         if (block.defaultDestroyTime() > 0.0F) {
             return true;
         }
-        var holder = block.builtInRegistryHolder();
-        return holder.is(BlockTags.MINEABLE_WITH_PICKAXE) || holder.is(BlockTags.MINEABLE_WITH_AXE)
-                || holder.is(BlockTags.MINEABLE_WITH_SHOVEL) || holder.is(BlockTags.MINEABLE_WITH_HOE);
+        MaterialClasses classes = MaterialClassesHolder.get();
+        return !"none".equals(classes.blockTool(block));
+    }
+
+    private static boolean mineable(Block block) {
+        return !"none".equals(MaterialClassesHolder.get().blockTool(block));
+    }
+
+    private static boolean mineableWithPickaxe(Block block) {
+        return "pickaxe".equals(MaterialClassesHolder.get().blockTool(block));
     }
 
     private static String rejection(Item input, ResourceLocation outputId,
@@ -255,7 +263,7 @@ public final class OreView {
         if (isBlockMaterial(BuiltInRegistries.ITEM.get(outputId))) {
             return "output-is-block";
         }
-        if (!block.builtInRegistryHolder().is(BlockTags.MINEABLE_WITH_PICKAXE)) {
+        if (!mineableWithPickaxe(block)) {
             return "not-pickaxe";
         }
         if (RecipeIndexHolder.isOutput(BuiltInRegistries.ITEM.getKey(input))) {
@@ -276,7 +284,7 @@ public final class OreView {
         if (isBlockMaterial(BuiltInRegistries.ITEM.get(outputId))) {
             return false;
         }
-        if (!block.builtInRegistryHolder().is(BlockTags.MINEABLE_WITH_PICKAXE)) {
+        if (!mineableWithPickaxe(block)) {
             return false;
         }
         if (RecipeIndexHolder.isOutput(BuiltInRegistries.ITEM.getKey(input))) {

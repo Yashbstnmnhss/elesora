@@ -6,6 +6,8 @@ import com.agsl.elesora.substance.element.ElementTable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 public final class LiquidPhaseChange {
     private LiquidPhaseChange() {
@@ -27,7 +29,7 @@ public final class LiquidPhaseChange {
         if (units <= 0) {
             return new Materialized(liquid, remainder, 0);
         }
-        java.util.Map<Integer, Integer> totals = new java.util.TreeMap<>();
+        Map<Integer, Integer> totals = new TreeMap<>();
         for (ElementCount entry : liquid) {
             totals.merge(entry.elementIndex(), entry.count(), Integer::sum);
         }
@@ -35,7 +37,7 @@ public final class LiquidPhaseChange {
             totals.merge(entry.elementIndex(), entry.count() * units, Integer::sum);
         }
         List<ElementCount> merged = new ArrayList<>();
-        for (java.util.Map.Entry<Integer, Integer> entry : totals.entrySet()) {
+        for (Map.Entry<Integer, Integer> entry : totals.entrySet()) {
             merged.add(new ElementCount(entry.getKey(), entry.getValue()));
         }
         return new Materialized(List.copyOf(merged), remainder, units);

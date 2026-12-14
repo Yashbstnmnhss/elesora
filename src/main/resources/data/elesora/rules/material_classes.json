@@ -1,0 +1,122 @@
+{
+  "item_tools": [
+    {
+      "class": "pickaxe",
+      "tags": ["#minecraft:pickaxes"]
+    },
+    {
+      "class": "axe",
+      "tags": ["#minecraft:axes"]
+    },
+    {
+      "class": "shovel",
+      "tags": ["#minecraft:shovels"]
+    },
+    {
+      "class": "hoe",
+      "tags": ["#minecraft:hoes"]
+    },
+    {
+      "class": "sword",
+      "tags": ["#minecraft:swords"]
+    }
+  ],
+  "block_tools": [
+    {
+      "class": "pickaxe",
+      "tags": ["#minecraft:mineable/pickaxe"]
+    },
+    {
+      "class": "axe",
+      "tags": ["#minecraft:mineable/axe"]
+    },
+    {
+      "class": "shovel",
+      "tags": ["#minecraft:mineable/shovel"]
+    },
+    {
+      "class": "hoe",
+      "tags": ["#minecraft:mineable/hoe"]
+    }
+  ],
+  "item_groups": [
+    {
+      "class": "planks",
+      "tags": ["#minecraft:planks"]
+    },
+    {
+      "class": "logs",
+      "tags": ["#minecraft:logs"]
+    },
+    {
+      "class": "wool",
+      "tags": ["#minecraft:wool"]
+    },
+    {
+      "class": "leaves",
+      "tags": ["#minecraft:leaves"]
+    },
+    {
+      "class": "sand",
+      "tags": ["#minecraft:sand"]
+    },
+    {
+      "class": "coal",
+      "tags": ["#minecraft:coals"]
+    },
+    {
+      "class": "fish",
+      "tags": ["#minecraft:fishes"]
+    },
+    {
+      "class": "flower",
+      "tags": ["#minecraft:flowers"]
+    },
+    {
+      "class": "sherd",
+      "tags": ["#minecraft:decorated_pot_sherds"]
+    }
+  ],
+  "block_groups": [
+    {
+      "class": "stone",
+      "tags": ["#minecraft:base_stone_overworld"]
+    },
+    {
+      "class": "soil",
+      "tags": ["#minecraft:dirt"]
+    },
+    {
+      "class": "sand",
+      "tags": ["#minecraft:sand"]
+    },
+    {
+      "class": "leaves",
+      "tags": ["#minecraft:leaves"]
+    },
+    {
+      "class": "logs",
+      "tags": ["#minecraft:logs"]
+    },
+    {
+      "class": "wool",
+      "tags": ["#minecraft:wool"]
+    }
+  ],
+  "organic_items": [
+    "#minecraft:logs",
+    "#minecraft:planks",
+    "#minecraft:leaves",
+    "#minecraft:wool",
+    "#minecraft:flowers",
+    "#minecraft:fishes",
+    "#minecraft:saplings"
+  ],
+  "organic_blocks": [
+    "#minecraft:logs",
+    "#minecraft:leaves",
+    "#minecraft:wool",
+    "#minecraft:crops",
+    "#minecraft:flowers"
+  ]
+}

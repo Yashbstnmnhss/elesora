@@ -5,6 +5,7 @@ import com.mojang.serialization.DataResult;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
+import java.util.Locale;
 
 public record StructureSpec(ResourceLocation id, JsonElement when, StructureKind structure) {
     public static DataResult<StructureSpec> decode(JsonElement element) {
@@ -12,7 +13,7 @@ public record StructureSpec(ResourceLocation id, JsonElement when, StructureKind
             var object = element.getAsJsonObject();
             ResourceLocation id = ResourceLocation.parse(object.get("id").getAsString());
             StructureKind kind = StructureKind.valueOf(
-                    object.get("structure").getAsString().toUpperCase(java.util.Locale.ROOT));
+                    object.get("structure").getAsString().toUpperCase(Locale.ROOT));
             return DataResult.success(new StructureSpec(id, object.get("when"), kind));
         } catch (RuntimeException error) {
             return DataResult.error(() -> "bad structure: " + error.getMessage());

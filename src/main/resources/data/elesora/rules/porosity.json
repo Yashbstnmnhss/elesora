@@ -1,0 +1,15 @@
+{
+  "base": {
+    "AMORPHOUS": 0.18,
+    "POLYCRYSTAL": 0.10,
+    "SINGLE_CRYSTAL": 0.04,
+    "GRANULAR": 0.35,
+    "FIBROUS": 0.45
+  },
+  "ring": 0.30,
+  "branch": 0.20,
+  "packing": 0.55,
+  "min": 0.0,
+  "max": 0.95,
+  "opaque": 0.0
+}

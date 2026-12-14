@@ -1,6 +1,7 @@
 package com.agsl.elesora.presentation.client;
 
 import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTintRules;
 import com.agsl.elesora.thermo.Phase;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
@@ -57,7 +58,7 @@ class PaletteTest {
         assertEquals(0xFF, color >>> 24, "element color must be opaque");
 
         Palette changed = new Palette(shipped().phaseColors(),
-                new Palette.ElementTint(0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
+                new ElementTintRules(0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
                 shipped().bond(), shipped().atom());
         PaletteHolder.set(changed);
         int saturated = ElementColor.of(element);

@@ -1,5 +1,7 @@
 package com.agsl.elesora.materialize.liquid;
 
+import com.agsl.elesora.Config;
+import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -11,38 +13,53 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class LiquidFieldManager {
     private static final List<Direction> SPILL_ORDER = List.of(Direction.DOWN, Direction.NORTH,
             Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP);
     private static final int SPILL_BUDGET = 8;
+    private static final AtomicInteger PENDING_DROPPED = new AtomicInteger();
+    private static volatile long LAST_DROP_LOG = Long.MIN_VALUE;
 
     private LiquidFieldManager() {
     }
 
-    public static LiquidCell cell(ServerLevel level, BlockPos pos) {
-        return LiquidField.get(level).cell(pos);
+    public static ContentCell cell(ServerLevel level, BlockPos pos) {
+        return ContentField.get(level).cell(pos);
     }
 
     public static boolean canHold(ServerLevel level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        if (state.isAir() || state.canBeReplaced()) {
-            return true;
-        }
-        return state.hasProperty(BlockStateProperties.WATERLOGGED);
+        return capacity(level, pos) > 0.0;
+    }
+
+    public static double capacity(ServerLevel level, BlockPos pos) {
+        return ContentCapacity.of(level, pos);
+    }
+
+    public static double ambient(ServerLevel level, BlockPos pos) {
+        double temperature = com.agsl.elesora.container.FieldManager.temperatureAt(level, pos);
+        return temperature > 0.0 ? temperature : FluidRules.get().temperature();
     }
 
     public static double add(ServerLevel level, BlockPos pos, CompositionData species,
                              double moles, double volume) {
-        double rejected = add(level, pos, species, moles, volume, SPILL_BUDGET);
+        return add(level, pos, species, moles, volume, ambient(level, pos));
+    }
+
+    public static double add(ServerLevel level, BlockPos pos, CompositionData species,
+                             double moles, double volume, double temperature) {
+        double rejected = add(level, pos, species, moles, volume, temperature, SPILL_BUDGET);
         ElementTable table = ElementTableHolder.get();
         if (table != null) {
-            LiquidField field = LiquidField.get(level);
-            LiquidCell before = field.cell(pos);
-            LiquidCell after = LiquidReaction.react(level, pos, before, table);
+            ContentField field = ContentField.get(level);
+            ContentCell before = field.cell(pos);
+            ContentCell after = LiquidReaction.react(level, pos, before, table);
             if (after != before) {
                 field.put(pos, after);
             }
@@ -52,11 +69,22 @@ public final class LiquidFieldManager {
     }
 
     private static double add(ServerLevel level, BlockPos pos, CompositionData species,
-                              double moles, double volume, int budget) {
-        LiquidField field = LiquidField.get(level);
-        LiquidCell current = field.cell(pos);
-        LiquidCell.Transfer transfer = current.add(species, moles, volume, LiquidVolume.FULL);
-        field.put(pos, transfer.cell());
+                              double moles, double volume, double temperature, int budget) {
+        if (species == null || species.empty() || moles <= 0.0) {
+            return volume;
+        }
+        ContentField field = ContentField.get(level);
+        ContentCell current = field.cell(pos);
+        ElementTable table = ElementTableHolder.get();
+        double mixed = current.empty() ? temperature
+                : HeatCapacity.mix(current.temperature(), HeatCapacity.of(table, current),
+                temperature, HeatCapacity.of(table, species) * moles);
+        ContentCell.Transfer transfer = current.add(species, moles, volume, capacity(level, pos));
+        ContentCell nextCell = transfer.cell();
+        if (nextCell.volume() > current.volume() + 1.0e-9) {
+            nextCell = nextCell.withTemperature(mixed);
+        }
+        field.put(pos, nextCell);
         BlockState state = level.getBlockState(pos);
         if (state.hasProperty(BlockStateProperties.WATERLOGGED)
                 && !state.getValue(BlockStateProperties.WATERLOGGED)) {
@@ -73,7 +101,8 @@ public final class LiquidFieldManager {
                 continue;
             }
             double ratio = remaining / transfer.rejectedVolume();
-            remaining = add(level, next, species, rejectedMoles * ratio, remaining, budget - 1);
+            remaining = add(level, next, species, rejectedMoles * ratio, remaining,
+                    temperature, budget - 1);
             if (remaining <= 0.0) {
                 return 0.0;
             }
@@ -84,21 +113,150 @@ public final class LiquidFieldManager {
         return remaining;
     }
 
-    public static LiquidCell remove(ServerLevel level, BlockPos pos, double volume) {
-        LiquidField field = LiquidField.get(level);
-        LiquidCell current = field.cell(pos);
+    public static void spill(ServerLevel level, BlockPos pos, ContentCell cell) {
+        if (cell.empty()) {
+            return;
+        }
+        ContentField field = ContentField.get(level);
+        field.put(pos, ContentCell.EMPTY);
+        double remaining = cell.volume();
+        for (Direction direction : SPILL_ORDER) {
+            if (remaining <= 1.0e-9) {
+                break;
+            }
+            BlockPos next = pos.relative(direction);
+            if (!canHold(level, next)) {
+                continue;
+            }
+            double free = capacity(level, next) - field.cell(next).volume();
+            if (free <= 1.0e-9) {
+                continue;
+            }
+            double moved = Math.min(free, remaining);
+            double total = Math.max(1.0e-9, cell.totalMoles());
+            double accepted = 0.0;
+            for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
+                double share = entry.getValue() / total;
+                double speciesVolume = moved * share;
+                double rejected = add(level, next, entry.getKey(),
+                        entry.getValue() * (moved / cell.volume()), speciesVolume,
+                        cell.temperature());
+                accepted += Math.max(0.0, speciesVolume - rejected);
+            }
+            remaining -= accepted;
+        }
+        if (remaining > 1.0e-6) {
+            com.agsl.elesora.Elesora.LOGGER.debug(
+                    "displaced liquid at {} lost {} volume to the environment", pos, remaining);
+        }
+    }
+
+    public static ContentCell takeLayer(ServerLevel level, BlockPos pos, double localY,
+                                       double volume) {
+        ContentField field = ContentField.get(level);
+        ContentCell cell = field.cell(pos);
+        if (cell.empty() || volume <= 0.0) {
+            return ContentCell.EMPTY;
+        }
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return remove(level, pos, volume);
+        }
+        List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
+        if (layers.size() <= 1) {
+            return remove(level, pos, volume);
+        }
+        int selected = layerAt(layers, localY);
+        double remaining = Math.min(volume, cell.volume());
+        Map<CompositionData, Double> amounts = new LinkedHashMap<>();
+        double takenVolume = 0.0;
+        for (int index : order(selected, layers.size())) {
+            if (remaining <= 1.0e-9) {
+                break;
+            }
+            LiquidLayers.Layer layer = layers.get(index);
+            if (layer.volume() <= 1.0e-9) {
+                continue;
+            }
+            double take = Math.min(remaining, layer.volume());
+            double ratio = take / layer.volume();
+            for (Map.Entry<CompositionData, Double> entry : layer.amounts().entrySet()) {
+                amounts.merge(entry.getKey(), entry.getValue() * ratio, Double::sum);
+            }
+            remaining -= take;
+            takenVolume += take;
+        }
+        if (takenVolume <= 1.0e-9) {
+            return ContentCell.EMPTY;
+        }
+        field.put(pos, cell.remove(amounts));
+        ContentCell taken = new ContentCell(takenVolume, amounts, cell.temperature());
+        sync(level, pos);
+        return taken;
+    }
+
+    private static int layerAt(List<LiquidLayers.Layer> layers, double localY) {
+        double bottom = 0.0;
+        for (int index = 0; index < layers.size(); index++) {
+            bottom += layers.get(index).volume();
+            if (localY <= bottom) {
+                return index;
+            }
+        }
+        return layers.size() - 1;
+    }
+
+    private static List<Integer> order(int selected, int size) {
+        List<Integer> order = new ArrayList<>(size);
+        order.add(selected);
+        for (int distance = 1; distance < size; distance++) {
+            int below = selected - distance;
+            if (below >= 0) {
+                order.add(below);
+            }
+            int above = selected + distance;
+            if (above < size) {
+                order.add(above);
+            }
+        }
+        return order;
+    }
+
+    public static ContentCell remove(ServerLevel level, BlockPos pos, double volume) {
+        ContentField field = ContentField.get(level);
+        ContentCell current = field.cell(pos);
         if (current.empty() || volume <= 0.0) {
-            return LiquidCell.EMPTY;
+            return ContentCell.EMPTY;
         }
         double taken = Math.min(volume, current.volume());
-        LiquidCell remaining = current.remove(taken);
-        LiquidCell removed = new LiquidCell(taken, scaled(current, taken / current.volume()));
+        ContentCell remaining = current.remove(taken);
+        ContentCell removed = new ContentCell(taken, scaled(current, taken / current.volume()),
+                current.temperature());
         field.put(pos, remaining);
         sync(level, pos);
         return removed;
     }
 
-    private static Map<CompositionData, Double> scaled(LiquidCell cell, double ratio) {
+    public static void restore(ServerLevel level, BlockPos pos, ContentCell cell) {
+        if (cell == null || cell.empty()) {
+            return;
+        }
+        ContentField field = ContentField.get(level);
+        ContentCell current = field.cell(pos);
+        Map<CompositionData, Double> merged = new LinkedHashMap<>(current.moles());
+        for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
+            merged.merge(entry.getKey(), entry.getValue(), Double::sum);
+        }
+        ElementTable table = ElementTableHolder.get();
+        double mixed = current.empty() ? cell.temperature()
+                : HeatCapacity.mix(current.temperature(), HeatCapacity.of(table, current),
+                cell.temperature(), HeatCapacity.of(table, cell));
+        double volume = Math.min(LiquidVolume.FULL, current.volume() + cell.volume());
+        field.put(pos, new ContentCell(volume, merged, mixed));
+        sync(level, pos);
+    }
+
+    private static Map<CompositionData, Double> scaled(ContentCell cell, double ratio) {
         Map<CompositionData, Double> moles = new LinkedHashMap<>();
         for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
             double amount = entry.getValue() * ratio;
@@ -109,18 +267,78 @@ public final class LiquidFieldManager {
         return moles;
     }
 
+    public record Budgeted(List<LiquidLayers.Layer> kept, int dropped) {
+    }
+
+    public static Budgeted budgetLayers(List<LiquidLayers.Layer> layers, int budget) {
+        int limit = Math.max(1, budget);
+        if (layers.size() <= limit) {
+            return new Budgeted(List.copyOf(layers), 0);
+        }
+        List<Integer> order = new ArrayList<>(layers.size());
+        for (int index = 0; index < layers.size(); index++) {
+            order.add(index);
+        }
+        order.sort((first, second) -> {
+            int byMoles = Double.compare(layers.get(second).moles(), layers.get(first).moles());
+            return byMoles != 0 ? byMoles : Integer.compare(first, second);
+        });
+        Set<Integer> keep = new HashSet<>();
+        for (int index = 0; index < limit; index++) {
+            keep.add(order.get(index));
+        }
+        List<LiquidLayers.Layer> kept = new ArrayList<>(limit);
+        for (int index = 0; index < layers.size(); index++) {
+            if (keep.contains(index)) {
+                kept.add(layers.get(index));
+            }
+        }
+        return new Budgeted(List.copyOf(kept), layers.size() - limit);
+    }
+
+    private static void noteDropped(ServerLevel level, int dropped, int budget) {
+        long now = level.getGameTime();
+        PENDING_DROPPED.addAndGet(dropped);
+        if (now - LAST_DROP_LOG < 200) {
+            return;
+        }
+        LAST_DROP_LOG = now;
+        Elesora.LOGGER.info("liquid sync: dropped {} layers over budget {} (dimension {})",
+                PENDING_DROPPED.getAndSet(0), budget, level.dimension().location());
+    }
+
     public static void sync(ServerLevel level, BlockPos center) {
         ElementTable table = ElementTableHolder.get();
         List<LiquidFieldPayload.Cell> cells = new ArrayList<>();
-        for (Map.Entry<BlockPos, LiquidCell> entry : LiquidField.get(level).snapshot().entrySet()) {
+        for (Map.Entry<BlockPos, ContentCell> entry : ContentField.get(level).snapshot().entrySet()) {
             BlockPos pos = entry.getKey();
-            if (pos.distSqr(center) > 64.0 * 64.0) {
+            if (pos.distSqr(center) > 64.0 * 64.0 || entry.getValue().moles().isEmpty()) {
                 continue;
             }
+            ContentCell cell = entry.getValue();
             int tint = table == null ? 0xB8C6D9
-                    : LiquidProperties.of(table, dominant(entry.getValue())).tint();
+                    : LiquidProperties.of(table, cell.mixture(), cell.temperature()).tint();
+            List<LiquidFieldPayload.Layer> layers = new ArrayList<>();
+            int dropped = 0;
+            if (table != null) {
+                List<LiquidLayers.Layer> derived = LiquidLayers.of(table, cell);
+                Budgeted budgeted = budgetLayers(derived, Config.LIQUID_LAYER_BUDGET.get());
+                dropped = budgeted.dropped();
+                for (LiquidLayers.Layer layer : budgeted.kept()) {
+                    int layerTint = LiquidProperties.of(table,
+                            new ContentCell(layer.volume(), layer.amounts(),
+                                    cell.temperature()).mixture()).tint();
+                    layers.add(new LiquidFieldPayload.Layer((float) layer.volume(), layerTint));
+                }
+            }
+            if (layers.isEmpty()) {
+                layers.add(new LiquidFieldPayload.Layer((float) cell.volume(), tint));
+            }
+            if (dropped > 0) {
+                noteDropped(level, dropped, Config.LIQUID_LAYER_BUDGET.get());
+            }
             cells.add(new LiquidFieldPayload.Cell(pos.getX(), pos.getY(), pos.getZ(),
-                    (float) entry.getValue().volume(), tint));
+                    (float) cell.volume(), tint, List.copyOf(layers)));
         }
         LiquidFieldPayload payload = new LiquidFieldPayload(List.copyOf(cells));
         for (var player : level.getServer().getPlayerList().getPlayers()) {
@@ -130,33 +348,30 @@ public final class LiquidFieldManager {
         }
     }
 
-    private static List<com.agsl.elesora.substance.compound.ElementCount> dominant(
-            LiquidCell cell) {
-        CompositionData best = null;
-        double moles = -1.0;
-        for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
-            if (entry.getValue() > moles) {
-                moles = entry.getValue();
-                best = entry.getKey();
-            }
-        }
-        return best == null ? List.of() : best.counts();
-    }
-
     public static void mix(ServerLevel level, BlockPos from, BlockPos to, double fraction) {
-        LiquidField field = LiquidField.get(level);
-        LiquidCell source = field.cell(from);
+        ContentField field = ContentField.get(level);
+        ContentCell source = field.cell(from);
         if (source.empty() || fraction <= 0.0) {
             return;
         }
         double movedVolume = source.volume() * Math.min(1.0, fraction);
         double totalMoles = Math.max(1.0e-9, source.totalMoles());
-        LiquidCell reduced = source.remove(movedVolume);
+        ContentCell reduced = source.remove(movedVolume);
         field.put(from, reduced);
+        double accepted = 0.0;
         for (Map.Entry<CompositionData, Double> entry : source.moles().entrySet()) {
             double share = entry.getValue() / totalMoles;
-            add(level, to, entry.getKey(), entry.getValue() * (movedVolume / source.volume()),
-                    movedVolume * share);
+            double speciesVolume = movedVolume * share;
+            double rejected = add(level, to, entry.getKey(),
+                    entry.getValue() * (movedVolume / source.volume()), speciesVolume,
+                    source.temperature());
+            accepted += Math.max(0.0, speciesVolume - rejected);
+        }
+        if (accepted < movedVolume - 1.0e-9) {
+            double refundVolume = movedVolume - accepted;
+            ContentCell refund = new ContentCell(refundVolume,
+                    scaled(source, refundVolume / source.volume()), source.temperature());
+            restore(level, from, refund);
         }
         sync(level, to);
     }

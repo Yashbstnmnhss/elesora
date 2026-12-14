@@ -1,14 +1,8 @@
 {
   "id": "elesora:water_not_flammable",
   "mode": "hard",
-  "require": [
-    {
-      "tag": "#minecraft:water",
-      "condition": "elesora:target_tag"
-    },
-    {
-      "tag": "volatile",
-      "condition": "elesora:lacks_tag"
-    }
-  ]
+  "require": {
+    "condition": "minecraft:reference",
+    "name": "elesora:water_not_flammable"
+  }
 }

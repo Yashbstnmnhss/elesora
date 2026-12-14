@@ -1,6 +1,6 @@
 # Datapack 设计（改革指导）
 
-> 状态：设计定稿，待实施。
+> 状态：设计定稿；部分已实施，实施状态以代码与 `BUGS.md` 为准（§13 是 2026-12-11 的历史快照）。
 > 适用范围：`src/main/resources/data/elesora/` 下全部自定义数据。
 > 关联：`docs/DESIGN.md`（§16.80–16.86 绑定派生）、`docs/PRINCIPLES.md`（约束密度/退化性）。
 
@@ -68,7 +68,7 @@ data/elesora/
   variants/<id>.json
   values/<id>.json
   counts/<id>.json
-  generated/<id>.json
+  binding/generated/<id>.json
   items/<namespace>/<path>.json
   rules/<id>.json
   world/<id>.json
@@ -78,7 +78,7 @@ data/elesora/
 
 - 每个目录就是一个"registry"：`elesora:<registry>/<id>`。
 - `items/` 沿用 `items/<namespace>/<path>.json`，标识符 = `namespace:path`。
-- 旧的 `data/elesora/binding/` 整个移除。
+- `data/elesora/binding/` 仍在实际使用（`binding/<type>/<id>.json`，`<type>` 为子目录）；`AGENTS.md` §10 与本文件一致。`binding/generated/` 按 `DECISIONS.md` OT7 保留在 binding 下。
 
 ---
 
@@ -166,7 +166,7 @@ data/elesora/
 4. 标签目标在 `TagsUpdatedEvent` 之后惰性解析。
 5. **禁止 `main.json`**；单例也写成 `<registry>/default.json`。
 6. **禁止把多个对象塞进一个数组**；每个对象一个文件。
-7. **原版已有数据用 `generated/<id>.json` 生成**，JSON 只 replace / 新增特例：
+7. **原版已有数据用 `binding/generated/<id>.json` 生成**，JSON 只 replace / 新增特例：
    ```json
    { "source": "block/light", "type": "elesora:light" }
    ```
@@ -357,10 +357,12 @@ data/elesora/counts/<id>.json   // int
 
 ## 13. 实施状态（2026-12-11）
 
+> 历史快照：下表记录的是一次后续被回退的布局（顶层 registry 目录、`binding/` 移除）。当前代码重新以 `data/elesora/binding/<type>/` 承载规则（与 `AGENTS.md` §10 的扁平要求不符，见 `BUGS.md` D1），`rules/` 承载全局规则。基线数值也可能已过时，勿当作现行验收值。
+
 | 阶段 | 状态 | 证据 |
 |---|---|---|
-| P0 reload 注册 | ✅ | `Elesora.java:147` `AddReloadListenerEvent.addListener(RulesReloadListener.INSTANCE)` |
-| P1 `binding/` 迁移 | ✅ | `binding/` 已移除；`axes/ observables/ properties/ …` 目录；`tests 166/0` |
+| P0 reload 注册 | ✅ | `Elesora.java:100` `AddReloadListenerEvent.addListener(RulesReloadListener.INSTANCE)` |
+| P1 `binding/` 迁移 | ⚠ 后被回退 | 当时 `binding/` 被移除；现行代码为 `binding/<type>/<id>.json`（见上注） |
 | P2 锚点合一 | ✅ | `Anchors` 读 reload 快照；`AnchorHolder.java`、`sources.json` 已删；`5 anchors` |
 | P3 变体 registry | ✅ | `variants/*.json` + `tags/item/variant/**`；`SubstanceGroups` 读快照；`3 variants` |
 | P3.5 数值提供器 | ✅ | `NumberProvider`/`NumberProviders` + `Coefficients` + `values/ counts/`；`12 values, 6 counts`；MassAudit/VolumeModel/MassLedger/MassFactor/FeatureAllocator/Conservation/ItemFeatures 已接线；`NumberProviderTest`/`MassAuditThresholdTest`/`CoefficientsTest` |
@@ -398,22 +400,22 @@ tests: 166/0
 
 **已完成的数据格式**
 
-- 路径 = 默认 id；`containers/minecraft/furnace.json` → `minecraft:furnace`。
+- 路径 = 默认 id；`binding/container/minecraft/furnace.json` → `minecraft:furnace`。
 - 文件内可写 `id` 覆盖；支持 `ids` / `tags` 多目标（`loadContainers` 已实现）。
-- 单例写 `default.json`（`ambient/ biology/ continuity/ mass/ objects/ properties/`）。
-- 集合按 entry 拆开：`axes/cohesion.json`、`observables/phase.json`、`volumes/ingots.json`、`ores/ingots.json`。
+- 单例写 `default.json`，全局规则在 `rules/`（`rules/ambient.json`、`rules/biology.json`、`rules/continuity.json`、`rules/mass.json`、`rules/objects.json`、`rules/properties.json`）。
+- 集合按 entry 拆开：`binding/axis/cohesion.json`、`binding/observable/phase.json`、`binding/volume/ingots.json`、`binding/ore/ingots.json`。
 - 变体成员用标签：`tags/item/variant/{physical,chemical}/<id>.json`。
-- 来源声明：`sources/<origin>.json`（`{ "id", "origin", "items": [...] }`），只声明 provenance，不参与组成。
-- 介质与角色：`roles/<role>.json`（`tag` 或 `property+order`）、`media/<medium>.json`（`{ "id", "role" }`）；`binding.medium` 包。
+- 来源声明：`binding/source/<origin>.json`（`{ "id", "origin", "items": [...] }`），只声明 provenance，不参与组成。
+- 介质与角色：`binding/role/<role>.json`（`tag` 或 `property+order`）、`binding/medium/<medium>.json`（`{ "id", "role" }`）；`binding.medium` 包。
 
 **已支持 / 未完成**
 
 - 已支持：路径=id、`id`/`ids`/`tags`；`when` 直接用原版 predicate（`all_of/any_of/inverted/match_block` + `elesora:item_id/has_tag/lacks_tag`）。
 - 已支持：`MassAudit` 的 5% / 25% 阈值由 `values/mass_audit_conserved.json`、`values/mass_audit_tolerance.json` 经 `NumberProviders` 解析；`MassAuditThresholdTest` 证明同一物品多次解析一致，数据缺失时回落到默认值。
 - 已支持：`contribution/<type>/<id>.json` 一贡献一文件；`outputs` 支持数字或 number provider（`HeatContributionTest.outputsSupportNumberProviders` 验证确定性）。
-- 已支持：原版光级由 `generated/block_light.json` 从 `BlockState.getLightEmission()` 生成（当前 98 light + 6 heat = 155；含 `block/acoustic`、`block/electrical` 生成与 JSON 覆盖）；JSON light 仅用于覆盖/特例。该模式适用于 hardness/friction/food 组件等。
-- 已支持：`generated/block_properties.json` 从 `Block` 生成 1060 个方块的 hardness/blast/friction/gravity/waterloggable/opacity/sound；`properties/blocks/<ns>/<path>.json` 覆盖特例（soul_sand friction）；`generated/block_acoustic.json`、`generated/block_electrical.json` 生成对应 contribution；`atmospheres/` 提供 3 个维度环境；`reactions/` 提供 64 条铜氧化/涂层/泥土/海绵/混凝土/侵染增量。
-- 已支持：`reactions/` 64 条已**消费**：铜块/切制/锁孔/格栅/门/活板门/灯泡的风化链 + 涂蜡、泥土覆盖、海绵与 16 色混凝土水合、7 种侵染；`exposed D2UEr3Ry2`、`weathered-cut DU2Er3`、`oxidized-cut DU3Er3`、`white_concrete STATE EANOwAnInOnWEeSh`、`infested_stone STATE SR2On3Ye2`；`roles/` 6 条 + `media/` 6 条：介质→角色→元素选择，替代原先的 medium→tag 占位。
+- 已支持：原版光级由 `binding/generated/block_light.json` 从 `BlockState.getLightEmission()` 生成（当前 98 light + 6 heat = 155；含 `block/acoustic`、`block/electrical` 生成与 JSON 覆盖）；JSON light 仅用于覆盖/特例。该模式适用于 hardness/friction/food 组件等。
+- 已支持：`binding/generated/block_properties.json` 从 `Block` 生成 1060 个方块的 hardness/blast/friction/gravity/waterloggable/opacity/sound；`binding/block_property/<ns>/<path>.json` 覆盖特例（soul_sand friction）；`binding/generated/block_acoustic.json`、`binding/generated/block_electrical.json` 生成对应 contribution；`binding/atmosphere/` 提供 3 个维度环境；`binding/reaction/` 提供 64 条铜氧化/涂层/泥土/海绵/混凝土/侵染增量。
+- 已支持：`binding/reaction/` 64 条已**消费**：铜块/切制/锁孔/格栅/门/活板门/灯泡的风化链 + 涂蜡、泥土覆盖、海绵与 16 色混凝土水合、7 种侵染；`exposed D2UEr3Ry2`、`weathered-cut DU2Er3`、`oxidized-cut DU3Er3`、`white_concrete STATE EANOwAnInOnWEeSh`、`infested_stone STATE SR2On3Ye2`；`binding/role/` 6 条 + `binding/medium/` 6 条：介质→角色→元素选择，替代原先的 medium→tag 占位。
 - 已支持：acoustic/electrical 特例（wool/sculk/carpet/snow、redstone_wire/torch/lever/repeater/sensor）与 friction 特例（soul_sand/honey/slime/soul_soil，`lowFriction=4`）；标签覆盖由生成器展开（`#minecraft:wool`）。
 - 已支持：审计输出 `binding contributions: {acoustic=9, electrical=39, heat=6, light=98}`、`binding acoustic: 45 blocks`、`binding electrical: 46 blocks`，acoustic/electrical 已由审计实际消费。
 - 已支持：`conversions/` 38 组 / 178 条关系（`Block_conversion`）：氧化/刮除/涂蜡（9 形 × 4 态）、铁砧、冰/水/霜冰、混凝土（16 色）、去皮（log/wood/stem/hyphae/bamboo 21 条）、土草菌丝、耕地/路径、菌岩、海绵、岩浆+水、侵染、骨粉长高；`to` 必须是具体方块，`from` 可为 `#tag`，加载时校验 `missing=0`。
@@ -428,31 +430,45 @@ tests: 166/0
 - 已支持：多输入物品的组成支撑补全：`recordParts`（及早退分支 `partsAware`）把全部输入部件的元素并入输出（支撑 = 输入支撑并集），并在求解结束后用 `repairSupport` 再补一次；池化（`poolFamilies`）不再用缺少成员输入的合并式覆盖成员。`binding mismatch` 11 → 0（含 `honey_bottle`：`EANDoWEtEeNe` 已含 honey 的 E/A）。
 - 概念区分（见 `docs/bindings/08-block-conversion.md` §4）：组合物（assembly，`COMPOSITE`，部件可分离）/ 化合物（compound，固定配比）/ 混合物（mixture，配比可变）；后两者由 `STATE` + reaction medium 表达，`physical` 转化不自动生成 variants（关系不是传递闭包，会成环）。
 - 已支持：审计会消费并输出 `binding properties: 1060 blocks (gravity=23, waterloggable=337, lowFriction=4)`，证明生成属性被实际读取。
-- 已支持：`Coefficients.value/count` 统一解析；`VolumeModel`（`volume_min`/`volume_fallback`）、`MassLedger`（`mass_convergence`/`mass_min`）、`MassFactorHolder`（`mass_factor_default`）、`FeatureAllocator`（`atoms_max`/`allocation_axes`/`allocation_scale`）、`Conservation`（`atoms_max`/`atoms_min`/`composite_budget_cap`/`composite_budget_scale`）、`ItemFeatures`（`yield_scale`）已接线；`CoefficientsTest` 验证回退/覆盖/确定性。
+- 已支持：`Coefficients.value/count` 统一解析；`VolumeModel`（`volume_min`，回退值统一取 `binding/volume/default.json`）、`MassLedger`（`mass_convergence`/`mass_min`）、`MassFactorHolder`（`mass_factor_default`）、`FeatureAllocator`（`atoms_max`/`allocation_axes`/`allocation_scale`）、`Conservation`（`atoms_max`/`atoms_min`/`composite_budget_cap`/`composite_budget_scale`）、`ItemFeatures`（`yield_scale`）已接线；`CoefficientsTest` 验证回退/覆盖/确定性。
 - 已验证：外部最小 datapack 用 `replace:false` 向 `#elesora:variant/physical/copper` 追加 `minecraft:lightning_rod`，其 primitive 由 `EXTRACT` 变 `VARIANT`、式由 `D3Er4Ry3` 变 `D3Er4`；移除探针后恢复原值。
 - 明确不采用：blockstate 的 `variants` 状态矩阵、model 的 `parent` 链（按需再以 predicate 语义扩展）。
 - **DATAPACK.md 实施完成**。下一步不是继续拆数据，而是补齐大 JSON（binding 内容）：用 `variants`/`anchors`/`contribution`/`values` 等现有结构把绑定数据补全。
 
 ---
 
-## 14. 现行布局（2026-12，重改组）
+## 14. 现行布局（2026-12-14 与代码核对）
 
-目标只有三层，谓词/基础规则/类型化规则；目录数从 26 降到 16（顶层），文件 290 不变。
+**规格目标**（`AGENTS.md` §10）是三层：
 
 ```
 data/elesora/
   preds/<id>.json            # 原版 predicate 语义 + elesora: 扩展条件
-  rules/<id>.json            # 全局基础规则（16 个单例）
-  binding/<type>__<id>.json  # 类型化规则；文件名前缀 = type，一个目录装全部
-  values/<id>.json           # number provider（float）
-  counts/<id>.json           # number provider（int）
-  containers/<ns>/<id>.json  # 方块容器（ReactionEnvironment）规则
-  items/<ns>/<id>.json       # 物品级 binding 覆盖
-  properties/blocks/...      # 方块属性覆盖
-  axes/ observables/ ores/ sources/ variants/ volumes/   # 待并入 binding/（前缀 type）
-  tags/ lang/ loot_table/    # 原版 registry
+  rules/<id>.json            # 全局基础规则单例
+  binding/<type>/<id>.json   # 类型化规则；<type> 是 binding/ 下的子目录
 ```
 
-- 已完成：`binding/` 收编 projections/anchors/contribution/generated/reactions/roles/media/conversions/domains/niches/atmospheres/container_view（155 文件）；单例收编到 `rules/`（ambient/biology/continuity/gas/mass/objects/properties/palette/assets/solver）；删除 `container/`（视图并入 `containers/view`）。
-- 待完成：`axes/observables/ores/sources/variants/volumes/containers/items/properties/values/counts` 并入类型化规则（每个都是“新前缀 + 已存在 decoder”，不新增机制）。
-- 验证：`build` 216/0；smoke `preds: 2`、`reactions: 41`、`conversions: 28 groups/88 relations`、`mismatch 0`、`opaque 106`、`ledgerError 0`。
+**代码实际读取**的布局与上面一致：
+
+```
+data/elesora/
+  rules/*.json               # ambient/biology/continuity/fluid/gas/heat/isotopes/
+                             # kinetics/languages/markov_en/mass/objects/palette/
+                             # periodic_law/potion_content/properties/reservoir/solver/tags/thermodynamics
+  binding/<type>/<id>.json   # absorbent, anchor, atmosphere, axis, block_property,
+                             # class, container, container_content, container_view,
+                             # contribution, conversion, count, domain, exception, field,
+                             # generated, item, medium, niche, observable, ore, projection,
+                             # reaction, role, source, structure, value, variant, volume
+  tags/ lang/ loot_table/ structure/   # 原版 registry / 资源
+```
+
+遗留差异：
+
+- 目录约定已统一为 `binding/<type>/<id>.json`（`AGENTS.md` §10、本文件、`ANCHORS.md` 同步）。
+- `preds/` 已实现（`Predicates` + `PredicateSpecs`），支持 `all_of/any_of/inverted/reference(name)` 与 `elesora:item_id/has_tag/lacks_tag/match_block`。
+- `rules/assets.json` 已被 `RulesReloadListener` 读取且文件存在；缺失时不 WARN 的问题仍应补。
+- `binding/absorbent/`、`rules/heat.json`、`rules/reservoir.json`、`rules/porosity.json`、`rules/assets.json` 已存在，但在 git 中仍为未跟踪文件，干净 checkout 可能缺失。
+- `value`/`count` 目录承担 number provider，`axis/observable/ore/...` 仍在 `binding/` 下，不能声称已并入扁平前缀格式。
+
+验证以当前命令输出为准；旧 smoke 数字（preds/reactions/conversions）仅作历史记录。

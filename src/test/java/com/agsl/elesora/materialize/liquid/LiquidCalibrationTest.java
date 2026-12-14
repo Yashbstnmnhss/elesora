@@ -36,7 +36,8 @@ class LiquidCalibrationTest {
         FluidRules rules = FluidRules.get();
 
         LiquidProperties water = LiquidProperties.of(table(), CompositionStore.get(WATER));
-        LiquidProperties lava = LiquidProperties.of(table(), CompositionStore.get(LAVA));
+        LiquidProperties lava = LiquidProperties.of(table(), CompositionStore.get(LAVA),
+                1300.0);
 
         assertEquals(rules.anchor("neutral").density(), water.density());
         assertEquals(rules.anchor("neutral").viscosity(), water.viscosity());

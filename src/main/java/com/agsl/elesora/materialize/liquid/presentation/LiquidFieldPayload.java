@@ -1,21 +1,17 @@
 package com.agsl.elesora.materialize.liquid.presentation;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
-public record LiquidFieldPayload(List<Cell> cells) implements CustomPacketPayload {
-    public record Cell(int x, int y, int z, float volume, int tint) {
-    }
+import java.util.ArrayList;
+import java.util.List;
 
+public record LiquidFieldPayload(List<Cell> cells) implements CustomPacketPayload {
     public static final Type<LiquidFieldPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath("elesora", "liquid_field"));
-
     public static final StreamCodec<RegistryFriendlyByteBuf, LiquidFieldPayload> CODEC =
             StreamCodec.of((buffer, value) -> {
                 buffer.writeVarInt(value.cells().size());
@@ -25,13 +21,27 @@ public record LiquidFieldPayload(List<Cell> cells) implements CustomPacketPayloa
                     buffer.writeVarInt(cell.z());
                     buffer.writeFloat(cell.volume());
                     buffer.writeInt(cell.tint());
+                    buffer.writeVarInt(cell.layers().size());
+                    for (Layer layer : cell.layers()) {
+                        buffer.writeFloat(layer.height());
+                        buffer.writeInt(layer.tint());
+                    }
                 }
             }, buffer -> {
                 int count = buffer.readVarInt();
                 List<Cell> cells = new ArrayList<>(count);
                 for (int i = 0; i < count; i++) {
-                    cells.add(new Cell(buffer.readVarInt(), buffer.readVarInt(),
-                            buffer.readVarInt(), buffer.readFloat(), buffer.readInt()));
+                    int x = buffer.readVarInt();
+                    int y = buffer.readVarInt();
+                    int z = buffer.readVarInt();
+                    float volume = buffer.readFloat();
+                    int tint = buffer.readInt();
+                    int layerCount = buffer.readVarInt();
+                    List<Layer> layers = new ArrayList<>(layerCount);
+                    for (int layer = 0; layer < layerCount; layer++) {
+                        layers.add(new Layer(buffer.readFloat(), buffer.readInt()));
+                    }
+                    cells.add(new Cell(x, y, z, volume, tint, List.copyOf(layers)));
                 }
                 return new LiquidFieldPayload(List.copyOf(cells));
             });
@@ -39,5 +49,11 @@ public record LiquidFieldPayload(List<Cell> cells) implements CustomPacketPayloa
     @Override
     public @NotNull Type<LiquidFieldPayload> type() {
         return TYPE;
+    }
+
+    public record Cell(int x, int y, int z, float volume, int tint, List<Layer> layers) {
+    }
+
+    public record Layer(float height, int tint) {
     }
 }

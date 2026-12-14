@@ -27,7 +27,6 @@
   },
   "can_swim": false,
   "can_drown": true,
-  "hot_viscosity": 4000,
   "anchors": {
     "neutral": {
       "fluid": "minecraft:water",
@@ -58,8 +57,7 @@
     {
       "particle": "minecraft:lava",
       "rate": 0.18,
-      "min_viscosity": 4000,
-      "max_viscosity": 2147483647,
+      "min_light": 12,
       "tinted": true
     },
     {
@@ -70,7 +68,6 @@
     {
       "particle": "minecraft:bubble",
       "rate": 0.1,
-      "min_viscosity": 0,
       "max_viscosity": 3999,
       "tinted": true
     }
@@ -88,5 +85,16 @@
       "b": "minecraft:lava_bucket",
       "mode": "hard"
     }
-  ]
+  ],
+  "phase": {
+    "boiling_offset": 60.0,
+    "condense_offset": 40.0,
+    "evaporate_pressure_factor": 1.5,
+    "condense_pressure_factor": 0.2,
+    "latent_scale": 200.0,
+    "hot_temperature": 800.0
+  },
+  "mixing": {
+    "density_gap": 400.0
+  }
 }

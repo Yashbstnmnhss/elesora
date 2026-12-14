@@ -3,8 +3,7 @@ package com.agsl.elesora.substance.element;
 import com.mojang.serialization.JsonOps;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class ElementVariantTest {
     @Test
@@ -23,7 +22,7 @@ class ElementVariantTest {
         Element rare = base.withVariant(9, 0.12, false);
         assertEquals(9, rare.coreCount());
         assertEquals(0.12, rare.abundance(), 1.0e-9);
-        assertTrue(!rare.stable());
+        assertFalse(rare.stable());
         var json = Element.CODEC.encodeStart(JsonOps.INSTANCE, rare).result().orElseThrow();
         Element decoded = Element.CODEC.parse(JsonOps.INSTANCE, json).result().orElseThrow();
         assertEquals(rare, decoded);

@@ -7,7 +7,7 @@ import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.reaction.ReactionChannel;
 import com.agsl.elesora.reaction.ReactionContext;
 import com.agsl.elesora.reaction.ReactionEngine;
-import com.agsl.elesora.registration.ModBlockEntities;
+import com.agsl.elesora.content.ModBlockEntities;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.compound.ElementCount;
@@ -30,8 +30,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 public class SubstanceLiquidBlockEntity extends BlockEntity {
     private static final String COMPOSITION_KEY = "composition";
@@ -41,7 +44,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
     private final Map<String, Double> pendingVapour = new LinkedHashMap<>();
     private CompositionData composition = CompositionData.EMPTY;
     private LiquidProperties properties = LiquidProperties.DEFAULT;
-    private LiquidCell cell = LiquidCell.EMPTY;
+    private ContentCell cell = ContentCell.EMPTY;
 
     public SubstanceLiquidBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.SUBSTANCE.get(), pos, state);
@@ -59,7 +62,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         return composition;
     }
 
-    public LiquidCell cell() {
+    public ContentCell cell() {
         return cell;
     }
 
@@ -67,22 +70,51 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         return properties;
     }
 
+    public void setCell(ContentCell value) {
+        cell = value == null ? ContentCell.EMPTY : value;
+        if (level instanceof ServerLevel server) {
+            LiquidCellIndex.add(server, worldPosition);
+        }
+        refresh();
+        sync();
+    }
+
     public void setContent(CompositionData value, LiquidProperties material) {
         composition = value == null ? CompositionData.EMPTY : value;
         properties = material == null ? LiquidProperties.DEFAULT : material;
-        cell = composition.empty() ? LiquidCell.EMPTY
-                : LiquidCell.of(composition, atoms(composition.counts()),
-                fluidAmount() / (double) LiquidVolume.LEVELS);
+        if (level instanceof ServerLevel server) {
+            LiquidCellIndex.add(server, worldPosition);
+        }
+        if (value != null && !value.empty() && level instanceof ServerLevel server) {
+            double temperature = material == null
+                    ? FieldManager.temperatureAt(server, worldPosition)
+                    : Math.max(material.temperature(),
+                    FieldManager.temperatureAt(server, worldPosition));
+            properties = LiquidProperties.of(ElementTableHolder.get(), value.counts(),
+                    temperature);
+        }
+        cell = composition.empty() ? ContentCell.EMPTY
+                : ContentCell.of(composition, atoms(composition.counts()),
+                fluidAmount() / (double) LiquidVolume.LEVELS, properties.temperature());
         setChanged();
         sync();
     }
 
     public double addSpecies(CompositionData species, double moles, double volume) {
-        LiquidCell.Transfer transfer = cell.add(species, moles, volume, LiquidVolume.FULL);
+        return addSpecies(species, moles, volume, cell.temperature());
+    }
+
+    public double addSpecies(CompositionData species, double moles, double volume,
+                             double temperature) {
+        ContentCell.Transfer transfer = cell.add(species, moles, volume, LiquidVolume.FULL);
         if (transfer.cell() == cell) {
             return transfer.rejectedVolume();
         }
-        cell = transfer.cell();
+        ElementTable table = ElementTableHolder.get();
+        double mixed = cell.empty() ? temperature
+                : HeatCapacity.mix(cell.temperature(), HeatCapacity.of(table, cell),
+                temperature, HeatCapacity.of(table, species) * moles);
+        cell = transfer.cell().withTemperature(mixed);
         refresh();
         if (level instanceof ServerLevel server) {
             react(server);
@@ -94,6 +126,20 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
     public void diffuse(ServerLevel level) {
         if (cell.empty()) {
             return;
+        }
+        ContentCell relaxed = cell.relaxTo(
+                com.agsl.elesora.container.FieldManager.temperatureAt(level, worldPosition),
+                HeatRules.Holder.get().ambientRelax());
+        if (Math.abs(relaxed.temperature() - cell.temperature()) > 1.0e-9) {
+            ElementTable table = ElementTableHolder.get();
+            if (table != null) {
+                double delta = HeatCapacity.of(table, relaxed) * relaxed.temperature()
+                        - HeatCapacity.of(table, cell) * cell.temperature();
+                HeatLedger.addEnvironment(level, -delta);
+            }
+            cell = relaxed;
+            refresh();
+            sync();
         }
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             if (cell.empty()) {
@@ -109,7 +155,11 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
     }
 
     private void equalize(ServerLevel level, SubstanceLiquidBlockEntity other) {
-        java.util.Set<CompositionData> species = new java.util.LinkedHashSet<>(cell.moles().keySet());
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || immiscible(table, cell, other.cell)) {
+            return;
+        }
+        Set<CompositionData> species = new LinkedHashSet<>(cell.moles().keySet());
         species.addAll(other.cell.moles().keySet());
         for (CompositionData entry : species) {
             double mine = fraction(entry);
@@ -120,11 +170,11 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             }
             SubstanceLiquidBlockEntity from = difference > 0 ? this : other;
             SubstanceLiquidBlockEntity to = difference > 0 ? other : this;
-            double volume = Math.min(from.cell.volume(), to.cell.volume()) * 0.2
+            double volume = Math.min(from.cell.volume(), to.cell.volume()) * 0.4
                     * Math.abs(difference);
             double moles = from.cell.moles().getOrDefault(entry, 0.0)
                     * (volume / Math.max(1.0e-9, from.cell.volume()));
-            double rejected = to.addSpecies(entry, moles, volume);
+            double rejected = to.addSpecies(entry, moles, volume, from.cell.temperature());
             double accepted = volume - rejected;
             if (accepted <= 0.0) {
                 continue;
@@ -134,6 +184,16 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             from.react(level);
             from.sync();
         }
+    }
+
+    private static boolean immiscible(ElementTable table, ContentCell first, ContentCell second) {
+        if (first.moles().isEmpty() || second.moles().isEmpty()) {
+            return true;
+        }
+        if (LiquidReaction.matches(table, first, second)) {
+            return false;
+        }
+        return !Miscibility.miscible(table, first, second);
     }
 
     private double fraction(CompositionData species) {
@@ -146,7 +206,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         if (table == null || cell.empty()) {
             return;
         }
-        LiquidCell reacted = LiquidReaction.react(level, worldPosition, cell, table);
+        ContentCell reacted = LiquidReaction.react(level, worldPosition, cell, table);
         if (reacted != cell) {
             cell = reacted;
             refresh();
@@ -171,6 +231,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         if (fraction <= 0.0) {
             return false;
         }
+        HeatLedger.Report ledgerBefore = HeatLedger.report(level);
         LiquidPhaseChange.Result result = LiquidPhaseChange.evaporate(table, composition.counts(),
                 fraction);
         if (result.evaporated() <= 0) {
@@ -178,7 +239,10 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         }
         List<ElementCount> vapor = LiquidPhaseChange.difference(composition.counts(),
                 result.counts());
-        LiquidProperties next = LiquidProperties.of(table, result.counts());
+        double heatDrop = LatentHeat.drop(table, result.counts(), result.evaporated());
+        double nextTemperature = HeatRules.Holder.get().clamp(
+                cell.temperature() - heatDrop);
+        LiquidProperties next = LiquidProperties.of(table, result.counts(), nextTemperature);
         String formula = GasSubstance.of(table, result.counts()).formula();
         setContent(new CompositionData(formula, result.counts()), next);
         if (!vapor.isEmpty()) {
@@ -186,8 +250,9 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             FieldManager.injectGas(level, worldPosition.getX() + 0.5,
                     worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, vaporFormula,
                     result.evaporated() / Math.max(1, LiquidPhaseChange.atoms(vapor)),
-                    next.temperature());
+                    nextTemperature);
         }
+        HeatLedger.balanceSensible(level, ledgerBefore);
         return true;
     }
 
@@ -195,12 +260,13 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         if (level == null || table == null || composition.empty()) {
             return false;
         }
+        HeatLedger.Report ledgerBefore = HeatLedger.report(level);
         FluidRules.Condensation rule = FluidRules.get().condensation();
         Map<String, Double> species = FieldManager.gasSpeciesAt(level, worldPosition,
                 rule.radius());
         String formula = null;
         double best = -1.0;
-        for (String candidate : new java.util.TreeSet<>(species.keySet())) {
+        for (String candidate : new TreeSet<>(species.keySet())) {
             double partial = FieldManager.gasPartialPressure(level, worldPosition, rule.radius(),
                     candidate);
             if (partial > best) {
@@ -235,8 +301,13 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         if (merged.equals(composition.counts())) {
             return false;
         }
-        LiquidProperties next = LiquidProperties.of(table, merged);
+        int condensedAtoms = Math.max(1,
+                (int) Math.round(LiquidPhaseChange.atoms(vapor) * absorbed));
+        double nextTemperature = HeatRules.Holder.get().clamp(cell.temperature()
+                + LatentHeat.rise(table, merged, condensedAtoms));
+        LiquidProperties next = LiquidProperties.of(table, merged, nextTemperature);
         setContent(new CompositionData(GasSubstance.of(table, merged).formula(), merged), next);
+        HeatLedger.balanceSensible(level, ledgerBefore);
         return true;
     }
 
@@ -248,6 +319,8 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         if (table == null || composition.empty()) {
             return false;
         }
+        HeatLedger.Report ledgerBefore = level instanceof ServerLevel server
+                ? HeatLedger.report(server) : null;
         LiquidPhaseChange.Result result = LiquidPhaseChange.evaporate(table, composition.counts(),
                 FluidRules.get().evaporation().fraction());
         if (result.evaporated() <= 0) {
@@ -255,7 +328,10 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         }
         List<ElementCount> vapor = LiquidPhaseChange.difference(composition.counts(),
                 result.counts());
-        LiquidProperties next = LiquidProperties.of(table, result.counts());
+        double heatDrop = LatentHeat.drop(table, result.counts(), result.evaporated());
+        double nextTemperature = HeatRules.Holder.get().clamp(
+                cell.temperature() - heatDrop);
+        LiquidProperties next = LiquidProperties.of(table, result.counts(), nextTemperature);
         String formula = GasSubstance.of(table, result.counts()).formula();
         setContent(new CompositionData(formula, result.counts()), next);
         if (level instanceof ServerLevel server && !vapor.isEmpty()) {
@@ -263,7 +339,10 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             FieldManager.injectGas(server, worldPosition.getX() + 0.5,
                     worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, vaporFormula,
                     result.evaporated() / Math.max(1, LiquidPhaseChange.atoms(vapor)),
-                    next.temperature());
+                    nextTemperature);
+        }
+        if (level instanceof ServerLevel server && ledgerBefore != null) {
+            HeatLedger.balanceSensible(server, ledgerBefore);
         }
         return true;
     }
@@ -284,7 +363,9 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         if (compound == null) {
             return null;
         }
-        double temperature = FieldManager.temperatureAt(level, worldPosition);
+        double temperature = cell.empty() ? FieldManager.temperatureAt(level, worldPosition)
+                : Math.max(cell.temperature(),
+                FieldManager.temperatureAt(level, worldPosition));
         double pressure = FieldManager.state(level).gasPressureAt(worldPosition.getX() + 0.5,
                 worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5);
         List<ReactionChannel> channels = ReactionEngine.evaluate(
@@ -320,7 +401,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
                 : GasSubstance.of(table, mixture).formula();
         composition = new CompositionData(formula, mixture);
         if (table != null) {
-            properties = LiquidProperties.of(table, mixture);
+            properties = LiquidProperties.of(table, mixture, cell.temperature());
         }
     }
 
@@ -340,6 +421,45 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
 
     private int fluidAmount() {
         return Math.max(1, getBlockState().getFluidState().getAmount());
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel server) {
+            LiquidCellIndex.add(server, worldPosition);
+            reconcileArchive(server);
+        }
+    }
+
+    private void reconcileArchive(ServerLevel server) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        double expected = HeatCapacity.of(table, cell) * cell.temperature();
+        if (Math.abs(LiquidCellArchive.heatAt(server, worldPosition) - expected) > 1.0e-6) {
+            LiquidCellArchive.update(server, worldPosition, expected);
+        }
+    }
+
+    @Override
+    public void setChanged() {
+        super.setChanged();
+        if (level instanceof ServerLevel server) {
+            ElementTable table = ElementTableHolder.get();
+            double heat = table == null ? 0.0
+                    : HeatCapacity.of(table, cell) * cell.temperature();
+            LiquidCellArchive.update(server, worldPosition, heat);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level instanceof ServerLevel server) {
+            LiquidCellIndex.remove(server, worldPosition);
+        }
+        super.setRemoved();
     }
 
     @Override
@@ -375,7 +495,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             tag.put(PENDING_KEY, pending);
         }
         if (!cell.empty()) {
-            tag.put(CELL_KEY, LiquidField.writeCell(cell));
+            tag.put(CELL_KEY, ContentField.writeCell(cell));
         }
     }
 
@@ -398,7 +518,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             pendingVapour.put(key, pending.getDouble(key));
         }
         if (tag.contains(CELL_KEY)) {
-            cell = LiquidField.readCell(tag.getCompound(CELL_KEY));
+            cell = ContentField.readCell(tag.getCompound(CELL_KEY));
         }
     }
 

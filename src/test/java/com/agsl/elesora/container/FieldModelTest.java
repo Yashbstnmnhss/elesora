@@ -66,10 +66,8 @@ class FieldModelTest {
     void sealedPressureIsDerivedFromContents() {
         ThermoSystem system = new ThermoSystem(Boundary.SEALED, ThermalBoundary.INSULATING, 300.0, 1.0, 16);
         system.add("gas-a", 8);
-        system.recomputeSealedPressure(0.012);
         double low = system.pressure();
         system.add("gas-a", 8);
-        system.recomputeSealedPressure(0.012);
         double high = system.pressure();
         assertTrue(high > low, "more gas means higher pressure: " + low + " -> " + high);
         assertEquals(16 * 0.012 * 300.0 / 16, high, 0.001);

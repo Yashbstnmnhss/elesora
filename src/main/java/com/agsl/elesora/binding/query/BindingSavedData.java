@@ -1,5 +1,6 @@
 package com.agsl.elesora.binding.query;
 
+import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionSolver;
 import com.agsl.elesora.binding.PartLedger;
 import com.agsl.elesora.binding.RecipeGraph;
@@ -17,6 +18,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,12 +59,13 @@ public final class BindingSavedData extends SavedData {
         return storage.computeIfAbsent(factory, NAME);
     }
 
-    public static long fingerprint(ElementTable table) {
+    public static long fingerprint(ElementTable table, long configSalt) {
         long hash = 1125899906842597L;
         hash = hash * 31L + table.seed();
         hash = hash * 31L + SCHEMA;
         hash = hash * 31L + com.agsl.elesora.rules.RulesReloadListener.contentHash();
         hash = hash * 31L + RecipeGraph.fingerprint();
+        hash = hash * 31L + configSalt;
         return hash;
     }
 
@@ -77,9 +80,11 @@ public final class BindingSavedData extends SavedData {
             CompoundTag item = compositionList.getCompound(i);
             ResourceLocation id = ResourceLocation.tryParse(item.getString("id"));
             if (id == null) {
+                Elesora.LOGGER.warn("binding snapshot: skipping bad composition id '{}'",
+                        item.getString("id"));
                 continue;
             }
-            List<ElementCount> counts = new java.util.ArrayList<>();
+            List<ElementCount> counts = new ArrayList<>();
             ListTag countList = item.getList("counts", Tag.TAG_COMPOUND);
             for (int j = 0; j < countList.size(); j++) {
                 CompoundTag one = countList.getCompound(j);
@@ -87,6 +92,8 @@ public final class BindingSavedData extends SavedData {
             }
             if (!counts.isEmpty()) {
                 compositions.put(id, List.copyOf(counts));
+            } else {
+                Elesora.LOGGER.warn("binding snapshot: empty composition for {}", id);
             }
         }
         Map<ResourceLocation, List<ResourceLocation>> parts = new LinkedHashMap<>();
@@ -95,18 +102,25 @@ public final class BindingSavedData extends SavedData {
             CompoundTag item = partList.getCompound(i);
             ResourceLocation id = ResourceLocation.tryParse(item.getString("id"));
             if (id == null) {
+                Elesora.LOGGER.warn("binding snapshot: skipping bad parts id '{}'",
+                        item.getString("id"));
                 continue;
             }
-            List<ResourceLocation> slots = new java.util.ArrayList<>();
+            List<ResourceLocation> slots = new ArrayList<>();
             ListTag slotList = item.getList("slots", Tag.TAG_STRING);
             for (int j = 0; j < slotList.size(); j++) {
                 ResourceLocation slot = ResourceLocation.tryParse(slotList.getString(j));
                 if (slot != null) {
                     slots.add(slot);
+                } else {
+                    Elesora.LOGGER.warn("binding snapshot: bad part slot '{}' for {}",
+                            slotList.getString(j), id);
                 }
             }
             if (!slots.isEmpty()) {
                 parts.put(id, List.copyOf(slots));
+            } else {
+                Elesora.LOGGER.warn("binding snapshot: empty parts for {}", id);
             }
         }
         Map<ResourceLocation, ResourceLocation> roots = new LinkedHashMap<>();
@@ -138,6 +152,10 @@ public final class BindingSavedData extends SavedData {
     }
 
     public void apply() {
+        CompositionStore.clear();
+        PartLedger.clear();
+        RootHolder.clear();
+        CompositionSolver.clear();
         for (Map.Entry<ResourceLocation, List<ElementCount>> entry : compositions.entrySet()) {
             CompositionStore.put(entry.getKey(), entry.getValue());
             CompositionSolver.force(entry.getKey(), entry.getValue());
@@ -166,6 +184,10 @@ public final class BindingSavedData extends SavedData {
         compositions = Map.of();
         parts = Map.of();
         roots = Map.of();
+        CompositionStore.clear();
+        PartLedger.clear();
+        RootHolder.clear();
+        CompositionSolver.clear();
         setDirty();
     }
 

@@ -1,8 +1,40 @@
 <div align="center">
+
 <img src="./LOGO.png" width="500rem" />
 
-# 设计文稿
+# 设计文稿索引
 
 </div>
 
-主要都是AI生成的markdown文件
+> 这些文档主要是设计草案与实现记录，由 AI 辅助生成；**不是代码权威**。
+> 权威顺序见根目录 `AGENTS.md`，已确认缺陷见 `docs/BUGS.md`。
+
+## 如何读
+
+1. `AGENTS.md`：工程约束、分层、不变量、数据层铁律（最高优先级）。
+2. `ONTOLOGY.md`：**概念等级规范**（原语 / 状态原语 / 派生封装 / codec 视图 / domain 投影、三问判定、派生量不落盘）；新增任何概念先查这里。
+3. `MAPPING.md`：**原版 → Elesora 映射契约**（按游戏部分逐条 `mapping/<id>`，区分跨版本不变量与版本变量）；升级版本时对照这里改映射代码。
+4. `DESIGN.md`：总纲、玩法与数据规格的历史讨论；部分段落已过时，按下面文档校准。
+5. `ARCHITECTURE.md`：系统分层、包结构与边界；区分“目标结构”与“当前代码”。
+6. `BINDINGS.md` / `bindings/README.md`：Binding 系统纲领、机制和官能团草案。
+7. `DATAPACK.md`：datapack 目录与 codec 规格；注意与 `AGENTS.md` §10 的既有漂移。
+8. `PRINCIPLES.md`：涌现性、退化性、约束密度的讨论稿。
+9. `ANCHORS.md`：**原版事实锚点库**（1.21.1 exact 常数、wiki/源码出处、Elesora 用法）；谈“为什么这样绑定”先查这里。
+10. `REFERENCES.md`：**灵感与参照库**（科技 mod、相邻游戏、真实物理化学、发现系统、架空世界观）；谈“别人怎么做/能不能借”查这里。
+11. `systems/`：各系统文档；`systems/README.md` 是索引，`DECISIONS.md` 记录讨论结论，`07-materialize.md` 与 `08-text-ponder.md` 是当前实现最完整的系统。
+12. `BUGS.md`：已确认缺陷清单，带 `file:line` 或日志证据；执行前复核当前代码。
+
+## 文档状态约定
+
+- **路径记法**：各文档常用 registry 短名（`contribution/`、`properties/blocks/`、`variants/`、`anchors/`、`projections/`、`atmospheres/`、`values/`、`counts/`、`roles/`、`media/`、`sources/`、`domains/`、`container/view/`、`generated/`）。实际位置统一为 `data/elesora/binding/<registry>/<id>.json`，短名到目录的对应：`properties/blocks→block_property`、`variants→variant`、`anchors→anchor`、`projections→projection`、`atmospheres→atmosphere`、`values→value`、`counts→count`、`roles→role`、`media→medium`、`sources→source`、`domains→domain`、`container/view→container_view`，其余同名；全局单例规则在 `data/elesora/rules/`。
+- 文首若写“状态：设计草案/未实现”，表示内容尚未落地；
+- 若写“已实现”，必须能在 `src/` 找到对应代码；
+- 讨论结论只在 `systems/DECISIONS.md` 追加，并标 `已定 / 提案 / 待定`；
+- 改设计先改文档：`DESIGN.md` → `BINDINGS.md` / `DATAPACK.md` → 代码。
+
+## 已知漂移（接手人先看）
+
+- `binding/<type>/<id>.json` 已统一（`AGENTS.md` §10、`DATAPACK.md`、`ANCHORS.md`、代码 loader 一致）。
+- `preds/` 已实现（`PredicateSpecs` + `Predicates`，支持 `all_of/any_of/inverted/reference`）。
+- `registration/` 已移除，注册入口统一在 `content/`。
+- `docs/BUGS.md` 中部分条目基于 2026-12-14 快照，后续并行改动（热/Reservoir）需复核。

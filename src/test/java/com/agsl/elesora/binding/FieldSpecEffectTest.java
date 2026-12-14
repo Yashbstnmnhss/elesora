@@ -10,8 +10,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class FieldSpecEffectTest {
     private static final ResourceLocation OVERWORLD = ResourceLocation.parse("minecraft:overworld");
@@ -20,7 +19,7 @@ class FieldSpecEffectTest {
     private static FieldSpec load(String name) {
         try (InputStream stream = FieldSpecEffectTest.class
                 .getResourceAsStream("/data/elesora/binding/field/" + name + ".json")) {
-            assertTrue(stream != null, name + " field must ship");
+            assertNotNull(stream, name + " field must ship");
             return FieldSpec.decode(JsonParser.parseReader(
                     new InputStreamReader(stream, StandardCharsets.UTF_8))).result().orElseThrow();
         } catch (Exception error) {
@@ -38,7 +37,7 @@ class FieldSpecEffectTest {
         assertTrue(FieldSpec.Holder.abundanceFor(NETHER).containsKey("role:oxidizer"));
         assertTrue(FieldSpec.Holder.abundanceFor(NETHER).containsKey("tag:volatile"));
         assertTrue(FieldSpec.Holder.abundanceFor(OVERWORLD).containsKey("role:solvent"));
-        assertTrue(!FieldSpec.Holder.abundanceFor(OVERWORLD).containsKey("role:oxidizer"));
+        assertFalse(FieldSpec.Holder.abundanceFor(OVERWORLD).containsKey("role:oxidizer"));
     }
 
     @Test

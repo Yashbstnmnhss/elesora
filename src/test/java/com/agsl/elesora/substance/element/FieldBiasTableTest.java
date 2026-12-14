@@ -2,6 +2,7 @@ package com.agsl.elesora.substance.element;
 
 import com.agsl.elesora.binding.FieldSpec;
 import com.agsl.elesora.thermo.ThermoRules;
+import com.agsl.elesora.thermo.ThermoRulesFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -35,10 +36,10 @@ class FieldBiasTableTest {
     @Test
     void netherBiasRaisesEnergyVersusNoBias() {
         ElementTable plain = WorldTableFactory.generateHealthy(4242L,
-                PeriodicLaw.DEFAULT, MarkovNames.DEFAULT, ThermoRules.DEFAULT);
+                PeriodicLaw.DEFAULT, MarkovNames.DEFAULT, ThermoRulesFixture.RULES);
         ElementTable nether = WorldTableFactory.generateHealthy(4242L,
                 "minecraft:the_nether", PeriodicLaw.DEFAULT, MarkovNames.DEFAULT,
-                ThermoRules.DEFAULT);
+                ThermoRulesFixture.RULES);
         assertEquals(plain.elements().size(), nether.elements().size());
         assertTrue(meanEnergy(nether) > meanEnergy(plain),
                 "nether energy bias must raise the mean: "
@@ -49,10 +50,10 @@ class FieldBiasTableTest {
     void sameDimensionSameSeedIsIdentical() {
         ElementTable left = WorldTableFactory.generateHealthy(4242L,
                 "minecraft:the_nether", PeriodicLaw.DEFAULT, MarkovNames.DEFAULT,
-                ThermoRules.DEFAULT);
+                ThermoRulesFixture.RULES);
         ElementTable right = WorldTableFactory.generateHealthy(4242L,
                 "minecraft:the_nether", PeriodicLaw.DEFAULT, MarkovNames.DEFAULT,
-                ThermoRules.DEFAULT);
+                ThermoRulesFixture.RULES);
         assertEquals(left.elements(), right.elements());
     }
 }

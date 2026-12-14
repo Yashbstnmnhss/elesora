@@ -38,9 +38,9 @@ class ContainerConservationTest {
                 PeriodicLaw.DEFAULT, MarkovNames.DEFAULT);
         List<ElementCount> shell = List.of(new ElementCount(0, 2));
         List<ElementCount> content = List.of(new ElementCount(1, 2));
-        double shellMass = CompositionSolver.mass(table, shell);
-        double contentMass = CompositionSolver.mass(table, content);
-        double merged = CompositionSolver.mass(table, BindingSolver.merge(shell, content));
+        double shellMass = CompositionSolver.molarMass(table, shell);
+        double contentMass = CompositionSolver.molarMass(table, content);
+        double merged = CompositionSolver.molarMass(table, BindingSolver.merge(shell, content));
         assertEquals(shellMass + contentMass, merged, 0.0001);
     }
 }

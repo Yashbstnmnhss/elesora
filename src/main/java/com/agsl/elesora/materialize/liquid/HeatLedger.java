@@ -1,0 +1,112 @@
+package com.agsl.elesora.materialize.liquid;
+
+import com.agsl.elesora.container.FieldManager;
+import com.agsl.elesora.materialize.gas.engine.GasGrid;
+import com.agsl.elesora.materialize.gas.engine.GasParcel;
+import com.agsl.elesora.materialize.gas.engine.GasSubstance;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableHolder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.Map;
+
+public final class HeatLedger extends SavedData {
+    private static final String NAME = "elesora_heat_ledger";
+    private static final String LATENT = "latent";
+    private static final String ENVIRONMENT = "environment";
+
+    public record Report(double cells, double gas, double reservoirs, double latent,
+                         double environment) {
+        public double total() {
+            return cells + gas + reservoirs + latent + environment;
+        }
+    }
+
+    private double latent;
+    private double environment;
+
+    public static HeatLedger get(ServerLevel level) {
+        return level.getDataStorage().computeIfAbsent(
+                new SavedData.Factory<>(HeatLedger::new, HeatLedger::load), NAME);
+    }
+
+    public static Report report(ServerLevel level) {
+        ElementTable table = ElementTableHolder.get();
+        double cells = 0.0;
+        if (table != null) {
+            for (ContentCell cell : ContentField.get(level).snapshot().values()) {
+                cells += HeatCapacity.of(table, cell) * cell.temperature();
+            }
+            for (ContentCell cell : LiquidCellIndex.loadedCells(level)) {
+                cells += HeatCapacity.of(table, cell) * cell.temperature();
+            }
+            cells += LiquidCellArchive.unloadedHeat(level);
+        }
+        double gas = 0.0;
+        double gasPhase = HeatRules.Holder.get().phaseSpecific().getOrDefault("gas", 1.0);
+        for (GasGrid.Node node : FieldManager.state(level).gasNodes()) {
+            double capacity = 0.0;
+            for (Map.Entry<GasSubstance, GasParcel> part : node.parts().entrySet()) {
+                GasSubstance substance = part.getKey();
+                double moles = part.getValue().moles();
+                if (table == null || substance.counts().isEmpty()) {
+                    capacity += moles * node.density() * gasPhase;
+                    continue;
+                }
+                capacity += moles * HeatCapacity.of(table, substance.counts(), "gas");
+            }
+            gas += capacity * node.temperature();
+            if (node.parts().isEmpty()) {
+                gas += node.amount() * node.density() * gasPhase * node.temperature();
+            }
+        }
+        double reservoirs = 0.0;
+        for (ReservoirHeat.State state : ReservoirHeat.snapshot(level).values()) {
+            reservoirs += state.heat();
+        }
+        return new Report(cells, gas, reservoirs, get(level).latent,
+                get(level).environment);
+    }
+
+    public static void addEnvironment(ServerLevel level, double delta) {
+        if (level == null || Math.abs(delta) <= 1.0e-9) {
+            return;
+        }
+        HeatLedger data = get(level);
+        data.environment += delta;
+        data.setDirty();
+    }
+
+    public static void balanceSensible(ServerLevel level, Report before) {
+        Report after = report(level);
+        addLatent(level, -((after.cells() + after.gas())
+                - (before.cells() + before.gas())));
+    }
+
+    public static void addLatent(ServerLevel level, double delta) {
+        if (level == null || Math.abs(delta) <= 1.0e-9) {
+            return;
+        }
+        HeatLedger data = get(level);
+        data.latent += delta;
+        data.setDirty();
+    }
+
+    public static HeatLedger load(CompoundTag tag, HolderLookup.Provider registries) {
+        HeatLedger data = new HeatLedger();
+        data.latent = tag.getDouble(LATENT);
+        data.environment = tag.getDouble(ENVIRONMENT);
+        return data;
+    }
+
+    @Override
+    public @NotNull CompoundTag save(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
+        tag.putDouble(LATENT, latent);
+        tag.putDouble(ENVIRONMENT, environment);
+        return tag;
+    }
+}

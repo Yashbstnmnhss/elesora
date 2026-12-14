@@ -1,7 +1,7 @@
 package com.agsl.elesora.materialize.device;
 
 import com.agsl.elesora.container.FieldManager;
-import com.agsl.elesora.registration.ModBlockEntities;
+import com.agsl.elesora.content.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -18,7 +18,6 @@ public class PressureGaugeBlockEntity extends GaugeBlockEntity {
     @Override
     protected double read(Level level, BlockPos pos) {
         if (level instanceof ServerLevel serverLevel) {
-            // Sample the open cell in front of the dial; the gauge block itself has no gas.
             BlockPos sample = pos.relative(level.getBlockState(pos).getValue(GaugeBlock.FACING));
             return FieldManager.state(serverLevel).gasPressureAt(sample.getX() + 0.5,
                     sample.getY() + 0.5, sample.getZ() + 0.5);
@@ -33,7 +32,6 @@ public class PressureGaugeBlockEntity extends GaugeBlockEntity {
 
     @Override
     protected double max() {
-        // Open-air gas sits around 0.01-0.08; seal a tank and it pegs at the top tier.
         return 0.1;
     }
 

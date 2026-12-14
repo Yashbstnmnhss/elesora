@@ -10,14 +10,13 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class FieldSpecTest {
     private static FieldSpec load(String name) throws Exception {
         try (InputStream stream = FieldSpecTest.class
                 .getResourceAsStream("/data/elesora/binding/field/" + name + ".json")) {
-            assertTrue(stream != null, name + " field must ship");
+            assertNotNull(stream, name + " field must ship");
             var json = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
             return FieldSpec.decode(json).result().orElseThrow();
         }

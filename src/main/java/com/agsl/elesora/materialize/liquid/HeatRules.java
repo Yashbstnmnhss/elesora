@@ -1,0 +1,52 @@
+package com.agsl.elesora.materialize.liquid;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import java.util.Map;
+
+public record HeatRules(Map<String, Double> phaseSpecific, double energyScale,
+                        double standard, double min, double max, double ambientRelax,
+                        double conduction) {
+    public static final HeatRules DEFAULT = new HeatRules(
+            Map.of("solid", 2.0, "liquid", 4.0, "gas", 1.0, "plasma", 0.5),
+            0.08, 300.0, 1.0, 5000.0, 0.02, 0.25);
+
+    public static final Codec<HeatRules> CODEC = RecordCodecBuilder.create(instance ->
+            instance.group(
+                    Codec.unboundedMap(Codec.STRING, Codec.DOUBLE)
+                            .optionalFieldOf("phase_specific", DEFAULT.phaseSpecific())
+                            .forGetter(HeatRules::phaseSpecific),
+                    Codec.DOUBLE.optionalFieldOf("energy_scale", DEFAULT.energyScale())
+                            .forGetter(HeatRules::energyScale),
+                    Codec.DOUBLE.optionalFieldOf("standard", DEFAULT.standard())
+                            .forGetter(HeatRules::standard),
+                    Codec.DOUBLE.optionalFieldOf("min", DEFAULT.min())
+                            .forGetter(HeatRules::min),
+                    Codec.DOUBLE.optionalFieldOf("max", DEFAULT.max())
+                            .forGetter(HeatRules::max),
+                    Codec.DOUBLE.optionalFieldOf("ambient_relax", DEFAULT.ambientRelax())
+                            .forGetter(HeatRules::ambientRelax),
+                    Codec.DOUBLE.optionalFieldOf("conduction", DEFAULT.conduction())
+                            .forGetter(HeatRules::conduction)
+            ).apply(instance, HeatRules::new));
+
+    public double clamp(double temperature) {
+        return Math.max(min, Math.min(max, temperature));
+    }
+
+    public static final class Holder {
+        private static volatile HeatRules rules = DEFAULT;
+
+        private Holder() {
+        }
+
+        public static HeatRules get() {
+            return rules;
+        }
+
+        public static void set(HeatRules value) {
+            rules = value == null ? DEFAULT : value;
+        }
+    }
+}

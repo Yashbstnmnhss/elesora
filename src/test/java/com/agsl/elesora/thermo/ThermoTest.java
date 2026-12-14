@@ -40,7 +40,7 @@ class ThermoTest {
     @Test
     void phaseChangesWithTemperature() {
         Compound compound = firstCompound();
-        ThermoRules rules = ThermoRules.DEFAULT;
+        ThermoRules rules = ThermoRulesFixture.RULES;
         assertEquals(Phase.GAS, PhaseResolver.resolve(compound, 1200.0, rules.standardPressure(), rules));
         assertEquals(Phase.PLASMA, PhaseResolver.resolve(compound, 20000.0, rules.standardPressure(), rules));
     }
@@ -48,8 +48,8 @@ class ThermoTest {
     @Test
     void standardStateHasPhaseDiversity() {
         ElementTable table = com.agsl.elesora.substance.element.WorldTableFactory.generateHealthy(
-                42L, PeriodicLaw.DEFAULT, MarkovNames.DEFAULT, ThermoRules.DEFAULT);
-        ThermoRules rules = ThermoRules.DEFAULT;
+                42L, PeriodicLaw.DEFAULT, MarkovNames.DEFAULT, ThermoRulesFixture.RULES);
+        ThermoRules rules = ThermoRulesFixture.RULES;
         Set<Phase> phases = CompoundGenerator.sample(table, 200).stream()
                 .limit(200)
                 .map(c -> PhaseResolver.resolve(c, rules.standardTemperature(), rules.standardPressure(), rules))
@@ -60,7 +60,7 @@ class ThermoTest {
     @Test
     void higherEntropyLowersGibbsAtHighTemperature() {
         Compound compound = firstCompound();
-        ThermoRules rules = ThermoRules.DEFAULT;
+        ThermoRules rules = ThermoRulesFixture.RULES;
         Phase phase = PhaseResolver.resolve(compound, rules.standardTemperature(), rules.standardPressure(), rules);
         double low = FreeEnergy.gibbs(compound, phase, 300.0, rules);
         double high = FreeEnergy.gibbs(compound, phase, 600.0, rules);
@@ -69,7 +69,7 @@ class ThermoTest {
 
     @Test
     void equilibriumAndRateFollowRules() {
-        ThermoRules rules = ThermoRules.DEFAULT;
+        ThermoRules rules = ThermoRulesFixture.RULES;
         assertTrue(FreeEnergy.equilibriumConstant(-100.0, 300.0, rules) > 1.0);
         assertTrue(FreeEnergy.equilibriumConstant(100.0, 300.0, rules) < 1.0);
         assertTrue(FreeEnergy.rate(50.0, 600.0, rules) > FreeEnergy.rate(50.0, 300.0, rules));
@@ -81,7 +81,8 @@ class ThermoTest {
         ThermoRules custom = new ThermoRules(
                 293.0, 1.0, 8.314, 1000.0,
                 List.of(new EnergyTerm("test_constant", 5.0)),
-                List.of(), ThermoRules.DEFAULT.phaseEntropy(), ThermoRules.DEFAULT.phaseWeights()
+                List.of(), ThermoRulesFixture.RULES.phaseEntropy(),
+                ThermoRulesFixture.RULES.phaseWeights()
         );
         Compound compound = firstCompound();
         assertEquals(10.0, FreeEnergy.enthalpy(compound, Phase.SOLID, custom));

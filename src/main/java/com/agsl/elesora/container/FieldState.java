@@ -40,6 +40,7 @@ public final class FieldState {
     private final Map<Long, Long> sealedExpiry = new HashMap<>();
     private Ambient ambient;
     private int scanTimer;
+
     FieldState(ServerLevel level) {
         this.level = level;
         this.ambient = AmbientSampler.sample(level, level.getSharedSpawnPos());
@@ -403,7 +404,7 @@ public final class FieldState {
             double px = player.getX();
             double py = player.getY();
             double pz = player.getZ();
-            List<GasGrid.Node> nearby = new java.util.ArrayList<>();
+            List<GasGrid.Node> nearby = new ArrayList<>();
             for (GasGrid.Node node : gas.nodes()) {
                 if (node.amount() < 0.004) {
                     continue;
@@ -415,11 +416,9 @@ public final class FieldState {
                     nearby.add(node);
                 }
             }
-            // Nearest-first keeps the visible set stable between packets; sorting by amount
-            // reshuffles membership every snapshot and makes the cloud strobe.
             nearby.sort(Comparator.comparingDouble(node -> distanceSq(node, px, py, pz)));
             int limit = 192;
-            List<GasRenderPayload.Cell> cells = new java.util.ArrayList<>();
+            List<GasRenderPayload.Cell> cells = new ArrayList<>();
             for (int i = 0; i < nearby.size() && cells.size() < limit; i++) {
                 GasGrid.Node node = nearby.get(i);
                 float alpha = (float) Math.min(0.30, 0.05 + node.amount() * 0.12);
@@ -489,7 +488,7 @@ public final class FieldState {
         return gas.dominantFormula(x, y, z, radius);
     }
 
-    public java.util.Map<String, Double> gasSpeciesAt(double x, double y, double z,
+    public Map<String, Double> gasSpeciesAt(double x, double y, double z,
                                                       double radius) {
         return gas.speciesAt(x, y, z, radius);
     }
@@ -537,7 +536,7 @@ public final class FieldState {
             return "body=-";
         }
         GasGrid.Body body = bodies.getFirst();
-        return String.format(java.util.Locale.ROOT, "body amt=%.1f dens=%.2f y=%.1f",
+        return String.format(Locale.ROOT, "body amt=%.1f dens=%.2f y=%.1f",
                 body.amount(), body.density(), body.centerY());
     }
 

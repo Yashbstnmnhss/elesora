@@ -63,8 +63,6 @@ public final class GasVolumeRenderer {
                 continue;
             }
             poseStack.pushPose();
-            // Jitter each cell so overlapping billboards read as one soft cloud instead of a
-            // grid of cubes, and scale up so neighbours bleed into each other.
             double jitterX = (hash(cell, 0x9E37) - 0.5) * 0.7;
             double jitterY = (hash(cell, 0x85EB) - 0.5) * 0.7;
             double jitterZ = (hash(cell, 0xC2B2) - 0.5) * 0.7;

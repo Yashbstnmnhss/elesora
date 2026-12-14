@@ -9,6 +9,7 @@ public final class RecipeJsonHolder {
     private static volatile Set<ResourceLocation> outputs = Set.of();
     private static volatile Set<ResourceLocation> inputs = Set.of();
     private static volatile List<JsonRecipe> recipes = List.of();
+
     private RecipeJsonHolder() {
     }
 

@@ -37,25 +37,25 @@ TOOL_EDGE    = cohesion 高 ∧ valence 高          → 刃/镐
 
 | 量 | 公式/来源 | provider |
 |---|---|---|
-| hardness | `defaultDestroyTime` | `properties/blocks/<id>.json` |
+| hardness | `defaultDestroyTime` | `binding/block_property/<id>.json` |
 | tier | 0–3（标签） | 同上 |
-| tool speed | 表值 | `values/tool_speed_<tier>.json` |
-| durability | 使用次数 | `counts/durability_<tier>.json` |
-| hardness→cohesion | `hardness_to_cohesion`（已有 `properties/default.json`） | `values/` 可覆盖 |
+| tool speed | 表值 | `binding/value/`（计划 `tool_speed_<tier>`） |
+| durability | 使用次数 | `binding/count/`（计划 `durability_<tier>`） |
+| hardness→cohesion | `hardness_to_cohesion`（默认值内建，无独立文件） | `binding/value/` 可覆盖 |
 
 **verify**
 
 ```
-predictedCohesion(组成) ≈ f(hardness)      容差 values/hardness_tolerance.json
-predictedValence(组成) ≈ tier               容差 values/tier_tolerance.json
+predictedCohesion(组成) ≈ f(hardness)      容差 binding/value/（计划 hardness_tolerance）
+predictedValence(组成) ≈ tier               容差 binding/value/（计划 tier_tolerance）
 ```
 
 ---
 
 ## 4. JSON 结构
 
-`properties/blocks/<id>.json` 仅用于**覆盖**生成值或特例（原版 `Block` 已能给出的 hardness/blast/friction/gravity/waterloggable 由 `generated/block_properties.json` 生成）。
-示例：`properties/blocks/minecraft/soul_sand.json` 覆盖 `friction: 0.4`。
+`binding/block_property/<id>.json` 仅用于**覆盖**生成值或特例（原版 `Block` 已能给出的 hardness/blast/friction/gravity/waterloggable 由 `binding/generated/block_properties.json` 生成）。
+示例：`binding/block_property/soul_sand.json` 覆盖 `friction: 0.4`。
 审计输出 `binding properties: 1060 blocks (gravity=23, waterloggable=337, lowFriction=1)`，证明生成属性被实际读取。
 
 ```json
@@ -83,6 +83,6 @@ predictedValence(组成) ≈ tier               容差 values/tier_tolerance.jso
 
 ## 6. 验收
 
-- `properties/blocks` 覆盖有硬度/工具意义的方块。
+- `binding/block_property` 覆盖有硬度/工具意义的方块。
 - `predictedCohesion`/`predictedValence` 与实测在容差内，否则 `defect`。
 - 工具 tier 与 `minecraft:needs_*_tool` 一致（同一数据源）。

@@ -103,8 +103,5 @@ public final class LiquidCalibration {
             return lerp(lightLow, lightHigh, position(energy, energyLow, energyHigh));
         }
 
-        public int hotViscosity() {
-            return (viscosityLow + viscosityHigh) / 2;
-        }
     }
 }

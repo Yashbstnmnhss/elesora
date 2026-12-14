@@ -2,6 +2,7 @@ package com.agsl.elesora.binding.domain;
 
 import com.agsl.elesora.binding.CompositionSolver;
 import com.agsl.elesora.binding.PartLedger;
+import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -10,18 +11,26 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 public final class Domains {
-    private static volatile java.util.Set<ResourceLocation> exactMembers = java.util.Set.of();
-    private static volatile java.util.Set<ResourceLocation> formMembers = java.util.Set.of();
-    private static volatile java.util.Map<ResourceLocation, Double> resistances = java.util.Map.of();
+    private static volatile Set<ResourceLocation> exactMembers = Set.of();
+    private static volatile Set<ResourceLocation> formMembers = Set.of();
+    private static volatile Map<ResourceLocation, Double> resistances = Map.of();
+
     private Domains() {
     }
 
     public static boolean isExactMember(ResourceLocation id) {
-        return !exactMembers.contains(id);
+        return exactMembers.contains(id);
     }
 
     public static boolean isFormMember(ResourceLocation id) {
@@ -35,16 +44,16 @@ public final class Domains {
     public static Report apply() {
         int domains = 0;
         int applied = 0;
-        java.util.Set<ResourceLocation> members = new java.util.LinkedHashSet<>();
-        java.util.Set<ResourceLocation> form = new java.util.LinkedHashSet<>();
+        Set<ResourceLocation> members = new LinkedHashSet<>();
+        Set<ResourceLocation> form = new LinkedHashSet<>();
         for (DomainSpec spec : DomainHolder.all()) {
             if ("form".equalsIgnoreCase(spec.relation())
                     || "view".equalsIgnoreCase(spec.relation())) {
                 domains++;
                 boolean isForm = "form".equalsIgnoreCase(spec.relation());
-                java.util.Map<ResourceLocation, Double> next =
-                        new java.util.LinkedHashMap<>(resistances);
-                java.util.List<ResourceLocation> extraParts = resolve(spec.parts());
+                Map<ResourceLocation, Double> next =
+                        new LinkedHashMap<>(resistances);
+                List<ResourceLocation> extraParts = resolve(spec.parts());
                 for (ResourceLocation member : resolve(spec.members())) {
                     if (!spec.allows(member)) {
                         continue;
@@ -57,14 +66,14 @@ public final class Domains {
                         next.put(member, spec.resistance());
                     }
                     if (!isForm && spec.base() != null && !extraParts.isEmpty()) {
-                        java.util.List<ResourceLocation> parts = new java.util.ArrayList<>();
+                        List<ResourceLocation> parts = new ArrayList<>();
                         parts.add(spec.base());
                         parts.addAll(extraParts);
                         PartLedger.put(member, parts);
-                        java.util.List<com.agsl.elesora.substance.compound.ElementCount> merged =
+                        List<ElementCount> merged =
                                 CompositionStore.get(spec.base());
                         for (ResourceLocation part : extraParts) {
-                            merged = com.agsl.elesora.binding.compile.BindingSolver.merge(
+                            merged = BindingSolver.merge(
                                     merged, CompositionStore.get(part));
                         }
                         if (merged != null && !merged.isEmpty()) {
@@ -73,7 +82,7 @@ public final class Domains {
                         }
                     }
                 }
-                resistances = java.util.Collections.unmodifiableMap(next);
+                resistances = Collections.unmodifiableMap(next);
                 continue;
             }
             if (!"exact".equalsIgnoreCase(spec.relation())
@@ -128,13 +137,13 @@ public final class Domains {
                 applied++;
             }
         }
-        exactMembers = java.util.Collections.unmodifiableSet(members);
-        formMembers = java.util.Collections.unmodifiableSet(form);
+        exactMembers = Collections.unmodifiableSet(members);
+        formMembers = Collections.unmodifiableSet(form);
         return new Report(domains, applied);
     }
 
     public static List<ElementCount> trace(List<ElementCount> base, List<ElementCount> current) {
-        java.util.Set<Integer> baseElements = new java.util.HashSet<>();
+        Set<Integer> baseElements = new HashSet<>();
         for (ElementCount count : base) {
             baseElements.add(count.elementIndex());
         }
@@ -148,14 +157,14 @@ public final class Domains {
         if (marker == null && !current.isEmpty()) {
             marker = current.getFirst().elementIndex();
         }
-        Map<Integer, Integer> counts = new java.util.TreeMap<>();
+        Map<Integer, Integer> counts = new TreeMap<>();
         for (ElementCount count : base) {
             counts.merge(count.elementIndex(), count.count(), Integer::sum);
         }
         if (marker != null) {
             counts.merge(marker, 1, Integer::sum);
         }
-        List<ElementCount> result = new java.util.ArrayList<>();
+        List<ElementCount> result = new ArrayList<>();
         for (Map.Entry<Integer, Integer> entry : counts.entrySet()) {
             result.add(new ElementCount(entry.getKey(), entry.getValue()));
         }
@@ -189,9 +198,9 @@ public final class Domains {
                             }
                         }));
             } else if (selector.indexOf('*') >= 0) {
-                String regex = java.util.regex.Pattern.quote(selector)
+                String regex = Pattern.quote(selector)
                         .replace("*", "\\E.*\\Q");
-                java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(regex);
+                Pattern pattern = Pattern.compile(regex);
                 for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
                     if (pattern.matcher(id.toString()).matches() && !result.contains(id)) {
                         result.add(id);

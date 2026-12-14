@@ -46,8 +46,24 @@ public record BindingRules(Observables observables, List<ProjectionSpec> project
             return;
         }
         JsonObject object = element.getAsJsonObject();
+        if (object.has("condition")) {
+            String condition = object.get("condition").getAsString();
+            if (condition.isBlank()) {
+                errors.add("anchor " + anchorId + ": blank condition");
+                return;
+            }
+            if (!BindingPrimitives.CONSTRAINT_TYPES.contains(condition)) {
+                errors.add("anchor " + anchorId + ": unknown predicate " + condition);
+            }
+            for (String key : NESTED_KEYS) {
+                if (object.has(key)) {
+                    walk(object.get(key), anchorId, errors);
+                }
+            }
+            return;
+        }
         if (!object.has("type")) {
-            errors.add("anchor " + anchorId + ": constraint without type");
+            errors.add("anchor " + anchorId + ": constraint without type or condition");
             return;
         }
         String type = object.get("type").getAsString();

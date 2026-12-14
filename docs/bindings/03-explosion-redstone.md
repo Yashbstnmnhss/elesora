@@ -34,7 +34,7 @@ predictedCohesion(组成) ≈ g(blastResistance)   容差 values/blast_tolerance
 
 ### JSON
 
-并入 `properties/blocks/<id>.json`：
+并入 `binding/block_property/<id>.json`：
 
 ```json
 { "id": "minecraft:obsidian", "hardness": 50.0, "blast": 1200.0 }
@@ -66,7 +66,7 @@ ACTIVE    = energy 高 ∧ reactivity 中高       → 可激活/放大
 
 ### JSON
 
-`contribution/electrical/<id>.json`：
+`binding/contribution/electrical/<id>.json`：
 
 ```json
 {
@@ -90,7 +90,7 @@ predictedEnergy(组成) ≈ signal / 15          容差 values/signal_tolerance.
 
 ## 3. 不硬编码
 
-- 抗爆/导电由 `generated/block_properties.json`、`generated/block_electrical.json` 从 `Block`/`BlockState` 生成；`contribution/electrical/<id>.json` 仅覆盖特例。
+- 抗爆/导电由 `binding/generated/block_properties.json`、`binding/generated/block_electrical.json` 从 `Block`/`BlockState` 生成；`binding/contribution/<type>/<id>.json` 仅覆盖特例。
 
 - 代码只读 `blast`/`signal`/`conductive` 与轴，不列 TNT/红石元件名。
 - 抗爆/导电用 `properties`/`contribution` 数据；同一 `blast` 约束覆盖所有方块。
@@ -100,6 +100,6 @@ predictedEnergy(组成) ≈ signal / 15          容差 values/signal_tolerance.
 
 ## 4. 验收
 
-- `properties/blocks` 覆盖抗爆方块；`contribution/electrical` 覆盖红石元件。
+- `binding/block_property` 覆盖抗爆方块；`binding/contribution/electrical` 覆盖红石元件。
 - `predictedCohesion`/`predictedValence` 在容差内，否则 `defect`。
 - 信号/抗爆的 provider 解析确定（同方块多次一致）。

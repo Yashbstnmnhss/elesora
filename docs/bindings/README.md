@@ -1,6 +1,6 @@
 # Binding × Mechanics（总纲）
 
-> 状态：**设计文档，未实现**。
+> 状态：Binding 核心已实现（`compile/query/domain`、审计、快照）；本文件的机制页多为草案。
 > 目标：把 `Mechanics` 的每个词条转成 binding 的**约束/推理/数值/涌现**，而不是抄 wiki 表。
 > 数据来源：`tools/wiki.ps1` + `tools/.wiki/*.txt`（curl `?action=raw` 本地缓存）。
 
@@ -55,7 +55,7 @@
 - **生成（base）**：原版已有的数据（光、硬度、抗爆、摩擦、食物组件…）由内部原语从 `BlockState` / `DataComponents` 生成，**不手写 JSON**。
 - **JSON（override / special）**：只用于 **replace** 生成项，或 **新增特例**（binding 特有、原版没有的关系）。
 - **合并优先级**：JSON 覆盖生成；生成只填充未被覆盖的目标（例如某方块已有 JSON light，就不再生成它的 light）。
-- **声明式入口**：`data/elesora/generated/<id>.json`，形如 `{ "source": "block/light", "type": "elesora:light" }`（类似 `item/generated`）。
+- **声明式入口**：`data/elesora/binding/generated/<id>.json`，形如 `{ "source": "block/light", "type": "elesora:light" }`（类似 `item/generated`）。
 - **生成源原语**：`block/light`、`block/properties`、`block/acoustic`、`block/electrical`、`item/components/food` … 代码实现 source，JSON 只引用。
 - **关系原语**：`conversions/<id>.json`（一文件可含数组，按机制分组）记录 from→to + method + kind（氧化/刮除/涂蜡/物理/相变/水合/侵染…）；`from` 可为 `#tag`，`to` 必须是具体方块；`reactions/` 只写组成增量。
 

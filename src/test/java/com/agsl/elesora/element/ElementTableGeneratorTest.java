@@ -2,6 +2,7 @@ package com.agsl.elesora.substance.element;
 
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.thermo.ThermoRules;
+import com.agsl.elesora.thermo.ThermoRulesFixture;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.nbt.NbtOps;
@@ -93,9 +94,9 @@ class ElementTableGeneratorTest {
         for (long seed = 0; seed < 40; seed++) {
             long current = seed;
             ElementTable table = WorldTableFactory.generateHealthy(current,
-                    PeriodicLaw.DEFAULT, MarkovNames.DEFAULT, ThermoRules.DEFAULT);
+                    PeriodicLaw.DEFAULT, MarkovNames.DEFAULT, ThermoRulesFixture.RULES);
             assertTrue(WorldTableFactory.isHealthy(table,
-                            CompoundGenerator.sample(table, 200), ThermoRules.DEFAULT),
+                            CompoundGenerator.sample(table, 200), ThermoRulesFixture.RULES),
                     () -> "unhealthy seed=" + current);
         }
     }

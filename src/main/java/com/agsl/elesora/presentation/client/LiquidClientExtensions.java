@@ -3,7 +3,7 @@ package com.agsl.elesora.presentation.client;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.materialize.liquid.LiquidProbe;
 import com.agsl.elesora.materialize.liquid.LiquidProperties;
-import com.agsl.elesora.registration.ModFluids;
+import com.agsl.elesora.content.ModFluids;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -17,7 +17,7 @@ import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtension
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import org.joml.Vector3f;
 
-@EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT)
 public final class LiquidClientExtensions {
     private static final ResourceLocation STILL_COOL =
             ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block/fluid_still_cool");

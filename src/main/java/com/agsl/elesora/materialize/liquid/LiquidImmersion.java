@@ -17,7 +17,7 @@ public final class LiquidImmersion {
             return;
         }
         BlockPos eye = BlockPos.containing(entity.getEyePosition());
-        LiquidCell cell = LiquidFieldManager.cell(level, eye);
+        ContentCell cell = LiquidFieldManager.cell(level, eye);
         if (cell.empty()) {
             return;
         }
@@ -37,7 +37,7 @@ public final class LiquidImmersion {
         if (entity.tickCount % 20 == 0) {
             double speed = motion.horizontalDistanceSqr();
             level.playSound(null, eye, speed > 0.003
-                    ? SoundEvents.GENERIC_SWIM : SoundEvents.GENERIC_SPLASH,
+                            ? SoundEvents.GENERIC_SWIM : SoundEvents.GENERIC_SPLASH,
                     SoundSource.PLAYERS, 0.4F, 1.2F);
             level.sendParticles(ParticleTypes.BUBBLE, entity.getX(), entity.getEyeY() - 0.2,
                     entity.getZ(), 3, 0.3, 0.2, 0.3, 0.0);

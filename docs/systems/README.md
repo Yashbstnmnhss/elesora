@@ -1,6 +1,6 @@
 # 子系统专项（brainstorm）
 
-> 状态：**设计草案，未实现**。
+> 状态：`07-materialize.md` 为已实现 v1；`08-text-ponder.md` 文本层已实现 v1、Ponder 仅骨架；`01`–`06` 仍为设计草案/讨论稿。
 > 目的：把 `Mechanics` 导航里剩下的五个大系统拆成可落地的数据/代码边界，避免继续用零散特例补 JSON。
 > 总纲仍是 `docs/BINDINGS.md` 与 `docs/bindings/README.md`：**能生成的不手写、关系与组成分层、守恒可审计、代码不出现具体物品名**。
 
@@ -16,7 +16,8 @@
 | `04-fireworks.md` | 烟花系统 | 飞行时长/星/颜色的 NBT 变体，组成与 observable 的边界 |
 | `05-equipment-alloy.md` | 装备装甲 & 合金 | 档位/材料/耐久/修复/纹饰/合金的生成与守恒 |
 | `06-plants-crops.md` | 植物与作物 | 根茎叶果种花、生长关系、催熟与堆肥 |
-| `07-materialize.md` | 物质体现 · 气体 | 节点/气团、压力、浮力、逸散、实体力、调试 |
+| `07-materialize.md` | 物质体现 · 气液 | 气体节点/气团、液体 ContentCell/分层、孔隙与海绵、温度与 Reservoir（v1） |
+| `08-text-ponder.md` | 文本展示与 Ponder | 元素表同步、组成条、tooltip 富文本、Ponder 软依赖骨架（v1） |
 | `DECISIONS.md` | 决策记录 | 已定/提案/待定，讨论结论只记这里 |
 
 ---
@@ -27,7 +28,7 @@
    - 关系层：`conversions/`、`brewing/`、`mob_conversions/`、`alloys/` 只记录“从什么变成什么 + 方法”；
    - 组成层：`reactions/` 只写增量（base→product + add medium/role）；
    - 等价层：`variants/` 显式声明物理等价，**不从关系自动推导**（关系不是传递闭包，会成环）。
-2. **生成优先**：`Block`/`Item`/`DataComponents`/`Tier`/`ArmorMaterial`/`PotionBrewing` 能读到的，一律走 `generated/<source>.json` 声明 + 代码生成器；JSON 只做 replace / 特例。
+2. **生成优先**：`Block`/`Item`/`DataComponents`/`Tier`/`ArmorMaterial`/`PotionBrewing` 能读到的，一律走 `binding/generated/<source>.json` 声明 + 代码生成器；JSON 只做 replace / 特例。
 3. **守恒三律**：输出支撑 ⊆ 输入支撑（化学变化可 ∪ 大气/介质）；计数不超；质量可减不可增。
 4. **审计即验收**：每个系统必须有可查询的加载行与审计行（如 `brewing: N entries`、`binding food: N edible`），不能“只加载”。
 5. **role 而不是现实化学名**：介质/角色用 `solvent` / `oxidizer` / `coating` / `nutrition` / `propellant` / `alloying` 这类抽象职务，元素由 `roles/` 数据选择。

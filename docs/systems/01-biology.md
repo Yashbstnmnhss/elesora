@@ -39,13 +39,13 @@
 
 `LootSourceHolder` + 原版 loot table 覆盖“实体掉落 → 物品”。只读运行时数据，不抄 wiki 表。
 
-### 3.2 生物物质（生成源）
+### 3.2 生物物质（生成源，**未实现**）
 
 ```json
-// generated/item/biomass.json
-{ "source": "item/biomass" }
+// 计划路径：binding/generated/item/biomass.json（生成器尚未实现，当前无物品级 generated 源）
+{ "source": "item/biomass", "type": "elesora:source" }
 
-// organs/skeletal.json
+// 计划路径：binding/organ/skeletal.json
 { "id": "elesora:skeletal", "tag": "hard", "backbone": 2, "items": ["#elesora:biomass/skeletal"] }
 ```
 
@@ -88,8 +88,10 @@ binding conversions: ... missing=0
 
 ---
 
-## 6. 开放问题
+## 6. 开放问题（已解决，2026-12-14）
 
-1. 生物转换是否需要质量账（铜傀儡像被劈开→傀儡）？
-2. `entity_trace` 是否改成更中性的 `trace` tag（避免暗示所有生物都骨骼）？
-3. 环境推导以 category 为主，还是允许 `mobs/<id>.json` 覆盖？
+1. 生物转换质量账 → **不做**（B11）。
+2. `entity_trace` 命名 → **改中性 `trace`**（B12）。
+3. 环境推导 → **category + 维度为主，`mobs/<id>.json` 只覆盖例外**（B13）。
+
+同轮新增：`backbone` 数量按体量派生（B14）；每物品恰好一个器官（B15）；明显生物来源的掉落都进 biology（B16）；痕迹不分物种（B17）；农作物归 biology、加工食物归 food（B18）。

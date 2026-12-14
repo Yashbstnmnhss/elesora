@@ -1,6 +1,6 @@
 package com.agsl.elesora.binding;
 
-import com.agsl.elesora.ElesoraComponents;
+import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.compile.Conservation;
 import com.agsl.elesora.binding.query.CompositionStore;
@@ -171,7 +171,7 @@ public final class CraftingComposition {
     }
 
     private static double weightOf(ElementTable table, ResourceLocation id, List<ElementCount> counts) {
-        double unit = CompositionSolver.mass(table, counts);
+        double unit = CompositionSolver.molarMass(table, counts);
         double volume = 1.0;
         double factor = 1.0;
         try {

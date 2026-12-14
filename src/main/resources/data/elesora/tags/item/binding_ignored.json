@@ -13,6 +13,7 @@
     "minecraft:spawner",
     "minecraft:structure_void",
     "minecraft:vault",
-    "minecraft:trial_spawner"
+    "minecraft:trial_spawner",
+    "elesora:content_display"
   ]
 }

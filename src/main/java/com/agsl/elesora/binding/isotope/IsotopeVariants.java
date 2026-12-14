@@ -12,7 +12,7 @@ public final class IsotopeVariants {
 
     public static List<Variant> of(long seed, Element element) {
         IsotopeRules rules = IsotopeRules.get();
-        int count = rules.minVariants() + (int) Math.floorMod(
+        int count = rules.minVariants() + Math.floorMod(
                 hash(seed, "isotope:count:" + element.index()),
                 Math.max(1, rules.maxVariants() - rules.minVariants() + 1));
         List<Variant> variants = new ArrayList<>();

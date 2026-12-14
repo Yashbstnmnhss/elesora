@@ -10,8 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CompoundGeneratorTest {
     private static ElementTable table(long seed) {
@@ -38,7 +37,7 @@ class CompoundGeneratorTest {
     void compositionCountsArePositive() {
         List<Compound> compounds = CompoundGenerator.sample(table(88L), 200);
         for (Compound compound : compounds) {
-            assertTrue(!compound.composition().isEmpty());
+            assertFalse(compound.composition().isEmpty());
             for (ElementCount entry : compound.composition()) {
                 assertTrue(entry.count() > 0);
                 assertTrue(entry.elementIndex() >= 0);

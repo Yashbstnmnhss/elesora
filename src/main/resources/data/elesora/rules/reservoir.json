@@ -1,0 +1,39 @@
+{
+  "reservoirs": [
+    {
+      "fluid": "#minecraft:water",
+      "composition": "minecraft:water_bucket",
+      "temperature": 300.0,
+      "heat_capacity": 1000.0,
+      "base_volume": 1000000.0,
+      "recharge": 0.001,
+      "column_pressure": 0.1
+    },
+    {
+      "fluid": "#minecraft:lava",
+      "composition": "minecraft:lava_bucket",
+      "temperature": 1300.0,
+      "heat_capacity": 3000.0,
+      "base_volume": 100000.0,
+      "recharge": 0.0005,
+      "column_pressure": 0.25
+    }
+  ],
+  "solubility": {
+    "base": 1.0,
+    "polarity_scale": 1.0,
+    "polarity_weight": 2000.0,
+    "cohesion_weight": 200.0,
+    "gas_constant": 8.314,
+    "polar_medium": 1.0,
+    "nonpolar_medium": 0.0,
+    "interaction": 1.2,
+    "chi_temperature": 300.0,
+    "chi_entropy": 0.25,
+    "ternary": 0.0,
+    "hildebrand": {
+      "molar_volume": 100.0
+    },
+    "pairs": []
+  }
+}

@@ -41,8 +41,8 @@ class LiquidPropertiesTest {
     @Test
     void hotTierFollowsViscosityAndUsesHotAnchor() {
         List<ElementCount> counts = List.of(new ElementCount(0, 1));
-        LiquidProperties thin = LiquidProperties.of(table(1.0, 1.0), counts);
-        LiquidProperties thick = LiquidProperties.of(table(20.0, 40.0), counts);
+        LiquidProperties thin = LiquidProperties.of(table(1.0, 1.0), counts, 300.0);
+        LiquidProperties thick = LiquidProperties.of(table(20.0, 40.0), counts, 1300.0);
         assertFalse(thin.hot());
         assertTrue(thick.hot());
         assertTrue(thick.light() >= FluidRules.DEFAULT.anchor("hot").light());

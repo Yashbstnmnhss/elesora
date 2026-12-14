@@ -177,8 +177,10 @@ public final class BindingSolver {
         List<ElementCount> contentBase = ContainerContentSpec.composition(table, content.content())
                 .orElse(List.of());
         List<ElementCount> merged = merge(base, contentBase);
-        double contentMass = CompositionSolver.mass(table, contentBase);
-        CompositionStore.put(target, merged);
+        double contentMass = CompositionSolver.molarMass(table, contentBase);
+        if (BindingCompile.active()) {
+            CompositionStore.put(target, merged);
+        }
         return Optional.of(Binding.of(target, target.toString(), Bundle.EMPTY,
                 CompositionSolver.formula(table, merged), shell.mass() + contentMass,
                 List.of("elesora:container"), shell.phase(), shell.melting(), shell.boiling()));
@@ -186,7 +188,7 @@ public final class BindingSolver {
 
 
     private static List<ElementCount> normalizeParts(List<ElementCount> counts, int budget) {
-        java.util.Map<Integer, Integer> map = new java.util.TreeMap<>();
+        Map<Integer, Integer> map = new TreeMap<>();
         for (ElementCount count : counts) {
             map.merge(count.elementIndex(), count.count(), Integer::sum);
         }
@@ -201,7 +203,7 @@ public final class BindingSolver {
         }
         while (total > budget) {
             boolean reduced = false;
-            for (java.util.Map.Entry<Integer, Integer> entry : map.entrySet()) {
+            for (Map.Entry<Integer, Integer> entry : map.entrySet()) {
                 if (total <= budget) {
                     break;
                 }
@@ -216,7 +218,7 @@ public final class BindingSolver {
             }
         }
         List<ElementCount> result = new ArrayList<>();
-        for (java.util.Map.Entry<Integer, Integer> entry : map.entrySet()) {
+        for (Map.Entry<Integer, Integer> entry : map.entrySet()) {
             result.add(new ElementCount(entry.getKey(), entry.getValue()));
         }
         return List.copyOf(result);
@@ -227,7 +229,7 @@ public final class BindingSolver {
         if (right.isEmpty()) {
             return left;
         }
-        Map<Integer, Integer> counts = new java.util.TreeMap<>();
+        Map<Integer, Integer> counts = new TreeMap<>();
         for (ElementCount count : left) {
             counts.merge(count.elementIndex(), count.count(), Integer::sum);
         }
@@ -279,6 +281,13 @@ public final class BindingSolver {
         try {
             Map<String, Double> projected = AxisMapHolder.get()
                     .project(normalizedFeatures(id), ElementTableHolder.get());
+            ClassSpec classSpec = ClassSpec.Holder.match(id);
+            if (classSpec != null && !classSpec.profile().isEmpty()) {
+                Map<String, Double> biased = new HashMap<>(projected);
+                classSpec.profile().forEach((axis, value) -> biased.merge(axis, value,
+                        (left, right) -> Math.max(0.0, Math.min(1.0, left + right))));
+                projected = Map.copyOf(biased);
+            }
             double yield = SourceBlocks.yieldOf(id);
             if (yield > 0.0 && !projected.isEmpty()) {
                 Map<String, Double> adjusted = new HashMap<>(projected);
@@ -289,13 +298,6 @@ public final class BindingSolver {
                     }
                 }
                 return Map.copyOf(adjusted);
-            }
-            ClassSpec classSpec = ClassSpec.Holder.match(id);
-            if (classSpec != null && !classSpec.profile().isEmpty()) {
-                Map<String, Double> biased = new HashMap<>(projected);
-                classSpec.profile().forEach((axis, value) -> biased.merge(axis, value,
-                        (left, right) -> Math.max(0.0, Math.min(1.0, left + right))));
-                projected = Map.copyOf(biased);
             }
             return projected;
         } catch (RuntimeException | LinkageError e) {
@@ -536,12 +538,12 @@ public final class BindingSolver {
                 matrixComposition = alias;
             }
         }
-        java.util.List<net.minecraft.resources.ResourceLocation> partSlots =
-                com.agsl.elesora.binding.PartLedger.slotsOf(target);
+        List<ResourceLocation> partSlots =
+                PartLedger.slotsOf(target);
         if (partSlots.size() >= 2) {
             List<ElementCount> summed = List.of();
             boolean complete = true;
-            for (net.minecraft.resources.ResourceLocation part : partSlots) {
+            for (ResourceLocation part : partSlots) {
                 List<ElementCount> composition = CompositionStore.get(part);
                 if (composition.isEmpty()) {
                     composition = CompositionSolver.forced(part);
@@ -557,7 +559,9 @@ public final class BindingSolver {
                         Coefficients.count("composite_atom_budget", null, 8));
             }
         }
-        CompositionStore.put(target, matrixComposition);
+        if (BindingCompile.active()) {
+            CompositionStore.put(target, matrixComposition);
+        }
         if (CompositionSolver.formula(table, matrixComposition).isEmpty()) {
             return new Binding(target, label, Bundle.EMPTY, "", 0.0, 0.0, true,
                     List.copyOf(matched), null, 0.0, 0.0);
@@ -689,13 +693,13 @@ public final class BindingSolver {
         double total = 0.0;
         for (Map.Entry<String, Double> entry : bundle.fractions().entrySet()) {
             if (entry.getKey().equals(matrixName)) {
-                total += entry.getValue() * CompositionSolver.mass(table, matrixComposition);
+                total += entry.getValue() * CompositionSolver.molarMass(table, matrixComposition);
                 continue;
             }
             Optional<List<ElementCount>> composition =
                     CompositionSolver.solve(table, entry.getKey(), profileOf(entry.getKey()));
             if (composition.isPresent()) {
-                total += entry.getValue() * CompositionSolver.mass(table, composition.get());
+                total += entry.getValue() * CompositionSolver.molarMass(table, composition.get());
             }
         }
         return total;

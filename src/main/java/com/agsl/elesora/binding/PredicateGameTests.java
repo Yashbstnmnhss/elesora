@@ -1,0 +1,83 @@
+package com.agsl.elesora.binding;
+
+import com.agsl.elesora.Elesora;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@GameTestHolder(Elesora.MODID)
+@PrefixGameTestTemplate(false)
+public final class PredicateGameTests {
+    private static final ResourceLocation STONE = ResourceLocation.parse("minecraft:stone");
+    private static final ResourceLocation DIAMOND = ResourceLocation.parse("minecraft:diamond");
+    private static final ResourceLocation PROBE = ResourceLocation.parse("elesora:test_probe");
+
+    private PredicateGameTests() {
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void predicateReferenceResolvesThroughPreds(GameTestHelper helper) {
+        Map<ResourceLocation, JsonElement> saved = PredicateSpecs.all();
+        Map<ResourceLocation, JsonElement> probe = new LinkedHashMap<>(saved);
+        probe.put(PROBE, JsonParser.parseString(
+                "{\"condition\":\"elesora:item_id\",\"id\":\"minecraft:stone\"}"));
+        PredicateSpecs.set(probe);
+        try {
+            if (!Predicates.test(reference(PROBE), STONE)) {
+                helper.fail("reference did not resolve to the pred body");
+                return;
+            }
+            if (Predicates.test(reference(PROBE), DIAMOND)) {
+                helper.fail("reference matched the wrong item");
+                return;
+            }
+        } finally {
+            PredicateSpecs.set(saved);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void predicateCompositionHonoursInvertedAndAllOf(GameTestHelper helper) {
+        JsonObject inverted = JsonParser.parseString(
+                "{\"condition\":\"minecraft:inverted\",\"term\":{\"condition\":\"elesora:item_id\",\"id\":\"minecraft:stone\"}}")
+                .getAsJsonObject();
+        if (!Predicates.test(inverted, DIAMOND)) {
+            helper.fail("inverted predicate did not invert");
+            return;
+        }
+        if (Predicates.test(inverted, STONE)) {
+            helper.fail("inverted predicate matched its term");
+            return;
+        }
+        JsonArray allOf = JsonParser.parseString(
+                "[{\"condition\":\"elesora:item_id\",\"id\":\"minecraft:stone\"},"
+                        + "{\"condition\":\"elesora:item_id\",\"id\":\"minecraft:stone\"}]")
+                .getAsJsonArray();
+        if (!Predicates.test(allOf, STONE)) {
+            helper.fail("array predicate did not behave as all_of");
+            return;
+        }
+        if (Predicates.test(reference(ResourceLocation.parse("elesora:missing_probe")), STONE)) {
+            helper.fail("missing reference must not match");
+            return;
+        }
+        helper.succeed();
+    }
+
+    private static JsonObject reference(ResourceLocation name) {
+        JsonObject object = new JsonObject();
+        object.addProperty("condition", "minecraft:reference");
+        object.addProperty("name", name.toString());
+        return object;
+    }
+}

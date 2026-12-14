@@ -7,23 +7,29 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SmithingRecipe;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class RecipeGraph {
     private static final int MAX_CANDIDATES = 64;
-    private static final Map<ResourceLocation, Boolean> MULTI_KIND = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Boolean> MULTI_KIND = new ConcurrentHashMap<>();
     private static volatile Map<ResourceLocation, List<Edge>> edges = Map.of();
     private static volatile Set<ResourceLocation> sources = Set.of();
+
     private RecipeGraph() {
     }
 
     public static void build(MinecraftServer server) {
         Map<ResourceLocation, List<Edge>> collected = new TreeMap<>();
-        for (var holder : server.getRecipeManager().getRecipes()) {
+        List<RecipeHolder<?>> ordered =
+                new ArrayList<>(server.getRecipeManager().getRecipes());
+        ordered.sort(Comparator.comparing(holder -> holder.id().toString()));
+        for (var holder : ordered) {
             Recipe<?> recipe = holder.value();
             ItemStack result = recipe.getResultItem(server.registryAccess());
             if (result.isEmpty()) {
@@ -123,7 +129,6 @@ public final class RecipeGraph {
                         kinds.add(MaterialKey.of(candidate).id());
                         break;
                     } catch (RuntimeException | LinkageError ignored) {
-                        // candidate without a material key cannot contribute a kind
                     }
                 }
                 if (kinds.size() > 1) {
@@ -148,6 +153,9 @@ public final class RecipeGraph {
             hash = hash * 31L + entry.getKey().toString().hashCode();
             for (Edge edge : entry.getValue()) {
                 hash = hash * 31L + (edge.witness() == null ? 0L : edge.witness().hashCode());
+                hash = hash * 31L + (edge.type() == null ? 0 : edge.type().hashCode());
+                hash = hash * 31L + edge.count();
+                hash = hash * 31L + (edge.selfReferential() ? 1L : 0L);
                 for (Slot slot : edge.slots()) {
                     hash = hash * 31L + slot.candidates().size();
                     for (ResourceLocation candidate : slot.candidates()) {
@@ -197,15 +205,13 @@ public final class RecipeGraph {
             slotMaterials.add(materials);
             slotPaths.add(paths);
         }
+        String matched = witnessOf(kind, outputClass, pure, slotKinds, slotClasses, slotPaths);
+        if (matched != null) {
+            return matched;
+        }
         for (int slot = 0; slot < slotPaths.size(); slot++) {
             List<String> paths = slotPaths.get(slot);
             for (int i = 0; i < paths.size(); i++) {
-                if (pure && kind != null && kind.equals(slotKinds.get(slot).get(i))) {
-                    return paths.get(i);
-                }
-                if (outputClass != null && outputClass.equals(slotClasses.get(slot).get(i))) {
-                    return paths.get(i);
-                }
                 if (outputMaterial != null && outputMaterial.equals(slotMaterials.get(slot).get(i))) {
                     return paths.get(i);
                 }
@@ -277,12 +283,6 @@ public final class RecipeGraph {
             }
         }
         return primary;
-    }
-
-    public static void clear() {
-        edges = Map.of();
-        sources = Set.of();
-        MULTI_KIND.clear();
     }
 
     public record Slot(List<ResourceLocation> candidates) {

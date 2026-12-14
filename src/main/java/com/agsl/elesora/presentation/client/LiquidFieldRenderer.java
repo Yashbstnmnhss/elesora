@@ -1,10 +1,9 @@
 package com.agsl.elesora.presentation.client;
 
-import java.util.List;
-
+import com.agsl.elesora.Elesora;
+import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
@@ -24,8 +23,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
-import com.agsl.elesora.Elesora;
-import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
+import java.util.List;
 
 @EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT)
 public final class LiquidFieldRenderer {
@@ -50,6 +48,8 @@ public final class LiquidFieldRenderer {
             sprite = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS)
                     .apply(STILL);
         }
+        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+        try {
         Vec3 camera = event.getCamera().getPosition();
         PoseStack poseStack = event.getPoseStack();
         poseStack.pushPose();
@@ -65,11 +65,6 @@ public final class LiquidFieldRenderer {
             BlockPos pos = new BlockPos(cell.x(), cell.y(), cell.z());
             BlockState state = level.getBlockState(pos);
             VoxelShape shape = state.getShape(level, pos);
-            int tint = cell.tint();
-            float red = ((tint >> 16) & 0xFF) / 255.0F;
-            float green = ((tint >> 8) & 0xFF) / 255.0F;
-            float blue = (tint & 0xFF) / 255.0F;
-            float surface = 0.5F + 0.5F * Math.min(1.0F, cell.volume());
             if (shape.isEmpty()) {
                 continue;
             }
@@ -77,26 +72,48 @@ public final class LiquidFieldRenderer {
                     net.minecraft.world.level.block.state.properties.BlockStateProperties
                             .WATERLOGGED)
                     && state.getValue(net.minecraft.world.level.block.state.properties
-                            .BlockStateProperties.WATERLOGGED);
+                    .BlockStateProperties.WATERLOGGED);
             float alpha = waterlogged ? 0.92F : 0.75F;
-            for (AABB box : shape.toAabbs()) {
-                box(consumer, poseStack.last(), pos, box.minX, box.minZ, box.maxX, box.maxZ,
-                        box.maxY * surface, red, green, blue, alpha);
+            List<LiquidFieldPayload.Layer> layers = cell.layers();
+            if (layers.isEmpty()) {
+                layers = List.of(new LiquidFieldPayload.Layer(cell.volume(), cell.tint()));
+            }
+            double cellVolume = Math.max(1.0e-6, cell.volume());
+            double bottom = 0.0;
+            for (LiquidFieldPayload.Layer layer : layers) {
+                int tint = layer.tint();
+                float red = ((tint >> 16) & 0xFF) / 255.0F;
+                float green = ((tint >> 8) & 0xFF) / 255.0F;
+                float blue = (tint & 0xFF) / 255.0F;
+                double from = bottom / cellVolume;
+                double span = layer.height() / cellVolume;
+                for (AABB box : shape.toAabbs()) {
+                    double localBottom = box.minY + from * (box.maxY - box.minY);
+                    double localHeight = span * (box.maxY - box.minY);
+                    box(consumer, poseStack.last(), pos, box.minX - 0.002, box.minZ - 0.002,
+                            box.maxX + 0.002, box.maxZ + 0.002,
+                            localBottom, localHeight, red, green, blue, alpha);
+                }
+                bottom += layer.height();
             }
         }
         buffers.endBatch();
         poseStack.popPose();
+        } finally {
+            com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+        }
     }
 
     private static void box(VertexConsumer consumer, PoseStack.Pose pose, BlockPos pos,
-                            double minX, double minZ, double maxX, double maxZ, double height,
+                            double minX, double minZ, double maxX, double maxZ,
+                            double bottom, double height,
                             float red, float green, float blue, float alpha) {
         float x0 = (float) (pos.getX() + minX);
         float x1 = (float) (pos.getX() + maxX);
         float z0 = (float) (pos.getZ() + minZ);
         float z1 = (float) (pos.getZ() + maxZ);
-        float y0 = (float) pos.getY();
-        float y1 = (float) (pos.getY() + height + 0.002);
+        float y0 = (float) (pos.getY() + bottom);
+        float y1 = (float) (pos.getY() + bottom + height + 0.002);
         float u0 = sprite.getU0();
         float u1 = sprite.getU1();
         float v0 = sprite.getV0();

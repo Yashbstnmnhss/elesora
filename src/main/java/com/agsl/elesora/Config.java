@@ -25,10 +25,6 @@ public final class Config {
             .comment("Exponential falloff length (blocks) for lava heat")
             .defineInRange("heatLavaFalloff", 6.0, 0.5, 32.0);
 
-    public static final ModConfigSpec.DoubleValue SEALED_PRESSURE_CONSTANT = BUILDER
-            .comment("R used by P = n*R*T/V inside sealed systems")
-            .defineInRange("sealedPressureConstant", 0.012, 0.0001, 1.0);
-
     public static final ModConfigSpec.IntValue BINDING_DETAIL = BUILDER
             .comment("Quantization levels for item features (higher = more distinct materials)",
                     "1 disables quantization; 8 is coarse, 16 is the tuned default, 32+ is fine")
@@ -46,6 +42,10 @@ public final class Config {
     public static final ModConfigSpec.IntValue FIELD_CELL_SIZE = BUILDER
             .comment("Smallest region unit for gas/heat fields, in blocks (1 = one block volume)")
             .defineInRange("fieldCellSize", 1, 1, 16);
+
+    public static final ModConfigSpec.IntValue LIQUID_LAYER_BUDGET = BUILDER
+            .comment("Maximum liquid layers sent per cell; the largest layers by moles survive")
+            .defineInRange("liquidLayerBudget", 8, 1, 32);
 
     public static final ModConfigSpec.BooleanValue TOOLTIP_ENABLED = BUILDER
             .comment("Show the chemical formula on item tooltips (hold shift for details)")

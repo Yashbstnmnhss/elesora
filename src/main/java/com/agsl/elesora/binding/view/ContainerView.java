@@ -11,6 +11,7 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -69,7 +70,7 @@ public final class ContainerView {
         if (potion == null) {
             return null;
         }
-        List<String> effects = new java.util.ArrayList<>();
+        List<String> effects = new ArrayList<>();
         for (var effect : potion.getAllEffects()) {
             effect.getEffect().unwrapKey()
                     .map(key -> key.location().toString())

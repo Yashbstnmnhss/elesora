@@ -24,15 +24,15 @@ class VariantMassTest {
     void heavierVariantWeighsMore() {
         Element heavy = base().withVariant(40, 0.1, true);
         List<ElementCount> composition = List.of(new ElementCount(0, 2));
-        double light = CompositionSolver.mass(table(base()), composition);
-        double dense = CompositionSolver.mass(table(heavy), composition);
+        double light = CompositionSolver.molarMass(table(base()), composition);
+        double dense = CompositionSolver.molarMass(table(heavy), composition);
         assertTrue(dense > light, "coreCount must increase mass: " + light + " -> " + dense);
     }
 
     @Test
     void mainVariantMassIsUnchanged() {
         List<ElementCount> composition = List.of(new ElementCount(0, 2));
-        assertEquals(CompositionSolver.mass(table(base()), composition),
-                CompositionSolver.mass(table(base()), composition), 1.0e-9);
+        assertEquals(CompositionSolver.molarMass(table(base()), composition),
+                CompositionSolver.molarMass(table(base()), composition), 1.0e-9);
     }
 }

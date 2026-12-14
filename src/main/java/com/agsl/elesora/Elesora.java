@@ -1,6 +1,7 @@
 package com.agsl.elesora;
 
 import com.agsl.elesora.binding.*;
+import com.agsl.elesora.binding.compile.BindingCompile;
 import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.compile.Conservation;
 import com.agsl.elesora.binding.compile.MassAudit;
@@ -10,21 +11,26 @@ import com.agsl.elesora.binding.domain.Domains;
 import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.query.BindingSavedData;
 import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.query.Porosity;
 import com.agsl.elesora.binding.view.*;
 import com.agsl.elesora.container.*;
 import com.agsl.elesora.content.GasParticles;
 import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
+import com.agsl.elesora.platform.network.ElementTablePayload;
 import com.agsl.elesora.platform.network.ModNetworking;
 import com.agsl.elesora.presentation.text.FormulaText;
 import com.agsl.elesora.reaction.ReactionContext;
 import com.agsl.elesora.reaction.ReactionEngine;
 import com.agsl.elesora.reaction.StoichEntry;
-import com.agsl.elesora.registration.ModBlockEntities;
-import com.agsl.elesora.registration.ModBlocks;
-import com.agsl.elesora.registration.ModFluids;
-import com.agsl.elesora.registration.ModItems;
+import com.agsl.elesora.content.ElesoraComponents;
+import com.agsl.elesora.content.GasParticles;
+import com.agsl.elesora.content.ModBlockEntities;
+import com.agsl.elesora.content.ModBlocks;
+import com.agsl.elesora.content.ModFluids;
+import com.agsl.elesora.content.ModItems;
+import com.agsl.elesora.content.PredicateConditions;
 import com.agsl.elesora.rules.RulesReloadListener;
 import com.agsl.elesora.substance.compound.*;
 import com.agsl.elesora.substance.element.*;
@@ -81,19 +87,17 @@ public class Elesora {
     public static final Logger LOGGER = LogUtils.getLogger();
     private static final double DEMAND_MAX_DISTANCE = 1.5;
     private static volatile boolean SNAPSHOT_STALE;
+    private static volatile boolean BINDINGS_DIRTY;
 
     public Elesora(IEventBus modEventBus, ModContainer modContainer) {
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
-        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
-            com.agsl.elesora.presentation.client.ConfigScreen.register(modContainer);
-        }
         ModFluids.register(modEventBus);
         ModItems.register(modEventBus);
         ModBlocks.register(modEventBus);
         ModBlockEntities.register(modEventBus);
-        ElesoraComponents.COMPONENTS.register(modEventBus);
+        ElesoraComponents.register(modEventBus);
         GasParticles.register(modEventBus);
-        com.agsl.elesora.content.PredicateConditions.register(modEventBus);
+        PredicateConditions.register(modEventBus);
         modEventBus.addListener(ModNetworking::register);
         NeoForge.EVENT_BUS.addListener(CraftingComposition::onCrafted);
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RulesReloadListener.INSTANCE));
@@ -104,6 +108,10 @@ public class Elesora {
             for (net.minecraft.server.level.ServerLevel level : event.getServer().getAllLevels()) {
                 com.agsl.elesora.materialize.liquid.LiquidFieldTicker.tick(level);
             }
+            if (BINDINGS_DIRTY) {
+                BINDINGS_DIRTY = false;
+                rebuildBindings(event.getServer());
+            }
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.EntityTickEvent.Post event) -> {
             if (event.getEntity() instanceof net.minecraft.world.entity.LivingEntity living) {
@@ -111,6 +119,22 @@ public class Elesora {
             }
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) -> {
+            if (event.getLevel() instanceof ServerLevel server) {
+                com.agsl.elesora.materialize.liquid.AbsorbentSpec absorbent =
+                        com.agsl.elesora.materialize.liquid.AbsorbentSpec.Holder.match(
+                                server.getBlockState(event.getPos()).getBlock());
+                if (absorbent != null) {
+                    net.minecraft.world.InteractionResult squeezed =
+                            com.agsl.elesora.materialize.liquid.SpongeContent.squeeze(
+                                    server, event.getPos(), event.getEntity(), event.getHand(),
+                                    absorbent);
+                    if (squeezed.consumesAction()) {
+                        event.setCanceled(true);
+                        event.setCancellationResult(squeezed);
+                        return;
+                    }
+                }
+            }
             var result = com.agsl.elesora.materialize.liquid.LiquidBucketInteraction.use(
                     event.getLevel(), event.getPos(), event.getEntity(), event.getHand());
             if (result.consumesAction()) {
@@ -125,7 +149,18 @@ public class Elesora {
             FieldManager.clear();
         });
         NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) ->
+                        com.agsl.elesora.materialize.liquid.ReservoirBody.clear());
+        NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent event) -> {
+                    if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel notified) {
+                        com.agsl.elesora.materialize.liquid.ReservoirBody.invalidate(notified,
+                                event.getPos());
+                    }
+                });
+        NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) -> {
+                    com.agsl.elesora.materialize.liquid.ReservoirBody.clear();
                     if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel placed) {
                         net.minecraft.resources.ResourceLocation dimension = placed.dimension().location();
                         com.agsl.elesora.binding.SourceBlocks.setDimension(dimension);
@@ -138,10 +173,28 @@ public class Elesora {
                                     com.agsl.elesora.binding.SourceBlocks.yieldOf(itemId, placed));
                         } catch (RuntimeException ignored) {
                         }
+                        if (!(event.getPlacedBlock().getBlock()
+                                instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock)) {
+                            com.agsl.elesora.materialize.liquid.ContentCell displaced =
+                                    com.agsl.elesora.materialize.liquid.ContentField
+                                            .get(placed).cell(event.getPos());
+                            if (!displaced.empty()) {
+                                com.agsl.elesora.materialize.liquid.LiquidFieldManager.spill(
+                                        placed, event.getPos(), displaced);
+                            }
+                        }
+                        com.agsl.elesora.materialize.liquid.AbsorbentSpec absorbent =
+                                com.agsl.elesora.materialize.liquid.AbsorbentSpec.Holder.match(
+                                        event.getPlacedBlock().getBlock());
+                        if (absorbent != null) {
+                            com.agsl.elesora.materialize.liquid.SpongeContent.absorb(
+                                    placed, event.getPos(), absorbent);
+                        }
                     }
                 });
 
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> {
+            BindingCompile.begin();
             FieldManager.applyConfig();
             com.agsl.elesora.binding.Predicates.setRegistries(event.getServer().registryAccess());
             ServerLevel level = event.getServer().getLevel(Level.OVERWORLD);
@@ -151,6 +204,9 @@ public class Elesora {
                         ElesoraRules.law(), ElesoraRules.names(), ThermoHolder.get());
                 ElementTable table = ElementTableSavedData.getOrCreate(level, generated).table();
                 ElementTableHolder.set(table);
+                Porosity.clear();
+                com.agsl.elesora.materialize.liquid.ReservoirBody.clear();
+                com.agsl.elesora.materialize.liquid.LiquidCellIndex.clear();
                 com.agsl.elesora.binding.Predicates.setLevel(level);
                 LootSourceHolder.expandTags();
                 SourceBlocks.build(event.getServer());
@@ -168,9 +224,10 @@ public class Elesora {
                 warmBindings();
                 applyOreBundles(event.getServer());
                 BindingSavedData bindings = BindingSavedData.get(level);
-                long fingerprint = BindingSavedData.fingerprint(table);
+                long fingerprint = BindingSavedData.fingerprint(table, bindingConfigSalt());
                 boolean compatible = bindings.seedMatches(table.seed());
                 boolean snapshotStale = compatible && !bindings.matches(table.seed(), fingerprint);
+                boolean snapshotLoaded = compatible && !snapshotStale;
                 SNAPSHOT_STALE = snapshotStale;
                 if (compatible) {
                     if (snapshotStale) {
@@ -187,10 +244,10 @@ public class Elesora {
                     LOGGER.warn("binding snapshot: incompatible schema/seed; rebuilding from scratch");
                 }
                 Conservation.Report conservation = Conservation.solve(table);
-                LOGGER.info("binding conservation: outputs={} derived={} repaired={} rebuilt={} droppedAtoms={} unresolved={} cyclic={} pooled={} snapped={} distinct={} phaseClash={}",
+                LOGGER.info("binding conservation: outputs={} derived={} repaired={} rebuilt={} droppedAtoms={} unresolved={} cyclic={} pooled={} distinct={} phaseClash={}",
                         conservation.outputs(), conservation.derived(), conservation.repaired(),
                         conservation.rebuilt(), conservation.droppedAtoms(), conservation.unresolved(),
-                        conservation.cyclic(), conservation.pooled(), conservation.snapped(),
+                        conservation.cyclic(), conservation.pooled(),
                         conservation.distinct(), Conservation.phaseClashes(table));
                 LOGGER.info("  conservation e.g. {}", conservation.samples());
                 LOGGER.info("  conservation unresolved e.g. {}", conservation.unresolvedSamples());
@@ -308,26 +365,34 @@ public class Elesora {
                         phaseViolations, CompositionSolver.phaseRelaxed());
                 Conservation.resyncVariants();
                 Conservation.resyncStoredParts();
-                Domains.apply();
-                Domains.Report domains;
-                Conservation.resyncStoredParts();
-                domains = Domains.apply();
+                Domains.Report domains = Domains.apply();
                 Conservation.resyncVariants();
+                Conservation.resyncStoredParts();
+                LOGGER.info("binding support repair: clipped={} partsPruned={}",
+                        Conservation.enforceSupport(), Conservation.pruneParts());
                 LOGGER.info("binding domains: applied {} domains, {} members", domains.domains(),
                         domains.members());
                 LOGGER.info("binding assets: {} indexed", com.agsl.elesora.binding.domain.AssetIndex.size());
-                if (true) {
+                if (!snapshotLoaded) {
                     bindings.capture(table.seed(), fingerprint);
                     level.getDataStorage().save();
                     LOGGER.info("binding snapshot: saved {} compositions, {} part ledgers (seed={}, fingerprint={})",
                             bindings.compositions(), bindings.parts(), table.seed(), fingerprint);
                 }
+                BindingCompile.end();
                 MassAudit.Report audit = MassAudit.classify();
                 LOGGER.info("binding masses: {} ledgers, mass audit conserved={} loss={} nonSynthesis={} tagged={} e.g. {}",
                         MassLedger.size(), audit.conserved(), audit.loss(), audit.gain(),
                         audit.unstable(), audit.samples());
                 LOGGER.info("  non-synthesis file: {}",
                         MassAudit.write(event.getServer().getServerDirectory()));
+                MassAudit.Conservation conservationAudit = MassAudit.conservation();
+                LOGGER.info("binding conservation checks: checked={} partViolations={} elementViolations={} parts={} elements={}",
+                        conservationAudit.checked(), conservationAudit.partViolations(),
+                        conservationAudit.elementViolations(),
+                        conservationAudit.partSamples(), conservationAudit.elementSamples());
+                LOGGER.info("  conservation file: {}", MassAudit.writeConservation(
+                        event.getServer().getServerDirectory(), conservationAudit));
                 BindingAudit.Report bindAudit = BindingAudit.run(event.getServer().getServerDirectory());
                 LOGGER.info("binding audit: items={} long={} noParts={} massTagged={} multiYield={} convention={} ledgerError={} unsourced={} file={}",
                         bindAudit.items(), bindAudit.longFormulas(), bindAudit.emptyParts(),
@@ -358,7 +423,9 @@ public class Elesora {
                         mapping.cohesionLow(), mapping.cohesionHigh(), mapping.densityLow(),
                         mapping.densityHigh(), mapping.viscosityLow(), mapping.viscosityHigh(),
                         mapping.energyLow(), mapping.energyHigh(), mapping.lightLow(),
-                        mapping.lightHigh(), mapping.hotViscosity());
+                        mapping.lightHigh(),
+                        com.agsl.elesora.materialize.liquid.FluidRules.get().phase()
+                                .hotTemperature());
                 LOGGER.info("liquid carrier: fluid={} flowing={} block={} type={}",
                         ModFluids.SUBSTANCE.getKey().location(),
                         ModFluids.FLOWING_SUBSTANCE.getKey().location(),
@@ -396,6 +463,8 @@ public class Elesora {
                 LOGGER.info("Elesora element table generated: {} elements, {} compounds",
                         table.elements().size(), CompoundHolder.get().size());
             }
+            BINDINGS_DIRTY = false;
+            BindingCompile.end();
         });
     }
 
@@ -435,10 +504,101 @@ public class Elesora {
 
     private static void warmBindings() {
         for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
-            if (!BindingSolver.ignored(id)) {
-                BindingSolver.resolve(id);
-            }
+            BindingSolver.resolve(id);
         }
+    }
+
+    public static void markBindingsDirty() {
+        BINDINGS_DIRTY = true;
+    }
+
+    private static long bindingConfigSalt() {
+        long salt = 1125899906842597L;
+        salt = salt * 31L + Config.BINDING_DETAIL.get();
+        salt = salt * 31L + Config.BINDING_MATERIAL_TARGET.get();
+        salt = salt * 31L + Config.BINDING_TARGET_TOLERANCE.get();
+        salt = salt * 31L + Config.FORMULA_ELEMENT_CAP.get();
+        return salt;
+    }
+
+    private static Conservation.Report rebuildBindings(MinecraftServer server) {
+        ElementTable table = ElementTableHolder.get();
+        ServerLevel level = server.getLevel(Level.OVERWORLD);
+        if (table == null || level == null) {
+            return null;
+        }
+        CompositionStore.clear();
+        CompositionSolver.clear();
+        PartLedger.clear();
+        RootHolder.clear();
+        ComponentHolder.clear();
+        Porosity.clear();
+        BindingSolver.resetSources();
+        Predicates.setRegistries(server.registryAccess());
+        Predicates.clear();
+        Predicates.setLevel(level);
+        LootSourceHolder.expandTags();
+        SourceBlocks.build(server);
+        SourceBlocks.setDimension(level.dimension().location());
+        updatePhaseEnvelope(server);
+        CompoundLibrary.clear();
+        CompoundHolder.set(List.of());
+        FeatureRangesHolder.set(BindingSolver.computeFeatureRanges());
+        BindingDetailHolder.set(Config.BINDING_DETAIL.get());
+        buildRecipeFamilies(server);
+        BindingSolver.resetSources();
+        calibrateDetail(server);
+        BindingSolver.resetSources();
+        RecipeGraph.build(server);
+        BindingCompile.begin();
+        Conservation.Report conservation;
+        Domains.Report domains;
+        try {
+            warmBindings();
+            applyOreBundles(server);
+            conservation = Conservation.solve(table);
+            Composites.solve(server, table);
+            MassLedger.solve();
+            Operators.classify();
+            CompositionSolver.refine(table);
+            CompositionSolver.invalidate();
+            reportNiches(table);
+            CompositionSolver.invalidate();
+            warmBindings();
+            int resolved = -1;
+            for (int pass = 0; pass < 3; pass++) {
+                warmBindings();
+                int size = CompositionStore.all().size();
+                if (size == resolved) {
+                    break;
+                }
+                resolved = size;
+            }
+            Conservation.resyncVariants();
+            Conservation.resyncStoredParts();
+            domains = Domains.apply();
+            Conservation.resyncVariants();
+            Conservation.resyncStoredParts();
+            Conservation.enforceSupport();
+            Conservation.pruneParts();
+        } finally {
+            BindingCompile.end();
+        }
+        long fingerprint = BindingSavedData.fingerprint(table, bindingConfigSalt());
+        BindingSavedData saved = BindingSavedData.get(level);
+        saved.capture(table.seed(), fingerprint);
+        level.getDataStorage().save();
+        SNAPSHOT_STALE = false;
+        LOGGER.info("binding rebuild: outputs={} derived={} repaired={} rebuilt={} droppedAtoms={} unresolved={} cyclic={} pooled={} distinct={} domains={} members={} stored={} fingerprint={}",
+                conservation.outputs(), conservation.derived(), conservation.repaired(),
+                conservation.rebuilt(), conservation.droppedAtoms(), conservation.unresolved(),
+                conservation.cyclic(), conservation.pooled(), conservation.distinct(),
+                domains.domains(), domains.members(), CompositionStore.all().size(), fingerprint);
+        BindingSnapshotPayload payload = BindingSnapshotPayload.snapshot(server);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            PacketDistributor.sendToPlayer(player, payload);
+        }
+        return conservation;
     }
 
     private static double round4(double value) {
@@ -486,23 +646,49 @@ public class Elesora {
                             return report.items();
                         }))
                 .then(Commands.literal("liquidcell")
-                        .executes(context -> fillLiquidCell(context.getSource(), ""))
+                        .executes(context -> fillContentCell(context.getSource(), ""))
                         .then(Commands.argument("formula", StringArgumentType.word())
-                                .executes(context -> fillLiquidCell(context.getSource(),
+                                .executes(context -> fillContentCell(context.getSource(),
                                         StringArgumentType.getString(context, "formula"))))
                         .then(Commands.argument("pos",
                                         net.minecraft.commands.arguments.coordinates.BlockPosArgument
                                                 .blockPos())
-                                .executes(context -> fillLiquidCellAt(context.getSource(),
+                                .executes(context -> fillContentCellAt(context.getSource(),
                                         net.minecraft.commands.arguments.coordinates.BlockPosArgument
                                                 .getBlockPos(context, "pos"), ""))
                                 .then(Commands.argument("formula", StringArgumentType.word())
-                                        .executes(context -> fillLiquidCellAt(context.getSource(),
+                                        .executes(context -> fillContentCellAt(context.getSource(),
                                                 net.minecraft.commands.arguments.coordinates
                                                         .BlockPosArgument.getBlockPos(context,
                                                                 "pos"),
                                                 StringArgumentType.getString(context,
                                                         "formula"))))))
+                .then(Commands.literal("debugscene")
+                        .executes(context -> debugScene(context.getSource(),
+                                BlockPos.containing(context.getSource().getPosition()), 6))
+                        .then(Commands.argument("pos",
+                                        net.minecraft.commands.arguments.coordinates.BlockPosArgument
+                                                .blockPos())
+                                .executes(context -> debugScene(context.getSource(),
+                                        net.minecraft.commands.arguments.coordinates
+                                                .BlockPosArgument.getBlockPos(context, "pos"), 6))
+                                .then(Commands.argument("radius",
+                                                IntegerArgumentType.integer(2, 16))
+                                        .executes(context -> debugScene(context.getSource(),
+                                                net.minecraft.commands.arguments.coordinates
+                                                        .BlockPosArgument.getBlockPos(context,
+                                                                "pos"),
+                                                IntegerArgumentType.getInteger(context,
+                                                        "radius"))))))
+                .then(Commands.literal("liquidlayers")
+                        .executes(context -> fillLiquidLayersAt(context.getSource(),
+                                BlockPos.containing(context.getSource().getPosition())))
+                        .then(Commands.argument("pos",
+                                        net.minecraft.commands.arguments.coordinates.BlockPosArgument
+                                                .blockPos())
+                                .executes(context -> fillLiquidLayersAt(context.getSource(),
+                                        net.minecraft.commands.arguments.coordinates.BlockPosArgument
+                                                .getBlockPos(context, "pos")))))
                 .then(Commands.literal("liquid")
                         .executes(context -> placeLiquid(context.getSource(), ""))
                         .then(Commands.literal("evolve")
@@ -935,25 +1121,34 @@ public class Elesora {
     }
 
     private static void syncBindingSnapshot(OnDatapackSyncEvent event) {
-        if (!Config.TOOLTIP_ENABLED.get()) {
-            return;
-        }
         MinecraftServer server = event.getPlayerList().getServer();
-        BindingSnapshotPayload payload = BindingSnapshotPayload.snapshot(server);
-        if (event.getPlayer() != null) {
-            PacketDistributor.sendToPlayer(event.getPlayer(), payload);
-            warnStaleBinding(event.getPlayer());
-            return;
+        ElementTable table = ElementTableHolder.get();
+        if (Config.TOOLTIP_ENABLED.get()) {
+            BindingSnapshotPayload payload = BindingSnapshotPayload.snapshot(server);
+            if (event.getPlayer() != null) {
+                PacketDistributor.sendToPlayer(event.getPlayer(), payload);
+                warnStaleBinding(event.getPlayer());
+            } else {
+                for (ServerPlayer player : event.getPlayerList().getPlayers()) {
+                    PacketDistributor.sendToPlayer(player, payload);
+                    warnStaleBinding(player);
+                }
+            }
         }
-        for (ServerPlayer player : event.getPlayerList().getPlayers()) {
-            PacketDistributor.sendToPlayer(player, payload);
-            warnStaleBinding(player);
+        if (table != null) {
+            ElementTablePayload elements = new ElementTablePayload(table);
+            if (event.getPlayer() != null) {
+                PacketDistributor.sendToPlayer(event.getPlayer(), elements);
+            } else {
+                for (ServerPlayer player : event.getPlayerList().getPlayers()) {
+                    PacketDistributor.sendToPlayer(player, elements);
+                }
+            }
         }
         ServerLevel level = server.getLevel(Level.OVERWORLD);
-        ElementTable table = ElementTableHolder.get();
         if (level != null && table != null) {
             BindingSavedData saved = BindingSavedData.get(level);
-            long current = BindingSavedData.fingerprint(table);
+            long current = BindingSavedData.fingerprint(table, bindingConfigSalt());
             if (!saved.hasSnapshot() || saved.matches(table.seed(), current)) {
                 saved.capture(table.seed(), current);
                 level.getDataStorage().save();
@@ -968,7 +1163,7 @@ public class Elesora {
     }
 
     private static double defaultDensity(String color) {
-        return switch (color.toLowerCase(java.util.Locale.ROOT)) {
+        return switch (color.toLowerCase(Locale.ROOT)) {
             case "red" -> 0.20;
             case "purple" -> 0.15;
             case "cyan" -> 0.30;
@@ -981,11 +1176,11 @@ public class Elesora {
         };
     }
 
-    private static int fillLiquidCell(CommandSourceStack source, String formula) {
-        return fillLiquidCellAt(source, BlockPos.containing(source.getPosition()), formula);
+    private static int fillContentCell(CommandSourceStack source, String formula) {
+        return fillContentCellAt(source, BlockPos.containing(source.getPosition()), formula);
     }
 
-    private static int fillLiquidCellAt(CommandSourceStack source, BlockPos pos, String formula) {
+    private static int fillContentCellAt(CommandSourceStack source, BlockPos pos, String formula) {
         ElementTable table = ElementTableHolder.get();
         ServerLevel level = source.getLevel();
         if (table == null) {
@@ -1012,13 +1207,129 @@ public class Elesora {
                 .formula();
         double rejected = com.agsl.elesora.materialize.liquid.LiquidFieldManager.add(level, pos,
                 new com.agsl.elesora.binding.CompositionData(text, counts), atoms, 1.0);
-        com.agsl.elesora.materialize.liquid.LiquidCell cell =
+        com.agsl.elesora.materialize.liquid.ContentCell cell =
                 com.agsl.elesora.materialize.liquid.LiquidFieldManager.cell(level, pos);
         source.sendSuccess(() -> Component.literal("liquid cell " + text
                 + " volume=" + Math.round(cell.volume() * 1000.0) / 1000.0
                 + " species=" + cell.moles().size()
                 + " rejected=" + Math.round(rejected * 1000.0) / 1000.0), false);
         return 1;
+    }
+
+    private static int debugScene(CommandSourceStack source, BlockPos center, int radius) {
+        ServerLevel level = source.getLevel();
+        int size = Math.max(2, Math.min(16, radius));
+        com.agsl.elesora.materialize.liquid.ContentField field =
+                com.agsl.elesora.materialize.liquid.ContentField.get(level);
+        for (Map.Entry<BlockPos, com.agsl.elesora.materialize.liquid.ContentCell> entry
+                : field.snapshot().entrySet()) {
+            BlockPos candidate = entry.getKey();
+            if (Math.abs(candidate.getX() - center.getX()) <= size
+                    && Math.abs(candidate.getY() - center.getY()) <= size
+                    && Math.abs(candidate.getZ() - center.getZ()) <= size) {
+                field.put(candidate, com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
+            }
+        }
+        for (int x = -size; x <= size; x++) {
+            for (int z = -size; z <= size; z++) {
+                BlockPos floor = new BlockPos(center.getX() + x, center.getY() - 1,
+                        center.getZ() + z);
+                level.setBlock(floor, net.minecraft.world.level.block.Blocks.STONE
+                        .defaultBlockState(), 3);
+                for (int y = 0; y <= 4; y++) {
+                    level.setBlock(new BlockPos(center.getX() + x, center.getY() + y,
+                            center.getZ() + z), net.minecraft.world.level.block.Blocks.AIR
+                            .defaultBlockState(), 3);
+                }
+            }
+        }
+        level.setBlock(center, net.minecraft.world.level.block.Blocks.OAK_STAIRS
+                .defaultBlockState().setValue(net.minecraft.world.level.block.state.properties
+                        .BlockStateProperties.WATERLOGGED, true), 3);
+        fillLiquidLayersAt(source, center);
+        source.sendSuccess(() -> Component.literal("debug scene at " + center.toShortString()
+                + " radius " + size), false);
+        return 1;
+    }
+
+    private static int fillLiquidLayersAt(CommandSourceStack source, BlockPos pos) {
+        ElementTable table = ElementTableHolder.get();
+        ServerLevel level = source.getLevel();
+        if (table == null || table.elements().size() < 2) {
+            source.sendFailure(Component.literal("element table too small"));
+            return 0;
+        }
+        if (!com.agsl.elesora.materialize.liquid.LiquidFieldManager.canHold(level, pos)) {
+            source.sendFailure(Component.literal("block cannot hold liquid at "
+                    + pos.toShortString()));
+            return 0;
+        }
+        int first = 0;
+        int second = 1;
+        double best = -1.0;
+        double gapLimit = com.agsl.elesora.materialize.liquid.FluidRules.get().mixing()
+                .densityGap();
+        for (int left = 0; left < table.elements().size(); left++) {
+            for (int right = left + 1; right < table.elements().size(); right++) {
+                double gap = Math.abs(layerDensity(table, left) - layerDensity(table, right));
+                if (gap <= gapLimit) {
+                    continue;
+                }
+                double color = colorDistance(layerTint(table, left), layerTint(table, right));
+                double score = color * 1000.0 + gap;
+                if (score > best) {
+                    best = score;
+                    first = left;
+                    second = right;
+                }
+            }
+        }
+        if (best < 0.0) {
+            source.sendFailure(Component.literal("no immiscible element pair"));
+            return 0;
+        }
+        List<ElementCount> firstCounts = List.of(new ElementCount(first, 2));
+        List<ElementCount> secondCounts = List.of(new ElementCount(second, 2));
+        com.agsl.elesora.materialize.liquid.ContentField field =
+                com.agsl.elesora.materialize.liquid.ContentField.get(level);
+        field.put(pos, com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
+        field.put(pos.above(), com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
+        field.put(pos.below(), com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
+        com.agsl.elesora.materialize.liquid.LiquidFieldManager.add(level, pos,
+                species(table, firstCounts), 2.0, 0.5);
+        com.agsl.elesora.materialize.liquid.LiquidFieldManager.add(level, pos,
+                species(table, secondCounts), 2.0, 0.5);
+        com.agsl.elesora.materialize.liquid.ContentCell cell =
+                com.agsl.elesora.materialize.liquid.LiquidFieldManager.cell(level, pos);
+        int layers = com.agsl.elesora.materialize.liquid.LiquidLayers
+                .of(table, cell).size();
+        source.sendSuccess(() -> Component.literal("liquid layers species="
+                + cell.moles().size() + " layers=" + layers
+                + " volume=" + Math.round(cell.volume() * 1000.0) / 1000.0), false);
+        return 1;
+    }
+
+    private static double layerDensity(ElementTable table, int element) {
+        return com.agsl.elesora.materialize.liquid.LiquidProperties.of(table,
+                List.of(new ElementCount(element, 2))).density();
+    }
+
+    private static int layerTint(ElementTable table, int element) {
+        return com.agsl.elesora.materialize.liquid.LiquidProperties.of(table,
+                List.of(new ElementCount(element, 2))).tint();
+    }
+
+    private static double colorDistance(int first, int second) {
+        return Math.abs(((first >> 16) & 0xFF) - ((second >> 16) & 0xFF))
+                + Math.abs(((first >> 8) & 0xFF) - ((second >> 8) & 0xFF))
+                + Math.abs((first & 0xFF) - (second & 0xFF));
+    }
+
+    private static com.agsl.elesora.binding.CompositionData species(ElementTable table,
+                                                                     List<ElementCount> counts) {
+        return new com.agsl.elesora.binding.CompositionData(
+                com.agsl.elesora.materialize.gas.engine.GasSubstance.of(table, counts).formula(),
+                counts);
     }
 
     private static int placeLiquid(CommandSourceStack source, String formula) {
@@ -1038,7 +1349,7 @@ public class Elesora {
         source.sendSuccess(() -> Component.literal("liquid density=" + properties.density()
                 + " viscosity=" + properties.viscosity()
                 + " motion=" + properties.motionScale()
-                + " tint=#" + String.format(java.util.Locale.ROOT, "%06X", properties.tint())
+                + " tint=#" + String.format(Locale.ROOT, "%06X", properties.tint())
                 + " at " + pos.toShortString()), false);
         return 1;
     }
@@ -1080,7 +1391,7 @@ public class Elesora {
         source.sendSuccess(() -> Component.literal("liquid evolve: changed=" + changed
                 + " formula=" + holder.composition().formula()
                 + " viscosity=" + holder.properties().viscosity()
-                + " tint=#" + String.format(java.util.Locale.ROOT, "%06X",
+                + " tint=#" + String.format(Locale.ROOT, "%06X",
                 holder.properties().tint())), false);
         return changed ? 1 : 0;
     }
@@ -1116,7 +1427,7 @@ public class Elesora {
         boolean present = entity;
         LOGGER.info("liquid placed: {} at {} density={} viscosity={} tint=#{} entity={}",
                 text, pos.toShortString(), properties.density(), properties.viscosity(),
-                String.format(java.util.Locale.ROOT, "%06X", properties.tint()), present);
+                String.format(Locale.ROOT, "%06X", properties.tint()), present);
         return properties;
     }
 
@@ -1223,7 +1534,7 @@ public class Elesora {
     }
 
     private static int parseColor(String color) {
-        return switch (color.toLowerCase(java.util.Locale.ROOT)) {
+        return switch (color.toLowerCase(Locale.ROOT)) {
             case "red" -> 0xD94B4B;
             case "blue" -> 0x4B6FD9;
             case "green" -> 0x4BD96A;
@@ -1852,27 +2163,15 @@ public class Elesora {
             source.sendFailure(Component.literal("bindings reset needs a loaded world"));
             return 0;
         }
-        CompositionStore.clear();
-        CompositionSolver.clear();
-        PartLedger.clear();
-        RootHolder.clear();
-        ComponentHolder.clear();
-        BindingSolver.resetSources();
-        Conservation.Report report = Conservation.solve(table);
-        Composites.solve(source.getServer(), table);
-        MassLedger.solve();
-        long fingerprint = BindingSavedData.fingerprint(table);
-        BindingSavedData saved = BindingSavedData.get(level);
-        saved.capture(table.seed(), fingerprint);
-        level.getDataStorage().save();
-        SNAPSHOT_STALE = false;
-        BindingSnapshotPayload payload = BindingSnapshotPayload.snapshot(source.getServer());
-        for (ServerPlayer player : source.getServer().getPlayerList().getPlayers()) {
-            PacketDistributor.sendToPlayer(player, payload);
+        Conservation.Report report = rebuildBindings(source.getServer());
+        if (report == null) {
+            source.sendFailure(Component.literal("bindings reset needs a loaded world"));
+            return 0;
         }
+        BindingSavedData saved = BindingSavedData.get(level);
         source.sendSuccess(() -> Component.literal("bindings reset: derived=" + report.derived()
                 + " distinct=" + report.distinct() + " recipes=" + saved.recipes()
-                + " fingerprint=" + fingerprint), true);
+                + " fingerprint=" + saved.fingerprint()), true);
         return 1;
     }
 
@@ -1884,7 +2183,7 @@ public class Elesora {
             return 0;
         }
         BindingSavedData saved = BindingSavedData.get(level);
-        long current = BindingSavedData.fingerprint(table);
+        long current = BindingSavedData.fingerprint(table, bindingConfigSalt());
         boolean match = saved.matches(table.seed(), current);
         int missing = 0;
         for (ResourceLocation id : saved.ids()) {
@@ -1938,7 +2237,7 @@ public class Elesora {
         int color = ColorRules.colorOf(id);
         String colorText = color < 0 ? "-" : String.format("#%06X", color);
         double resistance = Domains.resistanceOf(id);
-        String coatingText = String.format(java.util.Locale.ROOT,
+        String coatingText = String.format(Locale.ROOT,
                 "resistance=%.2f barrier=%.3f", resistance, 1.0 / (1.0 + resistance));
         source.sendSuccess(() -> Component.literal(
                 "  family=" + binding.family() + " formula=" + formula

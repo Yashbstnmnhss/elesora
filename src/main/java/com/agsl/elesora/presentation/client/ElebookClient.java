@@ -1,7 +1,7 @@
 package com.agsl.elesora.presentation.client;
 
 import com.agsl.elesora.Elesora;
-import com.agsl.elesora.registration.ModItems;
+import com.agsl.elesora.content.ModItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionResult;
 import net.neoforged.api.distmarker.Dist;

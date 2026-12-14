@@ -109,7 +109,8 @@ public class ElebookScreen extends Screen {
         var singleplayer = Minecraft.getInstance().getSingleplayerServer();
         long seed = singleplayer != null && singleplayer.getLevel(Level.OVERWORLD) != null
                 ? Objects.requireNonNull(singleplayer.getLevel(Level.OVERWORLD)).getSeed() : 0L;
-        this.table = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
+        this.table = ElementTableState.ready() ? ElementTableState.table()
+                : ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
         this.cells = PeriodicLayout.layout(table);
         this.columns = cells.stream().mapToInt(PeriodicCell::column).max().orElse(17) + 1;
         this.rows = cells.stream().mapToInt(PeriodicCell::row).max().orElse(6) + 1;

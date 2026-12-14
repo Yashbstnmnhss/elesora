@@ -1,9 +1,14 @@
 package com.agsl.elesora.content;
 
 import com.agsl.elesora.Elesora;
+import com.agsl.elesora.binding.Anchors;
+import com.agsl.elesora.binding.view.ContainerView;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.advancements.critereon.ItemPredicate;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -33,6 +38,17 @@ public final class PredicateConditions {
 
     public static final DeferredHolder<LootItemConditionType, LootItemConditionType> IS_ANCHOR =
             TYPES.register("is_anchor", () -> new LootItemConditionType(AnchorCondition.CODEC));
+
+    public static final DeferredHolder<LootItemConditionType, LootItemConditionType> TARGET_TAG =
+            TYPES.register("target_tag", () -> new LootItemConditionType(TargetTagCondition.CODEC));
+
+    public static final DeferredHolder<LootItemConditionType, LootItemConditionType> LACKS_TAG =
+            TYPES.register("lacks_tag", () -> new LootItemConditionType(LacksTagCondition.CODEC));
+
+    private static final Codec<TagKey<Item>> ITEM_TAG = Codec.STRING.xmap(
+            value -> TagKey.create(Registries.ITEM, ResourceLocation.parse(
+                    value.startsWith("#") ? value.substring(1) : value)),
+            tag -> tag.location().toString());
 
     private PredicateConditions() {
     }
@@ -73,9 +89,7 @@ public final class PredicateConditions {
             if (stack == null || stack.isEmpty()) {
                 return false;
             }
-            return com.agsl.elesora.binding.view.ContainerView
-                    .of(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()))
-                    .present();
+            return ContainerView.of(BuiltInRegistries.ITEM.getKey(stack.getItem())).present();
         }
     }
 
@@ -94,15 +108,13 @@ public final class PredicateConditions {
             if (stack == null || stack.isEmpty()) {
                 return false;
             }
-            return com.agsl.elesora.binding.Anchors
-                    .anchored(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));
+            return Anchors.anchored(BuiltInRegistries.ITEM.getKey(stack.getItem()));
         }
     }
 
-    public record ItemIdCondition(net.minecraft.resources.ResourceLocation id)
-            implements LootItemCondition {
+    public record ItemIdCondition(ResourceLocation id) implements LootItemCondition {
         public static final MapCodec<ItemIdCondition> CODEC =
-                net.minecraft.resources.ResourceLocation.CODEC.fieldOf("id")
+                ResourceLocation.CODEC.fieldOf("id")
                         .xmap(ItemIdCondition::new, ItemIdCondition::id);
 
         @Override
@@ -114,15 +126,13 @@ public final class PredicateConditions {
         public boolean test(LootContext context) {
             ItemStack stack = context.getParamOrNull(LootContextParams.TOOL);
             return stack != null && !stack.isEmpty()
-                    && id.equals(net.minecraft.core.registries.BuiltInRegistries.ITEM
-                    .getKey(stack.getItem()));
+                    && id.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
         }
     }
 
     public record TagCondition(TagKey<Item> tag) implements LootItemCondition {
         public static final MapCodec<TagCondition> CODEC =
-                TagKey.codec(Registries.ITEM).fieldOf("tag")
-                        .xmap(TagCondition::new, TagCondition::tag);
+                ITEM_TAG.fieldOf("tag").xmap(TagCondition::new, TagCondition::tag);
 
         @Override
         public LootItemConditionType getType() {
@@ -133,6 +143,38 @@ public final class PredicateConditions {
         public boolean test(LootContext context) {
             ItemStack stack = context.getParamOrNull(LootContextParams.TOOL);
             return stack != null && !stack.isEmpty() && stack.is(tag);
+        }
+    }
+
+    public record TargetTagCondition(TagKey<Item> tag) implements LootItemCondition {
+        public static final MapCodec<TargetTagCondition> CODEC =
+                ITEM_TAG.fieldOf("tag").xmap(TargetTagCondition::new, TargetTagCondition::tag);
+
+        @Override
+        public LootItemConditionType getType() {
+            return TARGET_TAG.get();
+        }
+
+        @Override
+        public boolean test(LootContext context) {
+            ItemStack stack = context.getParamOrNull(LootContextParams.TOOL);
+            return stack != null && !stack.isEmpty() && stack.is(tag);
+        }
+    }
+
+    public record LacksTagCondition(TagKey<Item> tag) implements LootItemCondition {
+        public static final MapCodec<LacksTagCondition> CODEC =
+                ITEM_TAG.fieldOf("tag").xmap(LacksTagCondition::new, LacksTagCondition::tag);
+
+        @Override
+        public LootItemConditionType getType() {
+            return LACKS_TAG.get();
+        }
+
+        @Override
+        public boolean test(LootContext context) {
+            ItemStack stack = context.getParamOrNull(LootContextParams.TOOL);
+            return stack != null && !stack.isEmpty() && !stack.is(tag);
         }
     }
 }

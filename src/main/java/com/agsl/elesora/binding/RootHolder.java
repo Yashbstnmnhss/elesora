@@ -5,6 +5,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.TreeMap;
 
 public final class RootHolder {
     private static volatile Map<ResourceLocation, ResourceLocation> roots = Map.of();
@@ -25,7 +26,7 @@ public final class RootHolder {
     }
 
     public static Map<ResourceLocation, ResourceLocation> all() {
-        return Collections.unmodifiableMap(new java.util.TreeMap<>(roots));
+        return Collections.unmodifiableMap(new TreeMap<>(roots));
     }
 
     public static void clear() {

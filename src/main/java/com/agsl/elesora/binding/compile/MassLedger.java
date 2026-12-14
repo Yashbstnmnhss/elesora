@@ -182,8 +182,4 @@ public final class MassLedger {
     public static int size() {
         return masses.size();
     }
-
-    public static void clear() {
-        masses = Map.of();
-    }
 }
