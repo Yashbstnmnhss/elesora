@@ -1073,7 +1073,7 @@ public final class Conservation {
 
     private static String kindOf(ResourceLocation id) {
         try {
-            return MaterialKey.of(id).id();
+            return MaterialIdentity.of(id);
         } catch (RuntimeException | LinkageError ignored) {
             return null;
         }

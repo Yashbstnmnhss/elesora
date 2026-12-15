@@ -21,6 +21,13 @@ class LiquidLayerBudgetTest {
         assertEquals(6, budgeted.dropped());
         assertEquals(List.of("b", "d", "g", "i"),
                 budgeted.kept().stream().map(layer -> layer.species().getFirst().formula()).toList());
+        double total = layers.stream().mapToDouble(LiquidLayers.Layer::volume).sum();
+        double keptVolume = budgeted.kept().stream()
+                .mapToDouble(LiquidLayers.Layer::volume).sum();
+        assertEquals(total, keptVolume, 1.0e-9);
+        assertEquals(15.5, budgeted.droppedVolume(), 1.0e-9);
+        assertEquals(15.5, budgeted.droppedMoles(), 1.0e-9);
+        assertEquals(9.0 + 15.5 * 9.0 / 30.0, budgeted.kept().getFirst().volume(), 1.0e-9);
     }
 
     @Test

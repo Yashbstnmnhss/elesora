@@ -1,5 +1,6 @@
 package com.agsl.elesora.materialize.liquid;
 
+import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.container.FieldManager;
@@ -12,8 +13,10 @@ import net.minecraft.server.level.ServerLevel;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class LiquidReaction {
     private LiquidReaction() {
@@ -71,36 +74,57 @@ public final class LiquidReaction {
             if (first == null || second == null) {
                 continue;
             }
-            double moles = Math.min(first.getValue(), second.getValue()) * 0.5;
+            double rate = com.agsl.elesora.thermo.FreeEnergy.rate(anchor.activationEnergy(),
+                    Math.max(1.0, cell.temperature()),
+                    com.agsl.elesora.thermo.ThermoHolder.get());
+            double fraction = Math.min(anchor.maxFraction(),
+                    Math.max(0.0, rate * anchor.rateScale()));
+            boolean vaporizeFirst = !"b".equalsIgnoreCase(anchor.vapor());
+            Map.Entry<CompositionData, Double> vapor = vaporizeFirst ? first : second;
+            Map.Entry<CompositionData, Double> contact = vaporizeFirst ? second : first;
+            double moles = Math.min(vapor.getValue(), contact.getValue()) * fraction;
             if (moles <= 1.0e-9) {
                 continue;
             }
-            inject(level, pos, table, first.getKey(), moles);
-            inject(level, pos, table, second.getKey(), moles);
-            return cell.remove(first.getKey(), moles).remove(second.getKey(), moles);
+            inject(level, pos, table, vapor.getKey(), moles, cell.temperature());
+            return cell.remove(vapor.getKey(), moles);
         }
         return cell;
     }
 
     private static void inject(ServerLevel level, BlockPos pos, ElementTable table,
-                               CompositionData species, double moles) {
+                               CompositionData species, double moles, double temperature) {
         List<ElementCount> counts = species.counts();
-        int atoms = 0;
-        for (ElementCount count : counts) {
-            atoms += count.count();
-        }
         String formula = GasSubstance.of(table, counts).formula();
         FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
-                formula, moles * Math.max(1, atoms), 400.0);
+                formula, moles, temperature);
     }
+
+    private static final Set<String> MISSING_WARNED = new HashSet<>();
 
     private static CompositionData speciesOf(String item) {
         ResourceLocation id = ResourceLocation.tryParse(item);
         if (id == null) {
+            warnMissing(item, item);
             return null;
         }
         List<ElementCount> counts = CompositionStore.get(id);
-        return counts.isEmpty() ? null : new CompositionData("", counts);
+        if (counts.isEmpty()) {
+            warnMissing(id.toString(), item);
+            return null;
+        }
+        return new CompositionData("", counts);
+    }
+
+    private static void warnMissing(String key, String item) {
+        if (MISSING_WARNED.add(key)) {
+            Elesora.LOGGER.warn("liquid reaction anchor has no composition for {}; "
+                    + "the anchor will never fire", item);
+        }
+    }
+
+    static Set<String> missingWarned() {
+        return MISSING_WARNED;
     }
 
     private static Map.Entry<CompositionData, Double> find(ContentCell cell,

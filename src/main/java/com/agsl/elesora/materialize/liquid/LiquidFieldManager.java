@@ -105,22 +105,18 @@ public final class LiquidFieldManager {
 
     public static double add(ServerLevel level, BlockPos pos, CompositionData species,
                              double moles, double volume, double temperature) {
+        double rejected = addBatch(level, pos, species, moles, volume, temperature);
+        sync(level, pos);
+        return rejected;
+    }
+
+    static double addBatch(ServerLevel level, BlockPos pos, CompositionData species,
+                           double moles, double volume, double temperature) {
         double rejected = add(level, pos, species, moles, volume, temperature, SPILL_BUDGET);
         if (rejected > 0.0) {
             double rejectedMoles = moles * Math.min(1.0, rejected / Math.max(1.0e-9, volume));
-            com.agsl.elesora.materialize.liquid.ContentLedger.addEnvironment(level,
-                    rejectedMoles, rejected);
+            ContentLedger.addEnvironment(level, rejectedMoles, rejected);
         }
-        ElementTable table = ElementTableHolder.get();
-        if (table != null) {
-            ContentField field = ContentField.get(level);
-            ContentCell before = field.cell(pos);
-            ContentCell after = LiquidReaction.react(level, pos, before, table);
-            if (after != before) {
-                field.put(pos, after);
-            }
-        }
-        sync(level, pos);
         return rejected;
     }
 
@@ -195,12 +191,12 @@ public final class LiquidFieldManager {
                 continue;
             }
             double moved = Math.min(free, remaining);
-            double total = Math.max(1.0e-9, cell.totalMoles());
+            ElementTable table = ElementTableHolder.get();
             double accepted = 0.0;
             for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
-                double share = entry.getValue() / total;
+                double share = LiquidLayers.volumeShare(table, cell, entry.getKey());
                 double speciesVolume = moved * share;
-                double rejected = add(level, next, entry.getKey(),
+                double rejected = addBatch(level, next, entry.getKey(),
                         entry.getValue() * (moved / cell.volume()), speciesVolume,
                         cell.temperature());
                 accepted += Math.max(0.0, speciesVolume - rejected);
@@ -214,6 +210,7 @@ public final class LiquidFieldManager {
                     "displaced liquid at {} lost {} volume / {} moles to the environment",
                     pos, remaining, lostMoles);
         }
+        sync(level, pos);
     }
 
     public static ContentCell takeLayer(ServerLevel level, BlockPos pos, double localY,
@@ -322,7 +319,25 @@ public final class LiquidFieldManager {
         double mixed = current.empty() ? cell.temperature()
                 : HeatCapacity.mix(current.temperature(), HeatCapacity.of(table, current),
                 cell.temperature(), HeatCapacity.of(table, cell));
-        double volume = Math.min(LiquidVolume.FULL, current.volume() + cell.volume());
+        double wanted = current.volume() + cell.volume();
+        double volume = Math.min(LiquidVolume.FULL, wanted);
+        double excess = wanted - volume;
+        if (excess > 1.0e-9 && wanted > 1.0e-9) {
+            double keep = volume / wanted;
+            double totalBefore = 0.0;
+            for (double amount : merged.values()) {
+                totalBefore += amount;
+            }
+            Map<CompositionData, Double> kept = new LinkedHashMap<>();
+            for (Map.Entry<CompositionData, Double> entry : merged.entrySet()) {
+                double amount = entry.getValue() * keep;
+                if (amount > 1.0e-9) {
+                    kept.put(entry.getKey(), amount);
+                }
+            }
+            merged = kept;
+            ContentLedger.addEnvironment(level, totalBefore * (1.0 - keep), excess);
+        }
         field.put(pos, new ContentCell(volume, merged, mixed));
         sync(level, pos);
     }
@@ -351,13 +366,14 @@ public final class LiquidFieldManager {
         return moles;
     }
 
-    public record Budgeted(List<LiquidLayers.Layer> kept, int dropped) {
+    public record Budgeted(List<LiquidLayers.Layer> kept, int dropped, double droppedVolume,
+                           double droppedMoles) {
     }
 
     public static Budgeted budgetLayers(List<LiquidLayers.Layer> layers, int budget) {
         int limit = Math.max(1, budget);
         if (layers.size() <= limit) {
-            return new Budgeted(List.copyOf(layers), 0);
+            return new Budgeted(List.copyOf(layers), 0, 0.0, 0.0);
         }
         List<Integer> order = new ArrayList<>(layers.size());
         for (int index = 0; index < layers.size(); index++) {
@@ -371,24 +387,47 @@ public final class LiquidFieldManager {
         for (int index = 0; index < limit; index++) {
             keep.add(order.get(index));
         }
-        List<LiquidLayers.Layer> kept = new ArrayList<>(limit);
+        double droppedVolume = 0.0;
+        double droppedMoles = 0.0;
+        double keptMass = 0.0;
         for (int index = 0; index < layers.size(); index++) {
+            LiquidLayers.Layer layer = layers.get(index);
             if (keep.contains(index)) {
-                kept.add(layers.get(index));
+                keptMass += layer.moles() * Math.max(1.0e-9, layer.density());
+            } else {
+                droppedVolume += layer.volume();
+                droppedMoles += layer.moles();
             }
         }
-        return new Budgeted(List.copyOf(kept), layers.size() - limit);
+        List<LiquidLayers.Layer> kept = new ArrayList<>(limit);
+        for (int index = 0; index < layers.size(); index++) {
+            if (!keep.contains(index)) {
+                continue;
+            }
+            LiquidLayers.Layer layer = layers.get(index);
+            double mass = layer.moles() * Math.max(1.0e-9, layer.density());
+            double extra = keptMass > 1.0e-12
+                    ? droppedVolume * mass / keptMass
+                    : droppedVolume / limit;
+            kept.add(new LiquidLayers.Layer(layer.species(), layer.amounts(), layer.moles(),
+                    layer.volume() + extra, layer.density()));
+        }
+        return new Budgeted(List.copyOf(kept), layers.size() - limit, droppedVolume,
+                droppedMoles);
     }
 
-    private static void noteDropped(ServerLevel level, int dropped, int budget) {
+    private static void noteDropped(ServerLevel level, int dropped, int budget,
+                                    double droppedVolume, double droppedMoles) {
         long now = level.getGameTime();
         PENDING_DROPPED.addAndGet(dropped);
         if (now - LAST_DROP_LOG < 200) {
             return;
         }
         LAST_DROP_LOG = now;
-        Elesora.LOGGER.info("liquid sync: dropped {} layers over budget {} (dimension {})",
-                PENDING_DROPPED.getAndSet(0), budget, level.dimension().location());
+        Elesora.LOGGER.info("liquid sync: merged {} dropped layers into kept layers by mass "
+                        + "share over budget {} (volume {}, moles {}, dimension {})",
+                PENDING_DROPPED.getAndSet(0), budget, droppedVolume, droppedMoles,
+                level.dimension().location());
     }
 
     public static void sync(ServerLevel level, BlockPos center) {
@@ -404,10 +443,14 @@ public final class LiquidFieldManager {
                     : LiquidProperties.of(table, cell.mixture(), cell.temperature()).tint();
             List<LiquidFieldPayload.Layer> layers = new ArrayList<>();
             int dropped = 0;
+            double droppedVolume = 0.0;
+            double droppedMoles = 0.0;
             if (table != null) {
                 List<LiquidLayers.Layer> derived = LiquidLayers.of(table, cell);
                 Budgeted budgeted = budgetLayers(derived, Config.LIQUID_LAYER_BUDGET.get());
                 dropped = budgeted.dropped();
+                droppedVolume = budgeted.droppedVolume();
+                droppedMoles = budgeted.droppedMoles();
                 for (LiquidLayers.Layer layer : budgeted.kept()) {
                     int layerTint = LiquidProperties.of(table,
                             new ContentCell(layer.volume(), layer.amounts(),
@@ -419,7 +462,8 @@ public final class LiquidFieldManager {
                 layers.add(new LiquidFieldPayload.Layer((float) cell.volume(), tint));
             }
             if (dropped > 0) {
-                noteDropped(level, dropped, Config.LIQUID_LAYER_BUDGET.get());
+                noteDropped(level, dropped, Config.LIQUID_LAYER_BUDGET.get(), droppedVolume,
+                        droppedMoles);
             }
             cells.add(new LiquidFieldPayload.Cell(pos.getX(), pos.getY(), pos.getZ(),
                     (float) cell.volume(), tint, List.copyOf(layers)));
@@ -439,14 +483,14 @@ public final class LiquidFieldManager {
             return;
         }
         double movedVolume = source.volume() * Math.min(1.0, fraction);
-        double totalMoles = Math.max(1.0e-9, source.totalMoles());
+        ElementTable table = ElementTableHolder.get();
         ContentCell reduced = source.remove(movedVolume);
         field.put(from, reduced);
         double accepted = 0.0;
         for (Map.Entry<CompositionData, Double> entry : source.moles().entrySet()) {
-            double share = entry.getValue() / totalMoles;
+            double share = LiquidLayers.volumeShare(table, source, entry.getKey());
             double speciesVolume = movedVolume * share;
-            double rejected = add(level, to, entry.getKey(),
+            double rejected = addBatch(level, to, entry.getKey(),
                     entry.getValue() * (movedVolume / source.volume()), speciesVolume,
                     source.temperature());
             accepted += Math.max(0.0, speciesVolume - rejected);

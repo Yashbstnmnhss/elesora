@@ -48,6 +48,20 @@ public final class LiquidFieldTicker {
         for (Map.Entry<BlockPos, ContentCell> entry : field.snapshot().entrySet()) {
             spread(level, field, entry.getKey(), entry.getValue());
         }
+        ElementTable reactionTable = ElementTableHolder.get();
+        if (reactionTable != null) {
+            for (Map.Entry<BlockPos, ContentCell> entry : field.snapshot().entrySet()) {
+                ContentCell cell = entry.getValue();
+                if (cell.moles().size() < 2) {
+                    continue;
+                }
+                ContentCell reacted = LiquidReaction.react(level, entry.getKey(), cell,
+                        reactionTable);
+                if (reacted != cell) {
+                    field.put(entry.getKey(), reacted);
+                }
+            }
+        }
     }
 
     static void evaporate(ServerLevel level) {
@@ -220,6 +234,7 @@ public final class LiquidFieldTicker {
         if (!ContentCapacity.free(level, pos)) {
             return;
         }
+        ElementTable table = ElementTableHolder.get();
         for (Direction direction : Direction.values()) {
             BlockPos next = pos.relative(direction);
             if (!LiquidFieldManager.canHold(level, next)) {
@@ -239,7 +254,6 @@ public final class LiquidFieldTicker {
                 if (portion.empty()) {
                     continue;
                 }
-                ElementTable table = ElementTableHolder.get();
                 List<ElementCount> counts = portion.mixture();
                 if (table == null || counts.isEmpty()) {
                     LiquidFieldManager.restore(level, pos, portion);
@@ -263,12 +277,11 @@ public final class LiquidFieldTicker {
                 continue;
             }
             double ratio = Math.min(1.0, moved / cell.volume());
-            double total = Math.max(1.0e-9, cell.totalMoles());
             double accepted = 0.0;
             for (Map.Entry<CompositionData, Double> species : cell.moles().entrySet()) {
-                double share = species.getValue() / total;
+                double share = LiquidLayers.volumeShare(table, cell, species.getKey());
                 double speciesVolume = moved * share;
-                double rejected = LiquidFieldManager.add(level, next, species.getKey(),
+                double rejected = LiquidFieldManager.addBatch(level, next, species.getKey(),
                         species.getValue() * ratio, speciesVolume, cell.temperature());
                 accepted += Math.max(0.0, speciesVolume - rejected);
             }

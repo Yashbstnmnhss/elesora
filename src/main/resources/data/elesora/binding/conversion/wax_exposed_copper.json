@@ -1,0 +1,27 @@
+{
+  "id": "elesora:wax_exposed_copper",
+  "from": [
+    "minecraft:exposed_copper",
+    "minecraft:exposed_cut_copper",
+    "minecraft:exposed_cut_copper_stairs",
+    "minecraft:exposed_cut_copper_slab",
+    "minecraft:exposed_chiseled_copper",
+    "minecraft:exposed_copper_grate",
+    "minecraft:exposed_copper_bulb",
+    "minecraft:exposed_copper_door",
+    "minecraft:exposed_copper_trapdoor"
+  ],
+  "to": [
+    "minecraft:waxed_exposed_copper",
+    "minecraft:waxed_exposed_cut_copper",
+    "minecraft:waxed_exposed_cut_copper_stairs",
+    "minecraft:waxed_exposed_cut_copper_slab",
+    "minecraft:waxed_exposed_chiseled_copper",
+    "minecraft:waxed_exposed_copper_grate",
+    "minecraft:waxed_exposed_copper_bulb",
+    "minecraft:waxed_exposed_copper_door",
+    "minecraft:waxed_exposed_copper_trapdoor"
+  ],
+  "method": "honeycomb",
+  "kind": "coating"
+}

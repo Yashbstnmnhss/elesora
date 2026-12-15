@@ -16,8 +16,9 @@ public final class Miscibility {
         if (first.empty() || second.empty()) {
             return true;
         }
-        return Math.abs(density(table, first) - density(table, second))
-                <= FluidRules.get().mixing().densityGap();
+        double gap = Math.abs(Solubility.mixedPolarity(table, first.moles())
+                - Solubility.mixedPolarity(table, second.moles()));
+        return gap <= FluidRules.get().mixing().polarityGap();
     }
 
     public static double density(ElementTable table, ContentCell cell) {

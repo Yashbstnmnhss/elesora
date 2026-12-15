@@ -115,7 +115,7 @@ D:\AGSLGame\tools\mc-ai-coding-assistant\cache\decompiled\1.21.1\mojmap\
 - 霜冰：`MAX_AGE=3`，邻居数 ≥4 年龄增长，<2 或 `nextInt(3)==0` 融化；初始 tick 60–120，级联 20–40。
 - 雪层 `MAX_HEIGHT=8`，`HEIGHT_IMPASSABLE=5`，光照 >11 融化。
 
-**Elesora 用法**：水浸 = `porosity → CONTENT` 的直接锚点；冰/雪是“光/温度阈值驱动的可逆相变”，阈值进 `rules/phases` 或 `binding/conversion__*.json`，不写方块名分支。
+**Elesora 用法**：水浸 = `porosity → CONTENT` 的直接锚点；冰/雪是“光/温度阈值驱动的可逆相变”，阈值进 `rules/phases` 或 `binding/conversion/<id>.json`，不写方块名分支。
 
 ### 2.4 火焰蔓延与可燃度
 
@@ -156,7 +156,7 @@ D:\AGSLGame\tools\mc-ai-coding-assistant\cache\decompiled\1.21.1\mojmap\
 - level 0 时只要 chance>0 必成功；否则 `nextDouble() < chance`；level 7 后 20 gt 变 READY。
 - 输出骨粉；平均所需物品 `y = 1 + 6/x`。
 
-**Elesora 用法**：生物质分解概率 = kinetics 锚点；概率走 number provider，物品到概率的映射走 `binding/conversion__*.json`，不写物品名表在代码里。
+**Elesora 用法**：生物质分解概率 = kinetics 锚点；概率走 number provider，物品到概率的映射走 `binding/conversion/<id>.json`，不写物品名表在代码里。
 
 ### 2.7 耕地湿度
 
@@ -288,7 +288,7 @@ D:\AGSLGame\tools\mc-ai-coding-assistant\cache\decompiled\1.21.1\mojmap\
 - `awkward + turtle_helmet → turtle_master`（是头盔不是龟壳）。
 - 药水时长（JE）：普通 3:00，long 8:00，strong 1:30；regen/poison 0:45→1:30/II 0:22:30；weakness/slowness/slow_falling 1:30→4:00；luck 5:00；healing/harming 瞬间（4♥/8♥每级）。
 
-**Elesora 用法**：药水是 `Formulation(medium+actives+state+responses)` 的 view；酿造链是 `binding/conversion__*.json` 的关系约束；效果/颜色由组成派生，不复制 Java mix 表；版本哈希必须包含“1.21.1 硬编码链”标记。
+**Elesora 用法**：药水是 `Formulation(medium+actives+state+responses)` 的 view；酿造链是 `binding/conversion/<id>.json` 的关系约束；效果/颜色由组成派生，不复制 Java mix 表；版本哈希必须包含“1.21.1 硬编码链”标记。
 
 ### 3.4 谓词、战利品表、修饰器、数提供器
 
@@ -521,7 +521,7 @@ D:\AGSLGame\tools\mc-ai-coding-assistant\cache\decompiled\1.21.1\mojmap\
 - 代表值（温度/降雨）：沙漠/恶地/ savanna 2.0/0.0；丛林 0.95/0.9；蘑菇岛 0.9/1.0；沼泽 0.8/0.9；平原/海滩 0.8/0.4；森林 0.7/0.8；针叶林 0.25/0.8；雪原针叶林 −0.5/0.4；冻洋/冻河 −0.7~0.0；下界 2.0/0.0；末地 0.5/0.5。
 - 降水阈值 0.15；湿润群系 downfall>0.85（火焰燃尽加速）。
 
-**Elesora 用法**：gameplay 必须读服务端 Holder，不从客户端颜色反推；温度/湿度是边界条件源，进 `rules/ambient` / `binding/atmosphere__*.json`。
+**Elesora 用法**：gameplay 必须读服务端 Holder，不从客户端颜色反推；温度/湿度是边界条件源，进 `rules/ambient` / `binding/atmosphere/<id>.json`。
 
 ### 5.8 维度效应
 

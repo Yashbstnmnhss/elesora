@@ -38,4 +38,15 @@ public record CompositionData(String formula, List<ElementCount> counts) {
     public boolean empty() {
         return formula.isEmpty() || counts.isEmpty();
     }
+
+    public String canonicalKey() {
+        StringBuilder key = new StringBuilder(formula);
+        key.append('|');
+        for (ElementCount count : counts) {
+            key.append(count.elementIndex()).append(':')
+                    .append(count.variantId()).append(':')
+                    .append(count.count()).append(',');
+        }
+        return key.toString();
+    }
 }

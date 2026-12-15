@@ -61,8 +61,7 @@ public final class Primitive {
                 if (slot.candidates().isEmpty()) {
                     continue;
                 }
-                String candidate = MaterialKey.of(slot.candidates().getFirst()).id();
-                kinds.add(candidate);
+                kinds.add(MaterialIdentity.of(slot.candidates().getFirst()));
             }
             break;
         }

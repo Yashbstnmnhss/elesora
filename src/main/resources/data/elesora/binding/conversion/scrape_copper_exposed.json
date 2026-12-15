@@ -1,0 +1,27 @@
+{
+  "id": "elesora:scrape_copper_exposed",
+  "from": [
+    "minecraft:weathered_copper",
+    "minecraft:weathered_cut_copper",
+    "minecraft:weathered_cut_copper_stairs",
+    "minecraft:weathered_cut_copper_slab",
+    "minecraft:weathered_chiseled_copper",
+    "minecraft:weathered_copper_grate",
+    "minecraft:weathered_copper_bulb",
+    "minecraft:weathered_copper_door",
+    "minecraft:weathered_copper_trapdoor"
+  ],
+  "to": [
+    "minecraft:exposed_copper",
+    "minecraft:exposed_cut_copper",
+    "minecraft:exposed_cut_copper_stairs",
+    "minecraft:exposed_cut_copper_slab",
+    "minecraft:exposed_chiseled_copper",
+    "minecraft:exposed_copper_grate",
+    "minecraft:exposed_copper_bulb",
+    "minecraft:exposed_copper_door",
+    "minecraft:exposed_copper_trapdoor"
+  ],
+  "method": "axe",
+  "kind": "scrape"
+}

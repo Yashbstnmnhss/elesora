@@ -13,6 +13,7 @@ public final class MassLedger {
     }
 
     public static void solve() {
+        masses = Map.of();
         Map<ResourceLocation, Double> memo = new LinkedHashMap<>();
         Set<ResourceLocation> visiting = new HashSet<>();
         List<ResourceLocation> derived = new ArrayList<>(RecipeGraph.edges().keySet());

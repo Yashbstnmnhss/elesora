@@ -470,7 +470,7 @@ tests 204/0
 ### P2 一致
 
 7. `parts mismatch=11`（`copper_bulb`/`spectral_arrow`/`blast_furnace`/`honey_bottle`）。
-8. 质量账本与几何质量两条路径未强制一致。
+8. 质量账本与几何质量两条路径未强制一致（2026-12-15 已统一：`MassAudit.resolveMass` 单一入口，路径不一致优先报 `ledgerError`）。
 9. 属性往返（组成↔机制）从未验证。
 
 ### P3 卫生

@@ -45,6 +45,26 @@ public final class ContainerView {
         return NONE;
     }
 
+    public static boolean hasReader(ResourceLocation id, String reader) {
+        for (ContainerViewSpec spec : ContainerViewSpec.Holder.all()) {
+            if (Predicates.test(spec.predicate(), id)) {
+                return reader.equals(spec.reader());
+            }
+        }
+        return false;
+    }
+
+    public static List<ResourceLocation> itemsForShell(ResourceLocation shellId, String reader) {
+        List<ResourceLocation> items = new ArrayList<>();
+        for (ContainerViewSpec spec : ContainerViewSpec.Holder.all()) {
+            if (!spec.shell().equals(shellId) || !reader.equals(spec.reader())) {
+                continue;
+            }
+            items.addAll(spec.items());
+        }
+        return List.copyOf(items);
+    }
+
     private static String literal(ContainerViewSpec spec, ItemStack stack, ResourceLocation id) {
         return spec.name() != null ? spec.name() : spec.reader();
     }

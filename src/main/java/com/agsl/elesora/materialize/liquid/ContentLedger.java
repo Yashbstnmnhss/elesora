@@ -1,5 +1,6 @@
 package com.agsl.elesora.materialize.liquid;
 
+import com.agsl.elesora.container.FieldManager;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -35,6 +36,41 @@ public final class ContentLedger extends SavedData {
 
     public static double environmentVolume(ServerLevel level) {
         return get(level).environmentVolume;
+    }
+
+    public record Audit(double fieldMoles, double blockMoles, double gasMoles,
+                        double environmentMoles, double environmentVolume,
+                        int fieldCells, int blockCells) {
+        public double liquidMoles() {
+            return fieldMoles + blockMoles;
+        }
+
+        public double totalMoles() {
+            return fieldMoles + blockMoles + gasMoles + environmentMoles;
+        }
+
+        public boolean balanced(double expected, double tolerance) {
+            return Math.abs(totalMoles() - expected) <= tolerance;
+        }
+    }
+
+    public static Audit audit(ServerLevel level) {
+        double fieldMoles = 0.0;
+        int fieldCells = 0;
+        for (ContentCell cell : ContentField.get(level).snapshot().values()) {
+            fieldMoles += cell.totalMoles();
+            fieldCells++;
+        }
+        double blockMoles = 0.0;
+        int blockCells = 0;
+        for (ContentCell cell : LiquidCellIndex.loadedCells(level)) {
+            blockMoles += cell.totalMoles();
+            blockCells++;
+        }
+        double gasMoles = FieldManager.state(level).gasGrid().totalMoles();
+        ContentLedger data = get(level);
+        return new Audit(fieldMoles, blockMoles, gasMoles, data.environmentMoles,
+                data.environmentVolume, fieldCells, blockCells);
     }
 
     public static ContentLedger load(CompoundTag tag, HolderLookup.Provider registries) {

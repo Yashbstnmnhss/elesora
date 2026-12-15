@@ -1,6 +1,7 @@
 package com.agsl.elesora.binding.compile;
 
 import com.agsl.elesora.Elesora;
+import com.agsl.elesora.binding.MaterialKey;
 import com.agsl.elesora.binding.query.BindingSavedData;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
@@ -62,6 +63,20 @@ public final class BindingCompileGameTests {
     private static void restore(Map<ResourceLocation, List<ElementCount>> saved) {
         CompositionStore.clear();
         saved.forEach(CompositionStore::put);
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void materialKeyIgnoresViewFingerprints(GameTestHelper helper) {
+        ResourceLocation wooden = ResourceLocation.parse("minecraft:wooden_sword");
+        ResourceLocation stone = ResourceLocation.parse("minecraft:stone_sword");
+        String first = MaterialKey.of(wooden).id();
+        String second = MaterialKey.of(stone).id();
+        if (!first.equals(second)) {
+            helper.fail("coarse material class still depends on durability/tag views: "
+                    + first + " vs " + second);
+            return;
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "empty", timeoutTicks = 400)

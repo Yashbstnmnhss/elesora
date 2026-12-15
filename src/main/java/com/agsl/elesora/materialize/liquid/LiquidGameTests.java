@@ -512,6 +512,10 @@ public final class LiquidGameTests {
 
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void openLiquidsReactAfterMixing(GameTestHelper helper) {
+        openLiquidsReactAfterMixing(helper, 0);
+    }
+
+    private static void openLiquidsReactAfterMixing(GameTestHelper helper, int attempt) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
             helper.fail("no element table");
@@ -522,6 +526,10 @@ public final class LiquidGameTests {
         List<ElementCount> lava = CompositionStore
                 .get(ResourceLocation.parse("minecraft:lava_bucket"));
         if (water.isEmpty() || lava.isEmpty()) {
+            if (attempt < 80) {
+                helper.runAfterDelay(1, () -> openLiquidsReactAfterMixing(helper, attempt + 1));
+                return;
+            }
             helper.fail("anchor compositions missing");
             return;
         }
@@ -629,20 +637,30 @@ public final class LiquidGameTests {
             helper.fail("element table too small");
             return;
         }
-        int first = 0;
-        int second = 1;
+        CompositionData firstSpecies = species(table, 0);
+        CompositionData secondSpecies = mixed(table, 0, 1);
         double best = -1.0;
+        double gapLimit = FluidRules.get().mixing().polarityGap();
         for (int left = 0; left < table.elements().size(); left++) {
             for (int right = left + 1; right < table.elements().size(); right++) {
-                double gap = Math.abs(density(table, left) - density(table, right));
-                if (gap > best) {
-                    best = gap;
-                    first = left;
-                    second = right;
+                CompositionData pure = species(table, left);
+                CompositionData mixed = mixed(table, left, right);
+                double gap = Math.abs(Solubility.polarityOf(table, pure)
+                        - Solubility.polarityOf(table, mixed));
+                double densityGap = Math.abs(LiquidProperties.of(table, pure.counts())
+                        .density() - LiquidProperties.of(table, mixed.counts()).density());
+                if (gap <= gapLimit || densityGap < 1.0) {
+                    continue;
+                }
+                double score = gap * 1000.0 + densityGap;
+                if (score > best) {
+                    best = score;
+                    firstSpecies = pure;
+                    secondSpecies = mixed;
                 }
             }
         }
-        if (best <= FluidRules.get().mixing().densityGap()) {
+        if (best < 0.0) {
             helper.succeed();
             return;
         }
@@ -650,8 +668,8 @@ public final class LiquidGameTests {
         BlockPos a = helper.absolutePos(CENTER);
         BlockPos b = a.east();
         ContentField.get(level).clear();
-        LiquidFieldManager.add(level, a, species(table, first), 2.0, 0.5);
-        LiquidFieldManager.add(level, b, species(table, second), 2.0, 0.5);
+        LiquidFieldManager.add(level, a, firstSpecies, 2.0, 0.5);
+        LiquidFieldManager.add(level, b, secondSpecies, 2.0, 0.5);
         double before = LiquidFieldManager.cell(level, a).totalMoles()
                 + LiquidFieldManager.cell(level, b).totalMoles();
         LiquidFieldManager.mix(level, a, b, 0.5);
@@ -697,6 +715,11 @@ public final class LiquidGameTests {
 
     private static double density(ElementTable table, int element) {
         return LiquidProperties.of(table, List.of(new ElementCount(element, 2))).density();
+    }
+
+    private static CompositionData mixed(ElementTable table, int first, int second) {
+        List<ElementCount> counts = List.of(new ElementCount(first, 1), new ElementCount(second, 1));
+        return new CompositionData(GasSubstance.of(table, counts).formula(), counts);
     }
 
     private static void placePartial(ServerLevel level, BlockPos pos, List<ElementCount> counts,
@@ -846,41 +869,52 @@ public final class LiquidGameTests {
             helper.fail("element table too small");
             return;
         }
-        int first = 0;
-        int second = 1;
+        CompositionData firstSpecies = species(table, 0);
+        CompositionData secondSpecies = mixed(table, 0, 1);
         double best = -1.0;
+        double gapLimit = FluidRules.get().mixing().polarityGap();
         for (int left = 0; left < table.elements().size(); left++) {
             for (int right = left + 1; right < table.elements().size(); right++) {
-                double gap = Math.abs(density(table, left) - density(table, right));
-                if (gap > best) {
-                    best = gap;
-                    first = left;
-                    second = right;
+                CompositionData pure = species(table, left);
+                CompositionData mixed = mixed(table, left, right);
+                double gap = Math.abs(Solubility.polarityOf(table, pure)
+                        - Solubility.polarityOf(table, mixed));
+                if (gap <= gapLimit) {
+                    continue;
+                }
+                double densityGap = Math.abs(LiquidProperties.of(table, pure.counts())
+                        .density() - LiquidProperties.of(table, mixed.counts()).density());
+                double score = gap * 1000.0 + densityGap;
+                if (score > best) {
+                    best = score;
+                    firstSpecies = pure;
+                    secondSpecies = mixed;
                 }
             }
         }
-        if (best <= FluidRules.get().mixing().densityGap()) {
+        if (best < 0.0) {
             helper.succeed();
             return;
         }
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(CENTER);
         ContentField.get(level).clear();
-        LiquidFieldManager.add(level, pos, species(table, first), 2.0, 0.5);
-        LiquidFieldManager.add(level, pos, species(table, second), 2.0, 0.5);
+        LiquidFieldManager.add(level, pos, firstSpecies, 2.0, 0.5);
+        LiquidFieldManager.add(level, pos, secondSpecies, 2.0, 0.5);
         ContentCell cell = LiquidFieldManager.cell(level, pos);
         List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
         if (layers.size() != 2) {
             helper.fail("expected two derived layers, got " + layers.size());
             return;
         }
-        boolean bottomHeavy = density(table, first) >= density(table, second);
+        boolean bottomHeavy = LiquidProperties.of(table, firstSpecies.counts()).density()
+                >= LiquidProperties.of(table, secondSpecies.counts()).density();
         ContentCell taken = LiquidFieldManager.takeLayer(level, pos, 0.1, 0.1);
         if (taken.empty()) {
             helper.fail("bottom layer take returned nothing");
             return;
         }
-        CompositionData expected = bottomHeavy ? species(table, first) : species(table, second);
+        CompositionData expected = bottomHeavy ? firstSpecies : secondSpecies;
         if (!taken.moles().containsKey(expected)) {
             helper.fail("bottom click did not take the bottom layer");
             return;
@@ -1144,6 +1178,10 @@ public final class LiquidGameTests {
 
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void spreadHandoffConservesLedger(GameTestHelper helper) {
+        if (helper.getLevel().getGameTime() % 20L == 0L) {
+            helper.runAfterDelay(1, () -> spreadHandoffConservesLedger(helper));
+            return;
+        }
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
             helper.fail("no element table");

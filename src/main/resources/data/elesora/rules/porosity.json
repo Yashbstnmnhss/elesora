@@ -11,5 +11,7 @@
   "packing": 0.55,
   "min": 0.0,
   "max": 0.95,
-  "opaque": 0.0
+  "opaque": 0.0,
+  "gas_conductivity": 0.03,
+  "conductivity_exponent": 1.5
 }

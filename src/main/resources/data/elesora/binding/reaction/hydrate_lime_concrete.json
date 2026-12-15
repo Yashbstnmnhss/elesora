@@ -1,0 +1,9 @@
+{
+  "id": "elesora:hydrate_lime_concrete",
+  "base": "minecraft:lime_concrete_powder",
+  "product": "minecraft:lime_concrete",
+  "add": {
+    "hydration": 2
+  },
+  "kind": "hydration"
+}

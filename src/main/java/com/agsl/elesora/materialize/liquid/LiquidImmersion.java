@@ -22,17 +22,23 @@ public final class LiquidImmersion {
             return;
         }
         Vec3 motion = entity.getDeltaMovement();
+        FluidRules rules = FluidRules.get();
+        LiquidProperties properties = LiquidProbe.properties(level, eye);
+        double lift = properties.buoyancy() * 0.1;
         double vertical;
-        if (entity.isSwimming()) {
-            vertical = 0.06;
+        if (entity.isSwimming() && rules.canSwim()) {
+            vertical = lift;
         } else {
-            vertical = Math.max(motion.y, -0.05);
+            vertical = Math.max(motion.y, -lift * 0.8);
         }
-        entity.setDeltaMovement(motion.x * 0.6, vertical, motion.z * 0.6);
-        entity.setAirSupply(entity.getAirSupply() - 1);
-        if (entity.getAirSupply() < -20) {
-            entity.setAirSupply(0);
-            entity.hurt(entity.damageSources().drown(), 2.0F);
+        double drag = rules.immersion().drag();
+        entity.setDeltaMovement(motion.x * drag, vertical, motion.z * drag);
+        if (rules.canDrown()) {
+            entity.setAirSupply(entity.getAirSupply() - 1);
+            if (entity.getAirSupply() < rules.immersion().airThreshold()) {
+                entity.setAirSupply(0);
+                entity.hurt(entity.damageSources().drown(), rules.immersion().drownDamage());
+            }
         }
         if (entity.tickCount % 20 == 0) {
             double speed = motion.horizontalDistanceSqr();

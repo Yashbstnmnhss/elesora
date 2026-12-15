@@ -182,7 +182,8 @@ public final class BindingSolver {
             CompositionStore.put(target, merged);
         }
         return Optional.of(Binding.of(target, target.toString(), Bundle.EMPTY,
-                CompositionSolver.formula(table, merged), shell.mass() + contentMass,
+                CompositionSolver.formula(table, merged),
+                MassAudit.resolveMass(target, shell.mass() + contentMass),
                 List.of("elesora:container"), shell.phase(), shell.melting(), shell.boiling()));
     }
 
@@ -567,10 +568,8 @@ public final class BindingSolver {
                     List.copyOf(matched), null, 0.0, 0.0);
         }
         double unitMass = weightedMass(table, bundle, matrixName, matrixComposition);
-        Double ledger = MassLedger.massOf(target);
-        double mass = ledger != null ? ledger
-                : Math.round(unitMass * MassFactorHolder.factorOf(target)
-                * VolumeModel.volumeOf(target) * 100.0) / 100.0;
+        double mass = MassAudit.resolveMass(target, unitMass
+                * MassFactorHolder.factorOf(target) * VolumeModel.volumeOf(target));
         Phase resolved = CompositionSolver.phaseOf(table, matrixComposition);
         double melting = CompositionSolver.meltingPoint(table, matrixComposition);
         double boiling = CompositionSolver.boilingPoint(table, matrixComposition);

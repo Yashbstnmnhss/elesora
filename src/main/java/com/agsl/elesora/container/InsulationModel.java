@@ -1,16 +1,17 @@
 package com.agsl.elesora.container;
 
-public final class InsulationModel {
-    private static final double GAS_PHASE_CONDUCTIVITY = 0.03;
-    private static final double POROSITY_EXPONENT = 1.5;
+import com.agsl.elesora.binding.PorosityRules;
 
+public final class InsulationModel {
     private InsulationModel() {
     }
 
     public static double porosityConductivity(double solidConductivity, double porosity) {
+        PorosityRules rules = PorosityRules.Holder.get();
         double solid = Math.max(0.0, solidConductivity);
         double gas = clamp01(porosity);
-        return solid * Math.pow(1.0 - gas, POROSITY_EXPONENT) + GAS_PHASE_CONDUCTIVITY * gas;
+        return solid * Math.pow(1.0 - gas, rules.conductivityExponent())
+                + rules.gasConductivity() * gas;
     }
 
     public static boolean insulating(double conductivity, double threshold) {

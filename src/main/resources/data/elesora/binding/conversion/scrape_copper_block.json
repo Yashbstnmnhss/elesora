@@ -1,0 +1,27 @@
+{
+  "id": "elesora:scrape_copper_block",
+  "from": [
+    "minecraft:exposed_copper",
+    "minecraft:exposed_cut_copper",
+    "minecraft:exposed_cut_copper_stairs",
+    "minecraft:exposed_cut_copper_slab",
+    "minecraft:exposed_chiseled_copper",
+    "minecraft:exposed_copper_grate",
+    "minecraft:exposed_copper_bulb",
+    "minecraft:exposed_copper_door",
+    "minecraft:exposed_copper_trapdoor"
+  ],
+  "to": [
+    "minecraft:copper_block",
+    "minecraft:cut_copper",
+    "minecraft:cut_copper_stairs",
+    "minecraft:cut_copper_slab",
+    "minecraft:chiseled_copper",
+    "minecraft:copper_grate",
+    "minecraft:copper_bulb",
+    "minecraft:copper_door",
+    "minecraft:copper_trapdoor"
+  ],
+  "method": "axe",
+  "kind": "scrape"
+}

@@ -175,6 +175,9 @@ public class Elesora {
                         net.minecraft.world.level.block.state.BlockState fluid =
                                 com.agsl.elesora.content.ModFluids.SUBSTANCE.get()
                                         .defaultFluidState().createLegacyBlock();
+                        fluid = fluid.setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL,
+                                com.agsl.elesora.materialize.liquid.LiquidVolume.toLevel(
+                                        cell.volume()));
                         level.setBlock(pos, fluid, 3);
                         if (level.getBlockEntity(pos)
                                 instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity holder) {
@@ -1090,9 +1093,7 @@ public class Elesora {
                             inputIds.add(BuiltInRegistries.ITEM.getKey(stacks[0].getItem()));
                         }
                     }
-                    ResourceLocation typeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
-                    double retention = typeId == null ? 1.0 : MassRulesHolder.get().retentionOf(typeId);
-                    edges.add(new MassFactors.Edge(outId, result.getCount(), inputIds, retention));
+                    edges.add(new MassFactors.Edge(outId, result.getCount(), inputIds, 1.0));
                 }
             }
         }
@@ -1282,6 +1283,16 @@ public class Elesora {
             return 0;
         }
         ServerLevel level = source.getLevel();
+        com.agsl.elesora.materialize.liquid.DebugSceneRules rules =
+                com.agsl.elesora.materialize.liquid.DebugSceneRules.Holder.get();
+        net.minecraft.world.level.block.Block floorBlock = resolveBlock(rules.floor());
+        net.minecraft.world.level.block.Block wallBlock = resolveBlock(rules.wall());
+        net.minecraft.world.level.block.Block airBlock = resolveBlock(rules.air());
+        net.minecraft.world.level.block.Block containerBlock = resolveBlock(rules.container());
+        if (floorBlock == null || wallBlock == null || airBlock == null || containerBlock == null) {
+            source.sendFailure(Component.literal("debug scene rules reference unknown blocks"));
+            return 0;
+        }
         com.agsl.elesora.materialize.liquid.ContentField field =
                 com.agsl.elesora.materialize.liquid.ContentField.get(level);
         for (Map.Entry<BlockPos, com.agsl.elesora.materialize.liquid.ContentCell> entry
@@ -1293,39 +1304,48 @@ public class Elesora {
                 field.put(candidate, com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
             }
         }
+        int interior = Math.max(0, rules.interiorHeight());
+        int wallHeight = Math.max(interior, rules.wallHeight());
         for (int x = -size; x <= size; x++) {
             for (int z = -size; z <= size; z++) {
                 BlockPos floor = new BlockPos(center.getX() + x, center.getY() - 1,
                         center.getZ() + z);
-                level.setBlock(floor, net.minecraft.world.level.block.Blocks.STONE
-                        .defaultBlockState(), 3);
-                for (int y = 0; y <= 4; y++) {
+                level.setBlock(floor, floorBlock.defaultBlockState(), 3);
+                for (int y = 0; y <= interior; y++) {
                     level.setBlock(new BlockPos(center.getX() + x, center.getY() + y,
-                            center.getZ() + z), net.minecraft.world.level.block.Blocks.AIR
-                            .defaultBlockState(), 3);
+                            center.getZ() + z), airBlock.defaultBlockState(), 3);
                 }
                 if (Math.abs(x) == size || Math.abs(z) == size) {
-                    for (int y = 0; y <= 5; y++) {
+                    for (int y = 0; y <= wallHeight; y++) {
                         level.setBlock(new BlockPos(center.getX() + x, center.getY() + y,
-                                center.getZ() + z), net.minecraft.world.level.block.Blocks.STONE
-                                .defaultBlockState(), 3);
+                                center.getZ() + z), wallBlock.defaultBlockState(), 3);
                     }
                 }
-                level.setBlock(new BlockPos(center.getX() + x, center.getY() + 5,
-                        center.getZ() + z), net.minecraft.world.level.block.Blocks.STONE
-                        .defaultBlockState(), 3);
+                level.setBlock(new BlockPos(center.getX() + x, center.getY() + wallHeight + 1,
+                        center.getZ() + z), wallBlock.defaultBlockState(), 3);
             }
         }
-        level.setBlock(center, net.minecraft.world.level.block.Blocks.OAK_STAIRS
-                .defaultBlockState().setValue(net.minecraft.world.level.block.state.properties
-                        .BlockStateProperties.WATERLOGGED, true), 3);
-        level.setBlock(center.east(), net.minecraft.world.level.block.Blocks.OAK_STAIRS
-                .defaultBlockState().setValue(net.minecraft.world.level.block.state.properties
-                        .BlockStateProperties.WATERLOGGED, true), 3);
+        net.minecraft.world.level.block.state.BlockState containerState =
+                containerBlock.defaultBlockState();
+        if (rules.waterlogged() && containerState.hasProperty(
+                net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)) {
+            containerState = containerState.setValue(
+                    net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED,
+                    true);
+        }
+        for (com.agsl.elesora.materialize.liquid.DebugSceneRules.Offset offset
+                : rules.containers()) {
+            level.setBlock(center.offset(offset.x(), offset.y(), offset.z()), containerState, 3);
+        }
         fillLiquidLayersAt(source, center);
         source.sendSuccess(() -> Component.literal("debug scene at " + center.toShortString()
                 + " radius " + size), false);
         return 1;
+    }
+
+    private static net.minecraft.world.level.block.Block resolveBlock(String id) {
+        ResourceLocation location = ResourceLocation.tryParse(id);
+        return location == null ? null : BuiltInRegistries.BLOCK.get(location);
     }
 
     private static int fillLiquidLayersAt(CommandSourceStack source, BlockPos pos) {
@@ -1344,10 +1364,10 @@ public class Elesora {
         int second = 1;
         double best = -1.0;
         double gapLimit = com.agsl.elesora.materialize.liquid.FluidRules.get().mixing()
-                .densityGap();
+                .polarityGap();
         for (int left = 0; left < table.elements().size(); left++) {
             for (int right = left + 1; right < table.elements().size(); right++) {
-                double gap = Math.abs(layerDensity(table, left) - layerDensity(table, right));
+                double gap = Math.abs(layerPolarity(table, left) - layerPolarity(table, right));
                 if (gap <= gapLimit) {
                     continue;
                 }
@@ -1384,6 +1404,15 @@ public class Elesora {
                 + cell.moles().size() + " layers=" + layers
                 + " volume=" + Math.round(cell.volume() * 1000.0) / 1000.0), false);
         return 1;
+    }
+
+    private static double layerPolarity(ElementTable table, int element) {
+        java.util.List<com.agsl.elesora.substance.compound.ElementCount> counts = List.of(
+                new com.agsl.elesora.substance.compound.ElementCount(element, 2));
+        return com.agsl.elesora.materialize.liquid.Solubility.polarityOf(table,
+                new com.agsl.elesora.binding.CompositionData(
+                        com.agsl.elesora.materialize.gas.engine.GasSubstance.of(table, counts)
+                                .formula(), counts));
     }
 
     private static double layerDensity(ElementTable table, int element) {

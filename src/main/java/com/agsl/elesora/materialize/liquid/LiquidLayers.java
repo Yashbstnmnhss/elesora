@@ -5,15 +5,31 @@ import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.substance.element.ElementTable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 public final class LiquidLayers {
     public static final int DEFAULT_SPECIES_BUDGET = 24;
 
     public record Layer(List<CompositionData> species, Map<CompositionData, Double> amounts,
                         double moles, double volume, double density) {
+        public Layer {
+            Map<String, CompositionData> sorted = new TreeMap<>();
+            for (CompositionData entry : amounts.keySet()) {
+                if (entry != null && amounts.getOrDefault(entry, 0.0) > 0.0) {
+                    sorted.put(entry.canonicalKey(), entry);
+                }
+            }
+            Map<CompositionData, Double> ordered = new LinkedHashMap<>();
+            for (CompositionData entry : sorted.values()) {
+                ordered.put(entry, amounts.get(entry));
+            }
+            amounts = Collections.unmodifiableMap(ordered);
+            species = List.copyOf(ordered.keySet());
+        }
     }
 
     private LiquidLayers() {
@@ -63,7 +79,7 @@ public final class LiquidLayers {
             }
             grouped.get(nearest).add(species);
         }
-        List<List<CompositionData>> groups = splitByDensitySpread(table, grouped);
+        List<List<CompositionData>> groups = new ArrayList<>(grouped.values());
         double totalMass = 0.0;
         for (CompositionData species : all) {
             totalMass += cell.moles().getOrDefault(species, 0.0) * density(table, species);
@@ -86,7 +102,7 @@ public final class LiquidLayers {
                 continue;
             }
             double density = weighted / moles;
-            layers.add(new Layer(List.copyOf(amounts.keySet()), Map.copyOf(amounts), moles,
+            layers.add(new Layer(List.copyOf(amounts.keySet()), amounts, moles,
                     layerVolume(weighted, totalMass, cell.volume(), moles, total), density));
         }
         layers.sort((first, second) -> {
@@ -129,7 +145,8 @@ public final class LiquidLayers {
         double best = Double.MAX_VALUE;
         for (Map.Entry<Integer, List<CompositionData>> entry : grouped.entrySet()) {
             for (CompositionData member : entry.getValue()) {
-                double gap = Math.abs(density(table, member) - density(table, species));
+                double gap = Math.abs(Solubility.polarityOf(table, member)
+                        - Solubility.polarityOf(table, species));
                 if (gap < best) {
                     best = gap;
                     nearest = entry.getKey();
@@ -139,47 +156,38 @@ public final class LiquidLayers {
         return nearest;
     }
 
-    private static List<List<CompositionData>> splitByDensitySpread(
-            ElementTable table, Map<Integer, List<CompositionData>> grouped) {
-        double gap = FluidRules.get().mixing().densityGap();
-        List<List<CompositionData>> result = new ArrayList<>(grouped.size());
-        for (List<CompositionData> group : grouped.values()) {
-            List<CompositionData> sorted = new ArrayList<>(group);
-            sorted.sort((first, second) -> {
-                int byDensity = Double.compare(density(table, first), density(table, second));
-                return byDensity != 0 ? byDensity : first.formula().compareTo(second.formula());
-            });
-            List<CompositionData> current = new ArrayList<>();
-            double base = Double.NaN;
-            for (CompositionData species : sorted) {
-                double value = density(table, species);
-                if (!current.isEmpty() && value - base > gap) {
-                    result.add(List.copyOf(current));
-                    current = new ArrayList<>();
-                }
-                if (current.isEmpty()) {
-                    base = value;
-                }
-                current.add(species);
-            }
-            if (!current.isEmpty()) {
-                result.add(List.copyOf(current));
-            }
-        }
-        return result;
-    }
-
     public static boolean miscible(ElementTable table, CompositionData first,
                                    CompositionData second) {
         if (first.equals(second)) {
             return true;
         }
-        double gap = Math.abs(density(table, first) - density(table, second));
-        return gap <= FluidRules.get().mixing().densityGap();
+        double gap = Math.abs(Solubility.polarityOf(table, first)
+                - Solubility.polarityOf(table, second));
+        return gap <= FluidRules.get().mixing().polarityGap();
     }
 
     public static double density(ElementTable table, CompositionData species) {
         return LiquidProperties.of(table, species.counts()).density();
+    }
+
+    public static double volumeShare(ElementTable table, ContentCell cell, CompositionData species) {
+        double totalMoles = Math.max(1.0e-9, cell.totalMoles());
+        if (table == null) {
+            return cell.moles().getOrDefault(species, 0.0) / totalMoles;
+        }
+        double totalMass = 0.0;
+        double speciesMass = 0.0;
+        for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
+            double mass = entry.getValue() * density(table, entry.getKey());
+            totalMass += mass;
+            if (entry.getKey().equals(species)) {
+                speciesMass = mass;
+            }
+        }
+        if (totalMass <= 1.0e-12) {
+            return cell.moles().getOrDefault(species, 0.0) / totalMoles;
+        }
+        return speciesMass / totalMass;
     }
 
     private static int find(int[] parent, int value) {

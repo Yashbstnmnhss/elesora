@@ -279,25 +279,26 @@
 | OT13 | 容差：默认统一相对百分比，允许按维度覆盖（两种方案的并集） | 已定（若本意不是并集请纠正） |
 | OT14 | 文档同步：`generated` 路径统一为 `binding/generated/`；`AGENTS.md §4` 增加指向 `ONTOLOGY.md` 的引用，不整篇并入 | 已定 |
 
-## 待落地子系统计划（2026-12-14）
+## 待落地子系统计划（2026-12-15 重排）
 
-> 顺序按依赖：先物理核心，再数据载体，再内容层，发现系统最后（它依赖全部）。
+> 重排依据（可核对）：`BUGS.md` 抬头记 373 单测/0、70 GameTest/70、clean build 成功；一至四节 P0/P1 已清空；`A1–A4`、`T1–T7`、`L1–L13`、`D1–D6` 均已修复删除。因此本表不再从"修缺陷"起步，而是先清 `BUGS.md §十` 的 16 条现存活项（X 系列），再进未实现子系统。
+> 顺序原则：先消除双真相（`ONTOLOGY` §5），再补结构前提，最后做玩法层。
 
-| 子系统 | 现状 | 阻塞 | 下一步 | 优先级 |
-|---|---|---|---|---|
-| 化学势 `μ`/`S_mix` | 未接线（T2） | OT10 已定 | L0 纯算子 + Gibbs–Duhem 测试；`Solubility` 降级为投影 | P0 |
-| 相变 | 接口保留未启用 | R4、饱和蒸气压、`x_sat(T)` | 先纯物质 `P_sat(T)`，再多组分 |
-| 分液 / 萃取 | 分层已实现；分数分配未做 | `μ`、BUGS L3/L5/L13 守恒缺口 | 按 `DESIGN.md §16.87` 落地两相分配 + 取层守恒测试 | P0 |
-| Form（锭/粉/块/瓶） | 未实现 | `material × form` 数据规格 | 先写规格，再做 3–4 个 form |
-| 容器状态持久化 | 未实现 | `ContentCell` 序列化 | 随 `ContentField` SavedData 一起做 |
-| atmosphere 模型 B | 接口预留 | 群系组成生成 | 模型 A 稳定后再做 |
-| 食物 F1–F6 | 暂缓 | 需要 F 决策 | 酿造完成后再开 |
-| 药水 P4–P9 | 提案 | `PotionBinding`、`PotionView` | 先做数据绑定，UI 复用 08 文本层 |
-| 烟花 FW1–FW7 | 提案 | 无 | 低优先，纯表现 |
-| 生物 / 植物 B/C | 提案 | 群系与 atmosphere | 等 `atmosphere`/群系稳定 |
-| 发现系统 | 未实现（L5） | 依赖物理层稳定 + UI 设计 | 先写四阶段规格，再做最小只读 UI（读数 + `?`），最后预测面板 |
+| 阶段 | 内容 | 为何在此位置 | 验收 |
+|---|---|---|---|
+| 0a | `X-MP1` 质量三条路径统一、`X5` `MaterialKey` 写组成、`X7` 水桶/奶桶写 L4 | 三处都是"同一事实多 owner"，会让后续所有守恒与配方校验失真 | `MassAudit` 单一入口；`bind_audit` 无 `ledgerError`；GameTest 断言质量＝账本值 |
+| 0b | `X1` 分相判据从密度差改成极性差（`fluid.json`）、`X13` 建 `ReactionEnvironment` 接口 | 二者分别是 §16.87 分液与 L2.5 容器实现的前置 | `Miscibility` 只用极性差；`reaction` 不再直接吃 T/P |
+| 0c | `X4`/`X14` Java 默认值与 datapack 双份 + `generated` 版本字段；`X15`/`X16`/`X17`/`X19` 确定性与风格 | 双真相与确定性是 R1/R3/`AGENTS §8.5` 的硬约束 | 同值不再两处；`version` 校验 WARN；顺序无关测试通过 |
+| 1 | 分液/萃取两相分数分配（`DESIGN §16.87`，依赖 0b） | 你定的核心玩法，且解锁"移出产物→反应继续" | 取层前后 Σn 闭合；产物积累停住的反应排液后恢复 |
+| 2 | 结构匹配器（子图同构 / motif M1–M4） | 记法 `@缩写` 与发现"M1–M4 单元"的共同前提；无它记法只能半功能 | 给定图与模式返回匹配/不匹配/部分匹配；同构判定有测试 |
+| 3 | `Form`（material × form：锭/粉/块/瓶） | 物化缺 Form，`AGENTS §9` 列为未实现 | 3–4 个 form 由数据驱动，不新增注册表 |
+| 4 | 容器状态持久化（`CT2`/`CT7`：BlockEntity + SavedData，身份=内部空间） | 分液/萃取要有"房间"可记忆 | 重扫失败才丢弃；重进世界状态不丢 |
+| 5 | 发现系统 v1（`DV8`：察觉 + 辨认 + 手册；`DV2` 记法 `09-notation.md`） | 依赖 2（匹配）与 0b（可观察现象） | 观察→标注→手册闭环；未知显示 `?` |
+| 6 | atmosphere 模型 B、药水/食物/烟花/生物/植物（以数据为主） | 内容层，不阻塞物理核心 | 每系统审计行 + `bind_audit` 不回退 |
+| 7 | 附魔 `EN1–EN7`、命名 `NM1–NM8` 收尾 | 已定但非阻塞 | 投影与保留原版效果并存 |
 
-> 维护规则：状态变化就更新本表；未列入的 deferred 项（见 `elesora-principles` 的 `deferred.md`）不提前实现。
+> `MECHANICS_BINDING.md` 的 P1–P9 是**数据覆盖子计划**（Light/Breaking/Redstone/Sound/Oxidation 如何约束 binding），服务于上表 0c 与 6，不另立主线；两者冲突时以本表排序为准。
+> deferred 项（相变、气体体积份额、atmosphere B 之前的身、研究点货币、真实流体、新 GUI）不在本表内，需要时先改 `DECISIONS.md`。
 
 ## 反应（L2，2026-12-14）
 
@@ -312,6 +313,7 @@
 | RX7 | 产率以摩尔记录，质量由摩尔数派生 | 已定 |
 | RX8 | `μ_e` 与 pH 都是派生量：`pH = −log a_H+` 由 `μ` 模型投影，不另立原语（§15.3 已移除 standard pH） | 已定 |
 | RX9 | 不设通道上限；性能靠预算/缓存/降频处理，不做通道截断。组合爆炸风险由运行期预算监控 | 已定（有性能风险，需观测） |
+| RX10 | 液体反应锚点（`FluidRules.ReactionAnchor`）是**非热力学淬冷事件**：只按 Arrhenius（`ea`）驱动速率，`fraction = clamp(rate × rate_scale, 0, max_fraction)`，不做 ΔG 门控/活度商 Q（化学反应的 ΔG/Q 归 `ReactionEngine`）；产物只汽化 `vapor` 侧（默认 `a`）为同组成气相，另一侧只作接触/热源不消耗；`ea/rate_scale/max_fraction/vapor` 进 `fluid.json` | 已定 |
 
 ## 容器 / enclosure（L2.5，2026-12-14）
 
@@ -399,3 +401,19 @@
 | PS6 | 存档格式 = `SavedData` + codec（NBT），不自造文件格式 | 已定 |
 | PS7 | 开发期不写迁移：schema 变更用显式命令重建 | 已定 |
 | PS8 | `setDirty` 在变更时标记，不每 tick 写盘 | 已定 |
+
+## 液体容量口径（W9，2026-12-15）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| CAP1 | 能装我们液体的方块只限四类：① 有 `WATERLOGGED` 属性的方块（容量=`FULL × voidFraction`）；② 空气/可替换（`FULL`）；③ 吸收体 `AbsorbentSpec`（其 capacity）；④ 满立方体固体（`Porosity.of(state)`）。非 waterloggable 的非满形状（炼药锅/漏斗/门/地毯/铁轨/草/雪层等）容量=0，因为其内容归原版方块实体或薄装饰，不纳入液体账本（既有测试 `partialBlockCategoriesBehaveByKind` 已固化，归类 SOLID） | 已定 |
+| CAP2 | 浸润 wetness 由容量派生：`Wetting.of(state, capacity, storedVolume) = storedVolume / capacity`；无容量时才回退原版内禀视图（moisture/wet sponge/waterlogged 兼容） | 已定 |
+
+## 规则数据单一 owner（X4，2026-12-15）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| RD1 | `rules/*.json` 是物理/表现常数的唯一 owner；`GasRules`/`FluidRules`/`PorosityRules` 的 `DEFAULT` 与 codec 缺省由 `RuleDefaults` 从随包同份 JSON 解析/深合并得到，Java 不写字面默认值；运行期仍由 `RulesReloadListener` 经 `ResourceManager` 加载并支持 `/reload` | 已定 |
+| RD2 | `InsulationModel` 的多孔导热系数（`gas_conductivity`、`conductivity_exponent`）归 `rules/porosity.json` → `PorosityRules`，代码只读 Holder | 已定 |
+| RD3 | `binding/generated/*.json` 必须带整数 `version`，当前 `GeneratedSpec.VERSION = 1`；加载时逐条校验，不匹配仅 WARN（不回溯旧世界）；生成语义变化时递增版本 | 已定 |
+| RD4 | 质量唯一入口为 `MassAudit.resolveMass(id, volumeMass)`：有账本用账本值，否则用体积质量；审计先核对 `massPathsAgree`（不一致计 `ledgerError`），再归类 `multiYield`/`convention`；`MassLedger.solve()` 求解前清空旧账本 | 已定 |

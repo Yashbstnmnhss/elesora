@@ -18,13 +18,35 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class MassAudit {
     private static final double DEFAULT_CONSERVED = 0.05;
     private static final double DEFAULT_TOLERANCE = 0.25;
     private static volatile Set<ResourceLocation> unstable = Set.of();
+    private static final Map<ResourceLocation, Double> VOLUME_MASSES = new ConcurrentHashMap<>();
 
     private MassAudit() {
+    }
+
+    public static double resolveMass(ResourceLocation id, double volumeMass) {
+        double rounded = round2(volumeMass);
+        VOLUME_MASSES.put(id, rounded);
+        Double ledger = MassLedger.massOf(id);
+        return ledger != null ? ledger : rounded;
+    }
+
+    public static double volumeMassOf(ResourceLocation id) {
+        Double value = VOLUME_MASSES.get(id);
+        return value == null ? 0.0 : value;
+    }
+
+    public static boolean massPathsAgree(ResourceLocation id, Binding binding) {
+        Double ledger = MassLedger.massOf(id);
+        if (ledger == null) {
+            return true;
+        }
+        return Math.abs(binding.mass() - ledger) <= 0.005;
     }
 
     public static boolean unstable(ResourceLocation id) {

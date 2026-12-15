@@ -6,7 +6,9 @@ import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -17,7 +19,7 @@ class LiquidLayersTest {
     void derivedLayersAreOrderedAndConserveVolumeAndMoles() {
         ElementTable table = table();
         ContentCell cell = ContentCell.of(species(0, 2), 2.0, 0.4)
-                .add(species(1, 2), 3.0, 0.6, 1.0).cell();
+                .add(mixed(0, 1), 3.0, 0.6, 1.0).cell();
         List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
         assertEquals(2, layers.size());
         assertEquals(5.0, layers.stream().mapToDouble(LiquidLayers.Layer::moles).sum(),
@@ -25,14 +27,82 @@ class LiquidLayersTest {
         assertEquals(1.0, layers.stream().mapToDouble(LiquidLayers.Layer::volume).sum(),
                 1.0e-9);
         assertTrue(layers.get(0).density() >= layers.get(1).density());
-        assertTrue(layers.get(0).amounts().containsKey(species(1, 2)));
+        long distinct = layers.stream().flatMap(layer -> layer.species().stream())
+                .distinct().count();
+        assertEquals(2, distinct);
     }
 
     @Test
-    void miscibilityUsesTheDensityGap() {
+    void miscibilityUsesThePolarityGap() {
         ElementTable table = table();
         assertTrue(LiquidLayers.miscible(table, species(0, 2), species(0, 2)));
-        assertFalse(LiquidLayers.miscible(table, species(0, 2), species(1, 2)));
+        assertTrue(LiquidLayers.miscible(table, species(0, 2), species(1, 2)));
+        assertFalse(LiquidLayers.miscible(table, species(0, 2), mixed(0, 1)));
+    }
+
+    @Test
+    void transferVolumesFollowTheSameMassSharesAsLayers() {
+        ElementTable table = table();
+        ContentCell cell = ContentCell.of(species(0, 2), 2.0, 0.4)
+                .add(mixed(0, 1), 3.0, 0.6, 1.0).cell();
+        List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
+        assertEquals(2, layers.size());
+        double total = 0.0;
+        for (CompositionData species : cell.moles().keySet()) {
+            double share = LiquidLayers.volumeShare(table, cell, species);
+            total += share;
+            for (LiquidLayers.Layer layer : layers) {
+                if (layer.species().contains(species)) {
+                    assertEquals(layer.volume() / cell.volume(), share, 1.0e-9);
+                }
+            }
+        }
+        assertEquals(1.0, total, 1.0e-9);
+    }
+
+    @Test
+    void layerAmountsKeepCanonicalOrderIndependentOfInsertion() {
+        CompositionData alpha = new CompositionData("A", List.of(new ElementCount(0, 2)));
+        CompositionData beta = new CompositionData("B", List.of(new ElementCount(0, 1)));
+        Map<CompositionData, Double> forward = new LinkedHashMap<>();
+        forward.put(alpha, 1.0);
+        forward.put(beta, 2.0);
+        Map<CompositionData, Double> backward = new LinkedHashMap<>();
+        backward.put(beta, 2.0);
+        backward.put(alpha, 1.0);
+        LiquidLayers.Layer first = new LiquidLayers.Layer(List.copyOf(forward.keySet()), forward,
+                3.0, 1.0, 1.0);
+        LiquidLayers.Layer second = new LiquidLayers.Layer(List.copyOf(backward.keySet()), backward,
+                3.0, 1.0, 1.0);
+        assertEquals(List.copyOf(first.amounts().keySet()), List.copyOf(second.amounts().keySet()));
+        assertEquals(List.copyOf(first.amounts().keySet()), first.species());
+        assertEquals(List.of(alpha, beta), List.copyOf(first.amounts().keySet()));
+    }
+
+    @Test
+    void reservoirSpeciesKeepCanonicalOrderAndFractions() {
+        CompositionData alpha = new CompositionData("A", List.of(new ElementCount(0, 2)));
+        CompositionData beta = new CompositionData("B", List.of(new ElementCount(0, 1)));
+        Map<CompositionData, Double> forward = new LinkedHashMap<>();
+        forward.put(alpha, 1.0);
+        forward.put(beta, 3.0);
+        Map<CompositionData, Double> backward = new LinkedHashMap<>();
+        backward.put(beta, 3.0);
+        backward.put(alpha, 1.0);
+        ReservoirHeat.State first = new ReservoirHeat.State(1.0, 1.0, 1.0, 300.0, 1.0, 0.0,
+                forward);
+        ReservoirHeat.State second = new ReservoirHeat.State(1.0, 1.0, 1.0, 300.0, 1.0, 0.0,
+                backward);
+        assertEquals(List.copyOf(first.species().keySet()),
+                List.copyOf(second.species().keySet()));
+        assertEquals(List.of(alpha, beta), List.copyOf(first.species().keySet()));
+        assertEquals(0.25, first.species().get(alpha), 1.0e-9);
+        assertEquals(0.75, first.species().get(beta), 1.0e-9);
+    }
+
+    private static CompositionData mixed(int first, int second) {
+        return new CompositionData("XY", List.of(new ElementCount(first, 1),
+                new ElementCount(second, 1)));
     }
 
     private static CompositionData species(int element, int count) {
@@ -41,9 +111,9 @@ class LiquidLayersTest {
 
     private static ElementTable table() {
         return new ElementTable(1234L, List.of(
-                new Element(0, 1, 1, "A", "a", 2, 5, 2.0, 4, 3.0,
+                new Element(0, 1, 1, "A", "a", 2, 1.0, 2.0, 4, 3.0,
                         List.of(), false),
-                new Element(1, 1, 2, "B", "b", 3, 5, 9.0, 6, 7.0,
+                new Element(1, 1, 2, "B", "b", 3, 9.0, 9.0, 6, 7.0,
                         List.of(), false)));
     }
 }

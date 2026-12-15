@@ -4,6 +4,7 @@ import com.agsl.elesora.Elesora;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
+import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
@@ -73,7 +74,7 @@ public final class LiquidSceneProbe {
                     });
             Elesora.LOGGER.info("liquid scene: screenshot a requested");
         }
-        if (ticks == 160) {
+        if (ticks == 168) {
             Screenshot.grab(minecraft.gameDirectory, "liquid_scene_b.png",
                     minecraft.getMainRenderTarget(), message -> {
                     });
@@ -152,6 +153,14 @@ public final class LiquidSceneProbe {
                 cells.append(' ').append(entry.getKey().toShortString())
                         .append('v').append(entry.getValue().volume())
                         .append('m').append(entry.getValue().totalMoles());
+            }
+        }
+        for (BlockPos cursor : BlockPos.betweenClosed(target.offset(-4, -4, -4),
+                target.offset(4, 4, 4))) {
+            if (level.getBlockEntity(cursor) instanceof SubstanceLiquidBlockEntity holder) {
+                ContentCell held = holder.cell();
+                cells.append(' ').append(cursor.immutable().toShortString()).append("BEv")
+                        .append(held.volume()).append("m").append(held.totalMoles());
             }
         }
         Elesora.LOGGER.info("liquid scene: {} cells=[{}] target={} above={} east={} "

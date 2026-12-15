@@ -17,6 +17,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,20 +44,26 @@ public final class ReservoirHeat extends SavedData {
                         double baseTemperature, double heatCapacity, double recharge,
                         Map<CompositionData, Double> species) {
         public State {
-            species = Map.copyOf(species);
+            Map<String, CompositionData> sorted = new TreeMap<>();
             double total = 0.0;
-            for (double fraction : species.values()) {
-                total += fraction;
-            }
-            if (total > 1.0e-9) {
-                Map<CompositionData, Double> normalized = new LinkedHashMap<>();
-                for (Map.Entry<CompositionData, Double> entry : species.entrySet()) {
-                    if (entry.getValue() > 1.0e-9) {
-                        normalized.put(entry.getKey(), entry.getValue() / total);
-                    }
+            for (Map.Entry<CompositionData, Double> entry : species.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) {
+                    sorted.put(entry.getKey().canonicalKey(), entry.getKey());
+                    total += entry.getValue();
                 }
-                species = Map.copyOf(normalized);
             }
+            Map<CompositionData, Double> ordered = new LinkedHashMap<>();
+            for (CompositionData entry : sorted.values()) {
+                double fraction = species.get(entry);
+                if (total > 1.0e-9) {
+                    if (fraction > 1.0e-9) {
+                        ordered.put(entry, fraction / total);
+                    }
+                } else {
+                    ordered.put(entry, fraction);
+                }
+            }
+            species = Collections.unmodifiableMap(ordered);
         }
 
         public static State of(ReservoirRules.Entry entry) {
@@ -308,7 +315,7 @@ public final class ReservoirHeat extends SavedData {
     }
 
     public static Map<String, State> snapshot(ServerLevel level) {
-        return level == null ? Map.of() : Map.copyOf(get(level).states);
+        return level == null ? Map.of() : Collections.unmodifiableMap(new TreeMap<>(get(level).states));
     }
 
     public static int prune(ServerLevel level) {

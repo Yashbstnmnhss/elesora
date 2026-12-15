@@ -169,7 +169,16 @@ public final class BindingAudit {
                     && !SourceHolder.has(id)
                     && !LootSourceHolder.isWorldObtainable(id)
                     && !LootSourceHolder.isEntityDrop(id);
-            if (unstable) {
+            if (!MassAudit.massPathsAgree(id, binding)) {
+                ledgerError++;
+                verdict = "ledgerError";
+                reason = "path-mismatch m=" + String.format("%.2f", binding.mass())
+                        + " volume=" + String.format("%.2f", MassAudit.volumeMassOf(id));
+                if (ledgerSamples.size() < 10) {
+                    ledgerSamples.add(id.getPath() + " " + binding.formula()
+                            + " m=" + String.format("%.2f", binding.mass()));
+                }
+            } else if (unstable) {
                 unstableMass++;
                 if (yieldSpread(id, binding) > 0.25) {
                     multiYield++;
@@ -470,7 +479,7 @@ public final class BindingAudit {
                     if (BindingSolver.resolve(candidate).opaque()) {
                         continue;
                     }
-                    kinds.add(MaterialKey.of(candidate).id());
+                    kinds.add(MaterialIdentity.of(candidate));
                     break;
                 }
                 if (kinds.size() > 1) {

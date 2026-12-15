@@ -19,6 +19,12 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
     public void tick(Level level, BlockPos pos, FluidState state) {
         CURRENT.set(LiquidProbe.properties(level, pos));
         try {
+            if (!state.isSource()
+                    && level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
+                    && !holder.cell().empty()) {
+                this.spread(level, pos, state);
+                return;
+            }
             super.tick(level, pos, state);
         } finally {
             CURRENT.remove();

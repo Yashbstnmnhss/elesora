@@ -126,7 +126,7 @@ public final class RecipeGraph {
             for (Slot slot : edge.slots()) {
                 for (ResourceLocation candidate : slot.candidates()) {
                     try {
-                        kinds.add(MaterialKey.of(candidate).id());
+                        kinds.add(MaterialIdentity.of(candidate));
                         break;
                     } catch (RuntimeException | LinkageError ignored) {
                     }
@@ -176,7 +176,7 @@ public final class RecipeGraph {
         String outputMaterial = materialSignature(BuiltInRegistries.ITEM.get(output));
         String kind = null;
         try {
-            kind = MaterialKey.of(output).id();
+            kind = MaterialIdentity.of(output);
         } catch (RuntimeException | LinkageError ignored) {
         }
         boolean pure = count == 1 && slots.size() == 1;
@@ -192,7 +192,7 @@ public final class RecipeGraph {
             for (ResourceLocation candidate : slot.candidates()) {
                 Item item = BuiltInRegistries.ITEM.get(candidate);
                 try {
-                    kinds.add(MaterialKey.of(candidate).id());
+                    kinds.add(MaterialIdentity.of(candidate));
                 } catch (RuntimeException | LinkageError error) {
                     kinds.add("");
                 }

@@ -1,0 +1,9 @@
+{
+  "id": "elesora:infest_cracked_stone_bricks",
+  "base": "minecraft:cracked_stone_bricks",
+  "product": "minecraft:infested_cracked_stone_bricks",
+  "add": {
+    "entity_trace": 1
+  },
+  "kind": "infection"
+}

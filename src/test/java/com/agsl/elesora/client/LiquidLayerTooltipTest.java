@@ -22,12 +22,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LiquidLayerTooltipTest {
     private static final ElementTable TABLE = new ElementTable(7L, List.of(
-            new Element(0, 1, 1, "A", "a", 2, 5, 1.0, 4, 2.0, List.of(), false),
-            new Element(1, 1, 2, "B", "b", 3, 5, 9.0, 6, 9.0, List.of(), false)));
+            new Element(0, 1, 1, "A", "a", 2, 1.0, 1.0, 4, 2.0, List.of(), false),
+            new Element(1, 1, 2, "B", "b", 3, 9.0, 9.0, 6, 9.0, List.of(), false)));
     private static final CompositionData LIGHT = new CompositionData("A2",
             List.of(new ElementCount(0, 2)));
-    private static final CompositionData HEAVY = new CompositionData("B2",
-            List.of(new ElementCount(1, 2)));
+    private static final CompositionData HEAVY = new CompositionData("AB",
+            List.of(new ElementCount(0, 1), new ElementCount(1, 1)));
 
     @AfterEach
     void resetCalibration() {
@@ -36,8 +36,12 @@ class LiquidLayerTooltipTest {
 
     @Test
     void immiscibleSpeciesFormDensityOrderedLayers() {
-        assertTrue(Math.abs(LiquidLayers.density(TABLE, LIGHT)
-                        - LiquidLayers.density(TABLE, HEAVY)) > 400.0,
+        assertTrue(Math.abs(
+                        com.agsl.elesora.materialize.liquid.Solubility.polarityOf(TABLE, HEAVY)
+                                - com.agsl.elesora.materialize.liquid.Solubility
+                                .polarityOf(TABLE, LIGHT))
+                        > com.agsl.elesora.materialize.liquid.FluidRules.get().mixing()
+                        .polarityGap(),
                 "fixture species must be immiscible");
         ContentCell cell = new ContentCell(2.0,
                 new LinkedHashMap<>(Map.of(LIGHT, 1.0, HEAVY, 1.0)));

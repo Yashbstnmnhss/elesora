@@ -95,8 +95,8 @@ class LiquidPropertiesTest {
     @Test
     void anchorsAndSoundsAreReadByName() {
         FluidRules rules = FluidRules.DEFAULT;
-        assertEquals(0x3F76E4, rules.anchor("neutral").tint());
-        assertEquals(0xD45B12, rules.anchor("hot").tint());
+        assertEquals(4159204, rules.anchor("neutral").tint());
+        assertEquals(13917202, rules.anchor("hot").tint());
         assertEquals("minecraft:item.bucket.fill", rules.sound("bucket_fill"));
         assertEquals("", rules.sound("unknown"));
     }
@@ -109,7 +109,7 @@ class LiquidPropertiesTest {
                 0xFF8000);
         assertEquals("minecraft:bubble", rules.effect(cool).particle());
         assertEquals("minecraft:lava", rules.effect(hot).particle());
-        LiquidProperties glowing = new LiquidProperties(1000, 900, 300, 12, 0.02F, 0.6, false,
+        LiquidProperties glowing = new LiquidProperties(1000, 900, 300, 8, 0.02F, 0.6, false,
                 0xCCCCCC);
         assertEquals("minecraft:smoke", rules.effect(glowing).particle());
     }

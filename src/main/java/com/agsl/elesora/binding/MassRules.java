@@ -2,25 +2,14 @@ package com.agsl.elesora.binding;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.ResourceLocation;
 
-import java.util.Map;
-
-public record MassRules(double alpha, double kappa, double fallbackRetention,
-                        Map<ResourceLocation, Double> retention) {
+public record MassRules(double alpha, double kappa) {
     public static final Codec<MassRules> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.DOUBLE.optionalFieldOf("alpha", 0.6).forGetter(MassRules::alpha),
-            Codec.DOUBLE.optionalFieldOf("kappa", 1.0).forGetter(MassRules::kappa),
-            Codec.DOUBLE.optionalFieldOf("fallback_retention", 1.0).forGetter(MassRules::fallbackRetention),
-            Codec.unboundedMap(ResourceLocation.CODEC, Codec.DOUBLE).optionalFieldOf("retention", Map.of())
-                    .forGetter(MassRules::retention)
+            Codec.DOUBLE.optionalFieldOf("kappa", 1.0).forGetter(MassRules::kappa)
     ).apply(instance, MassRules::new));
 
-    public static final MassRules DEFAULT = new MassRules(0.6, 1.0, 1.0, Map.of());
-
-    public double retentionOf(ResourceLocation recipeType) {
-        return retention.getOrDefault(recipeType, fallbackRetention);
-    }
+    public static final MassRules DEFAULT = new MassRules(0.6, 1.0);
 
     public double ventOf(double deficit) {
         return Math.max(0.0, deficit) * alpha;

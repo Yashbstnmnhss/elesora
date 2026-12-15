@@ -154,10 +154,20 @@ public final class Predicates {
             cached = LootItemCondition.DIRECT_CODEC.parse(ops, spec).result();
             if (cached.isEmpty()) {
                 Elesora.LOGGER.warn("predicate rejected: {}", key);
+                return null;
             }
             cache.put(key, cached);
         }
         return cached.orElse(null);
+    }
+
+    static int cachedPredicates() {
+        return cache.size();
+    }
+
+    static boolean cachedParsed(JsonElement element) {
+        JsonElement flat = flatten(element, 0);
+        return flat != null && cache.containsKey(flat.toString());
     }
 
     private static LootContext context(ItemStack stack, ResourceLocation target) {

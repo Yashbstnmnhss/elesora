@@ -43,16 +43,19 @@ public final class WaterloggedLayersGameTests {
         double cap = ContentCapacity.of(level, pos);
         ElementCount first = new ElementCount(0, 2);
         ElementCount second = new ElementCount(1, 2);
-        double gapLimit = FluidRules.get().mixing().densityGap();
+        double gapLimit = FluidRules.get().mixing().polarityGap();
         double best = -1.0;
         for (int left = 0; left < table.elements().size(); left++) {
             for (int right = left + 1; right < table.elements().size(); right++) {
-                double gap = Math.abs(density(table, new ElementCount(left, 2))
-                        - density(table, new ElementCount(right, 2)));
+                CompositionData pure = species(table, new ElementCount(left, 2));
+                CompositionData mixed = species(table, List.of(
+                        new ElementCount(left, 1), new ElementCount(right, 1)));
+                double gap = Math.abs(Solubility.polarityOf(table, pure)
+                        - Solubility.polarityOf(table, mixed));
                 if (gap > best) {
                     best = gap;
                     first = new ElementCount(left, 2);
-                    second = new ElementCount(right, 2);
+                    second = new ElementCount(right, 1);
                 }
             }
         }
@@ -60,8 +63,12 @@ public final class WaterloggedLayersGameTests {
             helper.fail("probe elements are not immiscible: gap=" + best);
             return;
         }
-        LiquidFieldManager.add(level, pos, species(table, first), 2.0, cap * 0.5);
-        LiquidFieldManager.add(level, pos, species(table, second), 2.0, cap * 0.5);
+        CompositionData firstSpecies = species(table, first);
+        CompositionData secondSpecies = species(table, List.of(
+                new ElementCount(first.elementIndex(), 1),
+                new ElementCount(second.elementIndex(), 1)));
+        LiquidFieldManager.add(level, pos, firstSpecies, 2.0, cap * 0.5);
+        LiquidFieldManager.add(level, pos, secondSpecies, 2.0, cap * 0.5);
         ContentCell cell = LiquidFieldManager.cell(level, pos);
         List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
         if (layers.size() != 2) {
@@ -107,6 +114,7 @@ public final class WaterloggedLayersGameTests {
         double before = LiquidFieldManager.cell(level, pos).totalMoles();
         double gasBefore = gasMoles(level, pos);
         LiquidFieldManager.add(level, pos, lava, cap * 0.5, cap * 0.5);
+        LiquidFieldTicker.tick(level);
         ContentCell cell = LiquidFieldManager.cell(level, pos);
         double gasAfter = gasMoles(level, pos);
         if (gasAfter <= gasBefore || cell.totalMoles() >= before + cap * 0.5 - 1.0e-6) {
@@ -156,7 +164,10 @@ public final class WaterloggedLayersGameTests {
     }
 
     private static CompositionData species(ElementTable table, ElementCount count) {
-        List<ElementCount> counts = List.of(count);
+        return species(table, List.of(count));
+    }
+
+    private static CompositionData species(ElementTable table, List<ElementCount> counts) {
         return new CompositionData(GasSubstance.of(table, counts).formula(), counts);
     }
 
@@ -166,10 +177,6 @@ public final class WaterloggedLayersGameTests {
             return null;
         }
         return new CompositionData(GasSubstance.of(table, counts).formula(), counts);
-    }
-
-    private static double density(ElementTable table, ElementCount count) {
-        return LiquidProperties.of(table, List.of(count)).density();
     }
 
     private static double gasMoles(ServerLevel level, BlockPos pos) {

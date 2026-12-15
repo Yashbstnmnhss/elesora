@@ -23,6 +23,7 @@ import com.agsl.elesora.container.*;
 import com.agsl.elesora.materialize.gas.engine.GasRules;
 import com.agsl.elesora.materialize.gas.engine.GasRulesHolder;
 import com.agsl.elesora.materialize.liquid.AbsorbentSpec;
+import com.agsl.elesora.materialize.liquid.DebugSceneRules;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.HeatRules;
 import com.agsl.elesora.materialize.liquid.ReservoirRules;
@@ -127,43 +128,9 @@ public final class RulesReloadListener implements PreparableReloadListener {
                 continue;
             }
             JsonElement value = entry.getValue();
-            if (value.isJsonArray()) {
-                for (JsonElement child : value.getAsJsonArray()) {
-                    decoder.apply(child).result().ifPresentOrElse(result::add,
-                            () -> Elesora.LOGGER.warn("Failed to parse {} entry", entry.getKey()));
-                }
-                continue;
-            }
             decoder.apply(value).result().ifPresentOrElse(result::add,
                     () -> Elesora.LOGGER.warn("Failed to parse {}", entry.getKey()));
         }
-        return List.copyOf(result);
-    }
-
-    private static <T> List<T> loadAll(ResourceManager manager, String directory,
-                                       Function<JsonElement, DataResult<T>> decoder) {
-        List<T> result = new ArrayList<>();
-        manager.listResourceStacks(directory, id -> id.getPath().endsWith(".json"))
-                .forEach((id, stack) -> {
-                    if (stack.isEmpty()) {
-                        return;
-                    }
-                    Resource resource = stack.getLast();
-                    try (InputStream stream = resource.open()) {
-                        JsonElement json = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
-                        if (json.isJsonArray()) {
-                            for (JsonElement entry : json.getAsJsonArray()) {
-                                decoder.apply(entry).result().ifPresentOrElse(result::add,
-                                        () -> Elesora.LOGGER.warn("Failed to parse {} entry", id));
-                            }
-                            return;
-                        }
-                        decoder.apply(json).result().ifPresentOrElse(result::add,
-                                () -> Elesora.LOGGER.warn("Failed to parse {}", id));
-                    } catch (Exception e) {
-                        Elesora.LOGGER.warn("Failed to load {}: {}", id, e.getMessage());
-                    }
-                });
         return List.copyOf(result);
     }
 
@@ -698,6 +665,9 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<ContributionSpec> contributions = new ArrayList<>(
                     decodeAll(tree, "contribution", ContributionSpec::decode));
             List<GeneratedSpec> generated = decodeAll(tree, "generated", GeneratedSpec::decode);
+            for (GeneratedSpec spec : generated) {
+                spec.mismatchWarning().ifPresent(Elesora.LOGGER::warn);
+            }
             Map<ResourceLocation, BlockProperties> blockProperties = GeneratedSources.blockProperties();
             for (GeneratedSpec spec : generated) {
                 if ("block/properties".equals(spec.source())) {
@@ -737,6 +707,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     PotionContentRules.CODEC, PotionContentRules.DEFAULT);
             List<String> solverStages = load(manager, "rules/solver.json",
                     SolverStages.CODEC, SolverStages.DEFAULT);
+            DebugSceneRules debugScene = load(manager, "rules/debug_scene.json",
+                    DebugSceneRules.CODEC, DebugSceneRules.DEFAULT);
             List<SourceSpec> sources = decodeAll(tree, "source", SourceSpec::decode);
             BindingRules binding = new BindingRules(observables, projections, anchors, List.copyOf(contributions),
                     loadItems(manager), decodeAll(tree, "variant", VariantSpec::decode));
@@ -785,7 +757,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     palette, assets, containerViews, containerContents, primitiveSpecs, fieldSpecs,
                     structureSpecs, classSpecs, absorbents, sources, atmospheres, recipeOutputsJson,
                     recipeInputsJson, jsonRecipes, isotopes, potionContents, solverStages, gas, liquid,
-                    heat, porosity, reservoir, contentHash);
+                    heat, porosity, reservoir, debugScene, contentHash);
             return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
                     ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
                     lootItems, lootEntityDrops, values, counts, predicates, materialClasses, views);
@@ -848,6 +820,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             PorosityRules.Holder.set(views.porosity());
             Porosity.clear();
             ReservoirRules.Holder.set(views.reservoir());
+            DebugSceneRules.Holder.set(views.debugScene());
             contentHash = views.contentHash();
             Elesora.LOGGER.info("loot items: {} world, {} entity, {} predicates", snapshot.lootItems().size(),
                     snapshot.entityDrops().size(), PredicateSpecs.size());
@@ -916,6 +889,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             HeatRules heat,
             PorosityRules porosity,
             ReservoirRules reservoir,
+            DebugSceneRules debugScene,
             long contentHash
     ) {
     }

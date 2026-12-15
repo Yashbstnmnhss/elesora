@@ -67,7 +67,10 @@ public final class CompositionSolver {
         String key = table.seed() + ":" + RULES_STAMP.get() + ":" + familyKey + ":" + targets.hashCode()
                 + ":" + (phase == null ? "-" : phase.name())
                 + ":" + envelope.minTemperature() + "/" + envelope.maxTemperature()
-                + ":b" + bias.hashCode();
+                + ":b" + bias.hashCode()
+                + ":ax" + AxisMapHolder.revision()
+                + ":co" + ContinuityHolder.revision()
+                + ":np" + NumberProviders.revision();
         List<ElementCount> refined = OVERRIDES.get(key);
         if (refined != null) {
             return Optional.of(refined);

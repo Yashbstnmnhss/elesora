@@ -1,5 +1,6 @@
 package com.agsl.elesora.materialize.liquid;
 
+import com.agsl.elesora.substance.serialization.RuleDefaults;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
@@ -11,57 +12,31 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
                          Map<String, Anchor> anchors, Map<String, String> sounds,
                          List<Effect> effects, Evaporation evaporation,
                          Condensation condensation, Phase phase,
-                         List<ReactionAnchor> reactions, Mixing mixing) {
-    public static final List<ReactionAnchor> DEFAULT_REACTIONS = List.of(
-            new ReactionAnchor("minecraft:water_bucket", "minecraft:lava_bucket", "hard"));
-    public static final List<Effect> DEFAULT_EFFECTS = List.of(new Effect("minecraft:lava", 0.18, 4000, Integer.MAX_VALUE, 0, true),
-            new Effect("minecraft:smoke", 0.06, 0, Integer.MAX_VALUE, 8, false),
-            new Effect("minecraft:bubble", 0.10, 0, 3999, 0, true));
-    public static final Map<String, Anchor> DEFAULT_ANCHORS = Map.of(
-            "neutral", new Anchor("minecraft:water", "minecraft:water_bucket", 1000, 1000, 0, 300,
-                    0x3F76E4),
-            "hot", new Anchor("minecraft:lava", "minecraft:lava_bucket", 3000, 6000, 15, 1300,
-                    0xD45B12));
-    public static final Map<String, String> DEFAULT_SOUNDS = Map.of(
-            "bucket_fill", "minecraft:item.bucket.fill",
-            "bucket_empty", "minecraft:item.bucket.empty",
-            "vaporize", "minecraft:block.fire.extinguish",
-            "cauldron_drip", "minecraft:block.pointed_dripstone.drip_water");
-    public static final FluidRules DEFAULT = new FluidRules(
-            new Axes(1000, 120, 600, 300, 300, 0, 2),
-            new Flow(4, 1, 10),
-            new Motion(0.014, 0.004),
-            new Buoyancy(0.6, -0.03),
-            new Fall(1.0F, -50.0F),
-            false, true, DEFAULT_ANCHORS, DEFAULT_SOUNDS, DEFAULT_EFFECTS,
-            new Evaporation(0.4), new Condensation(1.0, 1.5), new Phase(60.0, 40.0, 1.5, 0.2, 200.0, 800.0),
-            DEFAULT_REACTIONS, new Mixing(400.0));
-    public static final Codec<FluidRules> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Axes.CODEC.optionalFieldOf("axes", DEFAULT.axes()).forGetter(FluidRules::axes),
-            Flow.CODEC.optionalFieldOf("flow", DEFAULT.flow()).forGetter(FluidRules::flow),
-            Motion.CODEC.optionalFieldOf("motion", DEFAULT.motion()).forGetter(FluidRules::motion),
-            Buoyancy.CODEC.optionalFieldOf("buoyancy", DEFAULT.buoyancy())
-                    .forGetter(FluidRules::buoyancy),
-            Fall.CODEC.optionalFieldOf("fall", DEFAULT.fall()).forGetter(FluidRules::fall),
-            Codec.BOOL.optionalFieldOf("can_swim", DEFAULT.canSwim())
-                    .forGetter(FluidRules::canSwim),
-            Codec.BOOL.optionalFieldOf("can_drown", DEFAULT.canDrown())
-                    .forGetter(FluidRules::canDrown),
-            Codec.unboundedMap(Codec.STRING, Anchor.CODEC)
-                    .optionalFieldOf("anchors", DEFAULT_ANCHORS).forGetter(FluidRules::anchors),
-            Codec.unboundedMap(Codec.STRING, Codec.STRING)
-                    .optionalFieldOf("sounds", DEFAULT_SOUNDS).forGetter(FluidRules::sounds),
-            Effect.CODEC.listOf().optionalFieldOf("effects", DEFAULT_EFFECTS)
-                    .forGetter(FluidRules::effects),
-            Evaporation.CODEC.optionalFieldOf("evaporation", DEFAULT.evaporation())
-                    .forGetter(FluidRules::evaporation),
-            Condensation.CODEC.optionalFieldOf("condensation", DEFAULT.condensation())
-                    .forGetter(FluidRules::condensation),
-            Phase.CODEC.optionalFieldOf("phase", DEFAULT.phase()).forGetter(FluidRules::phase),
-            ReactionAnchor.CODEC.listOf().optionalFieldOf("reactions", DEFAULT_REACTIONS)
-                    .forGetter(FluidRules::reactions),
-            Mixing.CODEC.optionalFieldOf("mixing", DEFAULT.mixing()).forGetter(FluidRules::mixing)
+                         List<ReactionAnchor> reactions, Mixing mixing, Immersion immersion) {
+    private static final String RESOURCE = "data/elesora/rules/fluid.json";
+    private static final Codec<FluidRules> STRICT_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Axes.CODEC.fieldOf("axes").forGetter(FluidRules::axes),
+            Flow.CODEC.fieldOf("flow").forGetter(FluidRules::flow),
+            Motion.CODEC.fieldOf("motion").forGetter(FluidRules::motion),
+            Buoyancy.CODEC.fieldOf("buoyancy").forGetter(FluidRules::buoyancy),
+            Fall.CODEC.fieldOf("fall").forGetter(FluidRules::fall),
+            Codec.BOOL.fieldOf("can_swim").forGetter(FluidRules::canSwim),
+            Codec.BOOL.fieldOf("can_drown").forGetter(FluidRules::canDrown),
+            Codec.unboundedMap(Codec.STRING, Anchor.CODEC).fieldOf("anchors")
+                    .forGetter(FluidRules::anchors),
+            Codec.unboundedMap(Codec.STRING, Codec.STRING).fieldOf("sounds")
+                    .forGetter(FluidRules::sounds),
+            Effect.CODEC.listOf().fieldOf("effects").forGetter(FluidRules::effects),
+            Evaporation.CODEC.fieldOf("evaporation").forGetter(FluidRules::evaporation),
+            Condensation.CODEC.fieldOf("condensation").forGetter(FluidRules::condensation),
+            Phase.CODEC.fieldOf("phase").forGetter(FluidRules::phase),
+            ReactionAnchor.CODEC.listOf().fieldOf("reactions").forGetter(FluidRules::reactions),
+            Mixing.CODEC.fieldOf("mixing").forGetter(FluidRules::mixing),
+            Immersion.CODEC.fieldOf("immersion").forGetter(FluidRules::immersion)
     ).apply(instance, FluidRules::new));
+
+    public static final FluidRules DEFAULT = RuleDefaults.load(RESOURCE, STRICT_CODEC);
+    public static final Codec<FluidRules> CODEC = RuleDefaults.withDefaults(RESOURCE, STRICT_CODEC);
     private static volatile FluidRules current = DEFAULT;
 
     public static void set(FluidRules value) {
@@ -138,12 +113,12 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
 
     public Anchor anchor(String role) {
         Anchor found = anchors.get(role);
-        return found == null ? DEFAULT_ANCHORS.getOrDefault(role, DEFAULT_ANCHORS.get("neutral"))
+        return found == null ? DEFAULT.anchors().getOrDefault(role, DEFAULT.anchors().get("neutral"))
                 : found;
     }
 
     public String sound(String action) {
-        return sounds.getOrDefault(action, DEFAULT_SOUNDS.getOrDefault(action, ""));
+        return sounds.getOrDefault(action, DEFAULT.sounds().getOrDefault(action, ""));
     }
 
     public Effect effect(LiquidProperties properties) {
@@ -158,55 +133,55 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
     public record Axes(int densityBase, int densityCohesion, int viscosityBase,
                        int viscosityCohesion, int temperature, int lightBase, int lightEnergy) {
         public static final Codec<Axes> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.INT.optionalFieldOf("density_base", 1000).forGetter(Axes::densityBase),
-                Codec.INT.optionalFieldOf("density_cohesion", 120).forGetter(Axes::densityCohesion),
-                Codec.INT.optionalFieldOf("viscosity_base", 600).forGetter(Axes::viscosityBase),
-                Codec.INT.optionalFieldOf("viscosity_cohesion", 300).forGetter(Axes::viscosityCohesion),
-                Codec.INT.optionalFieldOf("temperature", 300).forGetter(Axes::temperature),
-                Codec.INT.optionalFieldOf("light_base", 0).forGetter(Axes::lightBase),
-                Codec.INT.optionalFieldOf("light_energy", 2).forGetter(Axes::lightEnergy)
+                Codec.INT.fieldOf("density_base").forGetter(Axes::densityBase),
+                Codec.INT.fieldOf("density_cohesion").forGetter(Axes::densityCohesion),
+                Codec.INT.fieldOf("viscosity_base").forGetter(Axes::viscosityBase),
+                Codec.INT.fieldOf("viscosity_cohesion").forGetter(Axes::viscosityCohesion),
+                Codec.INT.fieldOf("temperature").forGetter(Axes::temperature),
+                Codec.INT.fieldOf("light_base").forGetter(Axes::lightBase),
+                Codec.INT.fieldOf("light_energy").forGetter(Axes::lightEnergy)
         ).apply(instance, Axes::new));
     }
 
     public record Flow(int distance, int dropOff, int rate) {
         public static final Codec<Flow> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.INT.optionalFieldOf("distance", 4).forGetter(Flow::distance),
-                Codec.INT.optionalFieldOf("drop_off", 1).forGetter(Flow::dropOff),
-                Codec.INT.optionalFieldOf("rate", 10).forGetter(Flow::rate)
+                Codec.INT.fieldOf("distance").forGetter(Flow::distance),
+                Codec.INT.fieldOf("drop_off").forGetter(Flow::dropOff),
+                Codec.INT.fieldOf("rate").forGetter(Flow::rate)
         ).apply(instance, Flow::new));
     }
 
     public record Motion(double base, double cohesion) {
         public static final Codec<Motion> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.DOUBLE.optionalFieldOf("base", 0.014).forGetter(Motion::base),
-                Codec.DOUBLE.optionalFieldOf("cohesion", 0.004).forGetter(Motion::cohesion)
+                Codec.DOUBLE.fieldOf("base").forGetter(Motion::base),
+                Codec.DOUBLE.fieldOf("cohesion").forGetter(Motion::cohesion)
         ).apply(instance, Motion::new));
     }
 
     public record Buoyancy(double base, double cohesion) {
         public static final Codec<Buoyancy> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.DOUBLE.optionalFieldOf("base", 0.6).forGetter(Buoyancy::base),
-                Codec.DOUBLE.optionalFieldOf("cohesion", -0.03).forGetter(Buoyancy::cohesion)
+                Codec.DOUBLE.fieldOf("base").forGetter(Buoyancy::base),
+                Codec.DOUBLE.fieldOf("cohesion").forGetter(Buoyancy::cohesion)
         ).apply(instance, Buoyancy::new));
     }
 
     public record Fall(float base, float cohesion) {
         public static final Codec<Fall> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.FLOAT.optionalFieldOf("base", 1.0F).forGetter(Fall::base),
-                Codec.FLOAT.optionalFieldOf("cohesion", -50.0F).forGetter(Fall::cohesion)
+                Codec.FLOAT.fieldOf("base").forGetter(Fall::base),
+                Codec.FLOAT.fieldOf("cohesion").forGetter(Fall::cohesion)
         ).apply(instance, Fall::new));
     }
 
     public record Evaporation(double fraction) {
         public static final Codec<Evaporation> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.DOUBLE.optionalFieldOf("fraction", 0.4).forGetter(Evaporation::fraction)
+                Codec.DOUBLE.fieldOf("fraction").forGetter(Evaporation::fraction)
         ).apply(instance, Evaporation::new));
     }
 
     public record Condensation(double moles, double radius) {
         public static final Codec<Condensation> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.DOUBLE.optionalFieldOf("moles", 1.0).forGetter(Condensation::moles),
-                Codec.DOUBLE.optionalFieldOf("radius", 1.5).forGetter(Condensation::radius)
+                Codec.DOUBLE.fieldOf("moles").forGetter(Condensation::moles),
+                Codec.DOUBLE.fieldOf("radius").forGetter(Condensation::radius)
         ).apply(instance, Condensation::new));
     }
 
@@ -214,15 +189,14 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
                         double evaporatePressureFactor, double condensePressureFactor,
                         double latentScale, double hotTemperature) {
         public static final Codec<Phase> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.DOUBLE.optionalFieldOf("boiling_offset", 60.0).forGetter(Phase::boilingOffset),
-                Codec.DOUBLE.optionalFieldOf("condense_offset", 40.0).forGetter(Phase::condenseOffset),
-                Codec.DOUBLE.optionalFieldOf("evaporate_pressure_factor", 1.5)
+                Codec.DOUBLE.fieldOf("boiling_offset").forGetter(Phase::boilingOffset),
+                Codec.DOUBLE.fieldOf("condense_offset").forGetter(Phase::condenseOffset),
+                Codec.DOUBLE.fieldOf("evaporate_pressure_factor")
                         .forGetter(Phase::evaporatePressureFactor),
-                Codec.DOUBLE.optionalFieldOf("condense_pressure_factor", 0.2)
+                Codec.DOUBLE.fieldOf("condense_pressure_factor")
                         .forGetter(Phase::condensePressureFactor),
-                Codec.DOUBLE.optionalFieldOf("latent_scale", 200.0).forGetter(Phase::latentScale),
-                Codec.DOUBLE.optionalFieldOf("hot_temperature", 800.0)
-                        .forGetter(Phase::hotTemperature)
+                Codec.DOUBLE.fieldOf("latent_scale").forGetter(Phase::latentScale),
+                Codec.DOUBLE.fieldOf("hot_temperature").forGetter(Phase::hotTemperature)
         ).apply(instance, Phase::new));
     }
 
@@ -230,12 +204,11 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
                          int minLight, boolean tinted) {
         public static final Codec<Effect> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.fieldOf("particle").forGetter(Effect::particle),
-                Codec.DOUBLE.optionalFieldOf("rate", 0.1).forGetter(Effect::rate),
-                Codec.INT.optionalFieldOf("min_viscosity", 0).forGetter(Effect::minViscosity),
-                Codec.INT.optionalFieldOf("max_viscosity", Integer.MAX_VALUE)
-                        .forGetter(Effect::maxViscosity),
-                Codec.INT.optionalFieldOf("min_light", 0).forGetter(Effect::minLight),
-                Codec.BOOL.optionalFieldOf("tinted", false).forGetter(Effect::tinted)
+                Codec.DOUBLE.fieldOf("rate").forGetter(Effect::rate),
+                Codec.INT.fieldOf("min_viscosity").forGetter(Effect::minViscosity),
+                Codec.INT.fieldOf("max_viscosity").forGetter(Effect::maxViscosity),
+                Codec.INT.fieldOf("min_light").forGetter(Effect::minLight),
+                Codec.BOOL.fieldOf("tinted").forGetter(Effect::tinted)
         ).apply(instance, Effect::new));
 
         public boolean matches(LiquidProperties properties) {
@@ -245,30 +218,44 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
         }
     }
 
-    public record Mixing(double densityGap) {
+    public record Immersion(double drag, int airThreshold, float drownDamage) {
+        public static final Codec<Immersion> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.DOUBLE.fieldOf("drag").forGetter(Immersion::drag),
+                Codec.INT.fieldOf("air_threshold").forGetter(Immersion::airThreshold),
+                Codec.FLOAT.fieldOf("drown_damage").forGetter(Immersion::drownDamage)
+        ).apply(instance, Immersion::new));
+    }
+
+    public record Mixing(double densityGap, double polarityGap) {
         public static final Codec<Mixing> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.DOUBLE.optionalFieldOf("density_gap", 400.0).forGetter(Mixing::densityGap)
+                Codec.DOUBLE.fieldOf("density_gap").forGetter(Mixing::densityGap),
+                Codec.DOUBLE.fieldOf("polarity_gap").forGetter(Mixing::polarityGap)
         ).apply(instance, Mixing::new));
     }
 
-    public record ReactionAnchor(String a, String b, String mode) {
+    public record ReactionAnchor(String a, String b, String mode, double activationEnergy,
+                                 double rateScale, double maxFraction, String vapor) {
         public static final Codec<ReactionAnchor> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.fieldOf("a").forGetter(ReactionAnchor::a),
                 Codec.STRING.fieldOf("b").forGetter(ReactionAnchor::b),
-                Codec.STRING.optionalFieldOf("mode", "hard").forGetter(ReactionAnchor::mode)
+                Codec.STRING.fieldOf("mode").forGetter(ReactionAnchor::mode),
+                Codec.DOUBLE.fieldOf("ea").forGetter(ReactionAnchor::activationEnergy),
+                Codec.DOUBLE.fieldOf("rate_scale").forGetter(ReactionAnchor::rateScale),
+                Codec.DOUBLE.fieldOf("max_fraction").forGetter(ReactionAnchor::maxFraction),
+                Codec.STRING.fieldOf("vapor").forGetter(ReactionAnchor::vapor)
         ).apply(instance, ReactionAnchor::new));
     }
 
     public record Anchor(String fluid, String item, int density, int viscosity, int light,
                          int temperature, int tint) {
         public static final Codec<Anchor> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.STRING.optionalFieldOf("fluid", "").forGetter(Anchor::fluid),
-                Codec.STRING.optionalFieldOf("item", "").forGetter(Anchor::item),
+                Codec.STRING.fieldOf("fluid").forGetter(Anchor::fluid),
+                Codec.STRING.fieldOf("item").forGetter(Anchor::item),
                 Codec.INT.fieldOf("density").forGetter(Anchor::density),
                 Codec.INT.fieldOf("viscosity").forGetter(Anchor::viscosity),
-                Codec.INT.optionalFieldOf("light", 0).forGetter(Anchor::light),
-                Codec.INT.optionalFieldOf("temperature", 300).forGetter(Anchor::temperature),
-                Codec.INT.optionalFieldOf("tint", 0x3F76E4).forGetter(Anchor::tint)
+                Codec.INT.fieldOf("light").forGetter(Anchor::light),
+                Codec.INT.fieldOf("temperature").forGetter(Anchor::temperature),
+                Codec.INT.fieldOf("tint").forGetter(Anchor::tint)
         ).apply(instance, Anchor::new));
     }
 }

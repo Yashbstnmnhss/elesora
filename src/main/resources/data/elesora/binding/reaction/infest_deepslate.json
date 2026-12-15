@@ -1,0 +1,9 @@
+{
+  "id": "elesora:infest_deepslate",
+  "base": "minecraft:deepslate",
+  "product": "minecraft:infested_deepslate",
+  "add": {
+    "entity_trace": 1
+  },
+  "kind": "infection"
+}

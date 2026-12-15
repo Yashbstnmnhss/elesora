@@ -39,8 +39,18 @@ public final class WaterloggedWettingGameTests {
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void wettingFollowsState(GameTestHelper helper) {
         if (Wetting.of(Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true)) < 0.99) {
-            helper.fail("waterlogged stairs must read as fully wet");
+                .setValue(BlockStateProperties.WATERLOGGED, true), 0.5, 0.5) < 0.99) {
+            helper.fail("fully filled waterlogged stairs must read as fully wet");
+            return;
+        }
+        if (Math.abs(Wetting.of(Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(BlockStateProperties.WATERLOGGED, true), 0.5, 0.25) - 0.5) > 0.01) {
+            helper.fail("half filled stairs must read as half wet");
+            return;
+        }
+        if (Wetting.of(Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(BlockStateProperties.WATERLOGGED, true), 0.5, 0.0) != 0.0) {
+            helper.fail("empty waterlogged stairs must not read as wet");
             return;
         }
         if (Wetting.of(Blocks.OAK_STAIRS.defaultBlockState()) != 0.0) {
@@ -153,7 +163,7 @@ public final class WaterloggedWettingGameTests {
                         helper.fail(entry.block() + " void capacity=" + capacity);
                         return;
                     }
-                    if (Wetting.of(state) < 0.99) {
+                    if (Wetting.of(state, capacity, capacity) < 0.99) {
                         helper.fail(entry.block() + " waterlogged is not wet");
                         return;
                     }
@@ -232,8 +242,10 @@ public final class WaterloggedWettingGameTests {
                 helper.fail("liquid escaped " + blocks.get(index) + " into the void");
                 return;
             }
-            if (state.hasProperty(BlockStateProperties.WATERLOGGED)
-                    && !Wetting.wet(level.getBlockState(pos))) {
+            BlockState current = level.getBlockState(pos);
+            if (current.hasProperty(BlockStateProperties.WATERLOGGED)
+                    && !Wetting.wet(current, ContentCapacity.of(level, pos),
+                    LiquidFieldManager.cell(level, pos).volume())) {
                 helper.fail("waterlogged " + blocks.get(index) + " is not wet");
                 return;
             }
@@ -298,7 +310,7 @@ public final class WaterloggedWettingGameTests {
                 helper.fail(block + " empty shape must accept the full block");
                 return;
             }
-            if (Wetting.of(state) < 0.99) {
+            if (Wetting.of(state, cap, cap) < 0.99) {
                 helper.fail(block + " waterlogged state is not wet");
                 return;
             }

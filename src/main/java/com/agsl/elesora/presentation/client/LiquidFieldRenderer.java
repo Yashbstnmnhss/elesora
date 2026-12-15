@@ -42,6 +42,7 @@ public final class LiquidFieldRenderer {
     private static final ResourceLocation STILL =
             ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block/fluid_still_cool");
     private static final double FILM = 0.003;
+    private static final double SURFACE_OFFSET = 0.006;
     private static final int GRID = 16;
     private static final double WATER_SURFACE =
             LiquidVolume.LEVELS / (double) (LiquidVolume.LEVELS + 1);
@@ -141,7 +142,9 @@ public final class LiquidFieldRenderer {
                         }
                     }
                 }
-                double wet = Math.max(Wetting.of(state), contained ? 0.6 : 0.0);
+                double capacity = Math.max(0.0, ContentCapacity.of(state, level, pos));
+                double wet = Math.max(Wetting.of(state, capacity, cell.volume()),
+                        contained ? 0.6 : 0.0);
                 if (wet > 0.0) {
                     shell(consumer, poseStack.last(), level, pos, shape, tint, wet);
                 }
@@ -433,35 +436,37 @@ public final class LiquidFieldRenderer {
                             double minX, double minZ, double maxX, double maxZ,
                             double bottom, double height,
                             float red, float green, float blue, float alpha) {
+        double top = bottom + height + SURFACE_OFFSET;
+        double bottomClip = bottom - SURFACE_OFFSET;
         quad(consumer, pose, pos,
-                minX, bottom + height + 0.002, maxZ,
-                maxX, bottom + height + 0.002, maxZ,
-                maxX, bottom + height + 0.002, minZ,
-                minX, bottom + height + 0.002, minZ,
+                minX, top, maxZ,
+                maxX, top, maxZ,
+                maxX, top, minZ,
+                minX, top, minZ,
                 0.0F, 1.0F, 0.0F, red, green, blue, alpha);
         quad(consumer, pose, pos,
-                minX, bottom, minZ,
-                maxX, bottom, minZ,
-                maxX, bottom + height, minZ,
-                minX, bottom + height, minZ,
+                minX, bottomClip, minZ,
+                maxX, bottomClip, minZ,
+                maxX, top, minZ,
+                minX, top, minZ,
                 0.0F, 0.0F, -1.0F, red, green, blue, alpha);
         quad(consumer, pose, pos,
-                maxX, bottom, maxZ,
-                minX, bottom, maxZ,
-                minX, bottom + height, maxZ,
-                maxX, bottom + height, maxZ,
+                maxX, bottomClip, maxZ,
+                minX, bottomClip, maxZ,
+                minX, top, maxZ,
+                maxX, top, maxZ,
                 0.0F, 0.0F, 1.0F, red, green, blue, alpha);
         quad(consumer, pose, pos,
-                minX, bottom, maxZ,
-                minX, bottom, minZ,
-                minX, bottom + height, minZ,
-                minX, bottom + height, maxZ,
+                minX, bottomClip, maxZ,
+                minX, bottomClip, minZ,
+                minX, top, minZ,
+                minX, top, maxZ,
                 -1.0F, 0.0F, 0.0F, red, green, blue, alpha);
         quad(consumer, pose, pos,
-                maxX, bottom, minZ,
-                maxX, bottom, maxZ,
-                maxX, bottom + height, maxZ,
-                maxX, bottom + height, minZ,
+                maxX, bottomClip, minZ,
+                maxX, bottomClip, maxZ,
+                maxX, top, maxZ,
+                maxX, top, minZ,
                 1.0F, 0.0F, 0.0F, red, green, blue, alpha);
     }
 
@@ -476,9 +481,6 @@ public final class LiquidFieldRenderer {
         emit(consumer, pose, xa + ox, ya + oy, za + oz, xb + ox, yb + oy, zb + oz,
                 xc + ox, yc + oy, zc + oz, xd + ox, yd + oy, zd + oz,
                 nx, ny, nz, red, green, blue, alpha);
-        emit(consumer, pose, xd + ox, yd + oy, zd + oz, xc + ox, yc + oy, zc + oz,
-                xb + ox, yb + oy, zb + oz, xa + ox, ya + oy, za + oz,
-                -nx, -ny, -nz, red, green, blue, alpha);
     }
 
     private static void emit(VertexConsumer consumer, PoseStack.Pose pose,

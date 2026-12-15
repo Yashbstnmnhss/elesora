@@ -26,6 +26,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -77,6 +78,22 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         }
         refresh();
         sync();
+        syncLevel();
+    }
+
+    private void syncLevel() {
+        if (!(level instanceof ServerLevel) || cell.empty()) {
+            return;
+        }
+        BlockState state = level.getBlockState(worldPosition);
+        if (!(state.getBlock() instanceof SubstanceLiquidBlock)) {
+            return;
+        }
+        int wanted = LiquidVolume.toLevel(cell.volume());
+        if (state.getValue(LiquidBlock.LEVEL) == wanted) {
+            return;
+        }
+        level.setBlock(worldPosition, state.setValue(LiquidBlock.LEVEL, wanted), 2);
     }
 
     public void setContent(CompositionData value, LiquidProperties material) {

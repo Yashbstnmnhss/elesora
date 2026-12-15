@@ -1,0 +1,9 @@
+{
+  "id": "elesora:infest_chiseled_stone_bricks",
+  "base": "minecraft:chiseled_stone_bricks",
+  "product": "minecraft:infested_chiseled_stone_bricks",
+  "add": {
+    "entity_trace": 1
+  },
+  "kind": "infection"
+}

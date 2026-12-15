@@ -26,7 +26,7 @@
 
 ## 2. 数据格式
 
-`binding/conversion/<id>.json` 是一条**关系**，一个文件一个对象（`AGENTS.md` §10「一对象一文件」；当前 loader 仍接受数组，见 `BUGS.md` X11）：
+`binding/conversion/<id>.json` 是一条**关系**，一个文件一个对象（`AGENTS.md` §10「一对象一文件」；loader 不接受数组，见 `BUGS.md` X11）：
 
 ```json
 {

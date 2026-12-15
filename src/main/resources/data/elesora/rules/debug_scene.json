@@ -1,0 +1,21 @@
+{
+  "floor": "minecraft:stone",
+  "wall": "minecraft:stone",
+  "air": "minecraft:air",
+  "container": "minecraft:oak_stairs",
+  "waterlogged": true,
+  "interior_height": 4,
+  "wall_height": 5,
+  "containers": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 0
+    }
+  ]
+}

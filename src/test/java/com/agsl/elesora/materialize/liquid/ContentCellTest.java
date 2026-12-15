@@ -71,7 +71,8 @@ class ContentCellTest {
     void derivedLayersConserveVolumeAndMoles() {
         com.agsl.elesora.substance.element.ElementTable table = table();
         ContentCell cell = ContentCell.of(species(0, 2), 2.0, 0.4)
-                .add(species(1, 2), 3.0, 0.6, 1.0).cell();
+                .add(new CompositionData("XY", java.util.List.of(
+                        new ElementCount(0, 1), new ElementCount(1, 1))), 3.0, 0.6, 1.0).cell();
         java.util.List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
         assertEquals(2, layers.size());
         assertEquals(5.0, cell.totalMoles(), 1.0e-9);
@@ -138,8 +139,8 @@ class ContentCellTest {
         return new com.agsl.elesora.substance.element.ElementTable(1234L,
                 java.util.List.of(
                         new com.agsl.elesora.substance.element.Element(0, 1, 1, "A", "a",
-                                2, 5, 2.0, 4, 3.0, java.util.List.of(), false),
+                                2, 1.0, 2.0, 4, 3.0, java.util.List.of(), false),
                         new com.agsl.elesora.substance.element.Element(1, 1, 2, "B", "b",
-                                3, 5, 9.0, 6, 7.0, java.util.List.of(), false)));
+                                3, 9.0, 9.0, 6, 7.0, java.util.List.of(), false)));
     }
 }

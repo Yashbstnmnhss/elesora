@@ -74,6 +74,39 @@ public final class PredicateGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void failedPredicateParseIsNotCached(GameTestHelper helper) {
+        JsonObject invalid = JsonParser.parseString(
+                "{\"condition\":\"minecraft:missing_condition_for_test\"}").getAsJsonObject();
+        if (Predicates.test(invalid, STONE)) {
+            helper.fail("invalid predicate matched");
+            return;
+        }
+        if (Predicates.cachedParsed(invalid)) {
+            helper.fail("failed predicate parse was cached");
+            return;
+        }
+        if (Predicates.test(reference(ResourceLocation.parse("elesora:missing_probe")), STONE)) {
+            helper.fail("missing reference matched");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void randomChanceUsesDeterministicContextRng(GameTestHelper helper) {
+        JsonObject chance = JsonParser.parseString(
+                "{\"condition\":\"minecraft:random_chance\",\"chance\":0.5}").getAsJsonObject();
+        boolean first = Predicates.test(chance, STONE);
+        for (int index = 0; index < 8; index++) {
+            if (Predicates.test(chance, STONE) != first) {
+                helper.fail("random_chance depended on mutable world rng");
+                return;
+            }
+        }
+        helper.succeed();
+    }
+
     private static JsonObject reference(ResourceLocation name) {
         JsonObject object = new JsonObject();
         object.addProperty("condition", "minecraft:reference");

@@ -1,0 +1,9 @@
+{
+  "id": "elesora:infest_stone_composition",
+  "base": "minecraft:stone",
+  "product": "minecraft:infested_stone",
+  "add": {
+    "entity_trace": 1
+  },
+  "kind": "infection"
+}

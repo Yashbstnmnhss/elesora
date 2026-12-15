@@ -1,0 +1,9 @@
+{
+  "id": "elesora:hydrate_cyan_concrete",
+  "base": "minecraft:cyan_concrete_powder",
+  "product": "minecraft:cyan_concrete",
+  "add": {
+    "hydration": 2
+  },
+  "kind": "hydration"
+}

@@ -4,16 +4,34 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DataResult;
 
-public record GeneratedSpec(String source, String type) {
+import java.util.Optional;
+
+public record GeneratedSpec(int version, String source, String type) {
+    public static final int VERSION = 1;
+
     public static DataResult<GeneratedSpec> decode(JsonElement element) {
         if (element == null || !element.isJsonObject()) {
             return DataResult.error(() -> "generated must be a json object");
         }
         JsonObject object = element.getAsJsonObject();
-        if (!object.has("source") || !object.has("type")) {
-            return DataResult.error(() -> "generated requires source and type");
+        if (!object.has("version") || !object.has("source") || !object.has("type")) {
+            return DataResult.error(() -> "generated requires version, source and type");
         }
-        return DataResult.success(new GeneratedSpec(object.get("source").getAsString(),
+        int version;
+        try {
+            version = object.get("version").getAsInt();
+        } catch (RuntimeException error) {
+            return DataResult.error(() -> "generated version must be an integer");
+        }
+        return DataResult.success(new GeneratedSpec(version, object.get("source").getAsString(),
                 object.get("type").getAsString()));
+    }
+
+    public Optional<String> mismatchWarning() {
+        if (version == VERSION) {
+            return Optional.empty();
+        }
+        return Optional.of("generated source " + source + " version " + version
+                + " does not match expected " + VERSION);
     }
 }
