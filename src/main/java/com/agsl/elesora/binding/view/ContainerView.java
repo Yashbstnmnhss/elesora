@@ -60,7 +60,11 @@ public final class ContainerView {
             if (!spec.shell().equals(shellId) || !reader.equals(spec.reader())) {
                 continue;
             }
-            items.addAll(spec.items());
+            for (ResourceLocation id : BuiltInRegistries.ITEM.keySet().stream().sorted().toList()) {
+                if (Predicates.test(spec.predicate(), id)) {
+                    items.add(id);
+                }
+            }
         }
         return List.copyOf(items);
     }
