@@ -43,6 +43,8 @@ public final class LiquidFieldRenderer {
             ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block/fluid_still_cool");
     private static final double FILM = 0.003;
     private static final double SURFACE_OFFSET = 0.006;
+    private static final double RIM = 0.05;
+    private static final float SIDE_SHADE = 0.8F;
     private static final int GRID = 16;
     private static final double WATER_SURFACE =
             LiquidVolume.LEVELS / (double) (LiquidVolume.LEVELS + 1);
@@ -117,7 +119,11 @@ public final class LiquidFieldRenderer {
                     double spanY = Math.max(1.0e-6, voidMaxY - voidMinY);
                     double surfaceY = Math.min(voidMaxY, WATER_SURFACE);
                     double cursor = 0.0;
-                    for (LiquidFieldPayload.Layer layer : stacked) {
+                    for (int index = 0; index < stacked.size(); index++) {
+                        LiquidFieldPayload.Layer layer = stacked.get(index);
+                        boolean uppermost = index == stacked.size() - 1;
+                        List<Integer> rims = uppermost ? rims(stacked, index, cellVolume)
+                                : List.of();
                         double from = cursor;
                         cursor += layer.height();
                         double top = Math.min(surfaceY, voidMinY + Math.min(1.0,
@@ -138,7 +144,7 @@ public final class LiquidFieldRenderer {
                                 continue;
                             }
                             waterBox(consumer, poseStack.last(), pos, shape, voids, box, y0, y1,
-                                    red, green, blue, 0.55F);
+                                    red, green, blue, 0.55F, rims);
                         }
                     }
                 }
@@ -155,22 +161,27 @@ public final class LiquidFieldRenderer {
                 layers = List.of(new LiquidFieldPayload.Layer(cell.volume(), tint));
             }
             double cellVolume = Math.max(1.0e-6, cell.volume());
-            double bottom = 0.0;
-            for (LiquidFieldPayload.Layer layer : layers) {
+            double consumed = 0.0;
+            for (int index = 0; index < layers.size(); index++) {
+                LiquidFieldPayload.Layer layer = layers.get(index);
+                boolean uppermost = index == layers.size() - 1;
+                List<Integer> rims = uppermost ? rims(layers, index, cellVolume)
+                        : List.of();
                 int color = layer.tint();
                 float red = ((color >> 16) & 0xFF) / 255.0F;
                 float green = ((color >> 8) & 0xFF) / 255.0F;
                 float blue = (color & 0xFF) / 255.0F;
-                double from = bottom / cellVolume;
-                double span = layer.height() / cellVolume;
+                double from = consumed / cellVolume;
+                double to = (consumed + layer.height()) / cellVolume;
                 for (AABB box : shape.toAabbs()) {
-                    double localBottom = box.minY + from * (box.maxY - box.minY);
-                    double localHeight = span * (box.maxY - box.minY);
+                    double range = box.maxY - box.minY;
+                    double localBottom = box.minY + Math.min(1.0, from) * range;
+                    double localTop = box.minY + Math.min(1.0, to) * range;
                     box(consumer, poseStack.last(), pos, box.minX - 0.002, box.minZ - 0.002,
-                            box.maxX + 0.002, box.maxZ + 0.002,
-                            localBottom, localHeight, red, green, blue, 0.75F);
+                            box.maxX + 0.002, box.maxZ + 0.002, localBottom,
+                            localTop - localBottom, box.maxY, red, green, blue, 0.75F, rims);
                 }
-                bottom += layer.height();
+                consumed += layer.height();
             }
         }
         drawNatural(consumer, poseStack.last(), level, camera);
@@ -205,7 +216,7 @@ public final class LiquidFieldRenderer {
                     continue;
                 }
                 box(consumer, pose, pos, box.minX, box.minZ, box.maxX, box.maxZ,
-                        box.minY, top - box.minY, red, green, blue, 0.78F);
+                        box.minY, top - box.minY, box.maxY, red, green, blue, 0.78F, List.of());
             }
             shell(consumer, pose, level, pos, shape, tint, 1.0);
         }
@@ -287,52 +298,54 @@ public final class LiquidFieldRenderer {
     private static void waterBox(VertexConsumer consumer, PoseStack.Pose pose, BlockPos pos,
                                  VoxelShape shape, List<AABB> voids, AABB box,
                                  double low, double high,
-                                 float red, float green, float blue, float alpha) {
+                                 float red, float green, float blue, float alpha,
+                                 List<Integer> rims) {
         if (high - low <= 1.0e-4) {
             return;
         }
         double centerX = (box.minX + box.maxX) / 2.0;
         double centerZ = (box.minZ + box.maxZ) / 2.0;
         double centerY = (low + high) / 2.0;
+        double top = Math.min(box.maxY - 1.0e-4,
+                high + Math.min(SURFACE_OFFSET, (high - low) * 0.25));
         if (!covered(shape, voids, box, centerX, high + 0.001, centerZ)) {
-            quad(consumer, pose, pos,
-                    box.minX, high, box.maxZ,
-                    box.maxX, high, box.maxZ,
-                    box.maxX, high, box.minZ,
-                    box.minX, high, box.minZ,
-                    0.0F, 1.0F, 0.0F, red, green, blue, alpha);
+            surface(consumer, pose, pos, box.minX, box.minZ, box.maxX, box.maxZ, top,
+                    red, green, blue, alpha, rims);
         }
+        float sideRed = red * SIDE_SHADE;
+        float sideGreen = green * SIDE_SHADE;
+        float sideBlue = blue * SIDE_SHADE;
         if (!covered(shape, voids, box, centerX, centerY, box.maxZ + 0.001)) {
             quad(consumer, pose, pos,
                     box.minX, low, box.maxZ,
                     box.maxX, low, box.maxZ,
-                    box.maxX, high, box.maxZ,
-                    box.minX, high, box.maxZ,
-                    0.0F, 0.0F, 1.0F, red, green, blue, alpha);
+                    box.maxX, top, box.maxZ,
+                    box.minX, top, box.maxZ,
+                    0.0F, 0.0F, 1.0F, sideRed, sideGreen, sideBlue, alpha);
         }
         if (!covered(shape, voids, box, centerX, centerY, box.minZ - 0.001)) {
             quad(consumer, pose, pos,
                     box.minX, low, box.minZ,
                     box.maxX, low, box.minZ,
-                    box.maxX, high, box.minZ,
-                    box.minX, high, box.minZ,
-                    0.0F, 0.0F, -1.0F, red, green, blue, alpha);
+                    box.maxX, top, box.minZ,
+                    box.minX, top, box.minZ,
+                    0.0F, 0.0F, -1.0F, sideRed, sideGreen, sideBlue, alpha);
         }
         if (!covered(shape, voids, box, box.maxX + 0.001, centerY, centerZ)) {
             quad(consumer, pose, pos,
                     box.maxX, low, box.minZ,
                     box.maxX, low, box.maxZ,
-                    box.maxX, high, box.maxZ,
-                    box.maxX, high, box.minZ,
-                    1.0F, 0.0F, 0.0F, red, green, blue, alpha);
+                    box.maxX, top, box.maxZ,
+                    box.maxX, top, box.minZ,
+                    1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
         }
         if (!covered(shape, voids, box, box.minX - 0.001, centerY, centerZ)) {
             quad(consumer, pose, pos,
                     box.minX, low, box.maxZ,
                     box.minX, low, box.minZ,
-                    box.minX, high, box.minZ,
-                    box.minX, high, box.maxZ,
-                    -1.0F, 0.0F, 0.0F, red, green, blue, alpha);
+                    box.minX, top, box.minZ,
+                    box.minX, top, box.maxZ,
+                    -1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
         }
     }
 
@@ -434,40 +447,124 @@ public final class LiquidFieldRenderer {
 
     private static void box(VertexConsumer consumer, PoseStack.Pose pose, BlockPos pos,
                             double minX, double minZ, double maxX, double maxZ,
-                            double bottom, double height,
-                            float red, float green, float blue, float alpha) {
-        double top = bottom + height + SURFACE_OFFSET;
-        double bottomClip = bottom - SURFACE_OFFSET;
+                            double bottom, double height, double ceiling,
+                            float red, float green, float blue, float alpha,
+                            List<Integer> rims) {
+        if (height <= 1.0e-4) {
+            return;
+        }
+        double offset = Math.min(SURFACE_OFFSET, height * 0.25);
+        double top = Math.min(ceiling - 1.0e-4, bottom + height + offset);
+        if (top - bottom <= 1.0e-4) {
+            return;
+        }
+        surface(consumer, pose, pos, minX, minZ, maxX, maxZ, top,
+                red, green, blue, alpha, rims);
+        float sideRed = red * SIDE_SHADE;
+        float sideGreen = green * SIDE_SHADE;
+        float sideBlue = blue * SIDE_SHADE;
         quad(consumer, pose, pos,
-                minX, top, maxZ,
-                maxX, top, maxZ,
+                minX, bottom, minZ,
+                maxX, bottom, minZ,
                 maxX, top, minZ,
                 minX, top, minZ,
+                0.0F, 0.0F, -1.0F, sideRed, sideGreen, sideBlue, alpha);
+        quad(consumer, pose, pos,
+                maxX, bottom, maxZ,
+                minX, bottom, maxZ,
+                minX, top, maxZ,
+                maxX, top, maxZ,
+                0.0F, 0.0F, 1.0F, sideRed, sideGreen, sideBlue, alpha);
+        quad(consumer, pose, pos,
+                minX, bottom, maxZ,
+                minX, bottom, minZ,
+                minX, top, minZ,
+                minX, top, maxZ,
+                -1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
+        quad(consumer, pose, pos,
+                maxX, bottom, minZ,
+                maxX, bottom, maxZ,
+                maxX, top, maxZ,
+                maxX, top, minZ,
+                1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
+    }
+
+    private static void surface(VertexConsumer consumer, PoseStack.Pose pose, BlockPos pos,
+                                double minX, double minZ, double maxX, double maxZ, double y,
+                                float red, float green, float blue, float alpha,
+                                List<Integer> rims) {
+        quad(consumer, pose, pos,
+                minX, y, maxZ,
+                maxX, y, maxZ,
+                maxX, y, minZ,
+                minX, y, minZ,
                 0.0F, 1.0F, 0.0F, red, green, blue, alpha);
+        double inset = 0.0;
+        for (int rim : rims) {
+            if (Math.min(maxX - minX, maxZ - minZ) <= (inset + RIM) * 2.0) {
+                break;
+            }
+            ring(consumer, pose, pos, minX + inset, minZ + inset, maxX - inset, maxZ - inset,
+                    y, rim, alpha);
+            inset += RIM;
+        }
+    }
+
+    private static List<Integer> rims(List<LiquidFieldPayload.Layer> layers, int uppermost,
+                                      double volume) {
+        if (uppermost == 0 && layers.getFirst().height() >= volume * 0.9) {
+            return List.of();
+        }
+        int[] tints = new int[layers.size()];
+        for (int index = 0; index < layers.size(); index++) {
+            tints[index] = layers.get(index).tint();
+        }
+        return LiquidSurfaceColors.rims(tints, uppermost);
+    }
+
+    private static void ring(VertexConsumer consumer, PoseStack.Pose pose, BlockPos pos,
+                             double minX, double minZ, double maxX, double maxZ, double y,
+                             int rim, float alpha) {
+        if (rim < 0) {
+            return;
+        }
+        double width = Math.min(RIM, Math.min(maxX - minX, maxZ - minZ) * 0.25);
+        if (width <= 1.0e-4) {
+            return;
+        }
+        double insetX0 = minX + width;
+        double insetX1 = maxX - width;
+        double insetZ0 = minZ + width;
+        double insetZ1 = maxZ - width;
+        double lifted = y + 0.0005;
+        float red = ((rim >> 16) & 0xFF) / 255.0F;
+        float green = ((rim >> 8) & 0xFF) / 255.0F;
+        float blue = (rim & 0xFF) / 255.0F;
+        float rimAlpha = Math.min(1.0F, alpha + 0.2F);
         quad(consumer, pose, pos,
-                minX, bottomClip, minZ,
-                maxX, bottomClip, minZ,
-                maxX, top, minZ,
-                minX, top, minZ,
-                0.0F, 0.0F, -1.0F, red, green, blue, alpha);
+                minX, lifted, minZ,
+                minX, lifted, insetZ0,
+                maxX, lifted, insetZ0,
+                maxX, lifted, minZ,
+                0.0F, 1.0F, 0.0F, red, green, blue, rimAlpha);
         quad(consumer, pose, pos,
-                maxX, bottomClip, maxZ,
-                minX, bottomClip, maxZ,
-                minX, top, maxZ,
-                maxX, top, maxZ,
-                0.0F, 0.0F, 1.0F, red, green, blue, alpha);
+                minX, lifted, insetZ1,
+                minX, lifted, maxZ,
+                maxX, lifted, maxZ,
+                maxX, lifted, insetZ1,
+                0.0F, 1.0F, 0.0F, red, green, blue, rimAlpha);
         quad(consumer, pose, pos,
-                minX, bottomClip, maxZ,
-                minX, bottomClip, minZ,
-                minX, top, minZ,
-                minX, top, maxZ,
-                -1.0F, 0.0F, 0.0F, red, green, blue, alpha);
+                minX, lifted, insetZ0,
+                minX, lifted, insetZ1,
+                insetX0, lifted, insetZ1,
+                insetX0, lifted, insetZ0,
+                0.0F, 1.0F, 0.0F, red, green, blue, rimAlpha);
         quad(consumer, pose, pos,
-                maxX, bottomClip, minZ,
-                maxX, bottomClip, maxZ,
-                maxX, top, maxZ,
-                maxX, top, minZ,
-                1.0F, 0.0F, 0.0F, red, green, blue, alpha);
+                insetX1, lifted, insetZ0,
+                insetX1, lifted, insetZ1,
+                maxX, lifted, insetZ1,
+                maxX, lifted, insetZ0,
+                0.0F, 1.0F, 0.0F, red, green, blue, rimAlpha);
     }
 
     private static void quad(VertexConsumer consumer, PoseStack.Pose pose, BlockPos pos,
