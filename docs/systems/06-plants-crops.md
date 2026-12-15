@@ -2,6 +2,7 @@
 
 > 状态：设计草案；决策见 `DECISIONS.md`（B7–B9、C1–C5）。
 > 一句话：植物复用生物物质的三因子，只是器官轴不同；作物是一条**生长关系**，不是一组物品。
+> 实现状态（2026-12-15）：`binding/conversion/growth_bone_meal.json`（`method=bone_meal`、`kind=growth`）与 `binding/container/composter.json` 已存在；`growth/`、`decompose/`、催熟逻辑与堆肥配方**未实现**。
 
 ---
 

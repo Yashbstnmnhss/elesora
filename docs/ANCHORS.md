@@ -304,7 +304,7 @@ D:\AGSLGame\tools\mc-ai-coding-assistant\cache\decompiled\1.21.1\mojmap\
 - item modifier 根为一个 function 或数组；每 function 用 `type` + conditions 列表（1.21.1 里是 `conditions`）。
 - loot context 参数：origin, this/attacker/direct_attacker/attacking_player, tool, block_state, block_entity, explosion_radius, damage_source, enchantment level。
 
-**Elesora 用法**：`preds/` 必须完全复用这套语义，只扩展 `elesora:item_id/has_tag/lacks_tag/match_block` 叶子；`random_sequence` 是确定性抽样锚点，必须转成 context hash；不要发明选择器语言，也不要把 26.3 的 `type` 键或 context provider 抄进 1.21.1。
+**Elesora 用法**：`preds/` 必须完全复用这套语义，只扩展 `elesora:item_id/target_tag/lacks_tag/block_item/match_block` 叶子（`AGENTS.md` §10；代码已注册的类型见 `BUGS.md` X24）；`random_sequence` 是确定性抽样锚点，必须转成 context hash；不要发明选择器语言，也不要把 26.3 的 `type` 键或 context provider 抄进 1.21.1。
 
 ### 3.5 标签与ResourceManager覆盖
 
@@ -633,7 +633,7 @@ D:\AGSLGame\tools\mc-ai-coding-assistant\cache\decompiled\1.21.1\mojmap\
 
 ### 7.1 必须进入 datapack 的锚点
 
-- `preds/<id>.json`：复用 1.21.1 `condition + all_of/any_of/inverted/reference`；扩展叶子只允许 `elesora:item_id/has_tag/lacks_tag/match_block`。
+- `preds/<id>.json`：复用 1.21.1 `condition + all_of/any_of/inverted/reference`；扩展叶子只允许 `elesora:item_id/target_tag/lacks_tag/block_item/match_block`（`AGENTS.md` §10）。
 - `rules/thermodynamics.json`：燃料 burn time → energy 排序；热源伤害/亮度分层。
 - `rules/kinetics.json`：铜氧化 `64/1125/ratio²/0.75`、堆肥概率、火焰 odds、燃烧概率。
 - `rules/fluid.json` + `rules/thermodynamics.json`：水/岩浆 level/9、source 规则、冰/雪亮度阈值、相变产物条件。

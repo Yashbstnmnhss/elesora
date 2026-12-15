@@ -498,7 +498,7 @@ com.<modid>/
 
 ### 10.9 第二轮深挖（新增）
 
-30. **G 缺熵项**：当前 G 只有能量项。相变潜热、温度对平衡的定性影响需要 `G = H - T*S`，`S` 由相态与分子复杂度推导。不补熵项，相图和温度效应都不自洽。
+30. ~~**G 缺熵项**：当前 G 只有能量项。相变潜热、温度对平衡的定性影响需要 `G = H - T*S`，`S` 由相态与分子复杂度推导。不补熵项，相图和温度效应都不自洽。~~ → 2026-12-15 复核：已补（`FreeEnergy.entropy` + `entropy_terms`，并含混合熵 `mixingEntropy`）。
 31. **原子项相消的双刃剑**：质量守恒反应中 `Σ原子能焓` 两边抵消，ΔG 只看键能/拓扑/相态 —— 随机原子常数不会破坏 ΔG（好），但**键能排序**完全决定反应方向，必须专门设计并自检。
 32. **温度模型未定义**：燃料 → 实际 T 的映射（煤 / 烈焰粉 / 岩浆桶各多少 K）、各容器升温曲线与散热速率都没有定。没有它，`T` 只是空变量。
 33. **催化剂如何"在位"**：催化剂不消耗但必须存在于反应场所。原版容器槽位有限（熔炉 input/fuel/output；炼药台 ingredient + 3 瓶）。需要定义催化剂载体（垫在锅下的方块？input 槽中带标签且不消耗的物品？）。
@@ -536,7 +536,7 @@ S_mix = -R * Σ_i x_i*ln(x_i)                 // 相内混合
 
 ### 11.2 温度阶梯：fixed，不生成
 
-温度是规则的一部分，必须可预测，全部 authored 在 `phases.json`：
+温度是规则的一部分，必须可预测。原定全部 authored 在 `phases.json`；该文件不存在，当前已落地的是 `rules/thermodynamics.json`（`standard_temperature=293`、`phase_weights` 的 melt/boil 项）与 `rules/fluid.json`（`phase.hot_temperature`），其余阶梯值尚未数据化：
 
 | 来源 | T (K) |
 |---|---|
@@ -727,7 +727,7 @@ L0 元层     定义术语类型/Provider 类型/宏，抽象操作本身可配�
 
 ### 12.4 命名
 
-项目名 **Elesora**，modid `elesora`，包名 `com.agsl.elesora`。实际工程改名（gradle.properties / 包路径 / @Mod / mods.toml / lang key）尚未执行，待切换到实现时统一处理。
+项目名 **Elesora**，modid `elesora`，包名 `com.agsl.elesora`。工程改名已在实现中执行（gradle.properties / 包路径 / @Mod / mods.toml / lang key 均为 elesora）。
 
 ### 12.5 元抽象引入的新风险
 
@@ -899,7 +899,7 @@ MVP 阶段：**完全不依赖 JEI**（无 compileOnly、无运行时依赖）�
 - MC 风格 codec 分派 DSL：`RulePredicate` 与 `RuleOperator` 都是 sealed interface + type 注册表；引擎不写字符串比较。递归谓词用 `Codec.lazyInitialized`。
 - **移除 standard pH**：pH 与 H 元素高度绑定，T/P 是不得不规定的边界条件，pH 应从组成涌现，不能特判。
 
-### 15.4 化合物与结构粒度契约（已定，待实现）
+### 15.4 化合物与结构粒度契约（已定，部分实现，见 §15.7）
 - **图是唯一真相**；组成 key、片段包、命名都是视图或缓存，不能反向定义化学。
 - 化合物身份 = `(CompositionKey, StructureHash)`；取消预生成，改为惰性构造 + LRU 缓存。
 - 结构来源：**历史驱动** —— 反应算子修改连接图；单质用确定性价键构造（亲和度配对 + 种子破平局）。先生成图，后检测模式并打包。
@@ -920,7 +920,7 @@ MVP 阶段：**完全不依赖 JEI**（无 compileOnly、无运行时依赖）�
 - 物品/方块外观色 = 组成元素颜色按原子数混合；"外观反映化学组成"，不需要逐物品写颜色。
 - 3D 渲染用 MC 风格几何要素（像素化小方块原子 + 细方块键），做成独立模块以便 JEI/手册复用；主色调倾向待用户进一步明确。
 - 元素引用文本组件先走"约定式"：普通 `Component` + Hover/Click 事件，ID 编码在点击命令中；真自定义 Component 序列化等到需要跨存档持久化时再做。
-- 状态（2026-12-14）：tooltip 富文本与 `CompositionBar` 已实现 v1，见 `systems/08-text-ponder.md`；点击只复制式子，详情页待 elebook 整合。
+- 状态（2026-12-15）：tooltip 富文本与 `CompositionBar` 已实现 v1，见 `systems/08-text-ponder.md`；点击复制式子，详情页已由 `SubstanceDetailsScreen` 落地（PD17），elebook 整合另说。
 
 ### 15.7 图层的当前实现状态
 - 已落地 `Atom` / `Bond(order)` / `MoleculeGraph` / `MoleculeGraphBuilder` / `StructureHash` / `GraphDescriptors`。
@@ -981,6 +981,8 @@ MVP 阶段：**完全不依赖 JEI**（无 compileOnly、无运行时依赖）�
 - 证据：`MechanismReportTest` 打印 direct/catalyzed 两栏通道与 `formation barrier direct=17.22 catalyzed=9.47`。
 
 ### 15.11 热力学 system / 区域量 / 区域物质（已落地）
+
+> 2026-12-15 复核：压力已改为派生（`ThermoSystem.pressure()`，无字段/setter）；气体已由 `GasGrid` 节点账本取代下文的三形态/`FlockField` 设计，下文保留作历史记录。
 三个层级，强度量（T、P）与广延量（气体库存）分开处理：
 
 | 层级 | 类型 | 归属 |
@@ -992,18 +994,18 @@ MVP 阶段：**完全不依赖 JEI**（无 compileOnly、无运行时依赖）�
 **双轴边界**（把"封闭"与"隔离"拆开）：
 - 质量边界 `Boundary`：OPEN / SEMI / SEALED（物质交换，`leakRate` 0 / 参数 / 1）
 - 热量边界 `ThermalBoundary`：CONDUCTIVE / INSULATING（弛豫速率 ×0.15）
-- **SEALED 的 P 必须推导**：`P = n_total·R·T/V`（`recomputeSealedPressure`），开放/半封闭取环境 P
+- **SEALED 的 P 必须推导**：`P = n_total·R·T/V`（`ThermoSystem.pressure()` 现为派生），开放/半封闭取环境 P
 
 **热扩散 = 解析核，不跑网格**：
 `T(x) = T_ambient + Σ P_s·exp(−d/λ_s)`（`HeatSource`/`HeatField`，O(热源数)，同 tick 缓存）
 λ 与源强度进 config/规则，不逐格传导。
 
-**气体 = 三种形态，无逐格场**：
+**气体（当时设计，已被 `GasGrid` 节点账本取代）**：
 1. 系统内 = 整数物种库存（守恒）
 2. 开放空气 = 释放瞬间的云实体（§12.3）
 3. 近似场 = `FlockField` 稀疏粒子（群鸟规则：分离 + 聚合 + 漂移 + 衰减 + 源注入 + 预算裁剪）
    - 粒子只做"场长什么样"与局部查询，不记账；真正守恒在 `ThermoSystem`
-   - 预算、衰减、λ 全部进 `Config`（`particleBudget` / `particleDecay` / `heatFireFalloff` / `heatLavaFalloff` / `sealedPressureConstant`）
+   - 预算、衰减进 `Config`（`gasNodeBudget` / `gasMassDecay`，内部名 `particleBudget`/`particleDecay`）；热源衰减进 `Config`（`heatFireFalloff` / `heatLavaFalloff`）；压力常数进 `rules/thermodynamics.json`
 
 **反特判**：容器与密闭结构只提供"边界 + 热源 + 体积"，不定义反应；扩散与平衡都由上述模型推导。
 
@@ -1018,6 +1020,8 @@ MVP 阶段：**完全不依赖 JEI**（无 compileOnly、无运行时依赖）�
 - UI 约定：**不新开页面**；debug 信息只在世界内叠加显示；图鉴复用 `gui/book.png` 的左右两页版式。
 
 ### 15.13 场层：热场与气场（已落地）
+
+> 2026-12-15 复核：气体已改由 `GasGrid` 节点账本（`FieldState` 持有）；`FlockField`/云实体路线不再使用。热场仍为解析核 `HeatField`。下文保留作历史记录。
 
 **结构**：场不是逐格网格，而是"每维度一个对象 + 稀疏元素"。
 
@@ -1058,7 +1062,7 @@ T(x) = T_ambient + Σ P_s · exp(−d_s / λ_s)
 - 证据：`FieldRulesTest` 3 项——随包 JSON 可解析且岩浆是最强常见源、衰减率可配、场内温度回落环境。
 - **未接线**：`vent()` 尚无真实调用方（缺 BlockEntity 宿主）；粒子无物种身份；无气压梯度；`AreaEffectCloud` 未接。
 
-### 15.14 气体物质与压力（概念已定，待实现）
+### 15.14 气体物质与压力（部分实现：`GasGrid` + 派生 `P`；`AreaEffectCloud` 载体未接）
 
 **结论：P 不是独立量，是 n 的另一种写法。**
 
@@ -1069,7 +1073,7 @@ P_i   = n_i·R·T / V        ← 分压 = 该物种摩尔数换算单位
 
 原始量只有三个：`n_i`（物种库存，携带身份）、`T`（能量）、`V`（几何）。系统 P 是派生读数；环境 P 是外生边界条件（维度/高度给定）。
 
-**推论（必须改）**：
+**推论（必须改；2026-12-15 已实现：`ThermoSystem.pressure()` 为派生，无字段/setter）**：
 - 删除 `ThermoSystem` 的可写 `pressure` 与 `setPressure`，改为派生属性
   - `SEALED`：`P = Σn·R·T/V`
   - `OPEN`：`P = ambient`
@@ -1096,7 +1100,7 @@ P_i   = n_i·R·T / V        ← 分压 = 该物种摩尔数换算单位
 
 **空气模型**：
 - 现在按 **A：无限汇**——只有 `T / P / 气氛标签`，无组成、不可采集
-- 接口按 **B** 预留：`Atmosphere.composition()` 现在返回空列表；以后填上，"能不能采空气"由数据决定，代码不写 `if (canHarvestAir)`
+- 接口按 **B** 预留：`AtmosphereSpec`（`binding/atmosphere/<id>.json`）已有 `media` 字段，但运行期空气按模型 A 处理；以后启用 B 时，"能不能采空气"由数据决定，代码不写 `if (canHarvestAir)`
 - 禁止把空气写成现实映射（"空气=氮氧"属特判）；若启用 B，组成应**每存档生成**
 
 **已定（2026-12-09）**：逸散前**允许短时抢收**（瓶装，量从粒子扣，仍守恒）；空气按 **A 起步**，接口留成 **B** 的形状。
@@ -1126,7 +1130,7 @@ P_i   = n_i·R·T / V        ← 分压 = 该物种摩尔数换算单位
 | # | 问题 |
 |---|---|
 | 5 | 缺 BlockEntity 宿主，`ThermoSystem` / `vent()` 无真实调用方 |
-| 6 | 发现系统（§4.5）、多相分离（§5）、MVP 四个注册项（§13.2）均未实现 |
+| 6 | 发现系统（§4.5）、多相分离（§5）未实现；MVP 注册项只实现了 `compound_sample`（`analyzer`/`element_ore`/`compound_block` 未实现） |
 
 **文档漂移**
 
@@ -1683,7 +1687,7 @@ binding minecraft:oak_planks family=elesora:planks_family formula=E2F mass=41.80
 **已知局限**（下一层才做）：
 
 - `profile` 目前只能表达 `cohesion / reactivity / energy / affinity / valence` 五个轴的**目标均值**
-- 组件（P2）、配方（P3）、方块属性（P4）还没有转成约束项，只是被 tag 近似
+- 组件（P2）、配方（P3）、方块属性（P4）已在后续实现中接入（见 §16.29）；`profile` 仍只表达五个轴的目标均值
 - 质量单位沿用 `CompoundGenerator` 的任意单位（10 + 2·cohesion），不是克
 
 - 证据：`CompositionSolverTest` 7 项——每个 family 都有组成、确定性、不同 family 不塌缩、质量为正、空表安全、**profile 确实改变选择**、带 profile 仍保持可行
@@ -1734,17 +1738,17 @@ data/elesora/binding/items/<namespace>/<path>.json
 
 | 源 | 用途 | 状态 |
 |---|---|---|
-| item / block tag | family 归属 + profile | 已用（3 条投影） |
-| **block properties**（hardness / blast / flammable / light） | L3：无 tag 方块的 profile 约束 | 待接 |
-| **data components**（`food` / `tool` / `max_damage` / `potion_contents` / `compostable` …） | P2：功能必要条件 | 待接 |
-| **recipes**（shaped / shapeless / smelting / stonecutting / smithing） | L2：组成沿配方图传播 | 待接（Phase A） |
+| item / block tag | family 归属 + profile | 已用 |
+| **block properties**（hardness / blast / flammable / light） | L3：无 tag 方块的 profile 约束 | 已用（`binding/block_property` + `binding/generated/block_properties.json`） |
+| **data components**（`food` / `tool` / `max_damage` / `potion_contents` / `compostable` …） | P2：功能必要条件 | 已用（`ItemFeatures`、`FoodSystem`、`ContainerView`） |
+| **recipes**（shaped / shapeless / smelting / stonecutting / smithing） | L2：组成沿配方图传播 | 已用（`RecipeGraph` / `Conservation`） |
 | 酿造（1.21.1 硬编码） | 功能一致性校验 | 待接 |
 
 **覆盖率度量**：`/elesora binding stats` 遍历全部物品，输出 `已绑定/总数 + 耗时`，作为 Phase A 的验收基线。
 
 ### 16.30 调试绘制（独立系统，暂缓）
 
-世界内可视化（enclosure / 温度 / 压力 / system / gas）属于**另一个系统**，用户会单独要求做 debug draw，当前不实现。
+世界内可视化（enclosure / 温度 / 压力 / system / gas）属于**另一个系统**。当前已实现 `/elesora field debug` 的 HUD 文本读数；完整的世界内线框/包围盒绘制未做。
 
 ### 16.31 Phase A v1：配方族传播（已落地）
 
@@ -2094,12 +2098,12 @@ binding opaque: mixture=0 ingredientOnly=0 orphan=0
 
 **剩余语义缺口**：`ignored 111` 是分母外（创造/调试 + 无任何证据的物品）。真正没有证据源的类别只剩"实体交互获得"（刷犰狳得鳞甲），目前靠"配方输入"这条弱证据兜住。
 
-### 16.56 绑定空间化：稳定性 = 存在性（提案，未实现）
+### 16.56 绑定空间化：稳定性 = 存在性（提案；相态谓词 A2 已实现，其余未实现）
 
 **问题**：现在的绑定是"逐物品在候选集里挑一个 profile 最接近的组合 + 族哈希抖动"。它没有空间概念，导致两个硬伤：
 
-1. **物态不守恒**：`dirt` 的 profile 只约束 `cohesion/energy/reactivity`，不约束相态，所以可能选到低 cohesion 的"液体元素"。`observables.json` 里虽然有 `phase` 权重，但 `CompositionSolver.value` 的 switch 根本没有 `phase` 分支。
-2. **近似性丢失**：`jitter(familyKey, i)` 是**高频噪声**，逐物品独立，天然破坏"邻居相似"。石头/泥土/草方块之间没有任何耦合项。
+1. **物态不守恒**：`dirt` 的 profile 只约束 `cohesion/energy/reactivity`，不约束相态，所以可能选到低 cohesion 的"液体元素"。~~`observables.json` 里虽然有 `phase` 权重，但 `CompositionSolver.value` 的 switch 根本没有 `phase` 分支~~ → 2026-12-15 复核：`CompositionSolver` 已按相态筛选（`matchesPhase`、`PhaseEnvelope`）。
+2. **近似性丢失**：~~`jitter(familyKey, i)` 是**高频噪声**，逐物品独立，天然破坏"邻居相似"。石头/泥土/草方块之间没有任何耦合项。~~ → 2026-12-15 复核：`jitter()` 已删除；连续性（`ContinuityRules`）已接入求解（`CompositionSolver` 的 continuity 项）。
 
 **缺失的公理**：**存在即平衡**。一个物品能在某维度/群系里长期存在，本身就是"它在该 ambient 下稳定"的观测证据。这一条不是特判，而是唯一能让"该惰的惰、该活泼的活泼"自洽的办法。
 
@@ -2254,6 +2258,9 @@ unknown   : 无任何证据
 | P1 | 相态谓词 + 元素 `Tm/Tb` | 相态违规 = 0 |
 | P2 | `G` 线性部分 + 稳定性裕度 | 稳定性违规 = 0 |
 | P3 | 图正则逆解替换逐物品 argmin | kNN/随机对 < 0.5 |
+| P4 | 分解搜索（Bundle 划分） | 无 exergonic 通道 |
+| P5 | 配方能量约束 | 残差在容差内 |
+| P6 | 界面项 / 复合物 | 草方块 `g < 0.2` 且表面偏析 |
 
 **P3 实测（2026-12-10）**：`binding/continuity.json` 驱动的单遍耦合已跑通。
 
@@ -2814,9 +2821,9 @@ tests: 138, failures: 0
 
 **第一次尝试的错误**：对所有多组分都套 head/handle → 350 个物品变成 `part+handle+head+part` 四段，蜡烛被标成"柄+头"。加 `TOOL`/耐久判据后收敛为 5 类。
 
-**下一步**：`shell`/`content`、工具属性从 parts 派生、合金数值。
+**下一步**：工具属性从 parts 派生、合金数值（`shell`/`content` 已由 `ContainerView` 落地）。
 
-### 16.79 部件装配：完整设计（提案，仅第一片已实现）
+### 16.79 部件装配：完整设计（提案；head/handle 与 shell/content 已落地，属性派生待做）
 
 **核心命题**：物品不是"一个物质"，是**有角色的部件集合**。
 
@@ -2947,7 +2954,7 @@ defects: lattice order distribution {ordered=41, mixed=798, defective=385},
 
 **同材料附魔不变式**：绑定只以物品 id 为输入（`resolve(ResourceLocation)`），**不接受 ItemStack**，所以同物品不同附魔的组成天然相同；`DefectView` 只读取附魔等级做展示/玩法，不参与身份。测试 `DefectViewTest` 覆盖"opaque 绑定无晶格序"。
 
-**未实现**：真正的附魔→缺陷注入、铁砧转移、砂轮退火；当前只有"缺陷容量"这个派生量与分布统计。
+**状态（2026-12-15）**：按 §16.76 保持派生量、不存组件：`DefectView.defectLevels = enchantLevels + fatigueLevels`（`DefectView.java:80-82`），注入/铁砧转移/砂轮退火由原版机制自然产生；尚未做专属的附魔→缺陷数值曲线。
 
 ### 16.75 品位：原子占比 + 掉落质量的合成（2026-12-10）
 
@@ -3109,14 +3116,11 @@ tests: 137, failures: 0
 
 矿的两相 Bundle 仍然生效（`ore phases pass 0/1: applied 7/6`，品位 0.12–0.95）。
 
-**已知边界（下一步）**：
+**已知边界（2026-12-15 复核更新）**：
 
-1. 状态仍是"点源叠加 + 粒子预算"，网格只用于**采样与显示**；真正的区域状态（cell 持有 `Bundle + amount + T`）尚未落地
-2. gas 目前没有生产者（`vent` 零调用），所以调试视图里通常只有热、没有气
-3. `ambient` 仍按 anchor 单点采样，未按查询位置取，属于待修的粗粒化问题
-| P4 | 分解搜索（Bundle 划分） | 无 exergonic 通道 |
-| P5 | 配方能量约束 | 残差在容差内 |
-| P6 | 界面项 / 复合物 | 草方块 `g < 0.2` 且表面偏析 |
+1. ~~状态仍是"点源叠加 + 粒子预算"~~ → 已演进：气体是 `GasGrid` 节点账本、液体是 `ContentField` 账本（`ContentCell = V + n_i + T`），粒子只负责渲染。
+2. `FieldManager.vent()` 仍无真实调用方（只有定义）；气体由其他路径产生，调试视图可同时有热与气。
+3. ~~`ambient` 仍按 anchor 单点采样~~ → 环境温度已按查询位置取（`FieldManager.temperatureAt(level,pos)`，液体/气体/设备多处使用）。
 
 **状态（2026-12-10）**：P1 已落地（仅方块，`Phase.SOLID` 硬筛）。实测 `violations=0 relaxed=0`，覆盖率仍 100%，耗时 317→457ms。非方块物品暂不约束（等 `form` 层）。
 
@@ -3523,10 +3527,10 @@ protection → 面密度/韧性修正
 |---|---|---|
 | 是否混合物 | `fractions.size() > 1` | 立即 |
 | 是否单质/化合物 | `fractions.size() == 1` 且图连通 | 立即 |
-| 是否稳定 | `ΔG_mix < 0` | 等混合自由能公式（已规划） |
-| 是否会分相 | `ΔG_mix > 0` 只给“不稳定倾向”，不等于 binodal；binodal = `μ_i(x)` 公切线共存区，spinodal = `d²G/dx² = 0` | 等多相系统 |
+| 是否稳定 | `ΔG_mix < 0` | 已具备（`FreeEnergy.mixingGibbs`） |
+| 是否会分相 | `ΔG_mix > 0` 只给“不稳定倾向”，不等于 binodal；binodal = `μ_i(x)` 公切线共存区，spinodal = `d²G/dx² = 0` | 判据已有；多相分离未实现 |
 
-这样地基是**可扩展的**：今天先只用"是否混合物"，将来加 `ΔG_mix` 不需要改 Bundle 的结构。
+这样地基是**可扩展的**：`ΔG_mix` 已由 `FreeEnergy.mixingGibbs` 提供，Bundle 的结构无需改动。
 
 **组分相态**：`Bundle` 的每个条目自带相态（油水、矿浆都是多相），不是一个整体相态。
 
@@ -3540,6 +3544,8 @@ protection → 面密度/韧性修正
 ```
 
 ### 16.32 证据来源解耦：6 个独立系统
+
+> 2026-12-15 复核：这是目标架构；代码中尚无 `EvidenceSource`/`Evidence` 实现（各 holder 仍直接读数据）。
 
 绑定器只消费**统一的证据结构**，不直接读 tag/配方/组件。
 
@@ -3593,7 +3599,7 @@ family：取最高优先级来源给出的 hint
 | 稳定性 `S` | `base − π·w − \|γ̄−4\|·w + 环/离域/张力/拥挤项` | `π, γ, 拓扑` | `thermodynamics.json` | ✅ |
 | 熔点 `T_m` | `melt_base + γ·w + π·w` | `γ, π` | `thermodynamics.json` | ✅ |
 | 沸点 `T_b` | `boil_base + γ·w + m·w + (P−P0)·w` | `γ, m, P` | 同上 | ✅ |
-| **孔隙率 `φ`** | 结构推导（空腔/环网比例）；暂用 tag 代理 | 拓扑 | 待定 | ⏳ |
+| **孔隙率 `φ`** | 结构推导（空腔/环网比例，`Porosity` + `PorosityRules`） | 拓扑、组成 | `rules/porosity.json` | ✅ |
 | **隔热性 `k_eff`** | `k_solid(1−φ)^1.5 + k_gas·φ`，`k_solid=f(γ, 离域)` | `γ, φ` | `formulas.json` | ✅ 公式，⏳ `k_solid` |
 | 硬度 `H` | `γ̄ + 键级·w + 环数·w − 转动自由度` | `γ, 拓扑` | 待入 | ⏳ |
 | 发光 `L` | `f(ε, 离域长度)` | `ε, 拓扑` | 待入 | ⏳ |
@@ -3671,6 +3677,8 @@ tag / recipe / component / anchor / override 都只是**这些原语的编解码
 - **合理性可测**：R1–R6 全部能写成测试；R3/R6 是当前最危险的
 
 ### 16.35 守恒优先 + 质量亏损的补偿公理
+
+> 2026-12-15 复核：`MassRules.alpha/kappa` 已加载但当前无消费者；本节公理尚未接线。
 
 **原则**：质量不能凭空消失。配方/熔炼造成的质量差必须记账，不允许静默丢弃。
 
@@ -3769,7 +3777,7 @@ binding coverage: 1224/1224 (100%)   phase violations=0   tests 143/0
 
 **已知残余**
 
-1. `wool_carpets`（`E2OAn2SeLeAr`）仍不等于羊毛（`An3Se2Ar3`）：地毯染色配方的候选表里缺自身，未被识别为自指边。
+1. ~~`wool_carpets`（`E2OAn2SeLeAr`）仍不等于羊毛（`An3Se2Ar3`）：地毯染色配方的候选表里缺自身，未被识别为自指边。~~ → 2026-12-15 复核：§16.84 已记录地毯=羊毛修复。
 2. `netherite_sword` 含 O/H/Le：下界合金链的输入本身带这些元素，可解释但不好看。
 3. `root` 标签取"最重输入"，多输入装配（信标、TNT）会归到某一个根，标签偏粗。
 
@@ -3868,8 +3876,8 @@ binding coverage 1224/1224 (100%)   phase violations=0   tests 147/0
 
 **尚未修**
 
-1. `raw_copper` 与 `raw_iron` 仍同式（`E4V2Ne2`）：两种矿的方块特征几乎相同，需要按矿物带/矿脉再分。
-2. `wool_carpets`（`E2L4An2`）仍不等于羊毛：地毯染色边仍未被识别为自指。
+1. ~~`raw_copper` 与 `raw_iron` 仍同式（`E4V2Ne2`）~~ → 2026-12-15 复核：`bind_dump.tsv` 中 `raw_iron=EOl2`、`raw_copper=ETa2`，已不同式。
+2. ~~`wool_carpets`（`E2L4An2`）仍不等于羊毛~~ → 2026-12-15 复核：§16.84 已记录地毯=羊毛修复。
 3. 魔法/附魔类物品表达式偏长（`netherite_sword E2UEr2OtRy3Le`），因为输入链本身多元素。
 
 ### 16.83 质量账本 + 非简单合成标签（2026-12-10）
@@ -4050,10 +4058,10 @@ audit parts mismatch=11（三部件复合物原子预算那一类，未动）
 
 | 问题 | 判据 | 当前代码状态 |
 |---|---|---|
-| 能不能互溶 / 溶质往哪相跑 | 极性差 / `Δμ` | `Solubility` 已有链路，但 `Miscibility` 误用密度差 |
+| 能不能互溶 / 溶质往哪相跑 | 极性差 / `Δμ` | `Solubility` 已有链路；`Miscibility` 已改用极性差（`polarity_gap`），密度只排序 |
 | 谁在上谁在下 | 密度（重力势） | 正确 |
 
-`Miscibility.miscible()` 现在是 `|Δdensity| ≤ density_gap(400)`；`Solubility` 已具备完整亲和链：`CompoundMetrics.polarity/cohesion` → `polarityOf = tanh(polarity/scale)` → `base·exp(−(polarityWeight·|Δpolarity| + cohesionWeight·cohesion)/(R·T))`，以及 `mixedPolarity/mediumPolarity`。亲和力原语已经在，只差分相判据接上它。密度只保留"排序"职责。
+`Miscibility.miscible()` 当时是 `|Δdensity| ≤ density_gap(400)`；`Solubility` 已具备完整亲和链：`CompoundMetrics.polarity/cohesion` → `polarityOf = tanh(polarity/scale)` → `base·exp(−(polarityWeight·|Δpolarity| + cohesionWeight·cohesion)/(R·T))`，以及 `mixedPolarity/mediumPolarity`。亲和力原语已经在，分相判据已于 2026-12-15 接上（改用 `mixing.polarity_gap`，见 `BUGS.md` X1）。密度只保留"排序"职责。
 
 **职责表（谁也不许写别人的状态）**
 
@@ -4082,7 +4090,7 @@ Solubility(溶质, 相极性) × 相体积 → 各相份量（允许跨相分配
 
 **必须守住的失败模式**："各管各的"成立的前提是没有人写别人的状态，否则涌现退化成第二真相。历史上出现过三条这类病灶——`ThermoSystem.setPressure`（T1）、Java/datapack 双份 `0.012`（T3）、`S_mix` 无人接线（T2），三者均已在 2026-12-14 修复（P 派生、常量只留 datapack、`FreeEnergy.mixingEntropy` + `mix` 项）。因此本节明确：**相结构不落存档、分配结果不落存档，只有取出后的 `compound_sample` 进账本**。
 
-**前置债务**（不补则玩法一上手就漏质量或不确定）：BUGS `L3`（`mix()` 丢 `rejectedVolume`）、`L8`（`Map.copyOf` 顺序不确定）、`L4`（并查集 O(k²) 无预算）。改成按相分数分配后，复杂度反而降为 O(物种×相数)。
+**前置债务**：互溶分组的传递闭包问题（`BUGS.md` W25）仍需修；此前的 `mix()` 丢 `rejectedVolume` 与 `Map.copyOf` 顺序问题已修复。改成按相分数分配后，复杂度降为 O(物种×相数)。
 
 **验收**：双层层截图已存在；补 GameTest——取层前后 `Σn` 闭合（含残渣），以及"产物积累停住的反应在排掉一层后恢复"。
 

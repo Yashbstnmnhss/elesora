@@ -17,7 +17,7 @@
 4. `DESIGN.md`：总纲、玩法与数据规格的历史讨论；部分段落已过时，按下面文档校准。
 5. `ARCHITECTURE.md`：系统分层、包结构与边界；区分“目标结构”与“当前代码”。
 6. `BINDINGS.md` / `bindings/README.md`：Binding 系统纲领、机制和官能团草案。
-7. `DATAPACK.md`：datapack 目录与 codec 规格；注意与 `AGENTS.md` §10 的既有漂移。
+7. `DATAPACK.md`：datapack 目录与 codec 规格；以 `AGENTS.md` §10 为准。
 8. `PRINCIPLES.md`：涌现性、退化性、约束密度的讨论稿。
 9. `ANCHORS.md`：**原版事实锚点库**（1.21.1 exact 常数、wiki/源码出处、Elesora 用法）；谈“为什么这样绑定”先查这里。
 10. `REFERENCES.md`：**灵感与参照库**（科技 mod、相邻游戏、真实物理化学、发现系统、架空世界观）；谈“别人怎么做/能不能借”查这里。
@@ -32,9 +32,9 @@
 - 讨论结论只在 `systems/DECISIONS.md` 追加，并标 `已定 / 提案 / 待定`；
 - 改设计先改文档：`DESIGN.md` → `BINDINGS.md` / `DATAPACK.md` → 代码。
 
-## 已知漂移（接手人先看）
+## 现状与注意事项（接手人先看）
 
-- `binding/<type>/<id>.json` 已统一（`AGENTS.md` §10、`DATAPACK.md`、`ANCHORS.md`、代码 loader 一致）。
-- `preds/` 已实现（`PredicateSpecs` + `Predicates`，支持 `all_of/any_of/inverted/reference`）。
-- `registration/` 已移除，注册入口统一在 `content/`。
-- `docs/BUGS.md` 中部分条目基于 2026-12-14 快照，后续并行改动（热/Reservoir）需复核。
+- 目录约定：`binding/<type>/<id>.json`（`AGENTS.md` §10、`DATAPACK.md`、`ANCHORS.md`、代码 loader 一致）。
+- `preds/` 已实现（`PredicateSpecs` + `Predicates`，支持 `all_of/any_of/inverted/reference`）；`match_block` 尚未注册，条件类型清单见 `BUGS.md` X24。
+- 注册入口统一在 `content/`（`registration/` 已移除）。
+- `docs/BUGS.md` 的统计数字（测试数）与部分条目可能滞后于并行改动；执行前复核当前代码并重新运行测试。

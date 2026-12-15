@@ -2,6 +2,7 @@
 
 > 目的：覆盖 `Mechanics` 的其余词条，明确它们**不进入组成硬约束**，避免以后误加特判。
 > "不进入 binding" ≠ 不重要：它们属于表现层/身份层/实体层。
+> 落地核对（2026-12-15）：本页是分类索引。已进入 binding 的具体落点：`FoodSystem`（食物）、`binding/contribution/electrical/`（红石）、`binding/variant/physical_anvil.json`（铁砧）、`binding/block_property/` + `binding/generated/block_properties.json`（爆炸抗性等）。其余条目按判定保持非 binding。
 
 ---
 

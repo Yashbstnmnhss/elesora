@@ -2,6 +2,7 @@
 
 > 状态：设计草案。
 > 一句话：**档位/护甲材料/耐久从代码 API 生成；合金是“固定配比的混合物”，单独走 `alloys/` 关系。**
+> 实现状态（2026-12-15）：`alloys/` 与合金关系**未实现**（`src/main` 中无 alloy 条目）；已落地的相关部分只有物理变体（`binding/variant/physical_anvil.json`、`physical_copper.json`）与铜氧化 reaction。Tier/ArmorMaterial 生成源需逐个核对。
 
 ---
 

@@ -130,7 +130,7 @@
 | G15 | 碰撞：**任何碰撞形状**都算墙（门开=无碰撞可通），先保证气体不穿容器；面级气密留后续 | 已实现 |
 | G16 | 节点保存 `parts`（color→质量），扩散按组分进行；真空/节流/双气三个实验通过 | 已实现 |
 | G17 | 粒子改为自定义 `GasParticle`（generic sprite + ARGB alpha），不再用 `ENTITY_EFFECT` | 已实现 |
-| G18 | `gasThrottleCooling` 控制节流温降；默认 0.5 | 已实现 |
+| G18 | `throttle_cooling` 控制节流温降；默认 0.5 | 已实现 |
 | G19 | `GasCompartmentGraph`：按 conductance 分舱，共用壁/嵌套/开门合并；命令 `/elesora gas rooms` | 已实现 |
 | G20 | 每舱接 `ThermoSystem`（volume/T/P/contents），`P=Σamount·R·T/volume` | 已实现 |
 | G21 | `GasContact` 快照：面积/压强/温度/表面材质/parts，供反应动力学 | 已实现 |
@@ -139,7 +139,7 @@
 | G24 | 不完整方块按面覆盖部分通过；门/活板门/栅栏门按 `open` 开关 | 已实现 |
 | G25 | `gasAtmosphereVent` 默认 true：未密封才缓慢逸散，密封不 vent | 已实现 |
 | G26 | 扩散速度乘气体迁移率（密度）与环境温度；节点预算 `gasNodeBudget=4096`；裁剪只丢最稀薄节点，不再搬到新注入点（修复老气体消失/变色） | 已实现 |
-| G27 | 扩散系数改为 `(T/300)^1.5 / √(density/0.5)`，垂直扩散 ×0.6；浮力相对 `gasAtmosphereDensity` | 已实现 |
+| G27 | 扩散系数改为 `(T/300)^1.5 / √(density/0.5)`；浮力相对 `atmosphere_density` | 已实现（垂直 ×0.6 后被 G40 取代） |
 | G28 | 实体力改为节点级局部力（压力>1.6 + 开放边，限幅 0.015），不再整团推 | 已实现 |
 | G29 | 气体写入 `GasSavedData`，每 200 tick/停服保存；save/load 测试通过 | 已实现 |
 | G30 | debug 只画 body 包围盒 + 文本，不再为每个节点画格子 | 已实现 |
@@ -152,10 +152,10 @@
 | G37 | 客户端 gas haze（雾色/雾距随局部浓度） | 已实现 |
 | G38 | `GasVolumeRenderer`：服务端同步 96 个附近节点，客户端径向柔光 billboard 体积渲染 | 已实现 |
 | G39 | 压力仅 `P>1` 生效；body bbox≤2.5 合并，修复碎片化 | 已实现 |
-| G40 | 扩散各向同性（去掉垂直 ×0.6 偏置），湍流 `gasTurbulence` 负责无梯度横向搅拌 | 已实现 |
-| G41 | 卷吸 `gasEntrainment`：横向质量流 ∝ 竖直速度，羽流越升越宽 | 已实现 |
+| G40 | 扩散各向同性（去掉垂直 ×0.6 偏置），湍流 `turbulence` 负责无梯度横向搅拌 | 已实现 |
+| G41 | 卷吸 `entrainment`：横向质量流 ∝ 竖直速度，羽流越升越宽 | 已实现 |
 | G42 | 浮力随稀释衰减（有效密度→大气），避免一直加速拉成高柱；H₂ +8.7 格 / CO₂ −6.7 格 | 已实现 |
-| G43 | 开放边界稀疏化 + 临界浓度加速消散（`gasBoundaryVentRate/gasCriticalAmount`），开放气团最终消失，密封区不流失 | 已实现 |
+| G43 | 开放边界稀疏化 + 临界浓度加速消散（`boundary_vent_rate/critical_amount`），开放气团最终消失，密封区不流失 | 已实现 |
 | G44 | 体积渲染改用原版营火烟 sprite `big_smoke_0..11`，按格子哈希选帧 + 抖动；客户端 alpha/size 逐帧指数平滑，消除频闪 | 已实现 |
 | G45 | 气体参考表 `GasReference` 仅用于 `/elesora gas species` 与 `/elesora gas compare` 调试，不参与物理、不新增注册表 | 已实现 |
 
@@ -171,7 +171,7 @@
 | ID | 结论 | 状态 |
 |---|---|---|
 | LQ1 | 液体原语只有 `volume + n_i`；分层是 `LiquidLayers` 派生视图，不落存档、不参与身份 | 已实现 |
-| LQ2 | 互溶判据 = 密度差 ≤ `mixing.density_gap`；反应锚按相邻层界面触发 | 已实现 |
+| LQ2 | 互溶判据 = 极性差 ≤ `mixing.polarity_gap`（密度只决定层序）；反应锚按相邻层界面触发 | 已实现（2026-12-15 由密度改极性） |
 | LQ3 | `mix` 只转移，不再 `stack`；不互溶液体同格后自然派生分层 | 已实现 |
 | LQ4 | 方块放入液体触发 `spill`，挤不下记环境损失并 debug 记录 | 已实现 |
 | LQ5 | 固体内容容量 = φ（`PorosityRules`，由结构+组成涌现）；opaque 方块 φ=0 | 已实现 |
@@ -253,7 +253,7 @@
 | PD24 | 第四个机制场景 `sample_round_trip`（`compound_sample`，`orderAfter(elesora:sample_carrier)`）：样本往返恢复物种、密度分组重建层序；`ELESORA_PONDER_ROUNDTRIP` 用 `mouseScrolled(+1)` 翻到第二场景并截图 | 已实现 |
 
 
-> 2026-12-14 第二轮：文本层 v1 与 Ponder 软依赖骨架已实现（PD1/PD2/PD4–PD6/PD8–PD11），Ponder 场景绑定按用户决定押后到具体物体。
+> 2026-12-14 第二轮：文本层 v1 与 Ponder 软依赖已实现（PD1/PD2/PD4–PD6/PD8–PD11）；Ponder 场景绑定后续已实现（PD14/PD18/PD21/PD24）。
 
 ## 模糊点统一处理（核心引擎，2026-12-14）
 
@@ -287,7 +287,7 @@
 | 阶段 | 内容 | 为何在此位置 | 验收 |
 |---|---|---|---|
 | 0a | `X-MP1` 质量三条路径统一、`X5` `MaterialKey` 写组成、`X7` 水桶/奶桶写 L4 | 三处都是"同一事实多 owner"，会让后续所有守恒与配方校验失真 | `MassAudit` 单一入口；`bind_audit` 无 `ledgerError`；GameTest 断言质量＝账本值 |
-| 0b | `X1` 分相判据从密度差改成极性差（`fluid.json`）、`X13` 建 `ReactionEnvironment` 接口 | 二者分别是 §16.87 分液与 L2.5 容器实现的前置 | `Miscibility` 只用极性差；`reaction` 不再直接吃 T/P |
+| 0b（已完成 2026-12-15） | ~~`X1` 分相判据从密度差改成极性差（`fluid.json`）、建 `ReactionEnvironment` 接口~~ → 均已修复：`Miscibility` 只用极性差；`container/ReactionEnvironment.java` 已建，`ThermoSystem` 实现它，`ReactionContext` 通过接口取环境 | 二者分别是 §16.87 分液与 L2.5 容器实现的前置 | 已达成 |
 | 0c | `X4`/`X14` Java 默认值与 datapack 双份 + `generated` 版本字段；`X15`/`X16`/`X17`/`X19` 确定性与风格 | 双真相与确定性是 R1/R3/`AGENTS §8.5` 的硬约束 | 同值不再两处；`version` 校验 WARN；顺序无关测试通过 |
 | 1 | 分液/萃取两相分数分配（`DESIGN §16.87`，依赖 0b） | 你定的核心玩法，且解锁"移出产物→反应继续" | 取层前后 Σn 闭合；产物积累停住的反应排液后恢复 |
 | 2 | 结构匹配器（子图同构 / motif M1–M4） | 记法 `@缩写` 与发现"M1–M4 单元"的共同前提；无它记法只能半功能 | 给定图与模式返回匹配/不匹配/部分匹配；同构判定有测试 |
@@ -428,6 +428,12 @@
 | FM4 | `carpet` 是薄层方块形态，不绑定羊毛、不做材质/结构名单查表；原版 `#minecraft:wool`→`block`、`#minecraft:wool_carpets`→`carpet`，组成仍可相同；未来材料可行性用派生谓词，不在 forms.json 写具体材质白名单 | 已实现（规则/投影，2026-12-15） |
 | FM5 | `vial` 不再作为独立物品；Ponder 引用改原版空瓶 `minecraft:glass_bottle`，hover/tooltip 仍读栈上原组成数据，不改原版瓶子行为；容器/器皿/工具（含 `crucible`、`article`）不进入固相 Form 词表 | 已实现（2026-12-15） |
 | FM6 | 现有 `SubstanceView.Form` 计划改名 `CompositionForm`，避免与物理 `Form` 撞名；实现完成后从 `AGENTS.md §9` / deferred 清单删除 materialize Form 未实现记录 | 已实现（2026-12-15；含通用 Form 物品/方块模板与模型/tint 接线） |
+| FM7 | A 投影：material + form 的方块属性是只读派生视图（`FormProperties`），公式系数/形态修正/可行性约束进 `rules/form_properties.json`；不写 blockstate、不落盘；`FormBlockBehavior` 在 `FormBlocks` 覆盖硬度/爆炸抗性/摩擦/声音/发光 getter，无 BE 回退静态属性；`FormMaterializer` 物化前检查 `formValid` | 已实现（2026-12-15） |
+| FM8 | B 相变：`FormBlockEntity` 存 `composition + temperature`（状态原语），物品热用条件组件 `elesora:heat`（量化、仅高于环境存在、冷却删除）；`FormThermal` 从 `PhaseResolver` 派生相态，非固相时把 Form 物化为 liquid ContentCell 或 gas，潜热/显热写 `HeatLedger`；`FormBlock` ticker 按 `rules/form_kinetics.json` 间隔松弛/相变，不误触发常温方块 | 已实现（2026-12-15） |
+| FM9 | B 反应：`FormReaction` 把 BE composition 与邻近气体交给 `ReactionEngine`，只接受非 phase、速率>0、原子守恒且组成变化的通道；吸收气体后由 `productAtoms` 派生新 `CompositionData` 更新 BE（不改 blockstate），ΔG 经 `FormHeat.exchange` 记账；参数进 `rules/form_kinetics.json` | 已实现（2026-12-15） |
+| FM10 | D 形变：`rules/form_conversions.json` 的 `units` 是 Form 数量/换算唯一 owner（与 `binding/volume` 物理体积分开）；`conversions` 按 `id/input/output/station` 数据化；`FormConversion` 只做同 material 的 Form/数量变换并保留组成/热量；`ModRecipes` 注册 `elesora:form_conversion` 特殊合成配方，`CraftingComposition` 不覆盖已带 composition 的结果 | 已实现（2026-12-15） |
+| FM11 | 特殊性质：`rules/form_capabilities.json` 用派生标量阈值定义 `conductive/explosive/flammable/thermal_conductor/structural` 能力；`FormElectrical`/`FormExplosive` 是通用行为（衰减/能量派生爆炸），不写 TNT/红石物品特判；原版逻辑组件仍留 domain/assembly | 已实现（2026-12-15；capability 通用层与爆炸/导电行为，原版 TNT/红石适配器后续） |
+| FM12 | 渲染/交互修复（2026-12-15）：`FormTint` 返回不透明 ARGB32（修复所有带 tint 的 Form 物品全透明）；door/trapdoor 模型 cutout；模型生成器深合并 `display`（修复 wall/fence/stairs/trapdoor 手持与 GUI 变换）；贴图亮度拉伸；fence/wall/pane/bars/gate Form 自定义连接与 gate 开关；`FormNames` 动态名称 + `FormTooltip` 性质行；`FormProperties` 增加 phase 与 `max_conductivity/max_hardness` 约束（非固相/不适合玻璃的材料不物化） | 已实现（2026-12-15） |
 
 ## 工作站 / 热与结构（2026-12-15）
 
@@ -440,7 +446,7 @@
 | WS3 | 槽位是同一系统内的角色分区（沿用 `CT5`），不是外部端口；固相槽中的物品各为独立相/隔间，不与炉膛气体合并成一个 `n_i`；每个物理连通的体积对应一个 chamber | 已定（细化 CT5） |
 | WS4 | 燃料是方块内的固相；燃烧是系统内的相间转移（放热 + 产气进 chamber），不是外部输入 | 已定 |
 | WS5 | 温度按相保存：气相、每个固相物品、可选的壁各自有 `T`，相间传热；允许据此替换原版烹饪判据（`CT6`） | 已定 |
-| WS6 | 固相温度存在 ItemStack 的**条件** DataComponent `elesora:heat { temperature }`：仅当 `T > 环境 + ε` 时存在，量化、不存时间戳，冷却到环境即删除以恢复堆叠；不进入 binding 身份（`ONTOLOGY.md` ③ 状态原语） | 已定 |
+| WS6 | 固相温度用 ItemStack 的**条件** DataComponent `elesora:heat { temperature }`（具体规则 owner 见 FM8）；不进入 binding 身份（`ONTOLOGY.md` ③ 状态原语） | 已定（由 FM8 承载，2026-12-15） |
 | WS7 | 组件只存温度；任何传热/合并/相变都在瞬时计算 `E = C·T`，避免热容变化时能量凭空跳变 | 已定 |
 | WS8 | 温度算子：合并 `T = (C₁T₁+C₂T₂)/(C₁+C₂)`；拆分保持 `T`；转移保持 `T` 并把 `ΔE` 入账；冷却 `T(t) = T_amb + (T₀−T_amb)e^(−kt)`；相变钉 `T` 并走潜热 | 已定 |
 | WS9 | 物品变换成另一物品：带 `T`，并把 `ΔE = (C_out−C_in)·T` 记入 chamber（无 chamber 则 environment），越界夹紧并 WARN，不静默丢能量；相变走能量式 | 已定 |
@@ -452,9 +458,14 @@
 | WS15 | 几何变化时旧状态迁移：新旧内部区域有交集则迁移，无交集则 vent 到父环境并审计，绝不静默删除 | 已定 |
 | WS16 | 环境是嵌套树：每层只定义与父层的边界并拥有自己的状态，反应读最内层；状态 owner：物品→ItemStack 组件，单格容器→BlockEntity，多方块→`SavedData[enclosureId]`，开放世界→`FieldManager` | 已定 |
 | WS17 | 壁是一个有热容的相：整个 enclosure 一个 `T_wall`，`C_wall = Σ` 边界方块热容（按壁材组成求和），`T_wall` 与 `enclosureId` 一起持久化；逐方块壁温度留待后续 | 已定（2026-12-15；满足 `DESIGN.md` §16.66“预热时间 ∝ C_wall”） |
-| WS18 | 高级工作区：自建壳（材料涌现）还是预先注册的分级方块 | 待定（倾向自建壳为主、原版方块为基础 spec） |
-| WS19 | `Da` 取样窗口与分类阈值、结构态多生产者（冷却 vs 机械）的优先级、退火重置规则 | 待定 |
-
+| WS18 | 容器自身的升级**不通过新注册方块**实现：升级由方块物品上的 DataComponent 承载（具体组件 id 待定），放置时写入 BlockEntity、破坏时写回物品；未放置时物品是 owner，已放置时 BE 是 owner。`ContainerKind` 数据化为 `ContainerSpec`，升级是 modifier 列表（`add/mul/min/max`），`effective = fold(base, modifiers)` | 已定（2026-12-15） |
+| WS19 | `Da` 在 `T = T_m/3`（TTT 鼻尖，由 `d/dT[(T_m−T)²T]=0` 得出，与 `B`/`J₀` 无关）穿过时取一次并写结构枚举；机械生产者直接写结构并锁定，`T > T_m` 重熔后清除；分类阈值进 `rules/heat.json` | 已定（2026-12-15） |
+| WS20 | 升级 modifier 的 v1 作用面：只允许数值边界（`strength/tMax/热阻/leak/tempFactor`）与容量（`volume/slots`）；功通道其次；`boundary`/`kind` 等结构身份不允许由升级改变 | 已定（2026-12-15） |
+| WS21 | 安装方式 = **合成台**：原版 JSON 配方 + 既有 `onCrafted` 钩子；钩子先**整体复制容器输入的全部组件**，再把由其他输入材料属性算出的 spec patch 合并进输出栈；不引入 `upgrade id`/升级物品这类抽象。拆卸方式未定 | 已定（合成路径，2026-12-15） |
+| WS22 | 升级外观**只叠加、不替换模型**：外框/叠加层从 `VoxelShape` 并集生成（不按 bbox），剔除相邻 AABB 的内部共享边；颜色 = material 颜色，由客户端用同步的元素表 + counts 计算（`SubstanceTint`/`ElementColor`），不新增 palette、不在服务端算色落盘；工作面板面对应的面由数据声明后排除 | 已定（外框与配色，2026-12-15） |
+| WS23 | 外观退化与面板识别：单 AABB 画框；2–8 AABB 画并集轮廓（剔除内部共享边）；> 8 只 tint。面板面：有 `FACING`/`HORIZONTAL_FACING` 用属性，否则读数据显式 `faces`，都没有则不排除 | 已定（2026-12-15） |
+| WS24 | 集总热容的适用性用 `Bi = h·L_c/k_solid`（`L_c = V/A`）作运行时守卫；`Bi > 0.1` 时 WARN（或把大件拆成核心/表面两节点），不静默假设均温 | 提案（方法论依据：COMSOL/UTSA/清华 OCW 讲义，2026-12-15） |
+| WS25 | `Da` 判据是 CCT 临界冷却速率的近似（单点取 TTT 鼻尖 `T_m/3`），不是精确 Avrami/JMAK 转变分数；文档与代码命名不得冒称 Avrami 或精确 CCT | 提案（方法论依据：Avrami/JMAK 与 CCT 资料，2026-12-15） |
 ## 固相 material 固化（2026-12-15 追加）
 
 | ID | 结论 | 状态 |

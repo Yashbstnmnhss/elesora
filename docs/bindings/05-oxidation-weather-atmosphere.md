@@ -39,7 +39,7 @@ mass(state)   ≤ mass(base) + 大气摄入
 
 - `variants/chemical_copper.json`（已有，STATE）。
 - `atmospheres/<id>.json`：O₂/CO₂/H₂O/温度/湿度。
-- `reactions/<id>.json`：已提供 4 条（copper exposed/weathered/oxidized + waxed coating），形如：
+- `binding/reaction/<id>.json`：铜族氧化已按形态分文件（block/cut/chiseled/grate/bulb/door/trapdoor/stairs/slab，共 27 个文件；如 `copper_exposed.json`），涂蜡由 `binding/domain/waxed_*.json` 表达，形如：
   ```json
   { "id": "elesora:oxidize_exposed_copper",
     "base": "minecraft:copper_block",
@@ -48,11 +48,14 @@ mass(state)   ≤ mass(base) + 大气摄入
     "atmosphere": "minecraft:overworld",
     "kind": "oxidation" }
   ```
-- `media/<id>.json`：介质（角色占位）→ 元素 tag：
+- `binding/medium/<id>.json` 只声明角色，`binding/role/<id>.json` 决定选元素的方式：
   ```json
-  { "id": "oxidizer", "tag": "catalytic" }
+  // medium-oxidizer.json
+  { "id": "oxidizer", "role": "elesora:oxidizer" }
+  // role-oxidizer.json
+  { "id": "elesora:oxidizer", "property": "reactivity", "order": "max" }
   ```
-  当前 `oxidizer/solvent/inert/coating` 只是**占位**；更本质的是 role 系统（与 biology 共用，待讨论）。
+  已实现 `oxidizer/solvent/inert/coating/hydration/entity_trace` 六组 medium+role。
 - `add` 的 key 是 medium id；`ReactionDelta` 按 `medium → tag` 选元素，叠加到 base 组成。
 
 ---

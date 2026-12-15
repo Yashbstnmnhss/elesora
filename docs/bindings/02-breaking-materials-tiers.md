@@ -1,6 +1,7 @@
 # 02 · Breaking / Materials / Tiers / Durability
 
 > 来源：`tools/.wiki/Breaking.txt`、`Materials.txt`、`Tiers.txt`、`Durability.txt`。
+> 落地状态（2026-12-15）：`binding/generated/block_properties.json` ✅；`binding/block_property/` ✅（4 条特例）；`tool_speed_*/durability_*/hardness_tolerance/tier_tolerance` ⏳。
 
 ---
 
@@ -41,7 +42,7 @@ TOOL_EDGE    = cohesion 高 ∧ valence 高          → 刃/镐
 | tier | 0–3（标签） | 同上 |
 | tool speed | 表值 | `binding/value/`（计划 `tool_speed_<tier>`） |
 | durability | 使用次数 | `binding/count/`（计划 `durability_<tier>`） |
-| hardness→cohesion | `hardness_to_cohesion`（默认值内建，无独立文件） | `binding/value/` 可覆盖 |
+| hardness→cohesion | `hardness_to_cohesion`（`rules/properties.json`，默认 1.2） | `binding/value/` 可覆盖 |
 
 **verify**
 

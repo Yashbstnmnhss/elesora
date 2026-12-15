@@ -56,8 +56,8 @@ FUEL = energy 高 ∧ reactivity 高   → 可燃
 
 ### JSON
 
-- `contribution/heat/<id>.json`（已有）：燃烧方块对热场贡献。
-- `values/burn_time.json` 可按燃料 tag 映射；`counts/` 存整数。
+- `binding/contribution/heat/`（已有 6 条：fire/lava/magma/soul_fire/soul_torch/torch）：燃烧方块对热场贡献。
+- 计划：`binding/value/burn_time.json` 按燃料 tag 映射（当前无此文件）；`binding/count/` 存整数。
 
 ---
 
@@ -106,8 +106,8 @@ FUEL = energy 高 ∧ reactivity 高   → 可燃
 
 | 量 | 来源 | provider |
 |---|---|---|
-| `burn_time` | 燃料表 | `counts/burn_time.json` |
-| `cook_time` | 配方 | `counts/cook_time.json` |
+| `burn_time` | 燃料表 | 计划 `binding/count/burn_time.json`（未落地） |
+| `cook_time` | 配方 | 计划 `binding/count/cook_time.json`（未落地） |
 | `heat_power`/`falloff` | 已有 heat contribution | `contribution/heat` |
 | `anvil_mass` | 铁块/铁锭 | 账本 |
 
@@ -123,6 +123,6 @@ FUEL = energy 高 ∧ reactivity 高   → 可燃
 
 ## 7. 验收
 
-- 铁砧三态相等（`E2SSw2Et` 级别）。
-- 熔炼/合成质量不增；不守恒打 `nonSynthesis`。
-- 热贡献与 `contribution/heat` 一致；`tests` 全绿。
+- 铁砧三态相等（数据已声明：`binding/variant/physical_anvil.json` + tag；运行时数值以审计为准）。
+- 熔炼/合成质量不增；不守恒打 `nonSynthesis`（部分：`MassAudit` 只做比例审计，见 `BUGS.md` X-MP1）。
+- 热贡献与 `binding/contribution/heat` 一致；测试数请重跑。

@@ -1,6 +1,7 @@
 # 01 · Light（光照）
 
 > 来源：`tools/.wiki/Light.txt`（curl 缓存）。
+> 落地状态（2026-12-15）：`binding/generated/block_light.json` ✅；`binding/contribution/light/` 1 条 JSON 覆盖 ✅（其余由生成）；`binding/block_property/` ✅；`light_tolerance/opacity_tolerance` 与 `property consistency` 审计 ⏳。
 > Binding 目标：把"发光/透光"变成对组成的**硬约束**与**反推模式**。
 
 ---

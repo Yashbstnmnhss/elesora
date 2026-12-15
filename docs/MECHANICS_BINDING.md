@@ -73,7 +73,7 @@
 - **binding 含义**：硬度 ↔ `cohesion`；工具等级 ↔ `valence`；材质类别是 identity。
 - **JSON**：`properties/blocks/<id>.json`（hardness/tool/tier）。
 - **用途**：verify（预测 hardness ≈ 实测）；对无配方方块作 seed。
-- **注意**：不与现有 `properties/default.json`（全局换算）混淆；后者是“规则参数”，前者是“每方块观测”。
+- **注意**：不与现有 `rules/properties.json`（全局换算）混淆；后者是“规则参数”，前者是“每方块观测”。
 
 ### P3 Explosions
 

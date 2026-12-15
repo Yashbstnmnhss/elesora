@@ -1,7 +1,7 @@
 # 架构：系统分层与包结构
 
 > 状态：分层与边界已定；§3 是**目标包结构**，不是当前代码的逐字快照。
-> 迁移阶段 P1–P4 已执行（见 §6），但 `registration/` 与根 `ElesoraComponents` 仍有 `DeferredRegister`，新增了 `mixin/`（见 `docs/BUGS.md` A2）。
+> 迁移阶段 P1–P4 已执行（见 §6）；`registration/` 已移除，注册入口与 `ElesoraComponents` 统一在 `content/`；mixin 仅保留客户端 `presentation/client/mixin/`。
 > 本文取代 `DESIGN.md` §8 的包结构部分；玩法与数据规格仍以 `DESIGN.md` 为准。
 > 始终生效的工程约束见根目录 `AGENTS.md`；已确认偏差见 `docs/BUGS.md`。
 
@@ -92,7 +92,7 @@ com.agsl.elesora
 └─ presentation/    client/, text/, lang/（只读）
 ```
 
-与现状的差异：
+与现状的差异（2026-12-15 复核：P1–P4 后多数已完成；仍存留的见各行）：
 
 | 现在 | 目标 |
 |---|---|
@@ -123,10 +123,10 @@ com.agsl.elesora
 
 ## 5. 仍需确认（影响包名，不影响分层）
 
-1. **热场归属**：热场与气场一起进 `materialize/`，还是独立 `field/`（`field/heat`、`field/gas`）？倾向：气体按你的决定进 materialize，热场暂留 `container/` 直到有独立需求。
-2. **顶层物质包名**：`substance/` 统一，还是保留 `element/` + `compound/` 两个顶层？倾向 `substance/`，与“物质表达”一层对齐。
-3. **设备**：温度计/压力表放 `materialize/device` 还是 `content/device`？倾向 `materialize/device`（它们体现测量）。
-4. **发现与命名**：命名是标签（L1，`substance/name`），发现是知识状态（L5，`discovery`）。是否拆开？倾向拆开。
+1. **热场归属**（未定）：热场与气场一起进 `materialize/`，还是独立 `field/`？现状：`FieldState`/`FieldManager` 仍在 `container/`。
+2. **顶层物质包名**（已定）：采用 `substance/`（`substance/element`、`substance/compound`）。
+3. **设备**（已定）：温度计/压力表在 `materialize/device/`。
+4. **发现与命名**（部分）：命名由 `substance/element` 生成、`presentation/lang` 显示；发现系统尚未实现（无 `discovery/` 包）。
 
 ---
 

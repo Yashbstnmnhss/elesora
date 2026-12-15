@@ -371,18 +371,18 @@
 | 活化能/催化 | `Ea=max(step Ea)`；催化剂净系数 0 | https://en.wikipedia.org/wiki/Activation_energy | 已实现 | 与 DESIGN §15.10 一致 |
 | 平衡常数 | `K=exp(−ΔG°/(RT))`；`ΔG=ΔG°+RTlnQ` | https://chem.libretexts.org/.../16.04:_Gibbs_Energy | 已接线：`FreeEnergy.equilibriumConstant(…, Q)`、`reactionGibbs`、`reactionQuotient`；`ReactionEngine` 按物种数与总压算 Q（单位摩尔分数参考） | Q 仍是理想态近似（未接 activity model） |
 | van 't Hoff | `dlnK/dT=ΔH/(RT²)` | https://chem.libretexts.org/.../19.07:_Free_Energy_and_the_Equilibrium_Constant | 隐含在 G(T) | 可接受；不要另加冲突公式 |
-| 化学势/活度 | `μᵢ=μᵢ°+RTlnaᵢ`；`aᵢ=γᵢxᵢ` | https://en.wikipedia.org/wiki/Thermodynamic_activity | 设计有，未实现 | `aᵢ=xᵢ·exp(Σεᵢⱼxⱼ/(RT))`，`εᵢⱼ=f(|Δχ|)` |
-| Clausius–Clapeyron | `ln(P₂/P₁)=−(ΔHvap/R)(1/T₂−1/T₁)` | https://en.wikipedia.org/wiki/Clausius%E2%80%93Clapeyron_relation | 未启用相变 | 蒸气压曲线是相变/蒸馏的前置 |
+| 化学势/活度 | `μᵢ=μᵢ°+RTlnaᵢ`；`aᵢ=γᵢxᵢ` | https://en.wikipedia.org/wiki/Thermodynamic_activity | 部分实现：`γ` 有 `Solubility.activityCoefficient`（Margules/χ）；`μ_i` 未单列 | 继续用 `aᵢ=γᵢxᵢ`，不新增注册表 |
+| Clausius–Clapeyron | `ln(P₂/P₁)=−(ΔHvap/R)(1/T₂−1/T₁)` | https://en.wikipedia.org/wiki/Clausius%E2%80%93Clapeyron_relation | 已用于液体蒸发/冷凝（`LiquidVapour`、`LiquidPhaseChange`、`FormThermal`） | 蒸气压曲线仍是近似，不是精确 C–C 积分 |
 | Raoult / Henry | `pᵢ=xᵢPᵢ°`；`p_B=x_BK_H,B` | https://chem.libretexts.org/.../10.20:_Ideal_Solutions-_Raoults_Law | 设计用 activity 替代 | K_H 从亲和度/内聚度派生 |
 | 溶度积 | `Ksp=[A^m+]ˣ[B^n+]ʸ` | https://chem.libretexts.org/.../14.11:_The_Solubility_Product | 未实现 | 沉淀用 `x>x_sat(T)`+成核，不做离子表 |
 | binodal / spinodal | spinodal `d²G/dx²=0`；binodal 为 `μ_i(x)` 公切线共存区 | https://en.wikipedia.org/wiki/Spinodal ; https://en.wikipedia.org/wiki/Phase_separation | 口径已统一：`ONTOLOGY.md §9` 为准，`DESIGN.md` 相图/判据两处已同步 | `ΔG_mix>0` 只表示不稳定倾向，不得称为 binodal |
 | Nernst | `E=E°−(RT/nF)lnQ`；`ΔG°=−nFE°` | https://en.wikipedia.org/wiki/Nernst_equation | 未实现；electrical channel 有 | E° 从 ΔG° 派生，不抄电位表 |
 | pH | `pH=−log₁₀a_H+` | https://en.wikipedia.org/wiki/PH | 刻意移除标准 pH | 从组成/μe 涌现；依赖 activity |
-| Fick / 对流扩散 | `J=−D∇φ`；`∂c/∂t+∇·(−D∇c+vc)=R` | https://en.wikipedia.org/wiki/Fick%27s_laws_of_diffusion | 未实现；FlockField 时间漂移 | 相邻系统按 μ 差转移；`D=D₀exp(−Ea/RT)` |
+| Fick / 对流扩散 | `J=−D∇φ`；`∂c/∂t+∇·(−D∇c+vc)=R` | https://en.wikipedia.org/wiki/Fick%27s_laws_of_diffusion | 部分：气体按 `ΔP` 梯度与摩尔目标扩散（`GasGrid.advect/diffuse`）；按 `μ` 差转移未实现 | 相邻系统按 μ 差转移；`D=D₀exp(−Ea/RT)` |
 | Fourier 导热 | `q=−k∇T` | https://en.wikipedia.org/wiki/Heat_transfer | HeatField 解析核近似 | O(热源数)，不逐格 |
 | Newton 冷却 | `T(t+1)=T_amb+(T−T_amb)e^(−kΔt)` | DESIGN §11.2 | 已实现 relaxation | 与解析核一致 |
 | Stefan–Boltzmann | `Q̇=εσAT⁴` | NIST CODATA 2022 | 未实现 | 折进 `HeatSource.power` |
-| 潜热/显热 | `Q=mL`；`Q=mCΔT` | https://en.wikipedia.org/wiki/Latent_heat | 未启用 | L 由 ΔHvap/ΔHfus 派生 |
+| 潜热/显热 | `Q=mL`；`Q=mCΔT` | https://en.wikipedia.org/wiki/Latent_heat | 已实现（`LatentHeat`、`HeatLedger.latent`、`FormThermal`） | L 由 ΔHvap/ΔHfus 派生 |
 | 多孔有效导热 | `k_poro=k_solid(1−φ)^1.5+k_gas·φ` | 项目自创（§16.26） | 已实现（`InsulationModel.porosityConductivity`） | 经验近似，不是 Maxwell / Maxwell–Eucken |
 | 依数性 | `ΔTf=−iK_fm`；`ΔTb=iK_bm`；`Π=cRT` | https://en.wikipedia.org/wiki/Colligative_properties | 未实现 | activity 落地后自然得到，不建 K_f 表 |
 | 共晶/相图 | 液相线最低点；杠杆规则 | https://en.wikipedia.org/wiki/Eutectic_system | 设计有响应曲线 | 从两个 `x_sat(T)` 交点涌现 |
@@ -407,14 +407,14 @@ activity model μ=μ°+RTln a
 
 **本轮发现的文档/代码偏差（仅记录）**：
 1. ~~`DESIGN.md` 把 `ΔGmix>0` 称 binodal 不准确~~ → 已修正：`ONTOLOGY.md §9` 为口径（binodal = 公切线，spinodal = `d²G/dx²=0`），`DESIGN.md` 相图/判据两处已同步。
-2. R5“通量由 ΔP/Δμ 驱动”仍是目标；气体场当前是时间漂移，不是 μ 梯度。
-3. `FreeEnergy.gibbs()` 世界单位重标度需在总纲写清。
-4. `K` 用通道 ΔG 且无 Q；定量产率需 activity。
-5. `ThermoSystem` 仍有可写 pressure，违反 R1 双真相。
-6. `S_mix` 声称已有，需核对代码接线。
+2. R5“通量由 ΔP/Δμ 驱动”仍是目标；气体场已有 ΔP 梯度与摩尔目标扩散，但尚未用 μ 差。
+3. ~~`FreeEnergy.gibbs()` 世界单位重标度需在总纲写清~~ → 已在 `DESIGN.md` §15.9/§15.10 记录。
+4. ~~`K` 用通道 ΔG 且无 Q~~ → 已接 Q 入口（`FreeEnergy.equilibriumConstant(…, Q)`、`ReactionEngine`）；活性模型仍待接。
+5. ~~`ThermoSystem` 仍有可写 pressure~~ → 已修复：`pressure()` 为派生，无字段/setter。
+6. ~~`S_mix` 声称已有，需核对代码接线~~ → 已接线（`FreeEnergy.mixingEntropy`，`mix` 权重）。
 7. `k_poro`（代码 `InsulationModel.porosityConductivity`）是自创的孔隙率经验混合，不要冒称 Maxwell / Maxwell–Eucken。
 
-> 上述偏差已回查当前代码并登记到 `docs/BUGS.md` 第五节 T1–T6；本文只做来源记录，不以“开放问题”代替修复。
+> 上述偏差已回查当前代码并登记到 `docs/BUGS.md`；多数已修复，未修项（如 R5 μ 梯度）仍以 BUGS 为准。
 
 ---
 

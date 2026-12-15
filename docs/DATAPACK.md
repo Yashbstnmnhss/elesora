@@ -458,7 +458,7 @@ tests: 166/0
 
 **已支持 / 未完成**
 
-- 已支持：路径=id、`id`/`ids`/`tags`；`when` 直接用原版 predicate（`all_of/any_of/inverted/match_block` + `elesora:item_id/has_tag/lacks_tag`）。
+- 已支持：路径=id、`id`/`ids`/`tags`；`when` 直接用原版 predicate（`all_of/any_of/inverted` + `elesora:item_id/target_tag/lacks_tag/block_item`；`match_block` 待注册，见 `BUGS.md` X24）。
 - 已支持：`MassAudit` 的 5% / 25% 阈值由 `values/mass_audit_conserved.json`、`values/mass_audit_tolerance.json` 经 `NumberProviders` 解析；`MassAuditThresholdTest` 证明同一物品多次解析一致，数据缺失时回落到默认值。
 - 已支持：`contribution/<type>/<id>.json` 一贡献一文件；`outputs` 支持数字或 number provider（`HeatContributionTest.outputsSupportNumberProviders` 验证确定性）。
 - 已支持：原版光级由 `binding/generated/block_light.json` 从 `BlockState.getLightEmission()` 生成（当前 98 light + 6 heat = 155；含 `block/acoustic`、`block/electrical` 生成与 JSON 覆盖）；JSON light 仅用于覆盖/特例。该模式适用于 hardness/friction/food 组件等。

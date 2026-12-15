@@ -23,20 +23,20 @@ GasGrid
 
 | 现象 | 实现 |
 |---|---|
-| 扩散 | **按组分**各向同性梯度扩散：`gasDiffusionRate`（默认 0.05）× 迁移率 × 温度因子；6 个方向同等对待 |
-| 湍流/搅拌 | `gasTurbulence`（默认 0.004）：无浓度差也会把质量搅进邻格，负责"边界横向蠕变" |
-| 卷吸 | `gasEntrainment`（默认 0.8）× `|v_y|`：上升/下沉越快，横向卷吸越强，羽流越升越宽 |
+| 扩散 | **按组分**各向同性梯度扩散：`diffusion`（默认 0.05）× 迁移率 × 温度因子；6 个方向同等对待 |
+| 湍流/搅拌 | `turbulence`（默认 0.004）：无浓度差也会把质量搅进邻格，负责"边界横向蠕变" |
+| 卷吸 | `entrainment`（默认 0.8）× `|v_y|`：上升/下沉越快，横向卷吸越强，羽流越升越宽 |
 | 压力 | `P = amount·R·T / volume`（`R = rules/thermodynamics.json` 的 `gas_constant`，唯一真相）；只有 `P > ambient_pressure` 才产生压力膨胀/平流，低压不再无限稀释 |
-| 浮力 | 相对 `gasAtmosphereDensity`（默认 0.5）：低于大气上浮、高于下沉 |
+| 浮力 | 相对 `atmosphere_density`（默认 0.5）：低于大气上浮、高于下沉 |
 | 浮力稀释 | 有效密度随浓度趋近大气：`(density-0.5)×min(1, amount/0.2)`，稀薄气团自然停止上升 |
 | 平流 | 节点速度场：压力梯度 + 浮力驱动，阻尼/限速后按 x/y/z 三个分量搬运质量（不是只沿主轴） |
 | 气团 | 连通分量 + **近邻合并**（bbox 间隙 ≤2.5），避免碎成大量 `gas 0.0` body |
 | 碰撞 | 满方块/关闭的门是墙；台阶/楼梯/活板门/栅栏/玻璃板等**不完整方块可部分通过**（面覆盖乘积） |
-| 密封 | `EnclosureScanner` 三态 + `gasBoundaryVent`（默认 true）；密封区不 vent |
-| 逸散/稀疏化 | 未密封气团按暴露面比例流失：`gasBoundaryVentRate`（默认 0.01/面/6）；低于 `gasCriticalAmount`（默认 0.02）加速消散并删除 |
+| 密封 | `EnclosureScanner` 三态 + `boundary_vent`（默认 true）；密封区不 vent |
+| 逸散/稀疏化 | 未密封气团按暴露面比例流失：`boundary_vent_rate`（默认 0.003）；低于 `critical_amount`（默认 0.006）加速消散并删除 |
 | 混合 | 每个节点保存 `parts: color → 质量`；显示色按质量加权，扩散按组分分别进行 |
 | 实体力 | 只在节点压力 >1.6 且存在开放边时施力，限幅 0.015；开通大气不产生整体推力 |
-| 温度 | 每 tick 向环境温度松弛 15%；节流时按 `gasThrottleCooling` 降温 |
+| 温度 | 每 tick 向环境温度松弛 15%；节流时按 `throttle_cooling` 降温 |
 | 透明度 | `gasRenderAlpha`（0.1–1.0）为基值，实际 alpha 随浓度/密度变化 |
 
 **扩散行为由谁决定**（互不替代，可分别调）：
@@ -88,7 +88,7 @@ H₂ / N₂ / CO₂ 三列，用于肉眼对比“升 / 悬停 / 沉”。
 | 实验 | 设置 | 断言 |
 |---|---|---|
 | 真空自由膨胀 | 隔板封住一侧真空，随后移除 | 隔板期气体不穿越；移除后进入真空；质量守恒；温度保持 |
-| 节流膨胀 | 隔板只留一个 1 格小孔 | 气体经小孔流到低压侧；质量守恒；`gasThrottleCooling>0` 时下游最低温度更低 |
+| 节流膨胀 | 隔板只留一个 1 格小孔 | 气体经小孔流到低压侧；质量守恒；`throttle_cooling > 0` 时下游最低温度更低 |
 | 双气平衡 | 红/蓝两种气体隔板分开，随后移除 | 隔板期互不穿越；移除后两侧都出现双方组分；两种质量分别守恒 |
 
 对应测试：`GasExperimentTest`（3 个），`GasFieldTest`（扩散/浮力/碰撞/混合/逸散/电导）。
@@ -269,7 +269,7 @@ bodies: 连通分量，体积=节点数
 ### 9.1 数据
 
 - `ContentCell`：`volume`（原版 level 即体积）+ `Map<组成身份, 摩尔数>`；**不存层**，层是派生视图；
-- `LiquidLayers.of(table, cell)`：先按 `liquidSpeciesBudget`（默认 24）取摩尔最大的物种，其余按“最接近的已选物种密度”并入；再按 `mixing.density_gap` 做并查集分组，并对每组按密度跨度二次切分（避免传递闭包把跨度大的组分进一层）；按密度降序（索引 0 为最重/最底层），层体积按**质量份额**（moles × density）分摊，无质量时回落摩尔份额；Σ层体积 = cell 体积、Σ层摩尔 = cell 摩尔，不落存档；
+- `LiquidLayers.of(table, cell)`：先按 `liquidSpeciesBudget`（默认 24）取摩尔最大的物种，其余按“最接近的已选物种密度”并入；再按 `mixing.polarity_gap` 做并查集分组（密度只用于排序与二次切分），并对每组按密度跨度二次切分（避免传递闭包把跨度大的组分进一层）；按密度降序（索引 0 为最重/最底层），层体积按**质量份额**（moles × density）分摊，无质量时回落摩尔份额；Σ层体积 = cell 体积、Σ层摩尔 = cell 摩尔，不落存档；
 - `ContentField`：每维度 `SavedData`，`BlockPos -> ContentCell`，只存有液体/内容的位置；只持久化组成与体积；
 - `LiquidFieldManager`：`add`（容量溢出按方向推送）/ `remove` / `mix`（只转移，不堆层）/ `takeLayer`（按点击高度选层）/ `spill`（方块放入时挤开液体）/ `sync`；
 - `ContentCapacity`：自由方块容量 1.0；固体按 `Porosity` 算孔隙容量；`AbsorbentSpec` 可覆盖海绵类容量；
@@ -278,7 +278,7 @@ bodies: 连通分量，体积=节点数
 ### 9.2 行为
 
 - 任意可容方块（空气 / 可替换 / 带 `WATERLOGGED` / 孔隙固体）都能含任意液体或 content；
-- 互溶判据：密度差 ≤ `mixing.density_gap`（默认 400）即可混为一层；超过则分成两层；
+- 互溶判据：极性差 ≤ `mixing.polarity_gap`（默认 0.5）即可混为一层；密度只决定层的上下顺序；
 - 反应锚优先：命中 `reactions` 的物种即使分属不同层，也在**相邻层界面**反应（`LiquidReaction.react` 只检查相邻层）；不再有 `stack` 分支，`mix` 只转移体积/摩尔；
 - 账本格每 20 tick 向相邻格扩散（`SHARE = 0.4`，按组分比例，拒绝量不扣）；固体孔隙内容不流动，只有自由液体格扩散；
 - 方块放入液体会触发 `spill`：液体按方向挤到邻居，挤不下的部分记为环境损失并 debug 记录；

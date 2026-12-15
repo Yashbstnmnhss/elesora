@@ -1,8 +1,8 @@
 # 08 · 文本展示与 Ponder（v1）
 
-> 状态：文本层 v1 已实现；Ponder 只接软依赖与插件骨架，场景绑定按决定押后到具体物体。
+> 状态：文本层 v1 已实现；Ponder 软依赖与四个固定演示场景已实现，章节/封面受 Ponder 1.0.69 API 限制暂缓。
 > 代码：`presentation/text`（服务端可用的拼装）、`presentation/client`（渲染与状态）、`platform/network`（同步）。
-> 决策来源：`docs/systems/DECISIONS.md` PD1–PD11。
+> 决策来源：`docs/systems/DECISIONS.md` PD1–PD24（本文覆盖与文本/Ponder 相关的部分）。
 
 ---
 
@@ -101,6 +101,8 @@ RenderTooltipEvent.GatherComponents
 ---
 
 ## 5. 验证
+
+> 下表是当时的运行记录；测试计数随并行改动会过时，以重跑结果为准。
 
 | 证据 | 结果 |
 |---|---|

@@ -394,8 +394,8 @@ data/elesora/
 
 ### 8.3 谓词与数值
 
-- 谓词：`has_tag/lacks_tag/item_id/ratio/range/phase_is/target_tag/all_of/any_of/not`（对齐 Wiki `predicate`）。
-- 数值：`values/`（double）、`counts/`（int），支持 `constant/ref/uniform/weighted_list/add/mul/sub/div/min/max/avg/clamp/round/conditional/number_dispatcher`。
+- 谓词：已注册 `item/tag/item_id/target_tag/lacks_tag/block_item/is_container/is_anchor` + 原版组合子 `all_of/any_of/inverted`（`reference` 可引用命名谓词）；`match_block` 待注册（`BUGS.md` X24）。
+- 数值：`binding/value/`（double）、`binding/count/`（int），只支持 `constant/ref`；其余类型按原版语义补回时再加。
 - 随机项用 `hash(itemId+salt+providerId)` 确定化，保证可复现。
 
 ### 8.4 边界
@@ -442,6 +442,8 @@ data/elesora/
 ---
 
 ## 12. 当前问题清单（带证据）
+
+> 2026-12-15 注：本节是历史快照，其中多项已修复；当前缺陷以 `docs/BUGS.md` 为唯一清单。
 
 最近一次 smoke 基线：
 
@@ -514,6 +516,8 @@ tests 204/0
 
 ## 14. 开放问题（需拍板）
 
+> 2026-12-15 注：1–6 已由 `DECISIONS.md` OT11–OT13 等条目回答，保留作讨论记录。
+
 1. 属性轴：7 个全加，还是先最小集 `density/opacity/lubricity`？
 2. 反向模型：线性加权 vs 拟合？（倾向线性 + 少量阈值）
 3. 大气来源：静态 / 运行时 FieldManager / 静态基线 + 现场修正？
@@ -524,6 +528,8 @@ tests 204/0
 ---
 
 ## 15. 路线图与验收
+
+> 2026-12-15 注：本路线图已被后续实现取代；当前计划见 `DECISIONS.md` 的“待落地子系统计划”。
 
 | 阶段 | 目标 | 验收 |
 |---|---|---|

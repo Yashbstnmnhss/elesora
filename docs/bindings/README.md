@@ -1,6 +1,7 @@
 # Binding × Mechanics（总纲）
 
 > 状态：Binding 核心已实现（`compile/query/domain`、审计、快照）；本文件的机制页多为草案。
+> 注意：机制页里的 `verify`、容差 `values/*_tolerance.json`、`burn_time` 等是设计目标；当前已落地的是 generated contribution 与 `binding/contribution` 覆盖，未落地的数据文件不应被当作已存在。
 > 目标：把 `Mechanics` 的每个词条转成 binding 的**约束/推理/数值/涌现**，而不是抄 wiki 表。
 > 数据来源：`tools/wiki.ps1` + `tools/.wiki/*.txt`（curl `?action=raw` 本地缓存）。
 

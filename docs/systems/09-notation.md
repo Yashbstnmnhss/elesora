@@ -3,6 +3,7 @@
 > 状态：设计草案 v1（2026-12-14）。决策见 `DECISIONS.md` NT1–NT10；`DV2` 已收口。
 > 一句话：**A 是真相（token 列表，可判决、可存档），B 是视图（Component 渲染，永不序列化）。**
 > 参照：真实化学记法的调研见 `REFERENCES.md`；谓词语义见 `AGENTS.md` §10。
+> 落地状态（2026-12-15）：草案。`palette.notation.*` 尚未出现在 `rules/palette.json`；解析器、渲染器与编辑器均未实现。
 
 ---
 

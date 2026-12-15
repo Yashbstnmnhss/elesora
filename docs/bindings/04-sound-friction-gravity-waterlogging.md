@@ -1,6 +1,7 @@
 # 04 · Sound / Friction / Gravity / Waterlogging
 
 > 来源：`tools/.wiki/Waterlogging.txt` 及各方块页（音效/摩擦/重力由 `Block` 属性给出）。
+> 落地状态（2026-12-15）：`block_properties.json`、`block_acoustic.json` ✅；`binding/contribution/acoustic/` 5 条 ✅；摩擦覆盖 `binding/block_property/{honey_block,slime_block,soul_sand,soul_soil}.json` ✅；`*_tolerance/gravity_threshold/porosity_threshold` ⏳。
 
 ---
 

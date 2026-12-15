@@ -1,6 +1,7 @@
 # 03 · Explosions / Redstone
 
 > 来源：`tools/.wiki/Explosion.txt`、`Redstone_mechanics.txt`。
+> 落地状态（2026-12-15）：`binding/generated/block_properties.json`、`block_electrical.json` ✅；`binding/contribution/electrical/` 5 条 ✅；`blast/conductor/signal_tolerance` ⏳。
 
 ---
 

@@ -1,6 +1,6 @@
 # 子系统专项（brainstorm）
 
-> 状态：`07-materialize.md` 为已实现 v1；`08-text-ponder.md` 文本层已实现 v1、Ponder 仅骨架；`01`–`06` 仍为设计草案/讨论稿。
+> 状态：`07-materialize.md` 为已实现 v1（含 Form 系统）；`08-text-ponder.md` 文本层与 Ponder 四个演示场景已实现；`01`–`06` 仍为设计草案/讨论稿。
 > 目的：把 `Mechanics` 导航里剩下的五个大系统拆成可落地的数据/代码边界，避免继续用零散特例补 JSON。
 > 总纲仍是 `docs/BINDINGS.md` 与 `docs/bindings/README.md`：**能生成的不手写、关系与组成分层、守恒可审计、代码不出现具体物品名**。
 
@@ -16,8 +16,8 @@
 | `04-fireworks.md` | 烟花系统 | 飞行时长/星/颜色的 NBT 变体，组成与 observable 的边界 |
 | `05-equipment-alloy.md` | 装备装甲 & 合金 | 档位/材料/耐久/修复/纹饰/合金的生成与守恒 |
 | `06-plants-crops.md` | 植物与作物 | 根茎叶果种花、生长关系、催熟与堆肥 |
-| `07-materialize.md` | 物质体现 · 气液 | 气体节点/气团、液体 ContentCell/分层、孔隙与海绵、温度与 Reservoir（v1） |
-| `08-text-ponder.md` | 文本展示与 Ponder | 元素表同步、组成条、tooltip 富文本、Ponder 软依赖骨架（v1） |
+| `07-materialize.md` | 物质体现 · 气液/Form | 气体节点/气团、液体 ContentCell/分层、孔隙与海绵、温度与 Reservoir、Form 系统（v1） |
+| `08-text-ponder.md` | 文本展示与 Ponder | 元素表同步、组成条、tooltip 富文本、Ponder 软依赖与四个演示场景（v1） |
 | `09-notation.md` | 符记记法 | A 输入语言（token→谓词）、B 渲染语言（Component/二维预览）、编辑器 hint（草案 v1） |
 | `DECISIONS.md` | 决策记录 | 已定/提案/待定，讨论结论只记这里 |
 
