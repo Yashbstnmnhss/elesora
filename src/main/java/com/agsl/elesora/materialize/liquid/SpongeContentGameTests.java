@@ -64,6 +64,40 @@ public final class SpongeContentGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
+    public static void multiSpeciesAbsorptionConservesMoles(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().size() < 2) {
+            helper.fail("element table too small");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos sponge = helper.absolutePos(CENTER);
+        BlockPos source = sponge.east();
+        level.setBlockAndUpdate(sponge, Blocks.SPONGE.defaultBlockState());
+        level.setBlockAndUpdate(source, Blocks.BARRIER.defaultBlockState());
+        CompositionData first = new CompositionData("A2", List.of(new ElementCount(0, 2)));
+        CompositionData second = new CompositionData("B3", List.of(new ElementCount(1, 3)));
+        ContentCell before = new ContentCell(1.0, Map.of(first, 4.0, second, 6.0), 320.0);
+        ContentField.get(level).put(source, before);
+        ContentField.get(level).put(sponge, ContentCell.EMPTY);
+        SpongeContent.absorb(level, sponge, new AbsorbentSpec(ResourceLocation.parse("elesora:test"),
+                List.of(ResourceLocation.parse("minecraft:sponge")), 0.5, 2, WET, DRY));
+        ContentCell held = ContentField.get(level).cell(sponge);
+        double total = held.totalMoles()
+                + ContentField.get(level).cell(source).totalMoles();
+        if (Math.abs(total - before.totalMoles()) > 1.0e-9) {
+            helper.fail("multi-species absorption lost moles: " + total
+                    + " vs " + before.totalMoles());
+            return;
+        }
+        if (held.volume() > 0.5 + 1.0e-9 || held.moles().size() != 2) {
+            helper.fail("sponge did not take both species within capacity: " + held);
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
     public static void squeezeAcceptsAnyContentCarrier(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
