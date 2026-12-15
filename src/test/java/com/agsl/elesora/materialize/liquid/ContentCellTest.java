@@ -20,6 +20,19 @@ class ContentCellTest {
     }
 
     @Test
+    void speciesDifferingOnlyByVariantIdBothSurvive() {
+        CompositionData main = new CompositionData("X", List.of(new ElementCount(0, 0, 2)));
+        CompositionData variant = new CompositionData("X", List.of(new ElementCount(0, 1, 2)));
+        Map<CompositionData, Double> raw = new java.util.LinkedHashMap<>();
+        raw.put(main, 1.0);
+        raw.put(variant, 2.0);
+        ContentCell cell = new ContentCell(1.0, raw, 300.0);
+        assertEquals(2, cell.moles().size());
+        assertEquals(1.0, cell.moles().get(main), 1.0e-9);
+        assertEquals(2.0, cell.moles().get(variant), 1.0e-9);
+    }
+
+    @Test
     void addAcceptsUpToCapacityAndRejectsTheRest() {
         ContentCell cell = ContentCell.of(species(0, 2), 2.0, 0.5);
         ContentCell.Transfer transfer = cell.add(species(1, 1), 4.0, 0.75, 1.0);

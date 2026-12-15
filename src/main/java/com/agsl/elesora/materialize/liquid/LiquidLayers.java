@@ -6,6 +6,7 @@ import com.agsl.elesora.substance.element.ElementTable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,32 +53,28 @@ public final class LiquidLayers {
         if (total <= 0.0) {
             return List.of();
         }
-        List<CompositionData> keys = selectSpecies(cell.moles(), speciesBudget());
-        int[] parent = new int[keys.size()];
-        for (int index = 0; index < parent.length; index++) {
-            parent[index] = index;
-        }
-        for (int left = 0; left < keys.size(); left++) {
-            for (int right = left + 1; right < keys.size(); right++) {
-                if (miscible(table, keys.get(left), keys.get(right))) {
-                    union(parent, left, right);
-                }
-            }
-        }
+        List<CompositionData> keys = new ArrayList<>(selectSpecies(cell.moles(), speciesBudget()));
+        keys.sort(Comparator.comparing(CompositionData::canonicalKey));
         Map<Integer, List<CompositionData>> grouped = new LinkedHashMap<>();
-        for (int index = 0; index < keys.size(); index++) {
-            grouped.computeIfAbsent(find(parent, index), ignored -> new ArrayList<>())
-                    .add(keys.get(index));
+        int nextGroup = 0;
+        for (CompositionData species : keys) {
+            Integer match = compatibleGroup(table, grouped, species);
+            if (match == null) {
+                grouped.put(nextGroup++, new ArrayList<>(List.of(species)));
+            } else {
+                grouped.get(match).add(species);
+            }
         }
         for (CompositionData species : all) {
             if (keys.contains(species)) {
                 continue;
             }
-            int nearest = nearestGroup(table, keys, grouped, species);
+            int nearest = nearestCompatibleGroup(table, grouped, species);
             if (nearest < 0) {
-                continue;
+                grouped.put(nextGroup++, new ArrayList<>(List.of(species)));
+            } else {
+                grouped.get(nearest).add(species);
             }
-            grouped.get(nearest).add(species);
         }
         List<List<CompositionData>> groups = new ArrayList<>(grouped.values());
         double totalMass = 0.0;
@@ -138,19 +135,46 @@ public final class LiquidLayers {
         return 0.0;
     }
 
-    private static int nearestGroup(ElementTable table, List<CompositionData> keys,
-                                    Map<Integer, List<CompositionData>> grouped,
-                                    CompositionData species) {
+    private static Integer compatibleGroup(ElementTable table,
+                                           Map<Integer, List<CompositionData>> grouped,
+                                           CompositionData species) {
+        for (Map.Entry<Integer, List<CompositionData>> entry : grouped.entrySet()) {
+            boolean compatible = true;
+            for (CompositionData member : entry.getValue()) {
+                if (!miscible(table, member, species)) {
+                    compatible = false;
+                    break;
+                }
+            }
+            if (compatible) {
+                return entry.getKey();
+            }
+        }
+        return null;
+    }
+
+    private static int nearestCompatibleGroup(ElementTable table,
+                                              Map<Integer, List<CompositionData>> grouped,
+                                              CompositionData species) {
         int nearest = -1;
         double best = Double.MAX_VALUE;
         for (Map.Entry<Integer, List<CompositionData>> entry : grouped.entrySet()) {
+            boolean compatible = true;
+            double closest = Double.MAX_VALUE;
             for (CompositionData member : entry.getValue()) {
+                if (!miscible(table, member, species)) {
+                    compatible = false;
+                    break;
+                }
                 double gap = Math.abs(Solubility.polarityOf(table, member)
                         - Solubility.polarityOf(table, species));
-                if (gap < best) {
-                    best = gap;
-                    nearest = entry.getKey();
+                if (gap < closest) {
+                    closest = gap;
                 }
+            }
+            if (compatible && closest < best) {
+                best = closest;
+                nearest = entry.getKey();
             }
         }
         return nearest;
@@ -190,24 +214,4 @@ public final class LiquidLayers {
         return speciesMass / totalMass;
     }
 
-    private static int find(int[] parent, int value) {
-        int root = value;
-        while (parent[root] != root) {
-            root = parent[root];
-        }
-        while (parent[value] != value) {
-            int next = parent[value];
-            parent[value] = root;
-            value = next;
-        }
-        return root;
-    }
-
-    private static void union(int[] parent, int first, int second) {
-        int left = find(parent, first);
-        int right = find(parent, second);
-        if (left != right) {
-            parent[right] = left;
-        }
-    }
 }
