@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.presentation.text.FormNames;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -15,7 +16,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.Explosion;
 import net.neoforged.neoforge.event.EventHooks;
 
+import java.util.HashSet;
+import java.util.Set;
+
 public final class FormBlockBehavior {
+    private static final ThreadLocal<Set<Long>> VISITING = ThreadLocal.withInitial(HashSet::new);
     private FormBlockBehavior() {
     }
 
@@ -72,6 +77,47 @@ public final class FormBlockBehavior {
 
     public static MutableComponent name(ResourceLocation formId) {
         return FormNames.form(formId);
+    }
+
+    public static boolean isSignalSource(BlockState state) {
+        return true;
+    }
+
+    public static int signal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        if (level == null || pos == null) {
+            return 0;
+        }
+        Set<Long> visiting = VISITING.get();
+        long key = pos.asLong();
+        if (!visiting.add(key)) {
+            return 0;
+        }
+        try {
+            FormProperties properties = properties(state, level, pos);
+            if (properties == null || !FormElectrical.conductive(properties)) {
+                return 0;
+            }
+            int input = 0;
+            for (Direction neighborDirection : Direction.values()) {
+                BlockPos other = pos.relative(neighborDirection);
+                BlockState otherState = level.getBlockState(other);
+                int neighborSignal;
+                if (otherState.getBlock() instanceof FormBlock) {
+                    neighborSignal = signal(otherState, level, other,
+                            neighborDirection.getOpposite());
+                } else {
+                    neighborSignal = otherState.getSignal(level, other,
+                            neighborDirection.getOpposite());
+                }
+                input = Math.max(input, neighborSignal);
+            }
+            return FormElectrical.transmit(properties, input);
+        } finally {
+            visiting.remove(key);
+            if (visiting.isEmpty()) {
+                VISITING.remove();
+            }
+        }
     }
 
     public static void neighborChanged(BlockState state, Level level, BlockPos pos) {

@@ -856,6 +856,86 @@ public final class FormMaterializationGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
+    public static void conductiveFormTransmitsRedstoneWithAttenuation(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        ResourceLocation formId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
+        CompositionData conductor = null;
+        CompositionData insulator = null;
+        for (int index = 0; index < table.elements().size(); index++) {
+            for (int count = 1; count <= 3; count++) {
+                CompositionData candidate = new CompositionData("M" + count,
+                        List.of(new ElementCount(index, count)));
+                FormProperties properties = FormProperties.of(formId, candidate);
+                if (!properties.formValid()) {
+                    continue;
+                }
+                if (conductor == null && FormElectrical.conductive(properties)) {
+                    conductor = candidate;
+                } else if (insulator == null && !FormElectrical.conductive(properties)) {
+                    insulator = candidate;
+                }
+            }
+        }
+        if (conductor == null || insulator == null) {
+            helper.fail("conductive/insulating form materials not found");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 3, 4));
+        BlockPos second = pos.east();
+        BlockPos signalPos = pos.west();
+        for (BlockPos clear : List.of(pos, second, signalPos, signalPos.west())) {
+            level.setBlockAndUpdate(clear, Blocks.AIR.defaultBlockState());
+        }
+        Block formBlock = ModBlocks.formBlock(formId);
+        level.setBlockAndUpdate(pos, formBlock.defaultBlockState());
+        level.setBlockAndUpdate(second, formBlock.defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof FormBlockEntity firstEntity)
+                || !(level.getBlockEntity(second) instanceof FormBlockEntity secondEntity)) {
+            helper.fail("form block entities missing");
+            return;
+        }
+        firstEntity.setComposition(conductor);
+        secondEntity.setComposition(conductor);
+        level.setBlockAndUpdate(signalPos, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        BlockState firstState = level.getBlockState(pos);
+        int signal = firstState.getSignal(level, pos, Direction.WEST);
+        FormProperties properties = FormProperties.of(formId, conductor);
+        int expected = FormElectrical.transmit(properties, 15);
+        if (signal != expected || signal <= 0 || signal >= 15) {
+            helper.fail("conductive form signal mismatch: got " + signal + " expected " + expected);
+            return;
+        }
+        int chained = level.getBlockState(second).getSignal(level, second, Direction.WEST);
+        if (chained <= 0 || chained > signal) {
+            helper.fail("conductive form chain did not attenuate: first=" + signal
+                    + " second=" + chained);
+            return;
+        }
+        BlockPos insulatingPos = pos.south(2);
+        BlockPos insulatingSignal = insulatingPos.west();
+        level.setBlockAndUpdate(insulatingPos, formBlock.defaultBlockState());
+        if (!(level.getBlockEntity(insulatingPos) instanceof FormBlockEntity insulatingEntity)) {
+            helper.fail("insulating form block entity missing");
+            return;
+        }
+        insulatingEntity.setComposition(insulator);
+        level.setBlockAndUpdate(insulatingSignal, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        if (level.getBlockState(insulatingPos).getSignal(level, insulatingPos, Direction.WEST) != 0) {
+            helper.fail("non-conductive form emitted redstone signal");
+            return;
+        }
+        for (BlockPos clear : List.of(pos, second, signalPos, insulatingPos, insulatingSignal)) {
+            level.setBlockAndUpdate(clear, Blocks.AIR.defaultBlockState());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
     public static void explosiveFormDetonatesOnNeighborSignal(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {

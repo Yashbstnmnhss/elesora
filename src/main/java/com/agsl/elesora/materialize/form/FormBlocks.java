@@ -101,6 +101,17 @@ public final class FormBlocks {
         }
 
         @Override
+        public boolean isSignalSource(BlockState state) {
+            return FormBlockBehavior.isSignalSource(state);
+        }
+
+        @Override
+        public int getSignal(BlockState state, BlockGetter level, BlockPos pos,
+                             Direction direction) {
+            return FormBlockBehavior.signal(state, level, pos, direction);
+        }
+
+        @Override
         protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
                                        BlockPos neighborPos, boolean movedByPiston) {
             super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
@@ -170,6 +181,17 @@ public final class FormBlocks {
         }
 
         @Override
+        public boolean isSignalSource(BlockState state) {
+            return FormBlockBehavior.isSignalSource(state);
+        }
+
+        @Override
+        public int getSignal(BlockState state, BlockGetter level, BlockPos pos,
+                             Direction direction) {
+            return FormBlockBehavior.signal(state, level, pos, direction);
+        }
+
+        @Override
         protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
                                        BlockPos neighborPos, boolean movedByPiston) {
             super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
@@ -236,6 +258,17 @@ public final class FormBlocks {
                                 boolean movedByPiston) {
             FormDrops.onRemove(level, pos, state, newState);
             super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
+        public boolean isSignalSource(BlockState state) {
+            return FormBlockBehavior.isSignalSource(state);
+        }
+
+        @Override
+        public int getSignal(BlockState state, BlockGetter level, BlockPos pos,
+                             Direction direction) {
+            return FormBlockBehavior.signal(state, level, pos, direction);
         }
 
         @Override
@@ -423,6 +456,17 @@ public final class FormBlocks {
         }
 
         @Override
+        public boolean isSignalSource(BlockState state) {
+            return FormBlockBehavior.isSignalSource(state);
+        }
+
+        @Override
+        public int getSignal(BlockState state, BlockGetter level, BlockPos pos,
+                             Direction direction) {
+            return FormBlockBehavior.signal(state, level, pos, direction);
+        }
+
+        @Override
         protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
                                        BlockPos neighborPos, boolean movedByPiston) {
             super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
@@ -501,6 +545,17 @@ public final class FormBlocks {
                                 boolean movedByPiston) {
             FormDrops.onRemove(level, pos, state, newState);
             super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
+        public boolean isSignalSource(BlockState state) {
+            return FormBlockBehavior.isSignalSource(state);
+        }
+
+        @Override
+        public int getSignal(BlockState state, BlockGetter level, BlockPos pos,
+                             Direction direction) {
+            return FormBlockBehavior.signal(state, level, pos, direction);
         }
 
         @Override
@@ -606,6 +661,17 @@ public final class FormBlocks {
         }
 
         @Override
+        public boolean isSignalSource(BlockState state) {
+            return FormBlockBehavior.isSignalSource(state);
+        }
+
+        @Override
+        public int getSignal(BlockState state, BlockGetter level, BlockPos pos,
+                             Direction direction) {
+            return FormBlockBehavior.signal(state, level, pos, direction);
+        }
+
+        @Override
         protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
                                        BlockPos neighborPos, boolean movedByPiston) {
             super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
@@ -682,6 +748,17 @@ public final class FormBlocks {
         }
 
         @Override
+        public boolean isSignalSource(BlockState state) {
+            return FormBlockBehavior.isSignalSource(state);
+        }
+
+        @Override
+        public int getSignal(BlockState state, BlockGetter level, BlockPos pos,
+                             Direction direction) {
+            return FormBlockBehavior.signal(state, level, pos, direction);
+        }
+
+        @Override
         protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
                                        BlockPos neighborPos, boolean movedByPiston) {
             super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
@@ -748,6 +825,17 @@ public final class FormBlocks {
                                 boolean movedByPiston) {
             FormDrops.onRemove(level, pos, state, newState);
             super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
+        public boolean isSignalSource(BlockState state) {
+            return FormBlockBehavior.isSignalSource(state);
+        }
+
+        @Override
+        public int getSignal(BlockState state, BlockGetter level, BlockPos pos,
+                             Direction direction) {
+            return FormBlockBehavior.signal(state, level, pos, direction);
         }
 
         @Override
@@ -860,6 +948,17 @@ public final class FormBlocks {
         }
 
         @Override
+        public boolean isSignalSource(BlockState state) {
+            return FormBlockBehavior.isSignalSource(state);
+        }
+
+        @Override
+        public int getSignal(BlockState state, BlockGetter level, BlockPos pos,
+                             Direction direction) {
+            return FormBlockBehavior.signal(state, level, pos, direction);
+        }
+
+        @Override
         protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
                                        BlockPos neighborPos, boolean movedByPiston) {
             super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
@@ -926,6 +1025,17 @@ public final class FormBlocks {
                                 boolean movedByPiston) {
             FormDrops.onRemove(level, pos, state, newState);
             super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
+        public boolean isSignalSource(BlockState state) {
+            return FormBlockBehavior.isSignalSource(state);
+        }
+
+        @Override
+        public int getSignal(BlockState state, BlockGetter level, BlockPos pos,
+                             Direction direction) {
+            return FormBlockBehavior.signal(state, level, pos, direction);
         }
 
         @Override
@@ -998,6 +1108,17 @@ public final class FormBlocks {
         }
 
         @Override
+        public boolean isSignalSource(BlockState state) {
+            return FormBlockBehavior.isSignalSource(state);
+        }
+
+        @Override
+        public int getSignal(BlockState state, BlockGetter level, BlockPos pos,
+                             Direction direction) {
+            return FormBlockBehavior.signal(state, level, pos, direction);
+        }
+
+        @Override
         protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
                                        BlockPos neighborPos, boolean movedByPiston) {
             super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
@@ -1064,6 +1185,17 @@ public final class FormBlocks {
                                 boolean movedByPiston) {
             FormDrops.onRemove(level, pos, state, newState);
             super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
+        public boolean isSignalSource(BlockState state) {
+            return FormBlockBehavior.isSignalSource(state);
+        }
+
+        @Override
+        public int getSignal(BlockState state, BlockGetter level, BlockPos pos,
+                             Direction direction) {
+            return FormBlockBehavior.signal(state, level, pos, direction);
         }
 
         @Override
