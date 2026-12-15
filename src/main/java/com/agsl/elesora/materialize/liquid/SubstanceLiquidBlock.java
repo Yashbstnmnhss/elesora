@@ -3,7 +3,6 @@ package com.agsl.elesora.materialize.liquid;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.content.ModBlockEntities;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -44,27 +43,6 @@ public class SubstanceLiquidBlock extends LiquidBlock implements EntityBlock {
                 holder.diffuse(server);
             }
         };
-    }
-
-    @Override
-    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState,
-                           boolean movedByPiston) {
-        super.onPlace(state, level, pos, oldState, movedByPiston);
-        if (level.isClientSide) {
-            return;
-        }
-        if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)
-                || !holder.composition().empty()) {
-            return;
-        }
-        for (Direction direction : Direction.values()) {
-            if (level.getBlockEntity(pos.relative(direction))
-                    instanceof SubstanceLiquidBlockEntity neighbour
-                    && !neighbour.composition().empty()) {
-                holder.setContent(neighbour.composition(), neighbour.properties());
-                return;
-            }
-        }
     }
 
     @Override
