@@ -504,7 +504,7 @@ tests 204/0
 
 **form 与体积**：`form` 域不乘额外系数，体积/质量直接绑定几何事实——`VolumeModel` 用 `VoxelShape` 的 AABB 体积，质量仍走 `MassLedger`；`bind_sanity` 对 form 成员检查 `volume > 0`（`form_volume`）。
 
-**Materialize Form 对齐（2026-12-15）**：`binding/domain/form.json` 的 `relation: form` 只是“组成不变、体积变”的关系视图；物理 `Form` 词表/匹配约束由 `rules/forms.json` 持有（见 `DATAPACK.md §4.5`、`DECISIONS.md` FM1–FM6）。binding 编译期对每个已绑定目标计算 form 投影并写入快照/审计（`form_unknown`/`form_violation` 为派生审计量），不重复持有体积/质量数字；原版 `#minecraft:wool`→`block`、`#minecraft:wool_carpets`→`carpet`，材质组成仍可由 domain 统一。`Form` 不是新的化学身份原语。
+**Materialize Form 对齐（2026-12-15）**：`binding/domain/form.json` 的 `relation: form` 只是“组成不变、体积变”的关系视图；物理 `Form` 词表/匹配约束由 `rules/forms.json` 持有（见 `DATAPACK.md §4.5`、`DECISIONS.md` FM1–FM6）。binding 编译期对每个已绑定目标计算 form 投影并写入快照/审计（`form_unknown`/`form_violation` 为派生审计量），不重复持有体积/质量数字；原版 `#minecraft:wool`→`block`、`#minecraft:wool_carpets`→`carpet`，材质组成仍可由 domain 统一。`Form` 不是新的化学身份原语。实现落点：`binding/form` 解码/投影；`BindingSnapshotPayload.Entry.form`、`BindingDump`、`BindingAudit` 均输出 form；`SubstanceView.Form` 已改名 `CompositionForm`；`elesora:vial` 已移除。
 
 **蜡封**：域声明 `parts: ["minecraft:honeycomb"]`，`PartLedger` 记为 `base_state + honeycomb`，组成仍由 Σ parts 产生；`resistance=99` 只改速率。铜灯泡的四个蜡封态也有独立 view 域（base 为对应氧化态灯泡）。`trace` 关系已实现：`out = base + 1 个来自当前组成（输入派生）的 marker`，最多 1 原子。涂层只引入一个原语 `resistance`：`rate = kinetic_rate / (1 + R)`，多层 `R` 相加；蜡封 `R=99`，裸铜 `R=0`。
 

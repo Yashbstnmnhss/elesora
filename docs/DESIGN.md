@@ -3268,7 +3268,7 @@ m_after = m_before + m_oxidant − m_vent
 | 速率标定 | 太快像腐蚀，太慢像没做 | 以"世界年龄"为尺度：默认一个游戏日的暴露 < 1 级；数据可调 |
 | 不可复现 | 固定点迭代对顺序敏感 | 全部有序遍历 + 迭代上限 + 收敛判据写进日志 |
 
-### 16.59 物化（Materialize）：Form × Material × Presentation（2026-12-15 已对齐，未实现）
+### 16.59 物化（Materialize）：Form × Material × Presentation（2026-12-15 已对齐，v1 分类/绑定投影已实现）
 
 > **2026-12-15 对齐结论（与下方草稿冲突时以本块为准，决定记录见 `systems/DECISIONS.md` FM1–FM6）**
 >
@@ -3281,6 +3281,8 @@ m_after = m_before + m_oxidant − m_vent
 > - `vial` 不再作为独立物品；Ponder 引用改用原版空瓶子 `minecraft:glass_bottle`，hover/tooltip 仍读取栈上原有组成数据，不改原版瓶子行为。容器/器皿与 `article`/工具属于 COMPOSITE/Assembly/容器，不进入固相 Form 词表；`crucible` 从固相 Form 移出。
 > - binding 编译期必须对齐 form 投影并进入快照/审计（`form_unknown`/`form_violation` 为派生审计量）；体积数值仍归 `binding/volume/*.json` + `VolumeModel`，质量仍归 `MassLedger`，`forms.json` 不重复写数值。
 > - 现有 `SubstanceView.Form` 与物理 `Form` 撞名，计划改名为 `CompositionForm`。
+>
+> **2026-12-15 实现状态**：`rules/forms.json` 已落地（22 个 form：手持 9 + 方块 13）；binding 快照/审计/导出已带 form 投影与 `form_unknown`/`form_violation`；`#minecraft:wool`→`block`、`#minecraft:wool_carpets`→`carpet`；`elesora:vial` 已移除，`SubstanceView.Form` 已改名 `CompositionForm`。通用 Form 物品/方块模板、模型与贴图表现尚未实现。
 
 **先回答"物品会不会推成液体、算不算错误"**：不算错误，那是**范畴错误**。`item` 不是相态的载体，`material` 才是。
 

@@ -423,6 +423,25 @@ bodies: 连通分量，体积=节点数
 
 ---
 
+## 11.5 Form 词表与 binding 对齐（v1，2026-12-15）
+
+- `rules/forms.json`（22 条，有序列表，声明顺序匹配首个命中）：
+  - 手持 `item`：`shard / brick / nugget / dust / raw / gem / ingot / plate / rod`
+  - 方块 `block`：`slab / stairs / wall / fence / fence_gate / door / trapdoor / pane / bars / pillar / cluster / carpet / block`
+- 匹配复用 `preds/` 原版 predicate 语义：`elesora:target_tag`、`elesora:item`、`elesora:item_id`、`elesora:block_item`；不新增选择器语言。
+- `binding/form`（`FormRules` / `FormRulesHolder` / `FormProjection`）：
+  - `FormRules` 解码规则，重复 id/缺失 when/未知 placement 打 WARN 并跳过；
+  - `FormProjection.Result`：`OK` / `UNKNOWN`（无规则命中）/ `VIOLATION`（`placement=block` 命中非 `BlockItem`）；
+  - `BindingSnapshotPayload.Entry.form`、`BindingDump` 与 `BindingAudit` 输出 form；`BindingAudit` 日志 `binding forms: unknown=... violation=...` 与 `formUnknown`/`formViolation` 计数；
+  - 不新增 `BindingSavedData` 持久列：form 是编译期派生投影；`binding/volume/*.json` 仍是体积唯一 owner。
+- 原版对齐：`#minecraft:wool`→`block`、`#minecraft:wool_carpets`+`moss_carpet`→`carpet`（材质组成仍可由 `binding/domain/wool.json` 统一）；`#c:ingots/nuggets/dusts/gems/plates/rods/raw_materials` 与 `#minecraft:slabs/stairs/walls/fences/fence_gates/doors/trapdoors/logs` 等对齐 volume 标签；其余方块物品兜底 `block`。
+- 删除 `elesora:vial` 独立物品（`VialItem` / 模型 / 语言项 / 相关测试）；Ponder 无 vial 引用；旧样本迁移测试改用原版空瓶 `minecraft:glass_bottle`，hover/tooltip 仍读栈上组成数据，不改原版瓶子行为。
+- `SubstanceView.Form` 改名 `CompositionForm`（`presentation/text` 与详情页、测试同步）。
+- 尚未实现：通用 Form 物品/方块模板（`material × form → item`）、模型与程序化灰度贴图；`Form` 仅完成规则分类/绑定投影层。
+- 验证：`FormRulesTest`（词表/非法条目 WARN/空规则）、`BindingSnapshotPayloadTest`（form 编解码）、`FormBindingGameTests`（原版目标映射、wool/carpet 同材质异 form、快照 form、违规检测、`block_item` 谓词）；`runGameTestServer` 114/114 通过，启动日志 `forms: 22 entries`、`binding audit formUnknown=277 formViolation=0`。
+
+---
+
 ## 12. 本版押后（与讨论一致）
 
 - 原版 source/flow 的物理守恒重写：A1 只对工程边界与我们的流体严格守恒；

@@ -188,12 +188,12 @@ data/elesora/
     {
       "id": "elesora:ingot",
       "placement": "item",
-      "when": { "type": "elesora:has_tag", "tag": "c:ingots" }
+      "when": { "condition": "elesora:target_tag", "tag": "#c:ingots" }
     },
     {
       "id": "elesora:carpet",
       "placement": "block",
-      "when": { "type": "elesora:has_tag", "tag": "minecraft:wool_carpets" }
+      "when": { "condition": "elesora:target_tag", "tag": "#minecraft:wool_carpets" }
     }
   ]
 }
@@ -206,10 +206,11 @@ data/elesora/
   - `requires`（可选，后续）：材料可行性约束，必须是可派生谓词，不得写具体材质/物品白名单，也不得查表决定结构态；
   - **禁止**在 forms.json 写 `volume`/`mass` 数值：体积仍归 `binding/volume/*.json` + `VolumeModel`，方块体积归 `VoxelShape`，质量归 `MassLedger`。
 - 匹配确定性与审计：
-  - 列表按声明顺序匹配，首个命中生效；重复/冲突/未知 form id 加载时 WARN；
-  - binding 编译期把 form 投影写入绑定快照；`BindingDump`/`BindingAudit` 输出 form 与 `form_unknown`/`form_violation`（均为派生审计量，不写回物质身份）；
-  - 新增/变更快照字段按 PS2/PS3 处理 schema 与版本，不静默改旧世界快照；
-  - `RulesReloadListener` 加载 `forms.json`，`/reload` 必须覆盖。
+  - 列表按声明顺序匹配，首个命中生效；重复 id/缺少 when/未知 placement 加载时 WARN 并跳过该条；`elesora:block_item` 叶子匹配方块物品，用于兜底 `elesora:block`；
+  - binding 编译期把 form 投影写入绑定快照；`BindingDump`/`BindingAudit` 输出 form 与 `form_unknown`/`form_violation`（均为派生审计量，不写回物质身份）；`placement=block` 命中非方块物品计 `form_violation`；
+  - 快照 payload 增加 form 字段；`BindingSavedData` 不新增 form 持久列（form 由编译期投影派生）；schema/版本处理仍按 PS2/PS3；
+  - `RulesReloadListener` 加载 `forms.json`，`/reload` 必须覆盖；实现落点 `binding/form/{FormRules,FormRulesHolder,FormProjection}`，启动日志 `forms: 22 entries`。
+  - 2026-12-15 已实现：22 个 form 词条（手持 9 + 方块 13）；`BindingAudit` 对全量物品输出 `formUnknown`/`formViolation`（软约束清单固定，`formViolation=0`）；`SubstanceView.Form` 已改名 `CompositionForm`；`elesora:vial` 已移除。
 - 现有 `binding/domain/form.json` 的 `relation: form` 继续是“组成不变、体积变”的关系视图；它不充当 Form 原语，也不作为 form 词表 owner。
 - 现有 `binding/volume/*.json` 是具体体积数值的唯一 owner；forms 匹配规则与 volume 标签对齐（如 `#c:ingots`、`#c:dusts`、`#c:gems`、`#c:nuggets`、`#c:plates`、`#c:rods`、`#c:raw_materials`），但不复制数字。
 - `carpet` 是薄层方块形态：`#minecraft:wool` → `block`、`#minecraft:wool_carpets` → `carpet`（同材质组成仍由 `binding/domain/wool.json` 管理）；不写“羊毛专属”，不新增结构查表。
@@ -238,6 +239,7 @@ data/elesora/
 | `ratio` / `range` | 数量/数值区间 | `float/int_value_check` |
 | `phase_is` | 相态 | `entity_properties` 类比 |
 | `target_tag` | 指代同类目标 | 目标选择子 |
+| `block_item` | 目标物品是否为方块物品（`BlockItem`） | 组件事实谓词 |
 | `all_of` / `any_of` / `not` / `inverted` | 组合 | 原版 `all_of` / `any_of` / `inverted` |
 
 投影来源（`BindingPrimitives.PROJECTION_TYPES`）：
