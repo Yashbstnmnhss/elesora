@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.form;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.content.ModBlockEntities;
+import com.agsl.elesora.materialize.liquid.HeatRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -19,7 +20,9 @@ import java.util.Objects;
 
 public class FormBlockEntity extends BlockEntity {
     private static final String COMPOSITION_KEY = "composition";
+    private static final String TEMPERATURE_KEY = "temperature";
     private CompositionData composition = CompositionData.EMPTY;
+    private double temperature = HeatRules.Holder.get().standard();
 
     public FormBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.FORM.get(), pos, state);
@@ -29,6 +32,10 @@ public class FormBlockEntity extends BlockEntity {
         return composition;
     }
 
+    public double temperature() {
+        return temperature;
+    }
+
     public void setComposition(CompositionData value) {
         CompositionData next = value == null ? CompositionData.EMPTY : value;
         if (Objects.equals(composition, next)) {
@@ -36,6 +43,20 @@ public class FormBlockEntity extends BlockEntity {
         }
         composition = next;
         setChanged();
+        sync();
+    }
+
+    public void setTemperature(double value) {
+        double next = HeatRules.Holder.get().clamp(value);
+        if (Math.abs(temperature - next) <= 1.0e-9) {
+            return;
+        }
+        temperature = next;
+        setChanged();
+        sync();
+    }
+
+    private void sync() {
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
@@ -47,9 +68,13 @@ public class FormBlockEntity extends BlockEntity {
         CompositionData incoming = input.get(ElesoraComponents.COMPOSITION.get());
         if (incoming != null && !incoming.empty()) {
             composition = incoming;
-            if (level != null && !level.isClientSide) {
-                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
-            }
+        }
+        HeatData heat = input.get(ElesoraComponents.HEAT.get());
+        if (heat != null) {
+            temperature = HeatRules.Holder.get().clamp(heat.temperature());
+        }
+        if ((incoming != null && !incoming.empty()) || heat != null) {
+            sync();
         }
     }
 
@@ -61,6 +86,9 @@ public class FormBlockEntity extends BlockEntity {
                     .result()
                     .ifPresent(value -> tag.put(COMPOSITION_KEY, value));
         }
+        if (Math.abs(temperature - HeatRules.Holder.get().standard()) > 1.0e-6) {
+            tag.putDouble(TEMPERATURE_KEY, temperature);
+        }
     }
 
     @Override
@@ -71,6 +99,9 @@ public class FormBlockEntity extends BlockEntity {
                 : CompositionData.CODEC.parse(NbtOps.INSTANCE, stored)
                 .result()
                 .orElse(CompositionData.EMPTY);
+        temperature = tag.contains(TEMPERATURE_KEY)
+                ? HeatRules.Holder.get().clamp(tag.getDouble(TEMPERATURE_KEY))
+                : HeatRules.Holder.get().standard();
     }
 
     @Override

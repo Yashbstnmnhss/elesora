@@ -1,0 +1,7 @@
+{
+  "relax_interval_ticks": 20,
+  "reaction_interval_ticks": 40,
+  "reaction_radius": 2.0,
+  "reaction_moles": 1.0,
+  "reaction_heat_scale": 0.05
+}

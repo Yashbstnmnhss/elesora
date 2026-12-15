@@ -450,6 +450,50 @@ bodies: 连通分量，体积=节点数
 
 ---
 
+## 11.6 Form 属性投影 / 性质 / 相变反应 / 形变合成（2026-12-15 已实现）
+
+### A/C：材质 → Form 派生属性视图
+
+- 数据规则：`data/elesora/rules/form_properties.json`（`FormPropertiesRules`，`RuleDefaults` 合并加载）。
+  - `base`：硬度/爆炸抗性/发光/摩擦/声音/热导/导电/可燃性的公式系数与上下限；
+  - `forms`：22 个 Form 的形状修正与可行性约束（`hardness/blast/light/friction/sound_volume/sound_pitch/thermal_conductivity/heat_capacity/conductivity/flammability` 乘数与 `min_cohesion/min_stability/max_porosity/max_polarity`）。
+- 派生视图：`materialize/form/FormProperties`：
+  - 由 `ElementTable` + `CompositionData` → `CompoundGenerator` / `CompoundMetrics` / `PropertyCalculator` / `HeatCapacity` / `PorosityRules` 计算；
+  - 输出 `hardness / blastResistance / light / friction / soundVolume / soundPitch / thermalConductivity / heatCapacity / conductivity / flammability / porosity / energy / stability / formValid`；
+  - 同一材质换 Form 只改变形状修正，不复制元素数值；空组成退化为中性默认；`FormMaterializer.item/blockItem` 物化前检查 `formValid`；
+  - 不写入 blockstate、不写回 BE；材料变化只让派生视图失效。
+- 方块动态逻辑（`FormBlockBehavior` + `FormBlocks` 13 个内嵌类覆盖）：
+  - `getDestroyProgress`（硬度）、`getExplosionResistance`（爆炸抗性）、`getFriction`（摩擦）、`getSoundType`（音量/音高，保留原版音效事件）、`getLightEmission` + `hasDynamicLightEmission`（发光）；
+  - 无 BE/无组成时回退原版静态属性；固有形状类（slab/stairs/wall/fence/fence_gate/door/trapdoor/pane/bars/pillar/carpet/cluster）的连接/朝向/开关状态逻辑完全保留，material 不进入 blockstate。
+- 验证：`FormPropertiesTest`（规则覆盖全部 Form、材质驱动属性差异、形态改变属性、约束判定 formValid、空材料中性）；`FormMaterializationGameTests.formBlockPropertiesProjectFromMaterial`（同 form 不同 material 的 blockstate 相同，硬度/爆炸抗性/发光/摩擦/声音取值与投影一致，且与 BE 组成同步）。
+
+### B：温度 / 相变 / 表面反应
+
+- 热状态原语：`FormBlockEntity` 保存 `composition` 与 `temperature`（clamp 到 `rules/heat.json`），支持 NBT 持久化与 `getUpdateTag/getUpdatePacket` 同步；`HeatData` + `elesora:heat` 条件 DataComponent 用于物品温度，`FormHeat` 量化（0.1K）、仅当 `T > ambient + ε` 时保留、冷却自动删除；方块破坏掉落时保留热量组件，门上下半共享。
+- 相变：`FormThermal.state` 用 `PhaseResolver` 从 material + T/P 派生 `Phase`、熔/沸点、热容、潜热；`FormThermal.tryTransition` 在非固相时将 Form 方块物化为液体（`LiquidFieldManager.add`）或气体（`FieldManager.injectGas`），写 `HeatLedger.balanceSensible` + latent/environment 闭合；`FormBlock` 默认 ticker 每 20 tick 松弛温度并尝试相变（仅 `rules/form_kinetics.json` 配置的间隔；未加热/无温差不会误触发）。
+- 反应：`FormReaction` 把 BE 组成 / 邻近气体作为反应物调用 `ReactionEngine.evaluate(ReactionContext)`；`find` 只接受非 phase、速率 > 0、原子守恒且组成确实变化的通道；`reactAt` 吸收气体（`FieldManager.absorbGas`）并把通道 `productAtoms` 派生为新 `CompositionData` 更新 BE，ΔG 通过 `FormHeat.exchange` 记入热账；反应只改状态原语，不写 blockstate（必要时再走 Form 切换/相变）。规则：`rules/form_kinetics.json`（松弛/反应间隔、气体反应半径/摩尔量/热量缩放）。
+- 验证：`FormThermalTest`（温压相态、反应通道原子守恒与产物组成）；`FormMaterializationGameTests.formHeatTransitionsToLiquidAndConservesLedger`（升温固→液、BEs/物品加热组件量化与冷却移除、热账守恒）；`formReactionUpdatesCompositionWithoutBlockstateChange`（产物组成由通道派生、更新 BE 且 blockstate 不变）。
+
+### D：Form 形变合成（数量单位单一 owner）
+
+- `rules/form_conversions.json`（`FormConversionRules`）：
+  - `units` 为每个 Form 的 canonical material 单位（`nugget/shard=1`，`ingot/dust/raw/gem/brick=9`，`plate/rod=3`，`block/pillar=81`，`slab/stairs/wall/fence/fence_gate/door/trapdoor=27`，`pane/bars/carpet/cluster=9`）；
+  - `conversions` 是有序形变规则（`id/input/output/station`）：机械/形状变换在 `crafting`，粉碎在 `grinding`，还原/熔炼在 `furnace` 等；材料身份不变，只改 Form 与数量。
+  - 形态变换单位与 `binding/volume/*.json` 的物理体积分开：volume 仍归 `VolumeModel`；Form 换算数量唯一归 `rules/form_conversions.json`，不在配方里写死 9/3。
+- 纯逻辑：`FormConversion`：`plan` 校验规则/整除/堆叠上限，`convertUnits`/`convertStack`/`convert` 产出目标 Form 栈，复制组成与热量组件；不整除（如单个 ingot→block）返回空。
+- 原版适配：`ModRecipes` 注册 `elesora:form_conversion`（`FormConversionRecipe` 基于 `CustomRecipe`，`SimpleCraftingRecipeSerializer`），`data/elesora/recipe/form_conversion.json` 启动加载；合成格只接受同 Form/同组成的 Form 物品，按槽位数量汇总 unit，调用 `FormConversion` 输出；`CraftingComposition` 跳过已有 `composition` 的产物避免覆盖。
+- 验证：`FormConversionTest`（规则覆盖、单位整除守恒、station 过滤）；`FormMaterializationGameTests.formConversionItemsConserveAtomsAndHeat`（block→9 ingot、ingot→3 plate、单 ingot→block 拒绝、9 ingot→block 往返、组成/热量保留与原子守恒）；`formConversionRecipeTransformsGridAndIsLoaded`（配方已加载、合成格 block→9 ingot 输出）。
+
+### 特殊性质 capability 层（TNT / 红石等）
+
+- `rules/form_capabilities.json`（`FormCapabilitiesRules`）：
+  - `capabilities` 用派生标量阈值划分能力：`conductive`、`explosive`、`flammable`、`thermal_conductor`、`structural`；不写具体物品/元素/材料名；
+  - `electrical.max_attenuation` 控制导电体的信号衰减；`explosive.radius_base/radius_energy_scale/radius_max` 由 material 能量派生爆炸半径。
+- 通用行为：`FormCapabilities.of(FormProperties)` 返回 capability 集；`FormElectrical.conductive/transmit` 计算导电资格与信号衰减；`FormExplosive.explosive/power/detonate` 按能力 + 能量计算爆炸半径并走通用 `Level.explode`（不写 TNT 类特判）。后续可把原版 TNT/红石通过 binding/adapter 接到同一能力，逻辑组件（中继器/比较器/活塞等）仍留 domain/assembly。
+- 验证：`FormPropertiesTest.capabilitiesDeriveElectricalAndExplosiveBehavior`（导通/绝缘材料区分、信号衰减、爆炸 power/非爆炸物 0）；规则启动日志 `form capabilities: 5 entries`。
+
+---
+
 ## 12. 本版押后（与讨论一致）
 
 - 原版 source/flow 的物理守恒重写：A1 只对工程边界与我们的流体严格守恒；

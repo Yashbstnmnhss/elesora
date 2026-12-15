@@ -22,7 +22,8 @@ public final class FormMaterializer {
     public static Optional<ItemStack> item(ResourceLocation formId, CompositionData material) {
         FormRules.Rule rule = FormRulesHolder.get().byId(formId);
         if (rule == null || rule.placement() != FormRules.Placement.ITEM
-                || material == null || material.empty()) {
+                || material == null || material.empty()
+                || !FormProperties.of(formId, material).formValid()) {
             return Optional.empty();
         }
         Item item = ModItems.formItem(formId);
@@ -37,7 +38,8 @@ public final class FormMaterializer {
     public static Optional<ItemStack> blockItem(ResourceLocation formId, CompositionData material) {
         FormRules.Rule rule = FormRulesHolder.get().byId(formId);
         if (rule == null || rule.placement() != FormRules.Placement.BLOCK
-                || material == null || material.empty()) {
+                || material == null || material.empty()
+                || !FormProperties.of(formId, material).formValid()) {
             return Optional.empty();
         }
         Item item = ModBlocks.formBlockItem(formId);

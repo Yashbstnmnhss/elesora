@@ -22,6 +22,10 @@ import com.agsl.elesora.binding.source.SourceSpec;
 import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.binding.view.ContainerViewSpec;
 import com.agsl.elesora.container.*;
+import com.agsl.elesora.materialize.form.FormCapabilitiesRules;
+import com.agsl.elesora.materialize.form.FormConversionRules;
+import com.agsl.elesora.materialize.form.FormKineticsRules;
+import com.agsl.elesora.materialize.form.FormPropertiesRules;
 import com.agsl.elesora.materialize.gas.engine.GasRules;
 import com.agsl.elesora.materialize.gas.engine.GasRulesHolder;
 import com.agsl.elesora.materialize.liquid.AbsorbentSpec;
@@ -731,6 +735,14 @@ public final class RulesReloadListener implements PreparableReloadListener {
             DebugSceneRules debugScene = load(manager, "rules/debug_scene.json",
                     DebugSceneRules.CODEC, DebugSceneRules.DEFAULT);
             FormRules forms = loadForms(manager);
+            FormPropertiesRules formProperties = load(manager, "rules/form_properties.json",
+                    FormPropertiesRules.CODEC, FormPropertiesRules.DEFAULT);
+            FormKineticsRules formKinetics = load(manager, "rules/form_kinetics.json",
+                    FormKineticsRules.CODEC, FormKineticsRules.DEFAULT);
+            FormConversionRules formConversions = load(manager, "rules/form_conversions.json",
+                    FormConversionRules.CODEC, FormConversionRules.DEFAULT);
+            FormCapabilitiesRules formCapabilities = load(manager, "rules/form_capabilities.json",
+                    FormCapabilitiesRules.CODEC, FormCapabilitiesRules.DEFAULT);
             List<SourceSpec> sources = decodeAll(tree, "source", SourceSpec::decode);
             BindingRules binding = new BindingRules(observables, projections, anchors, List.copyOf(contributions),
                     loadItems(manager), decodeAll(tree, "variant", VariantSpec::decode));
@@ -779,7 +791,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     palette, assets, containerViews, containerContents, primitiveSpecs, fieldSpecs,
                     structureSpecs, classSpecs, absorbents, sources, atmospheres, recipeOutputsJson,
                     recipeInputsJson, jsonRecipes, isotopes, potionContents, solverStages, gas, liquid,
-                    heat, porosity, reservoir, debugScene, contentHash);
+                    heat, porosity, reservoir, debugScene, formProperties, formKinetics,
+                    formConversions, formCapabilities, contentHash);
             return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
                     ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
                     lootItems, lootEntityDrops, values, counts, predicates, materialClasses, forms, views);
@@ -844,7 +857,16 @@ public final class RulesReloadListener implements PreparableReloadListener {
             ReservoirRules.Holder.set(views.reservoir());
             DebugSceneRules.Holder.set(views.debugScene());
             FormRulesHolder.set(snapshot.forms());
+            FormPropertiesRules.Holder.set(views.formProperties());
+            FormKineticsRules.Holder.set(views.formKinetics());
+            FormConversionRules.Holder.set(views.formConversions());
+            FormCapabilitiesRules.Holder.set(views.formCapabilities());
             Elesora.LOGGER.info("forms: {} entries", snapshot.forms().size());
+            Elesora.LOGGER.info("form properties: {} form profiles", views.formProperties().forms().size());
+            Elesora.LOGGER.info("form conversions: {} units, {} rules",
+                    views.formConversions().units().size(), views.formConversions().conversions().size());
+            Elesora.LOGGER.info("form capabilities: {} entries",
+                    views.formCapabilities().capabilities().size());
             contentHash = views.contentHash();
             Elesora.LOGGER.info("loot items: {} world, {} entity, {} predicates", snapshot.lootItems().size(),
                     snapshot.entityDrops().size(), PredicateSpecs.size());
@@ -914,6 +936,10 @@ public final class RulesReloadListener implements PreparableReloadListener {
             PorosityRules porosity,
             ReservoirRules reservoir,
             DebugSceneRules debugScene,
+            FormPropertiesRules formProperties,
+            FormKineticsRules formKinetics,
+            FormConversionRules formConversions,
+            FormCapabilitiesRules formCapabilities,
             long contentHash
     ) {
     }

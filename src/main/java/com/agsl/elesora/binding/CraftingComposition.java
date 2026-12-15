@@ -25,7 +25,7 @@ public final class CraftingComposition {
 
     public static void onCrafted(PlayerEvent.ItemCraftedEvent event) {
         ItemStack result = event.getCrafting();
-        if (result.isEmpty()) {
+        if (result.isEmpty() || result.has(ElesoraComponents.COMPOSITION.get())) {
             return;
         }
         ResourceLocation outputId = BuiltInRegistries.ITEM.getKey(result.getItem());

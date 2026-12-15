@@ -97,6 +97,7 @@ public class Elesora {
         ModBlocks.register(modEventBus);
         ModBlockEntities.register(modEventBus);
         ElesoraComponents.register(modEventBus);
+        com.agsl.elesora.content.ModRecipes.register(modEventBus);
         GasParticles.register(modEventBus);
         PredicateConditions.register(modEventBus);
         modEventBus.addListener(ModNetworking::register);

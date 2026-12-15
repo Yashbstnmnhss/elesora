@@ -2,6 +2,7 @@ package com.agsl.elesora.content;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.materialize.form.HeatData;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -22,6 +23,11 @@ public final class ElesoraComponents {
             COMPONENTS.registerComponentType("content_cell", builder -> builder
                     .persistent(ContentCell.CODEC)
                     .networkSynchronized(ContentCell.STREAM_CODEC));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<HeatData>> HEAT =
+            COMPONENTS.registerComponentType("heat", builder -> builder
+                    .persistent(HeatData.CODEC)
+                    .networkSynchronized(HeatData.STREAM_CODEC));
 
     private ElesoraComponents() {
     }

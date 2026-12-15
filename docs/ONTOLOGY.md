@@ -79,6 +79,7 @@
 - `form_unknown` / `form_violation` 是绑定编译/审计的派生结果，不写回物质身份。
 - 2026-12-15 已实现：`rules/forms.json` 词表/分类规则、`binding/form` 解码与投影、binding 快照/审计/导出输出 form；9 个手持 Form 物品 + 13 个方块 Form 模板（`FormItem`/`FormBlockItem`/`FormBlockEntity`/`FormMaterializer`）、生成式模型/贴图与 `FormTint` 渲染接线。
 - 设计决定见 `systems/DECISIONS.md` FM1–FM6。
+- 2026-12-15 继续实现：`FormProperties` 是 material + form 的只读派生视图（不落盘、不写 blockstate）；`FormBlockEntity` 的 `composition` 与 `temperature` 是状态原语，`HeatData` 是物品条件组件；`FormReaction`/`FormThermal` 改状态原语并通过热账/相变物化投影；`rules/form_conversions.json` 的 form `units` 是形变数量唯一 owner（体积仍 `VolumeModel`）；`FormCapabilities` 是派生视图（不存 capability 字段）。详见 `systems/07-materialize.md §11.6`、`DECISIONS.md` FM7–FM11。
 
 ---
 

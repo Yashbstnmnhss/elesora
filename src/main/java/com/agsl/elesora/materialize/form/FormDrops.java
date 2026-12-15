@@ -1,8 +1,9 @@
 package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.container.FieldManager;
+import com.agsl.elesora.content.ElesoraComponents;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.player.Player;
@@ -34,8 +35,13 @@ public final class FormDrops {
         CompositionData material = blockEntity instanceof FormBlockEntity entity
                 ? entity.composition()
                 : CompositionData.EMPTY;
-        FormMaterializer.blockItem(form.formId(), material)
-                .ifPresent(stack -> Block.popResource(server, pos, stack));
+        double temperature = blockEntity instanceof FormBlockEntity entity
+                ? entity.temperature()
+                : FormHeat.ambient();
+        FormMaterializer.blockItem(form.formId(), material).ifPresent(stack -> {
+            FormHeat.apply(stack, temperature, FieldManager.temperatureAt(server, pos));
+            Block.popResource(server, pos, stack);
+        });
     }
 
     public static void apply(Level level, BlockPos pos, CompositionData material) {
@@ -44,6 +50,14 @@ public final class FormDrops {
         }
         if (level.getBlockEntity(pos) instanceof FormBlockEntity entity) {
             entity.setComposition(material);
+        }
+    }
+
+    public static void applyTemperature(Level level, BlockPos pos, double temperature, double ambient) {
+        if (level.getBlockEntity(pos) instanceof FormBlockEntity entity) {
+            if (FormHeat.active(temperature, ambient)) {
+                entity.setTemperature(temperature);
+            }
         }
     }
 
@@ -57,6 +71,25 @@ public final class FormDrops {
                     ? pos.above()
                     : pos.below();
             apply(level, other, material);
+        }
+    }
+
+    public static void applyDoor(Level level, BlockPos pos, BlockState state, ItemStack stack) {
+        CompositionData material = stack.get(ElesoraComponents.COMPOSITION.get());
+        applyDoor(level, pos, state, material);
+        Double temperature = FormHeat.temperatureOf(stack);
+        if (temperature == null) {
+            return;
+        }
+        double ambient = level instanceof ServerLevel server
+                ? FieldManager.temperatureAt(server, pos)
+                : FormHeat.ambient();
+        applyTemperature(level, pos, temperature, ambient);
+        if (state.hasProperty(DoorBlock.HALF)) {
+            BlockPos other = state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER
+                    ? pos.above()
+                    : pos.below();
+            applyTemperature(level, other, temperature, ambient);
         }
     }
 }

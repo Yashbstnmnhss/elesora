@@ -217,6 +217,14 @@ data/elesora/
 - `vial` 删除为独立物品；Ponder 引用改原版空瓶 `minecraft:glass_bottle`，hover/tooltip 仍读栈上组成数据，不改原版瓶子行为。
 - 现有 `SubstanceView.Form` 计划改名 `CompositionForm`，避免与物理 `Form` 撞名。
 
+### 4.6 `rules/form_*.json`：Form 属性 / 动力学 / 换算 / 能力（2026-12-15 已实现）
+
+- `data/elesora/rules/form_properties.json`：`base` 公式系数/上下限 + `forms` 22 个形态修正与 `min_cohesion/min_stability/max_porosity/max_polarity` 约束；由 `FormPropertiesRules.CODEC` 加载，`RuleDefaults` 合并，`RulesReloadListener` 启动覆盖，`/reload` 覆盖，日志 `form properties: ... form profiles`。
+- `data/elesora/rules/form_kinetics.json`：`relax_interval_ticks`、`reaction_interval_ticks`、`reaction_radius`、`reaction_moles`、`reaction_heat_scale`；由 `FormKineticsRules` 加载。
+- `data/elesora/rules/form_conversions.json`：`units`（每个 Form 的 canonical material 单位，22 项）与有序 `conversions`（`id`、`input`、`output`、`station`）；由 `FormConversionRules` 加载，日志 `form conversions: ... units, ... rules`。数量单位唯一 owner；物理体积仍归 `binding/volume/*.json` + `VolumeModel`。
+- `data/elesora/rules/form_capabilities.json`：`electrical.max_attenuation`、`explosive.radius_base/radius_energy_scale/radius_max` 与 `capabilities` 阈值（`conductive`/`explosive`/`flammable`/`thermal_conductor`/`structural`）；由 `FormCapabilitiesRules` 加载，日志 `form capabilities: ... entries`。
+- 配方：`data/elesora/recipe/form_conversion.json` 使用 `type: elesora:form_conversion`（`ModRecipes.FORM_CONVERSION` / `FormConversionRecipe`），在合成格中按输入 Form 物品的动态 `composition` 物化目标 Form，不写固定物品输出。
+
 ---
 
 ## 5. 谓词与约束（直接采用 Wiki `predicate` 格式）

@@ -3,8 +3,15 @@ package com.agsl.elesora.materialize.form;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.content.ElesoraComponents;
+import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.content.ModBlocks;
+import com.agsl.elesora.content.ModRecipes;
+import com.agsl.elesora.materialize.liquid.ContentField;
+import com.agsl.elesora.materialize.liquid.HeatLedger;
+import com.agsl.elesora.reaction.ReactionChannel;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -15,6 +22,9 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -121,6 +131,283 @@ public final class FormMaterializationGameTests {
                 return;
             }
             levelCleanup(helper, pos);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void formBlockPropertiesProjectFromMaterial(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos lowPos = helper.absolutePos(new BlockPos(1, 2, 1));
+        BlockPos highPos = helper.absolutePos(new BlockPos(3, 2, 1));
+        helper.getLevel().setBlockAndUpdate(lowPos, Blocks.STONE.defaultBlockState());
+        helper.getLevel().setBlockAndUpdate(highPos, Blocks.STONE.defaultBlockState());
+        ResourceLocation formId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
+        Block block = ModBlocks.formBlock(formId);
+        helper.getLevel().setBlockAndUpdate(lowPos, block.defaultBlockState());
+        helper.getLevel().setBlockAndUpdate(highPos, block.defaultBlockState());
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().size() < 2) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData low = new CompositionData("L2", List.of(new ElementCount(0, 2)));
+        CompositionData high = low;
+        FormProperties lowProps = FormProperties.of(formId, low);
+        FormProperties highProps = lowProps;
+        for (int index = 1; index < table.elements().size() && high == low; index++) {
+            CompositionData candidate = new CompositionData("C2",
+                    List.of(new ElementCount(index, 2)));
+            FormProperties props = FormProperties.of(formId, candidate);
+            if (Math.abs(props.hardness() - lowProps.hardness()) > 1.0e-3
+                    || Math.abs(props.blastResistance() - lowProps.blastResistance()) > 1.0e-3
+                    || props.light() != lowProps.light()) {
+                high = candidate;
+                highProps = props;
+            }
+        }
+        if (high == low) {
+            helper.fail("no distinct material projection found");
+            return;
+        }
+        if (!(helper.getLevel().getBlockEntity(lowPos) instanceof FormBlockEntity lowEntity)
+                || !(helper.getLevel().getBlockEntity(highPos) instanceof FormBlockEntity highEntity)) {
+            helper.fail("form block entities missing");
+            return;
+        }
+        lowEntity.setComposition(low);
+        highEntity.setComposition(high);
+        BlockState lowState = helper.getLevel().getBlockState(lowPos);
+        BlockState highState = helper.getLevel().getBlockState(highPos);
+        if (!lowState.equals(highState) || lowState.getBlock() != block) {
+            helper.fail("blockstate changed by material");
+            return;
+        }
+        float lowProgress = lowState.getDestroyProgress(player, helper.getLevel(), lowPos);
+        float highProgress = highState.getDestroyProgress(player, helper.getLevel(), highPos);
+        if (highProps.hardness() > lowProps.hardness() && !(lowProgress > highProgress)) {
+            helper.fail("hardness did not follow material: low=" + lowProgress + " high=" + highProgress);
+            return;
+        }
+        float lowBlast = lowState.getExplosionResistance(helper.getLevel(), lowPos, null);
+        float highBlast = highState.getExplosionResistance(helper.getLevel(), highPos, null);
+        if (Math.abs(highBlast - (float) highProps.blastResistance()) > 1.0e-4
+                || Math.abs(lowBlast - (float) lowProps.blastResistance()) > 1.0e-4) {
+            helper.fail("blast resistance does not match projection");
+            return;
+        }
+        int lowLight = lowState.getLightEmission(helper.getLevel(), lowPos);
+        int highLight = highState.getLightEmission(helper.getLevel(), highPos);
+        if (lowLight != lowProps.light() || highLight != highProps.light()) {
+            helper.fail("light emission does not match projection");
+            return;
+        }
+        float lowFriction = lowState.getFriction(helper.getLevel(), lowPos, null);
+        float highFriction = highState.getFriction(helper.getLevel(), highPos, null);
+        if (Math.abs(lowFriction - (float) lowProps.friction()) > 1.0e-4
+                || Math.abs(highFriction - (float) highProps.friction()) > 1.0e-4) {
+            helper.fail("friction does not match projection");
+            return;
+        }
+        float lowPitch = lowState.getSoundType(helper.getLevel(), lowPos, null).getPitch();
+        float highPitch = highState.getSoundType(helper.getLevel(), highPos, null).getPitch();
+        if (Math.abs(lowPitch - (float) lowProps.soundPitch()) > 1.0e-4
+                || Math.abs(highPitch - (float) highProps.soundPitch()) > 1.0e-4) {
+            helper.fail("sound does not match projection");
+            return;
+        }
+        if (!lowProps.formValid() || !highProps.formValid()) {
+            helper.fail("block form validity failed");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void formHeatTransitionsToLiquidAndConservesLedger(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        FieldManager.clearGas(helper.getLevel());
+        ContentField.get(helper.getLevel()).clear();
+        HeatLedger.clear(helper.getLevel());
+        CompositionData material = new CompositionData("M2", List.of(new ElementCount(0, 2)));
+        ResourceLocation formId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
+        helper.getLevel().setBlockAndUpdate(pos, ModBlocks.formBlock(formId).defaultBlockState());
+        if (!(helper.getLevel().getBlockEntity(pos) instanceof FormBlockEntity entity)) {
+            helper.fail("form block entity missing");
+            return;
+        }
+        entity.setComposition(material);
+        FormThermal.State base = FormThermal.state(table, material, 300.0, 1.0);
+        double hot = Math.max(base.meltingPoint() + 5.0, base.meltingPoint() + 1.0);
+        if (base.boilingPoint() > hot) {
+            hot = (base.meltingPoint() + base.boilingPoint()) * 0.5;
+        }
+        entity.setTemperature(hot);
+        ItemStack heatStack = new ItemStack(ModBlocks.formBlockItem(formId));
+        FormHeat.apply(heatStack, hot, 300.0);
+        if (FormHeat.temperatureOf(heatStack) == null) {
+            helper.fail("item heat component was not applied");
+            return;
+        }
+        FormHeat.apply(heatStack, 300.01, 300.0);
+        if (FormHeat.temperatureOf(heatStack) != null) {
+            helper.fail("cooled item kept heat component");
+            return;
+        }
+        double before = HeatLedger.report(helper.getLevel()).total();
+        if (!FormThermal.tryTransition(helper.getLevel(), pos, table)) {
+            helper.fail("hot solid form did not transition phase");
+            return;
+        }
+        if (!helper.getLevel().getBlockState(pos).isAir()) {
+            helper.fail("solid form block survived phase transition");
+            return;
+        }
+        boolean found = false;
+        for (var cell : ContentField.get(helper.getLevel()).snapshot().values()) {
+            if (cell.moles().keySet().stream().anyMatch(species -> species.counts().equals(material.counts()))) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            helper.fail("phase transition did not materialize liquid material");
+            return;
+        }
+        double after = HeatLedger.report(helper.getLevel()).total();
+        if (Math.abs(after - before) > 1.0e-6) {
+            helper.fail("phase transition broke heat ledger: " + before + " -> " + after);
+            return;
+        }
+        ContentField.get(helper.getLevel()).clear();
+        HeatLedger.clear(helper.getLevel());
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void formReactionUpdatesCompositionWithoutBlockstateChange(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().size() < 2) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        ResourceLocation formId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
+        helper.getLevel().setBlockAndUpdate(pos, ModBlocks.formBlock(formId).defaultBlockState());
+        if (!(helper.getLevel().getBlockEntity(pos) instanceof FormBlockEntity entity)) {
+            helper.fail("form block entity missing");
+            return;
+        }
+        CompositionData before = new CompositionData("M2", List.of(new ElementCount(0, 2)));
+        List<ElementCount> productCounts = List.of(new ElementCount(0, 2), new ElementCount(1, 1));
+        CompositionData product = new CompositionData("M2N", productCounts);
+        entity.setComposition(before);
+        BlockState stateBefore = helper.getLevel().getBlockState(pos);
+        ReactionChannel channel = new ReactionChannel("formation", List.of(), List.of(),
+                productCounts, productCounts, List.of(), -10.0, 1.0, 0.5, 1.0, true, List.of());
+        CompositionData computed = FormReaction.productComposition(table, channel).orElse(null);
+        if (computed == null || !computed.counts().equals(productCounts)) {
+            helper.fail("reaction product composition was not derived from channel");
+            return;
+        }
+        FormReaction.applyComposition(helper.getLevel(), table, entity, product, channel);
+        if (!entity.composition().equals(product)) {
+            helper.fail("reaction did not update block entity composition");
+            return;
+        }
+        if (!helper.getLevel().getBlockState(pos).equals(stateBefore)) {
+            helper.fail("reaction changed blockstate");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void formConversionItemsConserveAtomsAndHeat(GameTestHelper helper) {
+        CompositionData material = new CompositionData("X2", List.of(new ElementCount(0, 2)));
+        ResourceLocation blockForm = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
+        ResourceLocation ingotForm = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "ingot");
+        ResourceLocation plateForm = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "plate");
+        ItemStack block = FormMaterializer.blockItem(blockForm, material).orElse(null);
+        if (block == null) {
+            helper.fail("form block item missing");
+            return;
+        }
+        block.set(ElesoraComponents.HEAT.get(), new HeatData(450.0));
+        ItemStack ingots = FormConversion.convert(block, ingotForm).orElse(null);
+        if (ingots == null || ingots.getCount() != 9
+                || !material.equals(ingots.get(ElesoraComponents.COMPOSITION.get()))
+                || !new HeatData(450.0).equals(ingots.get(ElesoraComponents.HEAT.get()))) {
+            helper.fail("block did not convert to nine ingots with material and heat");
+            return;
+        }
+        long inputAtoms = 2L * FormConversion.units(blockForm);
+        long outputAtoms = 2L * FormConversion.units(ingotForm) * ingots.getCount();
+        if (inputAtoms != outputAtoms) {
+            helper.fail("conversion lost atoms: " + inputAtoms + " != " + outputAtoms);
+            return;
+        }
+        ItemStack ingot = FormMaterializer.item(ingotForm, material).orElse(null);
+        if (ingot == null) {
+            helper.fail("form ingot item missing");
+            return;
+        }
+        ItemStack plates = FormConversion.convert(ingot, plateForm).orElse(null);
+        if (plates == null || plates.getCount() != 3) {
+            helper.fail("ingot did not convert to three plates");
+            return;
+        }
+        if (FormConversion.convert(ingot, blockForm).isPresent()) {
+            helper.fail("single ingot converted to block fractionally");
+            return;
+        }
+        ingot.setCount(9);
+        ItemStack reversed = FormConversion.convertStack(ingot, blockForm, "crafting").orElse(null);
+        if (reversed == null || reversed.getCount() != 1
+                || !material.equals(reversed.get(ElesoraComponents.COMPOSITION.get()))) {
+            helper.fail("nine ingots did not convert back to one block");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void formConversionRecipeTransformsGridAndIsLoaded(GameTestHelper helper) {
+        ResourceLocation recipeId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "form_conversion");
+        RecipeHolder<?> holder = helper.getLevel().getRecipeManager().byKey(recipeId).orElse(null);
+        if (holder == null || holder.value().getSerializer() != ModRecipes.FORM_CONVERSION.get()) {
+            helper.fail("form conversion recipe was not loaded");
+            return;
+        }
+        CompositionData material = new CompositionData("X2", List.of(new ElementCount(0, 2)));
+        ItemStack block = FormMaterializer.blockItem(
+                ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block"), material).orElse(null);
+        if (block == null) {
+            helper.fail("form block item missing");
+            return;
+        }
+        List<ItemStack> grid = List.of(block, ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
+        CraftingInput input = CraftingInput.of(3, 3, grid);
+        FormConversionRecipe recipe = new FormConversionRecipe(CraftingBookCategory.MISC);
+        if (!recipe.matches(input, helper.getLevel())) {
+            helper.fail("form conversion recipe did not match block grid");
+            return;
+        }
+        ItemStack output = recipe.assemble(input, helper.getLevel().registryAccess());
+        FormMaterializer.Materialized extracted = FormMaterializer.extract(output).orElse(null);
+        if (extracted == null || !extracted.form().equals(
+                ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "ingot"))
+                || output.getCount() != 9
+                || !extracted.material().equals(material)) {
+            helper.fail("form conversion recipe output invalid: " + output);
+            return;
         }
         helper.succeed();
     }

@@ -1,0 +1,81 @@
+package com.agsl.elesora.materialize.form;
+
+import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.container.ReactionEnvironment;
+import com.agsl.elesora.reaction.ReactionChannel;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.serialization.RuleDefaults;
+import com.agsl.elesora.thermo.ThermoHolder;
+import com.agsl.elesora.thermo.ThermoRules;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class FormThermalTest {
+    @BeforeEach
+    void loadRules() {
+        ThermoHolder.set(RuleDefaults.load("data/elesora/rules/thermodynamics.json", ThermoRules.CODEC));
+    }
+
+    @AfterEach
+    void clearRules() {
+        ThermoHolder.set(null);
+    }
+
+    @Test
+    void phaseComesFromTemperatureAndPressure() {
+        ElementTable table = table();
+        CompositionData material = new CompositionData("A2", List.of(new ElementCount(0, 2)));
+        FormThermal.State cold = FormThermal.state(table, material, 250.0, 1.0);
+        assertTrue(cold.meltingPoint() > 0.0);
+        assertTrue(cold.boilingPoint() > cold.meltingPoint());
+        double middle = (cold.meltingPoint() + cold.boilingPoint()) * 0.5;
+        FormThermal.State hot = FormThermal.state(table, material, middle, 1.0);
+        assertEquals(com.agsl.elesora.thermo.Phase.LIQUID, hot.phase());
+        assertEquals(com.agsl.elesora.thermo.Phase.GAS,
+                FormThermal.state(table, material, cold.boilingPoint() + 1.0, 1.0).phase());
+    }
+
+    @Test
+    void reactionChannelsAreSpontaneousAndConserved() {
+        ElementTable table = table();
+        CompositionData first = new CompositionData("A", List.of(new ElementCount(0, 1)));
+        CompositionData second = new CompositionData("B", List.of(new ElementCount(1, 1)));
+        List<ReactionChannel> channels = FormReaction.evaluate(table, first, second,
+                ReactionEnvironment.fixed(500.0, 1.0));
+        assertFalse(channels.isEmpty());
+        FormReaction.Candidate candidate = FormReaction.find(table, first, second,
+                ReactionEnvironment.fixed(500.0, 1.0)).orElse(null);
+        assertTrue(candidate != null, () -> channels.stream()
+                .map(c -> c.kind() + ":dG=" + c.deltaG() + ":sp=" + c.spontaneous()
+                        + ":rate=" + c.rate() + ":ra=" + c.reactantAtoms()
+                        + ":pa=" + c.productAtoms())
+                .toList().toString());
+        assertEquals(atoms(candidate.channel().reactantAtoms()),
+                atoms(candidate.channel().productAtoms()));
+        CompositionData product = FormReaction.productComposition(table, candidate.channel()).orElse(null);
+        assertTrue(product != null && !product.empty());
+        assertEquals(atoms(first.counts()) + atoms(second.counts()), atoms(product.counts()));
+        assertTrue(product.counts().size() > first.counts().size());
+    }
+
+    private static int atoms(List<ElementCount> counts) {
+        return counts.stream().mapToInt(ElementCount::count).sum();
+    }
+
+    private static ElementTable table() {
+        return new ElementTable(1234L, List.of(
+                new Element(0, 1, 1, "A", "a", 2, 5, 2.0, 4, 3.0,
+                        List.of(), false),
+                new Element(1, 1, 2, "B", "b", 2, 7, 6.0, 6, 5.0,
+                        List.of(), false)));
+    }
+}

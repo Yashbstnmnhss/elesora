@@ -1,0 +1,17 @@
+{
+  "electrical": {
+    "max_attenuation": 4.0
+  },
+  "explosive": {
+    "radius_base": 1.0,
+    "radius_energy_scale": 0.05,
+    "radius_max": 8.0
+  },
+  "capabilities": {
+    "conductive": { "min_conductivity": 0.35 },
+    "explosive": { "min_energy": 8.0, "min_flammability": 0.35 },
+    "flammable": { "min_flammability": 0.45 },
+    "thermal_conductor": { "min_thermal_conductivity": 0.5 },
+    "structural": { "min_hardness": 1.0 }
+  }
+}
