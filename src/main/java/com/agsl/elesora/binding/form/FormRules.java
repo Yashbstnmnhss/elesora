@@ -19,7 +19,8 @@ public final class FormRules {
         BLOCK
     }
 
-    public record Rule(ResourceLocation id, Placement placement, JsonElement when) {
+    public record Rule(ResourceLocation id, Placement placement, JsonElement when,
+                       JsonElement requires) {
     }
 
     public static final FormRules EMPTY = new FormRules(List.of());
@@ -117,7 +118,21 @@ public final class FormRules {
                 warn.accept("forms: " + id + " requires an object or array when predicate");
                 continue;
             }
-            result.add(new Rule(id, placement, when.deepCopy()));
+            JsonElement requires = object.get("requires");
+            JsonElement required = null;
+            if (requires != null) {
+                if (!requires.isJsonObject() && !requires.isJsonArray()) {
+                    warn.accept("forms: " + id + " requires predicate must be object or array");
+                    continue;
+                }
+                List<String> problems = new ArrayList<>();
+                if (!PropertyPredicate.validate(requires, problems::add)) {
+                    warn.accept("forms: " + id + " invalid requires predicate: " + problems);
+                    continue;
+                }
+                required = requires.deepCopy();
+            }
+            result.add(new Rule(id, placement, when.deepCopy(), required));
         }
         return new FormRules(result);
     }

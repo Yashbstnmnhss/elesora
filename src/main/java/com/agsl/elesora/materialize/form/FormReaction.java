@@ -1,10 +1,13 @@
 package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.container.Boundary;
 import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.container.ReactionEnvironment;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
+import com.agsl.elesora.materialize.liquid.ContentCell;
+import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.HeatLedger;
 import com.agsl.elesora.reaction.ReactionChannel;
 import com.agsl.elesora.reaction.ReactionContext;
@@ -14,9 +17,13 @@ import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public final class FormReaction {
@@ -89,26 +96,29 @@ public final class FormReaction {
         FormKineticsRules rules = FormKineticsRules.Holder.get();
         String formula = FieldManager.gasFormulaAt(level, pos, rules.reactionRadius());
         if (formula == null || formula.isEmpty()) {
-            return false;
+            return reactSolidNeighbour(level, pos, table, entity)
+                    || reactLiquidNeighbour(level, pos, table, entity);
         }
         double available = FieldManager.state(level).gasSpeciesAt(pos.getX() + 0.5,
                 pos.getY() + 0.5, pos.getZ() + 0.5, rules.reactionRadius())
                 .getOrDefault(formula, 0.0);
         if (available + 1.0e-9 < rules.reactionMoles()) {
-            return false;
+            return reactSolidNeighbour(level, pos, table, entity)
+                    || reactLiquidNeighbour(level, pos, table, entity);
         }
         List<ElementCount> partnerCounts;
         try {
             partnerCounts = GasFormula.parse(table, formula);
         } catch (IllegalArgumentException error) {
-            return false;
+            return reactSolidNeighbour(level, pos, table, entity)
+                    || reactLiquidNeighbour(level, pos, table, entity);
         }
         CompositionData partner = new CompositionData(formula, partnerCounts);
         double temperature = Math.max(entity.temperature(), FieldManager.temperatureAt(level, pos));
         double pressure = FieldManager.state(level).gasPressureAt(
                 pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
         Candidate candidate = find(table, entity.composition(), partner,
-                ReactionEnvironment.fixed(temperature, pressure)).orElse(null);
+                environment(level, pos, table, entity, null, temperature, pressure)).orElse(null);
         if (candidate == null) {
             return false;
         }
@@ -123,6 +133,118 @@ public final class FormReaction {
         }
         applyComposition(level, table, entity, product, candidate.channel());
         return true;
+    }
+
+    private static ReactionEnvironment environment(ServerLevel level, BlockPos pos,
+                                                   ElementTable table, FormBlockEntity entity,
+                                                   CompositionData partner,
+                                                   double temperature, double pressure) {
+        Map<String, Integer> contents = new LinkedHashMap<>();
+        Map<String, Double> gas = FieldManager.state(level).gasSpeciesAt(
+                pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                FormKineticsRules.Holder.get().reactionRadius());
+        for (Map.Entry<String, Double> entry : gas.entrySet()) {
+            int amount = (int) Math.round(entry.getValue());
+            if (amount > 0) {
+                contents.put(entry.getKey(), amount);
+            }
+        }
+        double porosity = 0.0;
+        if (level.getBlockState(pos).getBlock() instanceof FormBlock form) {
+            porosity = FormProperties.of(form.formId(), entity.composition(),
+                    entity.structure()).porosity();
+        }
+        String wall = partner == null ? entity.composition().formula() : partner.formula();
+        String catalyst = porosity >= 0.5 ? "porous:" + entity.composition().formula() : "";
+        return ReactionEnvironment.fixed(temperature, pressure, 1.0, contents,
+                Boundary.OPEN, wall, catalyst);
+    }
+
+    private static boolean reactSolidNeighbour(ServerLevel level, BlockPos pos, ElementTable table,
+                                               FormBlockEntity entity) {
+        for (Direction direction : Direction.values()) {
+            BlockPos other = pos.relative(direction);
+            if (!(level.getBlockEntity(other) instanceof FormBlockEntity partner)
+                    || partner.composition().empty()) {
+                continue;
+            }
+            double temperature = Math.max(entity.temperature(), partner.temperature());
+            double pressure = FieldManager.state(level).gasPressureAt(
+                    other.getX() + 0.5, other.getY() + 0.5, other.getZ() + 0.5);
+            Candidate candidate = find(table, entity.composition(), partner.composition(),
+                    environment(level, pos, table, entity, partner.composition(),
+                            temperature, pressure)).orElse(null);
+            if (candidate == null) {
+                continue;
+            }
+            CompositionData product = productComposition(table, candidate.channel()).orElse(null);
+            if (product == null) {
+                continue;
+            }
+            HeatLedger.Report before = HeatLedger.report(level);
+            level.setBlock(other, Blocks.AIR.defaultBlockState(), 3);
+            HeatLedger.balanceSensible(level, before);
+            applyComposition(level, table, entity, product, candidate.channel());
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean reactLiquidNeighbour(ServerLevel level, BlockPos pos, ElementTable table,
+                                                FormBlockEntity entity) {
+        ContentField field = ContentField.get(level);
+        for (Direction direction : Direction.values()) {
+            BlockPos other = pos.relative(direction);
+            if (level.getBlockEntity(other) instanceof FormBlockEntity) {
+                continue;
+            }
+            ContentCell cell = field.cell(other);
+            if (cell.empty()) {
+                continue;
+            }
+            CompositionData partner = dominantSpecies(cell);
+            if (partner == null || partner.empty()) {
+                continue;
+            }
+            double temperature = Math.max(entity.temperature(), cell.temperature());
+            double pressure = FieldManager.state(level).gasPressureAt(
+                    other.getX() + 0.5, other.getY() + 0.5, other.getZ() + 0.5);
+            Candidate candidate = find(table, entity.composition(), partner,
+                    environment(level, pos, table, entity, partner, temperature, pressure))
+                    .orElse(null);
+            if (candidate == null) {
+                continue;
+            }
+            CompositionData product = productComposition(table, candidate.channel()).orElse(null);
+            if (product == null) {
+                continue;
+            }
+            double amount = cell.moles().getOrDefault(partner, 0.0);
+            HeatLedger.Report before = HeatLedger.report(level);
+            field.put(other, cell.remove(partner, amount));
+            HeatLedger.balanceSensible(level, before);
+            applyComposition(level, table, entity, product, candidate.channel());
+            return true;
+        }
+        return false;
+    }
+
+    private static CompositionData dominantSpecies(ContentCell cell) {
+        CompositionData best = null;
+        double most = -1.0;
+        for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
+            CompositionData species = entry.getKey();
+            if (species == null || species.empty() || entry.getValue() <= 0.0) {
+                continue;
+            }
+            if (best == null || entry.getValue() > most + 1.0e-12
+                    || (Math.abs(entry.getValue() - most) <= 1.0e-12
+                    && species.canonicalKey().compareTo(best.canonicalKey()) < 0)) {
+                best = species;
+                most = entry.getValue();
+            }
+        }
+        return best;
     }
 
     public static void applyComposition(ServerLevel level, ElementTable table,

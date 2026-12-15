@@ -3,6 +3,9 @@ package com.agsl.elesora.materialize.form;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.PorosityRules;
 import com.agsl.elesora.binding.StructureKind;
+import com.agsl.elesora.binding.form.FormRules;
+import com.agsl.elesora.binding.form.FormRulesHolder;
+import com.agsl.elesora.binding.form.PropertyPredicate;
 import com.agsl.elesora.container.InsulationModel;
 import com.agsl.elesora.container.PhaseEnvelope;
 import com.agsl.elesora.container.PhaseEnvelopeHolder;
@@ -22,6 +25,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.Collections;
 import java.util.Map;
+import java.util.TreeMap;
 
 public record FormProperties(
         ResourceLocation form,
@@ -146,6 +150,27 @@ public record FormProperties(
                 && metrics.polarity() <= profile.maxPolarity()
                 && conductivity <= profile.maxConductivity()
                 && hardness <= profile.maxHardness();
+        FormRules.Rule rule = FormRulesHolder.get().byId(form);
+        if (valid && rule != null && rule.requires() != null) {
+            Map<String, Double> requirements = new TreeMap<>();
+            requirements.put("cohesion", metrics.cohesion());
+            requirements.put("polarity", metrics.polarity());
+            requirements.put("stability", stability);
+            requirements.put("porosity", porosity);
+            requirements.put("conductivity", conductivity);
+            requirements.put("hardness", hardness);
+            requirements.put("blast_resistance", blast);
+            requirements.put("energy", energy);
+            requirements.put("thermal_conductivity", thermal);
+            requirements.put("solid_thermal_conductivity", solidThermal);
+            requirements.put("heat_capacity", heatCapacity);
+            requirements.put("light", (double) light);
+            requirements.put("friction", friction);
+            requirements.put("sound_volume", soundVolume);
+            requirements.put("sound_pitch", soundPitch);
+            requirements.put("flammability", flammability);
+            valid = PropertyPredicate.test(rule.requires(), requirements);
+        }
         return new FormProperties(form, phase, envelopeSolid, hardness, blast, light, friction,
                 soundVolume, soundPitch, thermal, solidThermal, heatCapacity, conductivity,
                 flammability, porosity, energy, stability, valid);

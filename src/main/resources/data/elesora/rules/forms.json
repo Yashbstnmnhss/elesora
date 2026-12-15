@@ -3,6 +3,7 @@
     {
       "id": "elesora:shard",
       "placement": "item",
+      "requires": { "condition": "elesora:material_property", "property": "cohesion", "min": 0.5 },
       "when": {
         "condition": "elesora:item",
         "predicate": {
@@ -17,6 +18,7 @@
     {
       "id": "elesora:brick",
       "placement": "item",
+      "requires": { "condition": "elesora:material_property", "property": "cohesion", "min": 0.5 },
       "when": {
         "condition": "minecraft:any_of",
         "terms": [
@@ -85,6 +87,10 @@
     {
       "id": "elesora:gem",
       "placement": "item",
+      "requires": { "condition": "elesora:all_of", "terms": [
+        { "condition": "elesora:material_property", "property": "cohesion", "min": 1.0 },
+        { "condition": "elesora:material_property", "property": "stability", "min": 4.0 }
+      ] },
       "when": {
         "condition": "minecraft:any_of",
         "terms": [
@@ -107,6 +113,7 @@
     {
       "id": "elesora:ingot",
       "placement": "item",
+      "requires": { "condition": "elesora:material_property", "property": "cohesion", "min": 1.0 },
       "when": {
         "condition": "minecraft:any_of",
         "terms": [
@@ -128,11 +135,13 @@
     {
       "id": "elesora:plate",
       "placement": "item",
+      "requires": { "condition": "elesora:material_property", "property": "cohesion", "min": 1.0 },
       "when": { "condition": "elesora:target_tag", "tag": "#c:plates" }
     },
     {
       "id": "elesora:rod",
       "placement": "item",
+      "requires": { "condition": "elesora:material_property", "property": "cohesion", "min": 1.0 },
       "when": {
         "condition": "minecraft:any_of",
         "terms": [
@@ -188,6 +197,12 @@
     {
       "id": "elesora:pane",
       "placement": "block",
+      "requires": { "condition": "elesora:all_of", "terms": [
+        { "condition": "elesora:material_property", "property": "cohesion", "min": 1.0 },
+        { "condition": "elesora:material_property", "property": "stability", "min": 3.0 },
+        { "condition": "elesora:material_property", "property": "porosity", "max": 0.45 },
+        { "condition": "elesora:material_property", "property": "conductivity", "max": 0.25 }
+      ] },
       "when": {
         "condition": "minecraft:any_of",
         "terms": [
@@ -222,6 +237,11 @@
     {
       "id": "elesora:bars",
       "placement": "block",
+      "requires": { "condition": "elesora:all_of", "terms": [
+        { "condition": "elesora:material_property", "property": "cohesion", "min": 1.5 },
+        { "condition": "elesora:material_property", "property": "stability", "min": 2.0 },
+        { "condition": "elesora:material_property", "property": "porosity", "max": 0.5 }
+      ] },
       "when": {
         "condition": "elesora:item",
         "predicate": { "items": ["minecraft:iron_bars"] }
@@ -230,6 +250,7 @@
     {
       "id": "elesora:pillar",
       "placement": "block",
+      "requires": { "condition": "elesora:material_property", "property": "cohesion", "min": 1.0 },
       "when": {
         "condition": "minecraft:any_of",
         "terms": [
@@ -257,6 +278,7 @@
     {
       "id": "elesora:carpet",
       "placement": "block",
+      "requires": { "condition": "elesora:material_property", "property": "hardness", "max": 8.0 },
       "when": {
         "condition": "minecraft:any_of",
         "terms": [

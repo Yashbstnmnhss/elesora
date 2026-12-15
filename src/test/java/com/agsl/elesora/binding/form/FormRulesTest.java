@@ -77,6 +77,28 @@ class FormRulesTest {
     }
 
     @Test
+    void requiresPredicateIsDecodedAndValidated() {
+        JsonElement json = JsonParser.parseString("""
+                {
+                  "forms": [
+                    { "id": "elesora:pane", "placement": "block",
+                      "requires": { "condition": "elesora:material_property",
+                                    "property": "conductivity", "max": 0.25 },
+                      "when": { "condition": "elesora:item_id", "id": "minecraft:glass" } },
+                    { "id": "elesora:bad", "placement": "item",
+                      "requires": { "condition": "elesora:item_id", "id": "minecraft:iron_ingot" },
+                      "when": { "condition": "elesora:item_id", "id": "minecraft:iron_ingot" } }
+                  ]
+                }
+                """);
+        List<String> warnings = new ArrayList<>();
+        FormRules rules = FormRules.load(json, warnings::add);
+        assertEquals(1, rules.size());
+        assertNotNull(rules.byId(ResourceLocation.parse("elesora:pane")).requires());
+        assertEquals(1, warnings.size(), () -> "warnings: " + warnings);
+    }
+
+    @Test
     void emptyRulesReturnUnknownMatch() {
         List<String> warnings = new ArrayList<>();
         FormRules rules = FormRules.load(new JsonObject(), warnings::add);

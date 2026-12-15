@@ -2,6 +2,8 @@ package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.StructureKind;
+import com.agsl.elesora.binding.form.FormRules;
+import com.agsl.elesora.binding.form.FormRulesHolder;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -28,13 +30,20 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FormPropertiesTest {
+    private FormRules previousRules;
+
     @BeforeEach
-    void loadThermo() {
+    void loadThermo() throws Exception {
+        previousRules = FormRulesHolder.get();
         ThermoHolder.set(RuleDefaults.load("data/elesora/rules/thermodynamics.json", ThermoRules.CODEC));
+        FormRulesHolder.set(FormRules.load(JsonParser.parseString(Files.readString(
+                Path.of("src/main/resources/data/elesora/rules/forms.json"), StandardCharsets.UTF_8)),
+                ignored -> { }));
     }
 
     @AfterEach
     void clearThermo() {
+        FormRulesHolder.set(previousRules);
         ThermoHolder.set(null);
     }
 
