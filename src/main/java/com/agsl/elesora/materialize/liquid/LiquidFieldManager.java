@@ -113,6 +113,31 @@ public final class LiquidFieldManager {
         return rejected;
     }
 
+    public static ContentCell insert(ServerLevel level, BlockPos pos, ContentCell cell) {
+        if (cell == null || cell.empty()) {
+            return ContentCell.EMPTY;
+        }
+        ElementTable table = ElementTableHolder.get();
+        double rejectedVolume = 0.0;
+        Map<CompositionData, Double> rejected = new LinkedHashMap<>();
+        for (Map.Entry<CompositionData, Double> entry
+                : LiquidLayers.volumeShares(table, cell).entrySet()) {
+            double moles = cell.moles().getOrDefault(entry.getKey(), 0.0);
+            double volume = cell.volume() * entry.getValue();
+            double left = add(level, pos, entry.getKey(), moles, volume,
+                    cell.temperature(), SPILL_BUDGET);
+            if (left > 1.0e-9) {
+                rejectedVolume += left;
+                rejected.merge(entry.getKey(),
+                        moles * (left / Math.max(1.0e-9, volume)), Double::sum);
+            }
+        }
+        sync(level, pos);
+        return rejectedVolume > 0.0
+                ? new ContentCell(rejectedVolume, rejected, cell.temperature())
+                : ContentCell.EMPTY;
+    }
+
     static double addBatch(ServerLevel level, BlockPos pos, CompositionData species,
                            double moles, double volume, double temperature) {
         double rejected = add(level, pos, species, moles, volume, temperature, SPILL_BUDGET);

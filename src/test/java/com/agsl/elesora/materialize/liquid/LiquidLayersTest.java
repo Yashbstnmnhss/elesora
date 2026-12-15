@@ -90,6 +90,29 @@ class LiquidLayersTest {
     }
 
     @Test
+    void volumeSharesUseTheMassShareForEverySpecies() {
+        ElementTable table = table();
+        ContentCell cell = ContentCell.of(species(0, 2), 2.0, 0.4)
+                .add(mixed(0, 1), 3.0, 0.6, 1.0).cell();
+        Map<CompositionData, Double> shares = LiquidLayers.volumeShares(table, cell);
+        assertEquals(List.copyOf(cell.moles().keySet()), List.copyOf(shares.keySet()));
+        double total = 0.0;
+        double totalMoles = cell.totalMoles();
+        boolean differsFromMoleShare = false;
+        for (Map.Entry<CompositionData, Double> entry : shares.entrySet()) {
+            assertEquals(LiquidLayers.volumeShare(table, cell, entry.getKey()),
+                    entry.getValue(), 1.0e-12);
+            total += entry.getValue();
+            if (Math.abs(entry.getValue()
+                    - cell.moles().get(entry.getKey()) / totalMoles) > 1.0e-6) {
+                differsFromMoleShare = true;
+            }
+        }
+        assertEquals(1.0, total, 1.0e-9);
+        assertTrue(differsFromMoleShare);
+    }
+
+    @Test
     void layerAmountsKeepCanonicalOrderIndependentOfInsertion() {
         CompositionData alpha = new CompositionData("A", List.of(new ElementCount(0, 2)));
         CompositionData beta = new CompositionData("B", List.of(new ElementCount(0, 1)));

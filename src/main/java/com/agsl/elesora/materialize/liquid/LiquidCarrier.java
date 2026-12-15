@@ -13,9 +13,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 public final class LiquidCarrier {
     private LiquidCarrier() {
@@ -62,31 +60,13 @@ public final class LiquidCarrier {
             return InteractionResult.PASS;
         }
         if (LiquidFieldManager.canHold(level, pos)) {
-            double total = Math.max(1.0e-9, cell.totalMoles());
-            double rejectedVolume = 0.0;
-            Map<CompositionData, Double> rejected = new LinkedHashMap<>();
-            for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
-                double volume = cell.volume() * entry.getValue() / total;
-                double before = LiquidFieldManager.cell(level, pos).volume();
-                LiquidFieldManager.add(level, pos, entry.getKey(), entry.getValue(), volume,
-                        cell.temperature());
-                double accepted = Math.max(0.0,
-                        LiquidFieldManager.cell(level, pos).volume() - before);
-                double left = Math.max(0.0, volume - accepted);
-                if (left > 0.0) {
-                    rejectedVolume += left;
-                    rejected.merge(entry.getKey(),
-                            entry.getValue() * (left / Math.max(1.0e-9, volume)), Double::sum);
-                }
-            }
-            if (rejectedVolume > 0.0) {
-                stack.set(ElesoraComponents.CONTENT_CELL.get(),
-                        new ContentCell(rejectedVolume, rejected, cell.temperature()));
-                stack.set(ElesoraComponents.COMPOSITION.get(),
-                        sampleOf(new ContentCell(rejectedVolume, rejected, cell.temperature())));
-            } else {
+            ContentCell left = LiquidFieldManager.insert(level, pos, cell);
+            if (left.empty()) {
                 stack.remove(ElesoraComponents.COMPOSITION.get());
                 stack.remove(ElesoraComponents.CONTENT_CELL.get());
+            } else {
+                stack.set(ElesoraComponents.CONTENT_CELL.get(), left);
+                stack.set(ElesoraComponents.COMPOSITION.get(), sampleOf(left));
             }
             level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
             return InteractionResult.CONSUME;
