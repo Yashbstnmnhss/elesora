@@ -4,6 +4,8 @@ import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.content.ModBlockEntities;
 import com.agsl.elesora.materialize.liquid.HeatRules;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -12,6 +14,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -74,8 +77,52 @@ public class FormBlockEntity extends BlockEntity {
             temperature = HeatRules.Holder.get().clamp(heat.temperature());
         }
         if ((incoming != null && !incoming.empty()) || heat != null) {
+            setChanged();
             sync();
         }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel server) {
+            FormBlockIndex.add(server, worldPosition);
+            reconcileArchive(server);
+        }
+    }
+
+    private void reconcileArchive(ServerLevel server) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        double expected = FormHeat.capacity(table, this) * temperature;
+        if (Math.abs(FormBlockArchive.heatAt(server, worldPosition) - expected) > 1.0e-6) {
+            FormBlockArchive.update(server, worldPosition, expected);
+        }
+    }
+
+    private void archiveHeat(ServerLevel server) {
+        FormBlockIndex.add(server, worldPosition);
+        ElementTable table = ElementTableHolder.get();
+        double heat = table == null ? 0.0 : FormHeat.capacity(table, this) * temperature;
+        FormBlockArchive.update(server, worldPosition, heat);
+    }
+
+    @Override
+    public void setChanged() {
+        super.setChanged();
+        if (level instanceof ServerLevel server) {
+            archiveHeat(server);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level instanceof ServerLevel server) {
+            FormBlockIndex.remove(server, worldPosition);
+        }
+        super.setRemoved();
     }
 
     @Override

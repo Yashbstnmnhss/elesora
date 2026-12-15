@@ -12,6 +12,9 @@ import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class FormConversionRecipe extends CustomRecipe {
     public FormConversionRecipe(CraftingBookCategory category) {
         super(category);
@@ -41,6 +44,8 @@ public class FormConversionRecipe extends CustomRecipe {
     private static ItemStack plan(CraftingInput input) {
         FormMaterializer.Materialized first = null;
         int slots = 0;
+        List<HeatData> samples = new ArrayList<>();
+        List<Integer> weights = new ArrayList<>();
         for (int index = 0; index < input.size(); index++) {
             ItemStack stack = input.getItem(index);
             if (stack.isEmpty()) {
@@ -56,6 +61,12 @@ public class FormConversionRecipe extends CustomRecipe {
                     || !sameComposition(first.material(), materialized.material())) {
                 return null;
             }
+            int unit = FormConversion.units(materialized.form());
+            if (unit <= 0) {
+                return null;
+            }
+            samples.add(stack.get(ElesoraComponents.HEAT.get()));
+            weights.add(unit);
             slots++;
         }
         if (first == null || slots <= 0) {
@@ -65,7 +76,7 @@ public class FormConversionRecipe extends CustomRecipe {
         if (inputUnits <= 0) {
             return null;
         }
-        HeatData heat = first.stack().get(ElesoraComponents.HEAT.get());
+        HeatData heat = FormHeat.merge(samples, weights);
         for (FormConversionRules.Rule rule : FormConversionRules.Holder.get().conversions()) {
             if (!rule.input().equals(first.form()) || !"crafting".equals(rule.station())) {
                 continue;

@@ -96,7 +96,7 @@ public final class FormConversion {
         ItemStack stack = output.get();
         stack.setCount(plan.count());
         if (heat != null) {
-            stack.set(ElesoraComponents.HEAT.get(), heat);
+            FormHeat.apply(stack, heat.temperature(), FormHeat.ambient());
         }
         return Optional.of(stack);
     }

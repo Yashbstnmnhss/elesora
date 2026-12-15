@@ -8,6 +8,8 @@ import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.List;
+
 public final class FormHeat {
     private static final double EPSILON = 1.0e-2;
 
@@ -47,7 +49,8 @@ public final class FormHeat {
             return;
         }
         double step = quantization();
-        double quantized = clamp(Math.round(temperature / step) * step);
+        double units = 1.0 / step;
+        double quantized = clamp(Math.round(temperature * units) / units);
         if (!active(quantized, ambient)) {
             stack.remove(ElesoraComponents.HEAT.get());
             return;
@@ -59,6 +62,32 @@ public final class FormHeat {
         if (stack != null && !stack.isEmpty()) {
             stack.remove(ElesoraComponents.HEAT.get());
         }
+    }
+
+    public static HeatData merge(List<HeatData> samples, List<Integer> weights) {
+        if (samples == null || weights == null || samples.size() != weights.size()) {
+            return null;
+        }
+        double ambient = ambient();
+        boolean heated = false;
+        double weighted = 0.0;
+        double total = 0.0;
+        for (int index = 0; index < samples.size(); index++) {
+            int weight = weights.get(index);
+            if (weight <= 0) {
+                continue;
+            }
+            HeatData sample = samples.get(index);
+            if (sample != null) {
+                heated = true;
+            }
+            weighted += (sample == null ? ambient : sample.temperature()) * weight;
+            total += weight;
+        }
+        if (!heated || total <= 0.0) {
+            return null;
+        }
+        return new HeatData(clamp(weighted / total));
     }
 
     public static double capacity(ElementTable table, FormBlockEntity entity) {

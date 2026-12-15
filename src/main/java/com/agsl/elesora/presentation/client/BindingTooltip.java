@@ -76,7 +76,8 @@ public final class BindingTooltip {
             return;
         }
         ItemStack stack = event.getItemStack();
-        BindingSnapshotPayload.Entry entry = entryOf(stack);
+        BindingSnapshotPayload.Entry entry = FormMaterializer.extract(stack).isPresent()
+                ? null : entryOf(stack);
         CompositionData data = stack.get(ElesoraComponents.COMPOSITION.get());
         ContentCell cell = stack.get(ElesoraComponents.CONTENT_CELL.get());
         List<Component> tooltip = event.getToolTip();
@@ -166,7 +167,8 @@ public final class BindingTooltip {
             return;
         }
         ItemStack stack = event.getItemStack();
-        BindingSnapshotPayload.Entry entry = entryOf(stack);
+        BindingSnapshotPayload.Entry entry = FormMaterializer.extract(stack).isPresent()
+                ? null : entryOf(stack);
         CompositionData data = stack.get(ElesoraComponents.COMPOSITION.get());
         ContentCell cell = stack.get(ElesoraComponents.CONTENT_CELL.get());
         if (entry == null && (data == null || data.empty()) && (cell == null || cell.empty())) {

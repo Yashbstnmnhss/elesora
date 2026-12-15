@@ -315,6 +315,79 @@ public final class FormMaterializationGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
+    public static void formSolidHeatTracksLedgerAndArchive(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData material = validMaterial(table, List.of("block"));
+        if (material == null) {
+            helper.fail("no material valid for block form");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos phantom = helper.absolutePos(new BlockPos(2, 5, 2));
+        BlockPos remote = pos.offset(2000000, 0, 2000000);
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(phantom, Blocks.AIR.defaultBlockState());
+        FormBlockArchive.remove(level, remote);
+        ResourceLocation formId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
+        double base = HeatLedger.report(level).solids();
+        level.setBlockAndUpdate(pos, ModBlocks.formBlock(formId).defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof FormBlockEntity entity)) {
+            helper.fail("form block entity missing");
+            return;
+        }
+        entity.setComposition(material);
+        entity.setTemperature(340.0);
+        double expected = FormHeat.capacity(table, entity) * entity.temperature();
+        if (expected <= 0.0) {
+            helper.fail("solid heat capacity is not positive");
+            return;
+        }
+        double tolerance = Math.max(1.0e-4, Math.abs(expected) * 1.0e-9);
+        double solids = HeatLedger.report(level).solids();
+        if (Math.abs(solids - base - expected) > tolerance) {
+            helper.fail("loaded solid heat not in ledger: base=" + base + " expected="
+                    + expected + " got=" + solids);
+            return;
+        }
+        if (Math.abs(FormBlockArchive.heatAt(level, pos) - expected) > tolerance) {
+            helper.fail("solid heat was not archived: " + FormBlockArchive.heatAt(level, pos));
+            return;
+        }
+        FormBlockArchive.update(level, remote, 4242.0);
+        double unloaded = HeatLedger.report(level).solids();
+        if (Math.abs(unloaded - solids - 4242.0) > tolerance) {
+            helper.fail("unloaded solid heat was not counted: " + solids + " -> " + unloaded);
+            return;
+        }
+        FormBlockArchive.remove(level, remote);
+        FormBlockArchive.update(level, pos, expected * 2.0);
+        FormBlockArchive.update(level, phantom, 123.0);
+        int repaired = FormBlockArchive.reconcile(level);
+        if (repaired < 2 || Math.abs(FormBlockArchive.heatAt(level, pos) - expected) > tolerance
+                || FormBlockArchive.heatAt(level, phantom) != 0.0) {
+            helper.fail("solid archive reconciliation failed: repaired=" + repaired
+                    + " pos=" + FormBlockArchive.heatAt(level, pos)
+                    + " phantom=" + FormBlockArchive.heatAt(level, phantom));
+            return;
+        }
+        double totalBefore = HeatLedger.report(level).total();
+        FormHeat.exchange(level, table, entity, 320.0);
+        double totalAfter = HeatLedger.report(level).total();
+        if (Math.abs(totalAfter - totalBefore) > tolerance) {
+            helper.fail("solid heat exchange broke ledger: " + totalBefore + " -> " + totalAfter);
+            return;
+        }
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(phantom, Blocks.AIR.defaultBlockState());
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
     public static void formReactionUpdatesCompositionWithoutBlockstateChange(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 2) {
@@ -446,6 +519,25 @@ public final class FormMaterializationGameTests {
                 || output.getCount() != 9
                 || !extracted.material().equals(material)) {
             helper.fail("form conversion recipe output invalid: " + output);
+            return;
+        }
+        block.set(ElesoraComponents.HEAT.get(), new HeatData(450.0));
+        ItemStack cold = block.copy();
+        cold.remove(ElesoraComponents.HEAT.get());
+        List<ItemStack> mixed = List.of(block, cold, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
+        CraftingInput mixedInput = CraftingInput.of(3, 3, mixed);
+        if (!recipe.matches(mixedInput, helper.getLevel())) {
+            helper.fail("form conversion recipe did not match mixed heat grid");
+            return;
+        }
+        ItemStack mixedOutput = recipe.assemble(mixedInput, helper.getLevel().registryAccess());
+        HeatData mixedHeat = mixedOutput.get(ElesoraComponents.HEAT.get());
+        if (mixedOutput.getCount() != 18 || mixedHeat == null
+                || Math.abs(mixedHeat.temperature() - 375.0) > 1.0e-9) {
+            helper.fail("form conversion recipe did not merge heat: count="
+                    + mixedOutput.getCount() + " heat=" + mixedHeat);
             return;
         }
         helper.succeed();

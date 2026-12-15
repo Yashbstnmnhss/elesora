@@ -19,6 +19,12 @@ public final class FormDrops {
     private FormDrops() {
     }
 
+    public static void onRemove(Level level, BlockPos pos, BlockState state, BlockState newState) {
+        if (level instanceof ServerLevel server && !state.is(newState.getBlock())) {
+            FormBlockArchive.remove(server, pos);
+        }
+    }
+
     public static void playerDestroy(Block block, Level level, Player player, BlockPos pos,
                                      BlockState state, BlockEntity blockEntity, ItemStack tool) {
         if (level.isClientSide || !(block instanceof FormBlock form)) {

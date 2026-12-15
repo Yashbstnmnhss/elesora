@@ -15,6 +15,8 @@ import com.agsl.elesora.binding.query.Porosity;
 import com.agsl.elesora.binding.view.*;
 import com.agsl.elesora.container.*;
 import com.agsl.elesora.content.GasParticles;
+import com.agsl.elesora.materialize.form.FormBlockArchive;
+import com.agsl.elesora.materialize.form.FormBlockIndex;
 import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
@@ -109,6 +111,9 @@ public class Elesora {
             FieldManager.tick(event.getServer());
             for (net.minecraft.server.level.ServerLevel level : event.getServer().getAllLevels()) {
                 com.agsl.elesora.materialize.liquid.LiquidFieldTicker.tick(level);
+                if (level.getGameTime() % 200L == 0L) {
+                    FormBlockArchive.reconcile(level);
+                }
             }
             if (BINDINGS_DIRTY) {
                 BINDINGS_DIRTY = false;
@@ -245,6 +250,7 @@ public class Elesora {
                 Porosity.clear();
                 com.agsl.elesora.materialize.liquid.ReservoirBody.clear();
                 com.agsl.elesora.materialize.liquid.LiquidCellIndex.clear();
+                FormBlockIndex.clear();
                 com.agsl.elesora.binding.Predicates.setLevel(level);
                 LootSourceHolder.expandTags();
                 SourceBlocks.build(event.getServer());

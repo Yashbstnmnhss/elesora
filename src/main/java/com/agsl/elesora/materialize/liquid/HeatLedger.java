@@ -1,6 +1,10 @@
 package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.container.FieldManager;
+import com.agsl.elesora.materialize.form.FormBlockArchive;
+import com.agsl.elesora.materialize.form.FormBlockEntity;
+import com.agsl.elesora.materialize.form.FormBlockIndex;
+import com.agsl.elesora.materialize.form.FormHeat;
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
 import com.agsl.elesora.materialize.gas.engine.GasParcel;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
@@ -19,10 +23,10 @@ public final class HeatLedger extends SavedData {
     private static final String LATENT = "latent";
     private static final String ENVIRONMENT = "environment";
 
-    public record Report(double cells, double gas, double reservoirs, double latent,
+    public record Report(double cells, double gas, double reservoirs, double solids, double latent,
                          double environment) {
         public double total() {
-            return cells + gas + reservoirs + latent + environment;
+            return cells + gas + reservoirs + solids + latent + environment;
         }
     }
 
@@ -68,7 +72,14 @@ public final class HeatLedger extends SavedData {
         for (ReservoirHeat.State state : ReservoirHeat.snapshot(level).values()) {
             reservoirs += state.heat();
         }
-        return new Report(cells, gas, reservoirs, get(level).latent,
+        double solids = 0.0;
+        if (table != null) {
+            for (FormBlockEntity entity : FormBlockIndex.loaded(level)) {
+                solids += FormHeat.capacity(table, entity) * entity.temperature();
+            }
+            solids += FormBlockArchive.unloadedHeat(level);
+        }
+        return new Report(cells, gas, reservoirs, solids, get(level).latent,
                 get(level).environment);
     }
 
@@ -83,8 +94,8 @@ public final class HeatLedger extends SavedData {
 
     public static void balanceSensible(ServerLevel level, Report before) {
         Report after = report(level);
-        addLatent(level, -((after.cells() + after.gas())
-                - (before.cells() + before.gas())));
+        addLatent(level, -((after.cells() + after.gas() + after.solids())
+                - (before.cells() + before.gas() + before.solids())));
     }
 
     public static void addLatent(ServerLevel level, double delta) {

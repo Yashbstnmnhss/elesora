@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,6 +66,18 @@ class FormThermalTest {
         assertTrue(product != null && !product.empty());
         assertEquals(atoms(first.counts()) + atoms(second.counts()), atoms(product.counts()));
         assertTrue(product.counts().size() > first.counts().size());
+    }
+
+    @Test
+    void heatMergeWeightsTemperaturesByFormUnits() {
+        HeatData hot = new HeatData(450.0);
+        HeatData merged = FormHeat.merge(Arrays.asList(hot, null), List.of(9, 9));
+        assertEquals(375.0, merged.temperature(), 1.0e-9);
+        HeatData weighted = FormHeat.merge(Arrays.asList(hot, null), List.of(9, 27));
+        assertEquals(337.5, weighted.temperature(), 1.0e-9);
+        assertEquals(null, FormHeat.merge(Arrays.asList(null, null), List.of(9, 9)));
+        assertEquals(null, FormHeat.merge(List.of(hot), List.of(0)));
+        assertEquals(null, FormHeat.merge(List.of(hot), List.of()));
     }
 
     private static int atoms(List<ElementCount> counts) {

@@ -94,6 +94,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
+                                boolean movedByPiston) {
+            FormDrops.onRemove(level, pos, state, newState);
+            super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -149,6 +156,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
+                                boolean movedByPiston) {
+            FormDrops.onRemove(level, pos, state, newState);
+            super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -201,6 +215,13 @@ public final class FormBlocks {
         @Override
         public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
             return FormBlockBehavior.light(state, state.getLightEmission(), level, pos);
+        }
+
+        @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
+                                boolean movedByPiston) {
+            FormDrops.onRemove(level, pos, state, newState);
+            super.onRemove(state, level, pos, newState, movedByPiston);
         }
 
         @Override
@@ -374,6 +395,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
+                                boolean movedByPiston) {
+            FormDrops.onRemove(level, pos, state, newState);
+            super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -438,6 +466,13 @@ public final class FormBlocks {
         @Override
         public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
             return FormBlockBehavior.light(state, state.getLightEmission(), level, pos);
+        }
+
+        @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
+                                boolean movedByPiston) {
+            FormDrops.onRemove(level, pos, state, newState);
+            super.onRemove(state, level, pos, newState, movedByPiston);
         }
 
         @Override
@@ -529,6 +564,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
+                                boolean movedByPiston) {
+            FormDrops.onRemove(level, pos, state, newState);
+            super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -591,6 +633,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
+                                boolean movedByPiston) {
+            FormDrops.onRemove(level, pos, state, newState);
+            super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -643,6 +692,13 @@ public final class FormBlocks {
         @Override
         public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
             return FormBlockBehavior.light(state, state.getLightEmission(), level, pos);
+        }
+
+        @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
+                                boolean movedByPiston) {
+            FormDrops.onRemove(level, pos, state, newState);
+            super.onRemove(state, level, pos, newState, movedByPiston);
         }
 
         @Override
@@ -741,6 +797,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
+                                boolean movedByPiston) {
+            FormDrops.onRemove(level, pos, state, newState);
+            super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -793,6 +856,13 @@ public final class FormBlocks {
         @Override
         public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
             return FormBlockBehavior.light(state, state.getLightEmission(), level, pos);
+        }
+
+        @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
+                                boolean movedByPiston) {
+            FormDrops.onRemove(level, pos, state, newState);
+            super.onRemove(state, level, pos, newState, movedByPiston);
         }
 
         @Override
@@ -851,6 +921,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
+                                boolean movedByPiston) {
+            FormDrops.onRemove(level, pos, state, newState);
+            super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -903,6 +980,13 @@ public final class FormBlocks {
         @Override
         public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
             return FormBlockBehavior.light(state, state.getLightEmission(), level, pos);
+        }
+
+        @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
+                                boolean movedByPiston) {
+            FormDrops.onRemove(level, pos, state, newState);
+            super.onRemove(state, level, pos, newState, movedByPiston);
         }
 
         @Override

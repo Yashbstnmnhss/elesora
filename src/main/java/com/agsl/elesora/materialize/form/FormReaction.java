@@ -5,6 +5,7 @@ import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.container.ReactionEnvironment;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
+import com.agsl.elesora.materialize.liquid.HeatLedger;
 import com.agsl.elesora.reaction.ReactionChannel;
 import com.agsl.elesora.reaction.ReactionContext;
 import com.agsl.elesora.reaction.ReactionEngine;
@@ -133,7 +134,10 @@ public final class FormReaction {
             FormHeat.exchange(level, table, entity, entity.temperature()
                     + delta / capacity);
         }
+        double before = FormHeat.capacity(table, entity) * entity.temperature();
         entity.setComposition(product);
+        double after = FormHeat.capacity(table, entity) * entity.temperature();
+        HeatLedger.addEnvironment(level, before - after);
     }
 
     private static int atoms(List<ElementCount> counts) {
