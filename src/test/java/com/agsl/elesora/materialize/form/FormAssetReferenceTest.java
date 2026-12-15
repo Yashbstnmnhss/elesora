@@ -74,6 +74,29 @@ class FormAssetReferenceTest {
         }
     }
 
+    @Test
+    void translucentAndHeldFormsKeepDisplayAndCutout() throws IOException {
+        for (String form : List.of("door", "trapdoor")) {
+            try (var stream = Files.list(ASSETS.resolve("models/block"))) {
+                for (Path model : stream.filter(path -> path.getFileName().toString().startsWith("form_" + form + "_"))
+                        .filter(path -> path.toString().endsWith(".json")).toList()) {
+                    JsonObject json = parse(model);
+                    assertTrue(json.has("render_type")
+                                    && json.get("render_type").getAsString().equals("minecraft:cutout"),
+                            "missing cutout render type: " + model.getFileName());
+                }
+            }
+        }
+        for (String model : List.of("form_wall_inventory", "form_fence_inventory",
+                "form_fence_gate", "form_stairs", "form_trapdoor_bottom")) {
+            JsonObject display = parse(ASSETS.resolve("models/block/" + model + ".json"))
+                    .getAsJsonObject("display");
+            for (String context : List.of("gui", "fixed", "thirdperson_righthand", "firstperson_righthand")) {
+                assertTrue(display.has(context), model + " missing display " + context);
+            }
+        }
+    }
+
     private static void collectModels(JsonElement element, String form) throws IOException {
         if (element.isJsonArray()) {
             for (JsonElement child : element.getAsJsonArray()) {

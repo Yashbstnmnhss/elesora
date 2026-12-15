@@ -4,6 +4,9 @@ import com.agsl.elesora.Config;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.materialize.form.FormMaterializer;
+import com.agsl.elesora.materialize.form.FormProperties;
+import com.agsl.elesora.materialize.form.FormPropertiesRules;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.presentation.text.DetailsHint;
@@ -93,6 +96,12 @@ public final class BindingTooltip {
             List<ElementShare> shares = sharesOf(data, null);
             tooltip.add(SubstanceText.formula(data.formula(), shares, GRAY));
             addCellLines(tooltip, cell);
+            if (!detailsVisible()) {
+                tooltip.add(Component.translatable("elesora.tooltip.more")
+                        .withStyle(ChatFormatting.DARK_GRAY));
+                return;
+            }
+            addFormLines(tooltip, stack, data);
             return;
         }
         List<ElementShare> shares = sharesOf(data, entry);
@@ -117,6 +126,27 @@ public final class BindingTooltip {
                     String.join(" / ", entry.parts().stream().map(PartNames::line).toList()),
                     FAINT));
         }
+    }
+
+    private static void addFormLines(List<Component> tooltip, ItemStack stack, CompositionData data) {
+        FormMaterializer.Materialized materialized = FormMaterializer.extract(stack).orElse(null);
+        if (materialized == null || !ElementTableState.ready()) {
+            return;
+        }
+        FormProperties properties = FormProperties.of(materialized.form(), data,
+                ElementTableState.table(), FormPropertiesRules.Holder.get());
+        tooltip.add(SubstanceText.labeled("elesora.form.tooltip.hardness",
+                SubstanceText.number(properties.hardness()), GRAY));
+        tooltip.add(SubstanceText.labeled("elesora.form.tooltip.blast",
+                SubstanceText.number(properties.blastResistance()), GRAY));
+        tooltip.add(SubstanceText.labeled("elesora.form.tooltip.light",
+                SubstanceText.number(properties.light()), GRAY));
+        tooltip.add(SubstanceText.labeled("elesora.form.tooltip.thermal",
+                SubstanceText.number(properties.thermalConductivity()), GRAY));
+        tooltip.add(SubstanceText.labeled("elesora.form.tooltip.conductivity",
+                SubstanceText.number(properties.conductivity()), GRAY));
+        tooltip.add(SubstanceText.labeled("elesora.form.tooltip.flammability",
+                SubstanceText.number(properties.flammability()), GRAY));
     }
 
     private static void addCellLines(List<Component> tooltip, ContentCell cell) {

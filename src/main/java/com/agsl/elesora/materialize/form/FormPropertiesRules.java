@@ -40,10 +40,11 @@ public record FormPropertiesRules(Base base, Map<String, Profile> forms) {
             double hardness, double blast, double light, double friction,
             double soundVolume, double soundPitch, double thermalConductivity,
             double heatCapacity, double conductivity, double flammability,
-            double minCohesion, double minStability, double maxPorosity, double maxPolarity) {
+            double minCohesion, double minStability, double maxPorosity, double maxPolarity,
+            double maxConductivity, double maxHardness) {
         public static final Profile DEFAULT = new Profile(
                 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
-                0.0, -1.0e9, 1.0, 1.0e9);
+                0.0, -1.0e9, 1.0, 1.0e9, 1.0e9, 1.0e9);
 
         public static final Codec<Profile> CODEC = RecordCodecBuilder.create(instance ->
                 instance.group(
@@ -61,7 +62,10 @@ public record FormPropertiesRules(Base base, Map<String, Profile> forms) {
                         Codec.DOUBLE.optionalFieldOf("min_cohesion", 0.0).forGetter(Profile::minCohesion),
                         Codec.DOUBLE.optionalFieldOf("min_stability", -1.0e9).forGetter(Profile::minStability),
                         Codec.DOUBLE.optionalFieldOf("max_porosity", 1.0).forGetter(Profile::maxPorosity),
-                        Codec.DOUBLE.optionalFieldOf("max_polarity", 1.0e9).forGetter(Profile::maxPolarity)
+                        Codec.DOUBLE.optionalFieldOf("max_polarity", 1.0e9).forGetter(Profile::maxPolarity),
+                        Codec.DOUBLE.optionalFieldOf("max_conductivity", 1.0e9)
+                                .forGetter(Profile::maxConductivity),
+                        Codec.DOUBLE.optionalFieldOf("max_hardness", 1.0e9).forGetter(Profile::maxHardness)
                 ).apply(instance, Profile::new));
     }
 

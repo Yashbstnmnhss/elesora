@@ -1,7 +1,7 @@
-# 07 · Materialize · 气体（第一版）
+# 07 · Materialize · 气体 / 液体 / Form
 
-> 状态：**已实现 v1**（基础气体 + 独特物理）。
-> 代码：`com.agsl.elesora.materialize.gas`（`GasGrid` / `GasGrid.Body`）。
+> 状态：**已实现 v1**（气体物理、液体账本与分层、reservoir、Form 系统）。
+> 代码：`com.agsl.elesora.materialize`（`gas/engine`、`liquid`、Form 相关类）。
 
 ---
 
@@ -491,6 +491,17 @@ bodies: 连通分量，体积=节点数
   - `electrical.max_attenuation` 控制导电体的信号衰减；`explosive.radius_base/radius_energy_scale/radius_max` 由 material 能量派生爆炸半径。
 - 通用行为：`FormCapabilities.of(FormProperties)` 返回 capability 集；`FormElectrical.conductive/transmit` 计算导电资格与信号衰减；`FormExplosive.explosive/power/detonate` 按能力 + 能量计算爆炸半径并走通用 `Level.explode`（不写 TNT 类特判）。后续可把原版 TNT/红石通过 binding/adapter 接到同一能力，逻辑组件（中继器/比较器/活塞等）仍留 domain/assembly。
 - 验证：`FormPropertiesTest.capabilitiesDeriveElectricalAndExplosiveBehavior`（导通/绝缘材料区分、信号衰减、爆炸 power/非爆炸物 0）；规则启动日志 `form capabilities: 5 entries`。
+
+### 显示 / 连接 / 命名 / 有效性修复（2026-12-15 追加）
+
+- **物品全透明**：`ItemRenderer.renderQuadList` 按 ARGB32 乘色，`FormTint` 原先返回 `0xRRGGBB`（alpha=0）导致所有带 `tintindex:0` 的 Form 物品与手持方块物品完全透明。现统一返回 `0xFF000000 | rgb`，无组成/未同步元素表时使用不透明 `SubstanceTint.NEUTRAL`；方块颜色也统一不透明。
+- **门/活板门透明**：`tools/generate_form_models.py` 为 `door`/`trapdoor` 全部模型写入 `render_type: minecraft:cutout`（与 pane/bars/cluster 一致）；贴图保留 alpha。
+- **手持/GUI 显示错位**：模型生成器递归展平时原先用子模型 `display` 整块覆盖父 `display`，丢失 `block/block`、`thin_block` 的 thirdperson/firstperson/gui/fixed 变换；现改为按 transform 键深合并。`FormAssetReferenceTest` 校验 wall/fence/fence_gate/stairs/trapdoor 的 gui/fixed/thirdperson_righthand/firstperson_righthand 均存在。
+- **贴图对比度**：贴图生成器对每张可见像素亮度做 min/max 拉伸并映射到 0.22–1.0，避免浅色材料（如 brick/iron_block）在白 tint 下近似空白；重新生成全部 item/block Form 贴图。
+- **连接行为**：Form fence 覆写 `connectsTo` 连接同 Form 栅栏与栅栏门；Form wall 实现与 Form wall/fence gate/IronBars 的连接状态更新；Form fence gate 覆写 `getStateForPlacement/updateShape` 识别 Form wall 的 `IN_WALL`；Form pane/bars 覆写 `getStateForPlacement/updateShape` 连接 Form wall/IronBars。新增 `FormMaterializationGameTests.formConnectionsAndFenceGateWork` 验证 fence↔fence、wall↔wall、pane↔wall、fence↔gate 连接及 gate 右键开关。
+- **动态名称/属性**：`presentation/text/FormNames` + `FormItem`/`FormBlockItem` overrides `getDescriptionId/getName`：有 `composition` 时显示 `formula + form 名`（`elesora.form.named`），无组成时显示形态名；13 个 `FormBlock` 内嵌类覆写 `Block.getName()`；`BindingTooltip` 在 Shift 详情中追加 `FormProperties` 的 hardness/blast/light/thermal/conductivity/flammability 行。语言键加入 `assets/elesora/lang/en_us.json` 与 `zh_cn.json`（`elesora.form.<form>`、`elesora.form.named`、`elesora.form.tooltip.*`）。
+- **Form 有效性**：`FormProperties` 增加派生 `phase` 字段；`formValid` 要求标准态 `Phase.SOLID` 且满足 profile 约束。`FormPropertiesRules.Profile` 增加 `max_conductivity` / `max_hardness`；`form_properties.json` 增加 `pane`（min_cohesion 1.0、min_stability 3.0、max_porosity 0.45、max_conductivity 0.25）、`bars`、`pillar`、`carpet`、`gem` 约束。导电材料不能物化为 pane，非固相材料不能物化为任何固相 Form；`FormMaterializer` 与形变合成统一拒绝无效物化。
+- 验证：`FormAssetReferenceTest`（cutout 与 display 完整性）、`FormTextureTest`（灰度高对比贴图）、`FormPropertiesTest.formValidityRejectsNonSolidAndUnsuitableGlass`、`FormMaterializationGameTests.formConnectionsAndFenceGateWork`、`formNamesAndValidityBindToMaterial`；全量 GameTest 121/121。
 
 ---
 

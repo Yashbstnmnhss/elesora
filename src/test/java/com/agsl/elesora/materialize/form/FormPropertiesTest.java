@@ -5,6 +5,7 @@ import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.serialization.RuleDefaults;
+import com.agsl.elesora.thermo.Phase;
 import com.agsl.elesora.thermo.ThermoHolder;
 import com.agsl.elesora.thermo.ThermoRules;
 import com.google.gson.JsonElement;
@@ -88,7 +89,7 @@ class FormPropertiesTest {
         FormPropertiesRules.Base base = FormPropertiesRules.DEFAULT.base();
         FormPropertiesRules.Profile blocked = new FormPropertiesRules.Profile(
                 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
-                99.0, -1.0e9, 1.0, 1.0e9);
+                99.0, -1.0e9, 1.0, 1.0e9, 1.0e9, 1.0e9);
         FormPropertiesRules rules = new FormPropertiesRules(base, Map.of("ingot", blocked));
         assertFalse(FormProperties.of(form("ingot"), material, table, rules).formValid());
         assertTrue(FormProperties.of(form("block"), material, table, rules).formValid());
@@ -108,6 +109,24 @@ class FormPropertiesTest {
         assertEquals(0.0, FormExplosive.power(low, rules));
         assertTrue(FormExplosive.power(high, rules) >= 0.0);
         assertTrue(FormExplosive.detonate(null, null) == false);
+    }
+
+    @Test
+    void formValidityRejectsNonSolidAndUnsuitableGlass() {
+        ElementTable table = table();
+        CompositionData conductor = material(1);
+        FormProperties pane = FormProperties.of(form("pane"), conductor, table, FormPropertiesRules.DEFAULT);
+        FormProperties block = FormProperties.of(form("block"), conductor, table, FormPropertiesRules.DEFAULT);
+        assertTrue(block.formValid());
+        assertFalse(pane.formValid());
+        assertTrue(FormProperties.of(form("pane"), material(0), table, FormPropertiesRules.DEFAULT).formValid());
+        ElementTable gasTable = new ElementTable(99L, List.of(
+                new Element(0, 1, 1, "G", "g", 0, 5.0, 0.2, 6.0, 5.0,
+                        List.of(), false)));
+        CompositionData gas = new CompositionData("G", List.of(new ElementCount(0, 1)));
+        FormProperties gasBlock = FormProperties.of(form("block"), gas, gasTable, FormPropertiesRules.DEFAULT);
+        assertFalse(gasBlock.phase() == Phase.SOLID);
+        assertFalse(gasBlock.formValid());
     }
 
     @Test

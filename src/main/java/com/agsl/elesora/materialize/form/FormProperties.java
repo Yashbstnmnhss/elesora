@@ -12,6 +12,7 @@ import com.agsl.elesora.substance.compound.MoleculeGraph;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.agsl.elesora.thermo.Phase;
+import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.PropertyCalculator;
 import com.agsl.elesora.thermo.ThermoHolder;
 import net.minecraft.resources.ResourceLocation;
@@ -21,6 +22,7 @@ import java.util.Map;
 
 public record FormProperties(
         ResourceLocation form,
+        Phase phase,
         double hardness,
         double blastResistance,
         int light,
@@ -37,11 +39,11 @@ public record FormProperties(
         boolean formValid
 ) {
     public static final FormProperties NEUTRAL = new FormProperties(
-            null, 1.0, 1.0, 0, 0.6, 0.8, 0.7, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true);
+            null, Phase.SOLID, 1.0, 1.0, 0, 0.6, 0.8, 0.7, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true);
 
     public static FormProperties neutral(ResourceLocation form) {
-        return new FormProperties(form, NEUTRAL.hardness(), NEUTRAL.blastResistance(), NEUTRAL.light(),
-                NEUTRAL.friction(), NEUTRAL.soundVolume(), NEUTRAL.soundPitch(),
+        return new FormProperties(form, NEUTRAL.phase(), NEUTRAL.hardness(), NEUTRAL.blastResistance(),
+                NEUTRAL.light(), NEUTRAL.friction(), NEUTRAL.soundVolume(), NEUTRAL.soundPitch(),
                 NEUTRAL.thermalConductivity(), NEUTRAL.heatCapacity(), NEUTRAL.conductivity(),
                 NEUTRAL.flammability(), NEUTRAL.porosity(), NEUTRAL.energy(), NEUTRAL.stability(), true);
     }
@@ -63,7 +65,10 @@ public record FormProperties(
         FormPropertiesRules.Base base = rules.base();
         Compound compound = CompoundGenerator.create(table, material.counts());
         CompoundMetrics metrics = CompoundMetrics.of(table, material.counts());
-        Map<String, Double> properties = PropertyCalculator.all(compound, table, Phase.SOLID, ThermoHolder.get());
+        var thermo = ThermoHolder.get();
+        Phase phase = PhaseResolver.resolve(compound, thermo.standardTemperature(),
+                thermo.standardPressure(), thermo);
+        Map<String, Double> properties = PropertyCalculator.all(compound, table, Phase.SOLID, thermo);
         double porosity = porosity(compound);
         double hardnessProp = properties.getOrDefault("hardness", 0.0);
         double strength = properties.getOrDefault("strength", 0.0);
@@ -109,11 +114,14 @@ public record FormProperties(
                         + volatility * base.get("flammability_volatility")
                         - stability * base.get("flammability_stability")) * profile.flammability(),
                 base.get("flammability_min"), base.get("flammability_max"));
-        boolean valid = metrics.cohesion() >= profile.minCohesion()
+        boolean valid = phase == Phase.SOLID
+                && metrics.cohesion() >= profile.minCohesion()
                 && stability >= profile.minStability()
                 && porosity <= profile.maxPorosity()
-                && metrics.polarity() <= profile.maxPolarity();
-        return new FormProperties(form, hardness, blast, light, friction, soundVolume, soundPitch,
+                && metrics.polarity() <= profile.maxPolarity()
+                && conductivity <= profile.maxConductivity()
+                && hardness <= profile.maxHardness();
+        return new FormProperties(form, phase, hardness, blast, light, friction, soundVolume, soundPitch,
                 thermal, heatCapacity, conductivity, flammability, porosity, energy, stability, valid);
     }
 

@@ -1,6 +1,9 @@
 package com.agsl.elesora.materialize.form;
 
+import com.agsl.elesora.presentation.text.FormNames;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
@@ -63,5 +66,9 @@ public final class FormBlockBehavior {
     public static boolean hasMaterial(BlockGetter level, BlockPos pos) {
         return level != null && pos != null && level.getBlockEntity(pos) instanceof FormBlockEntity entity
                 && !entity.composition().empty();
+    }
+
+    public static MutableComponent name(ResourceLocation formId) {
+        return FormNames.form(formId);
     }
 }

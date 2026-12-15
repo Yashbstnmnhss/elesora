@@ -21,14 +21,20 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.GameType;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CrossCollisionBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -51,7 +57,11 @@ public final class FormMaterializationGameTests {
 
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void itemFormsCarryMaterialThroughRoundTrip(GameTestHelper helper) {
-        CompositionData material = new CompositionData("X2", List.of(new ElementCount(0, 2)));
+        CompositionData material = validMaterial(ElementTableHolder.get(), ITEM_FORMS);
+        if (material == null) {
+            helper.fail("no material valid for all item forms");
+            return;
+        }
         for (String form : ITEM_FORMS) {
             ResourceLocation formId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, form);
             ItemStack stack = FormMaterializer.item(formId, material).orElse(null);
@@ -78,7 +88,11 @@ public final class FormMaterializationGameTests {
 
     @GameTest(template = "empty", timeoutTicks = 400)
     public static void blockFormsSyncCompositionAndDropBack(GameTestHelper helper) {
-        CompositionData material = new CompositionData("Y2", List.of(new ElementCount(1, 2)));
+        CompositionData material = validMaterial(ElementTableHolder.get(), BLOCK_FORMS);
+        if (material == null) {
+            helper.fail("no material valid for all block forms");
+            return;
+        }
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
         BlockPos support = pos.below();
@@ -151,23 +165,30 @@ public final class FormMaterializationGameTests {
             helper.fail("element table unavailable");
             return;
         }
-        CompositionData low = new CompositionData("L2", List.of(new ElementCount(0, 2)));
-        CompositionData high = low;
-        FormProperties lowProps = FormProperties.of(formId, low);
-        FormProperties highProps = lowProps;
-        for (int index = 1; index < table.elements().size() && high == low; index++) {
+        CompositionData low = null;
+        CompositionData high = null;
+        FormProperties lowProps = null;
+        FormProperties highProps = null;
+        for (int index = 0; index < table.elements().size(); index++) {
             CompositionData candidate = new CompositionData("C2",
                     List.of(new ElementCount(index, 2)));
             FormProperties props = FormProperties.of(formId, candidate);
-            if (Math.abs(props.hardness() - lowProps.hardness()) > 1.0e-3
+            if (!props.formValid()) {
+                continue;
+            }
+            if (low == null) {
+                low = candidate;
+                lowProps = props;
+            } else if (Math.abs(props.hardness() - lowProps.hardness()) > 1.0e-3
                     || Math.abs(props.blastResistance() - lowProps.blastResistance()) > 1.0e-3
                     || props.light() != lowProps.light()) {
                 high = candidate;
                 highProps = props;
+                break;
             }
         }
-        if (high == low) {
-            helper.fail("no distinct material projection found");
+        if (low == null || high == null) {
+            helper.fail("no distinct valid material projections found");
             return;
         }
         if (!(helper.getLevel().getBlockEntity(lowPos) instanceof FormBlockEntity lowEntity)
@@ -234,7 +255,11 @@ public final class FormMaterializationGameTests {
         FieldManager.clearGas(helper.getLevel());
         ContentField.get(helper.getLevel()).clear();
         HeatLedger.clear(helper.getLevel());
-        CompositionData material = new CompositionData("M2", List.of(new ElementCount(0, 2)));
+        CompositionData material = validMaterial(table, List.of("block"));
+        if (material == null) {
+            helper.fail("no material valid for block form");
+            return;
+        }
         ResourceLocation formId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
         helper.getLevel().setBlockAndUpdate(pos, ModBlocks.formBlock(formId).defaultBlockState());
         if (!(helper.getLevel().getBlockEntity(pos) instanceof FormBlockEntity entity)) {
@@ -303,7 +328,11 @@ public final class FormMaterializationGameTests {
             helper.fail("form block entity missing");
             return;
         }
-        CompositionData before = new CompositionData("M2", List.of(new ElementCount(0, 2)));
+        CompositionData before = validMaterial(table, List.of("block"));
+        if (before == null) {
+            helper.fail("no material valid for block form");
+            return;
+        }
         List<ElementCount> productCounts = List.of(new ElementCount(0, 2), new ElementCount(1, 1));
         CompositionData product = new CompositionData("M2N", productCounts);
         entity.setComposition(before);
@@ -329,7 +358,12 @@ public final class FormMaterializationGameTests {
 
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void formConversionItemsConserveAtomsAndHeat(GameTestHelper helper) {
-        CompositionData material = new CompositionData("X2", List.of(new ElementCount(0, 2)));
+        ElementTable table = ElementTableHolder.get();
+        CompositionData material = validMaterial(table, List.of("block", "ingot", "plate"));
+        if (material == null) {
+            helper.fail("no material valid for conversion");
+            return;
+        }
         ResourceLocation blockForm = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
         ResourceLocation ingotForm = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "ingot");
         ResourceLocation plateForm = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "plate");
@@ -384,7 +418,12 @@ public final class FormMaterializationGameTests {
             helper.fail("form conversion recipe was not loaded");
             return;
         }
-        CompositionData material = new CompositionData("X2", List.of(new ElementCount(0, 2)));
+        ElementTable table = ElementTableHolder.get();
+        CompositionData material = validMaterial(table, List.of("block", "ingot"));
+        if (material == null) {
+            helper.fail("no material valid for conversion recipe");
+            return;
+        }
         ItemStack block = FormMaterializer.blockItem(
                 ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block"), material).orElse(null);
         if (block == null) {
@@ -410,6 +449,145 @@ public final class FormMaterializationGameTests {
             return;
         }
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void formConnectionsAndFenceGateWork(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(1, 2, 1));
+        Player placementPlayer = helper.makeMockPlayer(GameType.CREATIVE);
+        placementPlayer.setYRot(180.0F);
+        Block fence = ModBlocks.formBlock(ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "fence"));
+        BlockPos fenceA = base;
+        BlockPos fenceB = base.east();
+        place(level, placementPlayer, fenceA, fence);
+        place(level, placementPlayer, fenceB, fence);
+        BlockState fenceAState = level.getBlockState(fenceA);
+        BlockState fenceBState = level.getBlockState(fenceB);
+        if (!fenceAState.getValue(CrossCollisionBlock.EAST)
+                || !fenceBState.getValue(CrossCollisionBlock.WEST)) {
+            helper.fail("form fences did not connect to each other");
+            return;
+        }
+        Block wall = ModBlocks.formBlock(ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "wall"));
+        BlockPos wallA = base.south();
+        BlockPos wallB = base.south().east();
+        place(level, placementPlayer, wallA, wall);
+        place(level, placementPlayer, wallB, wall);
+        if (level.getBlockState(wallA).getValue(WallBlock.EAST_WALL) == WallSide.NONE
+                || level.getBlockState(wallB).getValue(WallBlock.WEST_WALL) == WallSide.NONE) {
+            helper.fail("form walls did not connect to each other");
+            return;
+        }
+        Block pane = ModBlocks.formBlock(ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "pane"));
+        BlockPos paneA = base.south(2);
+        BlockPos wallC = base.south(2).east();
+        place(level, placementPlayer, paneA, pane);
+        place(level, placementPlayer, wallC, wall);
+        if (!level.getBlockState(paneA).getValue(CrossCollisionBlock.EAST)) {
+            helper.fail("form pane did not connect to form wall");
+            return;
+        }
+        Block gate = ModBlocks.formBlock(ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "fence_gate"));
+        BlockPos gatePos = base.east(2);
+        BlockPos gateFence = gatePos.east();
+        place(level, placementPlayer, gatePos, gate);
+        place(level, placementPlayer, gateFence, fence);
+        if (!level.getBlockState(gateFence).getValue(CrossCollisionBlock.WEST)) {
+            helper.fail("form fence did not connect to form fence gate: gate="
+                    + level.getBlockState(gatePos) + " fence=" + level.getBlockState(gateFence));
+            return;
+        }
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockState gateState = level.getBlockState(gatePos);
+        gateState.useWithoutItem(level, player, new BlockHitResult(
+                Vec3.atCenterOf(gatePos), Direction.NORTH, gatePos, false));
+        if (!level.getBlockState(gatePos).getValue(FenceGateBlock.OPEN)) {
+            helper.fail("form fence gate did not open on use");
+            return;
+        }
+        level.getBlockState(gatePos).useWithoutItem(level, player, new BlockHitResult(
+                Vec3.atCenterOf(gatePos), Direction.NORTH, gatePos, false));
+        if (level.getBlockState(gatePos).getValue(FenceGateBlock.OPEN)) {
+            helper.fail("form fence gate did not close on use");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void formNamesAndValidityBindToMaterial(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData material = null;
+        for (int index = 0; index < table.elements().size(); index++) {
+            CompositionData candidate = new CompositionData("M",
+                    List.of(new ElementCount(index, 2)));
+            if (FormProperties.of(ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "ingot"),
+                    candidate).formValid()) {
+                material = candidate;
+                break;
+            }
+        }
+        if (material == null) {
+            helper.fail("no valid material found");
+            return;
+        }
+        ResourceLocation ingotForm = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "ingot");
+        ItemStack ingot = FormMaterializer.item(ingotForm, material).orElse(null);
+        if (ingot == null || !ingot.getItem().getDescriptionId(ingot).equals("elesora.form.ingot")) {
+            helper.fail("form item description key missing");
+            return;
+        }
+        String name = ingot.getHoverName().getString();
+        if (!name.contains(material.formula())) {
+            helper.fail("form item name is not material-bound: " + name);
+            return;
+        }
+        CompositionData gasLike = new CompositionData("G", List.of(new ElementCount(0, 1)));
+        if (FormMaterializer.item(ingotForm, gasLike).isPresent()
+                && !FormProperties.of(ingotForm, gasLike).formValid()) {
+            helper.fail("invalid material form was materialized");
+            return;
+        }
+        helper.succeed();
+    }
+
+    private static CompositionData validMaterial(ElementTable table, List<String> forms) {
+        if (table == null) {
+            return null;
+        }
+        for (int index = 0; index < table.elements().size(); index++) {
+            for (int count = 1; count <= 3; count++) {
+                CompositionData candidate = new CompositionData("M" + count,
+                        List.of(new ElementCount(index, count)));
+                boolean valid = true;
+                for (String form : forms) {
+                    if (!FormProperties.of(ResourceLocation.fromNamespaceAndPath(Elesora.MODID, form),
+                            candidate).formValid()) {
+                        valid = false;
+                        break;
+                    }
+                }
+                if (valid) {
+                    return candidate;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void place(ServerLevel level, Player player, BlockPos pos, Block block) {
+        BlockPos support = pos.below();
+        level.setBlockAndUpdate(support, Blocks.STONE.defaultBlockState());
+        ItemStack stack = new ItemStack(block.asItem());
+        BlockPlaceContext context = new BlockPlaceContext(level, player, InteractionHand.MAIN_HAND,
+                stack, new BlockHitResult(Vec3.atCenterOf(support), Direction.UP, support, false));
+        BlockState state = block.getStateForPlacement(context);
+        level.setBlockAndUpdate(pos, state == null ? block.defaultBlockState() : state);
     }
 
     private static void levelCleanup(GameTestHelper helper, BlockPos pos) {

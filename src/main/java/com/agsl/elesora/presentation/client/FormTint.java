@@ -40,7 +40,7 @@ public final class FormTint {
         }
         CompositionData data = stack.get(ElesoraComponents.COMPOSITION.get());
         if (data == null || data.empty()) {
-            return 0xFFFFFF;
+            return opaque(SubstanceTint.NEUTRAL);
         }
         return tint(data);
     }
@@ -51,7 +51,7 @@ public final class FormTint {
         }
         BlockEntity blockEntity = level.getBlockEntity(pos);
         if (!(blockEntity instanceof FormBlockEntity form) || form.composition().empty()) {
-            return 0xFFFFFF;
+            return opaque(SubstanceTint.NEUTRAL);
         }
         return tint(form.composition());
     }
@@ -59,8 +59,12 @@ public final class FormTint {
     private static int tint(CompositionData data) {
         ElementTable table = ElementTableState.table();
         if (table == null || table.elements().isEmpty()) {
-            return 0xFFFFFF;
+            return opaque(SubstanceTint.NEUTRAL);
         }
-        return SubstanceTint.of(table, data.counts());
+        return opaque(SubstanceTint.of(table, data.counts()));
+    }
+
+    private static int opaque(int rgb) {
+        return 0xFF000000 | (rgb & 0xFFFFFF);
     }
 }

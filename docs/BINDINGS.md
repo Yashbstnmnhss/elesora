@@ -376,6 +376,8 @@ waxed_copper_block = copper + honeycomb        COMPOSITE/涂层
 
 ### 8.1 模板 A：每概念一个 registry 目录
 
+> 2026-12-15 注：现行布局为 `binding/<type>/<id>.json`（`AGENTS.md` §10）；下面的树是历史方案，保留作记录。
+
 ```
 data/elesora/
   axes/ niches/ objects/ observables/ properties/ roles/ volumes/ ores/

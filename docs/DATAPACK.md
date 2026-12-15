@@ -50,6 +50,8 @@
 
 ## 3. 目标布局（模板 A：每概念一个 registry 目录）
 
+> 2026-12-15 注：现行布局为 `binding/<type>/<id>.json`（`AGENTS.md` §10）。下面的顶层 registry 树是历史方案，保留作记录，不作为迁移目标。
+
 ```
 data/elesora/
   axes/<id>.json
@@ -219,7 +221,7 @@ data/elesora/
 
 ### 4.6 `rules/form_*.json`：Form 属性 / 动力学 / 换算 / 能力（2026-12-15 已实现）
 
-- `data/elesora/rules/form_properties.json`：`base` 公式系数/上下限 + `forms` 22 个形态修正与 `min_cohesion/min_stability/max_porosity/max_polarity` 约束；由 `FormPropertiesRules.CODEC` 加载，`RuleDefaults` 合并，`RulesReloadListener` 启动覆盖，`/reload` 覆盖，日志 `form properties: ... form profiles`。
+- `data/elesora/rules/form_properties.json`：`base` 公式系数/上下限 + `forms` 22 个形态修正与 `min_cohesion/min_stability/max_porosity/max_polarity/max_conductivity/max_hardness` 约束；由 `FormPropertiesRules.CODEC` 加载，`RuleDefaults` 合并，`RulesReloadListener` 启动覆盖，`/reload` 覆盖，日志 `form properties: ... form profiles`。`FormProperties.formValid` 额外要求材质标准态 `Phase.SOLID`；pane 要求 `max_conductivity 0.25` 等玻璃可行性约束。
 - `data/elesora/rules/form_kinetics.json`：`relax_interval_ticks`、`reaction_interval_ticks`、`reaction_radius`、`reaction_moles`、`reaction_heat_scale`；由 `FormKineticsRules` 加载。
 - `data/elesora/rules/form_conversions.json`：`units`（每个 Form 的 canonical material 单位，22 项）与有序 `conversions`（`id`、`input`、`output`、`station`）；由 `FormConversionRules` 加载，日志 `form conversions: ... units, ... rules`。数量单位唯一 owner；物理体积仍归 `binding/volume/*.json` + `VolumeModel`。
 - `data/elesora/rules/form_capabilities.json`：`electrical.max_attenuation`、`explosive.radius_base/radius_energy_scale/radius_max` 与 `capabilities` 阈值（`conductive`/`explosive`/`flammable`/`thermal_conductor`/`structural`）；由 `FormCapabilitiesRules` 加载，日志 `form capabilities: ... entries`。
@@ -232,23 +234,22 @@ data/elesora/
 `type` 可直接写 `minecraft:` 原版名；binding 只新增少量 `elesora:` 类型，组合子完全复用原版：
 
 ```json
-{ "type": "minecraft:all_of", "terms": [
-    { "type": "elesora:has_tag", "tag": "minecraft:logs" },
-    { "type": "minecraft:inverted", "term": { "type": "elesora:phase_is", "phase": "gas" } },
-    { "type": "minecraft:match_block", "blocks": "#minecraft:anvils" }
+{ "condition": "minecraft:all_of", "terms": [
+    { "condition": "elesora:target_tag", "tag": "minecraft:logs" },
+    { "condition": "minecraft:inverted", "term": { "condition": "elesora:block_item" } },
+    { "condition": "elesora:lacks_tag", "tag": "minecraft:volatile" }
 ] }
 ```
 
 | 类型 | 含义 | 对应 Wiki |
 |---|---|---|
-| `match_block` | 方块 id / 标签 | 原版 `match_block` |
-| `has_tag` / `lacks_tag` | 命中/不命中物品标签 | `match_*` + tag |
 | `item_id` | 精确 id | `items` |
-| `ratio` / `range` | 数量/数值区间 | `float/int_value_check` |
-| `phase_is` | 相态 | `entity_properties` 类比 |
-| `target_tag` | 指代同类目标 | 目标选择子 |
+| `target_tag` / `lacks_tag` | 目标命中/不命中标签 | `match_*` + tag |
 | `block_item` | 目标物品是否为方块物品（`BlockItem`） | 组件事实谓词 |
-| `all_of` / `any_of` / `not` / `inverted` | 组合 | 原版 `all_of` / `any_of` / `inverted` |
+| `match_block` | 方块 id / 标签（`AGENTS.md` §10 允许；**尚未注册**，见 `BUGS.md` X24） | 原版 `match_block` |
+| `all_of` / `any_of` / `inverted` | 组合（`elesora:not` 在解析时映射为 `inverted`） | 原版 `all_of` / `any_of` / `inverted` |
+
+> `has_tag` / `ratio` / `range` / `phase_is` 是 binding 约束词汇（`BindingPrimitives.CONSTRAINT_TYPES`），不是已注册的 loot condition；anchor 谓词只能使用已注册类型。
 
 投影来源（`BindingPrimitives.PROJECTION_TYPES`）：
 `item_tag` / `block_tag` / `component` / `recipe` / `block_property` / `world_fact`。
@@ -260,8 +261,8 @@ data/elesora/
 1.21.1 没有 `number_provider` 注册表；我们的 provider 只保留当前数据用到的两种形式，字段与原版一致，升级到 `context_float_provider` / `context_int_provider` 时可直接换注册表，不动数据：
 
 ```
-data/elesora/values/<id>.json   // double
-data/elesora/counts/<id>.json   // int
+data/elesora/binding/value/<id>.json   // double
+data/elesora/binding/count/<id>.json   // int
 ```
 
 ```json
@@ -275,38 +276,31 @@ data/elesora/counts/<id>.json   // int
 
 - 确定性：provider 解析只依赖数据与引用链，不做随机；需要“同物品恒定但非唯一”的取值时用 `seed = hash(itemId + salt + providerId)`。
 - `salt` 由调用方传入（质量/丰度/扰动各自独立）。
-- `config/` 只放全局标量/开关，具体物品/分组系数一律进 `values/`、`counts/`。
+- `config/` 只放全局标量/开关，具体物品/分组系数一律进 `binding/value/`、`binding/count/`。
 
 ### 示例
 
 ```json
-// values/mass_ore.json —— 矿石质量因子（确定性区间）
-{ "type": "uniform", "min": 0.85, "max": 1.15, "salt": "mass" }
+// binding/value/mass_ore.json —— 矿石质量因子
+{ "type": "constant", "value": 1.0 }
 ```
 
 ```json
-// values/chemical_delta.json —— 化学变体的扰动强度
+// binding/value/chemical_delta.json —— 化学变体的扰动强度
 { "type": "constant", "value": 1 }
 ```
 
 ```json
-// counts/sticks_per_log.json —— 单位换算（与 predicate/常量组合）
-{ "type": "mul", "inputs": [4, "elesora:counts/planks_per_log"] }
+// binding/count/sticks_per_log.json —— 引用另一个 provider
+{ "type": "ref", "id": "elesora:counts/planks_per_log" }
 ```
 
-```json
-// values/abundance.json —— 按条件切换丰度
-{ "type": "number_dispatcher",
-  "cases": [
-    { "condition": { "type": "has_tag", "tag": "minecraft:logs" }, "value": 1.0 }
-  ],
-  "default": 0.25 }
-```
+条件分派器（`number_dispatcher`）已删除；需要时按原版 context provider 语义补回，数据不预写死分支。
 
 ### 与 config 的边界
 
 - `config/` 只放**全局标量/开关**（如 `FORMULA_ELEMENT_CAP`、`BINDING_DETAIL`）。
-- 具体"这个物品/这组物品的系数"一律进 `values/`、`counts/`，可被 datapack 覆盖。
+- 具体"这个物品/这组物品的系数"一律进 `binding/value/`、`binding/count/`，可被 datapack 覆盖。
 
 ---
 
@@ -408,7 +402,7 @@ data/elesora/counts/<id>.json   // int
 
 ## 13. 实施状态（2026-12-11）
 
-> 历史快照：下表记录的是一次后续被回退的布局（顶层 registry 目录、`binding/` 移除）。当前代码重新以 `data/elesora/binding/<type>/` 承载规则（与 `AGENTS.md` §10 的扁平要求不符，见 `BUGS.md` D1），`rules/` 承载全局规则。基线数值也可能已过时，勿当作现行验收值。
+> 历史快照：下表记录的是一次后续被回退的布局（顶层 registry 目录、`binding/` 移除）。当前代码以 `data/elesora/binding/<type>/` 承载规则，与 `AGENTS.md` §10 一致；`rules/` 承载全局规则。基线数值也可能已过时，勿当作现行验收值。
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
@@ -517,9 +511,9 @@ data/elesora/
 遗留差异：
 
 - 目录约定已统一为 `binding/<type>/<id>.json`（`AGENTS.md` §10、本文件、`ANCHORS.md` 同步）。
-- `preds/` 已实现（`Predicates` + `PredicateSpecs`），支持 `all_of/any_of/inverted/reference(name)` 与 `elesora:item_id/has_tag/lacks_tag/match_block`。
+- `preds/` 已实现（`Predicates` + `PredicateSpecs`），支持 `minecraft:all_of/any_of/inverted` 与 `reference(name)`；已注册扩展类型 `elesora:item/tag/item_id/target_tag/lacks_tag/block_item/is_container/is_anchor`，`match_block` 尚未注册（见 `BUGS.md` X24）。
 - `rules/assets.json` 已被 `RulesReloadListener` 读取且文件存在；缺失时不 WARN 的问题仍应补。
 - `binding/absorbent/`、`rules/heat.json`、`rules/reservoir.json`、`rules/porosity.json`、`rules/assets.json` 已存在，但在 git 中仍为未跟踪文件，干净 checkout 可能缺失。
-- `value`/`count` 目录承担 number provider，`axis/observable/ore/...` 仍在 `binding/` 下，不能声称已并入扁平前缀格式。
+- `value`/`count` 目录承担 number provider（`binding/value`、`binding/count`）；其余 registry 同在 `binding/<type>/` 子目录下，文件不是扁平前缀命名。
 
 验证以当前命令输出为准；旧 smoke 数字（preds/reactions/conversions）仅作历史记录。
