@@ -2,6 +2,7 @@ package com.agsl.elesora.container;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -41,5 +42,12 @@ public final class ContainerResolver {
     public static ThermoSystem reactorSystem(Enclosure enclosure, Ambient ambient, ThermalBoundary thermal) {
         Boundary boundary = enclosure.sealed() ? Boundary.SEALED : Boundary.SEMI;
         return new ThermoSystem(boundary, thermal, ambient.temperature(), ambient.pressure(), enclosure.volume());
+    }
+
+    public static ThermoSystem reactorSystem(ServerLevel level, Enclosure enclosure, Ambient ambient,
+                                             ThermalBoundary thermal) {
+        ThermoSystem system = reactorSystem(enclosure, ambient, thermal);
+        EnclosureThermal.loadWall(level, enclosure, system);
+        return system;
     }
 }

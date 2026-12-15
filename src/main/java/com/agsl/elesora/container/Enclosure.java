@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public record Enclosure(boolean sealed, int volume, int scanned, List<BlockPos> escapePoints,
                         BlockPos min, BlockPos max, List<BlockPos> interior) {
@@ -37,5 +38,15 @@ public record Enclosure(boolean sealed, int volume, int scanned, List<BlockPos> 
 
     public boolean suitableAsReactor() {
         return sealed && volume >= MIN_REACTOR_VOLUME && volume <= MAX_REACTOR_VOLUME;
+    }
+
+    public String geometryKey() {
+        return geometryKey(1.0);
+    }
+
+    public String geometryKey(double cellSize) {
+        return min.getX() + "," + min.getY() + "," + min.getZ()
+                + "|" + width() + "," + height() + "," + depth()
+                + "|cell=" + String.format(Locale.ROOT, "%.4f", cellSize);
     }
 }

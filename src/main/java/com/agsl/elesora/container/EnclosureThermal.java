@@ -57,6 +57,25 @@ public final class EnclosureThermal {
         return state.is(INSULATING);
     }
 
+    public static EnclosureWallSavedData.WallState loadWall(ServerLevel level, Enclosure enclosure,
+                                                            ThermoSystem system) {
+        double capacity = wallHeatCapacity(level, enclosure);
+        double ambient = FieldManager.temperatureAt(level, enclosure.min());
+        EnclosureWallSavedData.WallState state = EnclosureWallSavedData.get(level)
+                .state(enclosure, capacity, ambient);
+        system.setWallState(state.heatCapacity(), state.temperature());
+        return state;
+    }
+
+    public static EnclosureWallSavedData.WallState saveWall(ServerLevel level, Enclosure enclosure,
+                                                            ThermoSystem system) {
+        double capacity = system.wallHeatCapacity() > 1.0e-9
+                ? system.wallHeatCapacity() : wallHeatCapacity(level, enclosure);
+        double temperature = system.wallTemperature();
+        EnclosureWallSavedData.get(level).setTemperature(enclosure, capacity, temperature);
+        return new EnclosureWallSavedData.WallState(capacity, temperature);
+    }
+
     public static double wallHeatCapacity(ServerLevel level, Enclosure enclosure) {
         if (level == null || enclosure == null) {
             return 0.0;
