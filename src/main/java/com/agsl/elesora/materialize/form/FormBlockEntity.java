@@ -35,6 +35,8 @@ public class FormBlockEntity extends BlockEntity {
     private double catalystOccupancy;
     private double catalystIntegrity = 1.0;
     private double diffusionGradientUsed;
+    private double phaseChangeProgress;
+    private double phaseChangeTarget;
 
     public FormBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.FORM.get(), pos, state);
@@ -59,6 +61,29 @@ public class FormBlockEntity extends BlockEntity {
         reverseComposition = CompositionData.EMPTY;
         reactionDirection = 0;
         diffusionGradientUsed = 0.0;
+        phaseChangeProgress = 0.0;
+        phaseChangeTarget = 0.0;
+        setChanged();
+        sync();
+    }
+
+    public double phaseChangeProgress() {
+        return phaseChangeProgress;
+    }
+
+    public double phaseChangeTarget() {
+        return phaseChangeTarget;
+    }
+
+    public void setPhaseChangeState(double progress, double target) {
+        double nextProgress = Math.max(0.0, Math.min(1.0, progress));
+        double nextTarget = Math.max(0.0, target);
+        if (Math.abs(nextProgress - phaseChangeProgress) <= 1.0e-9
+                && Math.abs(nextTarget - phaseChangeTarget) <= 1.0e-9) {
+            return;
+        }
+        phaseChangeProgress = nextProgress;
+        phaseChangeTarget = nextTarget;
         setChanged();
         sync();
     }
@@ -251,6 +276,10 @@ public class FormBlockEntity extends BlockEntity {
         if (diffusionGradientUsed > 1.0e-9) {
             tag.putDouble("diffusion_gradient_used", diffusionGradientUsed);
         }
+        if (phaseChangeProgress > 1.0e-9) {
+            tag.putDouble("phase_change_progress", phaseChangeProgress);
+            tag.putDouble("phase_change_target", phaseChangeTarget);
+        }
     }
 
     @Override
@@ -276,6 +305,8 @@ public class FormBlockEntity extends BlockEntity {
                 ? Math.max(0.0, Math.min(1.0, tag.getDouble("catalyst_integrity")))
                 : 1.0;
         diffusionGradientUsed = Math.max(0.0, tag.getDouble("diffusion_gradient_used"));
+        phaseChangeProgress = Math.max(0.0, Math.min(1.0, tag.getDouble("phase_change_progress")));
+        phaseChangeTarget = Math.max(0.0, tag.getDouble("phase_change_target"));
     }
 
     private static StructureKind parseStructure(String value) {

@@ -81,8 +81,36 @@ public final class FormThermal {
                 pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
         State state = state(table, entity.composition(), temperature, pressure);
         if (state.phase() == Phase.SOLID) {
+            if (entity.phaseChangeProgress() > 0.0 || entity.phaseChangeTarget() > 0.0) {
+                entity.setPhaseChangeState(0.0, 0.0);
+            }
             return false;
         }
+        double threshold = state.phase() == Phase.LIQUID
+                ? state.meltingPoint() : state.boilingPoint();
+        double capacity = state.heatCapacity();
+        double excess = capacity * Math.max(0.0, temperature - threshold);
+        double required = state.latentEnergy();
+        double added = required <= 1.0e-9 ? 1.0 : excess / required;
+        double accumulated = entity.phaseChangeProgress();
+        if (entity.phaseChangeTarget() > 0.0
+                && Math.abs(entity.phaseChangeTarget() - threshold) > 1.0e-6) {
+            accumulated = 0.0;
+        }
+        double progress = accumulated + added;
+        if (progress < 1.0) {
+            double beforeHeat = capacity * entity.temperature();
+            FormHeat.exchange(level, table, entity, threshold);
+            double delta = capacity * entity.temperature() - beforeHeat;
+            if (Math.abs(delta) > 1.0e-9) {
+                HeatLedger.addLatent(level, -delta);
+                HeatLedger.addEnvironment(level, delta);
+            }
+            entity.setPhaseChangeState(progress, threshold);
+            return false;
+        }
+        entity.setPhaseChangeState(0.0, 0.0);
+        temperature = threshold;
         CompositionData material = entity.composition();
         double moleAmount = FormKineticsRules.Holder.get().reactionMoles();
         HeatLedger.Report before = HeatLedger.report(level);

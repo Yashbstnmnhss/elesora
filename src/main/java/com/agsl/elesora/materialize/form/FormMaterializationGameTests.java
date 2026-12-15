@@ -856,6 +856,89 @@ public final class FormMaterializationGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
+    public static void latentHeatPinsTemperatureUntilTransitionCompletes(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData material = validMaterial(table, List.of("block"));
+        if (material == null) {
+            helper.fail("no material valid for block form");
+            return;
+        }
+        FormThermal.State state = FormThermal.state(table, material, 300.0, 1.0);
+        if (state.heatCapacity() <= 1.0e-9 || state.latentEnergy() <= 1.0e-9) {
+            helper.fail("invalid thermal state");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        ResourceLocation formId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(pos, ModBlocks.formBlock(formId).defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof FormBlockEntity entity)) {
+            helper.fail("form block entity missing");
+            return;
+        }
+        entity.setComposition(material);
+        double half = state.meltingPoint()
+                + 0.5 * state.latentEnergy() / state.heatCapacity();
+        entity.setTemperature(half);
+        double before = HeatLedger.report(level).total();
+        if (FormThermal.tryTransition(level, pos, table)) {
+            helper.fail("phase transition completed before latent heat was supplied");
+            return;
+        }
+        if (!(level.getBlockEntity(pos) instanceof FormBlockEntity pinned)) {
+            helper.fail("block was removed during latent plateau");
+            return;
+        }
+        if (Math.abs(pinned.temperature() - state.meltingPoint()) > 1.0e-4) {
+            helper.fail("temperature was not pinned at Tm: " + pinned.temperature()
+                    + " vs " + state.meltingPoint());
+            return;
+        }
+        if (pinned.phaseChangeProgress() <= 0.0 || pinned.phaseChangeProgress() >= 1.0) {
+            helper.fail("latent progress out of range: " + pinned.phaseChangeProgress());
+            return;
+        }
+        double after = HeatLedger.report(level).total();
+        if (Math.abs(after - before) > Math.max(1.0e-3, Math.abs(before) * 1.0e-9)) {
+            helper.fail("latent plateau broke heat ledger: " + before + " -> " + after);
+            return;
+        }
+        CompoundTag saved = pinned.saveWithFullMetadata(level.registryAccess());
+        FormBlockEntity loaded = new FormBlockEntity(pos, level.getBlockState(pos));
+        loaded.loadWithComponents(saved, level.registryAccess());
+        if (Math.abs(loaded.phaseChangeProgress() - pinned.phaseChangeProgress()) > 1.0e-9
+                || Math.abs(loaded.phaseChangeTarget() - pinned.phaseChangeTarget()) > 1.0e-9) {
+            helper.fail("latent plateau state did not persist");
+            return;
+        }
+        pinned.setTemperature(state.meltingPoint()
+                + 2.0 * state.latentEnergy() / state.heatCapacity());
+        double completionBefore = HeatLedger.report(level).total();
+        if (!FormThermal.tryTransition(level, pos, table)) {
+            helper.fail("phase transition did not complete after latent heat");
+            return;
+        }
+        if (!level.getBlockState(pos).isAir()) {
+            helper.fail("solid block survived completed phase transition");
+            return;
+        }
+        double completionAfter = HeatLedger.report(level).total();
+        if (Math.abs(completionAfter - completionBefore)
+                > Math.max(1.0e-3, Math.abs(completionBefore) * 1.0e-9)) {
+            helper.fail("completed phase transition broke heat ledger");
+            return;
+        }
+        ContentField.get(level).clear();
+        HeatLedger.clear(level);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
     public static void conductiveFormTransmitsRedstoneWithAttenuation(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
