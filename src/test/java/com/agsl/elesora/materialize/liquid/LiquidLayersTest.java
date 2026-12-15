@@ -41,6 +41,35 @@ class LiquidLayersTest {
     }
 
     @Test
+    void miscibleLayersArePairwiseMiscibleWithoutTransitiveClosure() {
+        ElementTable table = polarTable();
+        CompositionData nonpolar = species(0, 2);
+        CompositionData medium = mixed(0, 1);
+        CompositionData polar = mixed(0, 2);
+        assertTrue(LiquidLayers.miscible(table, nonpolar, medium));
+        assertTrue(LiquidLayers.miscible(table, medium, polar));
+        assertFalse(LiquidLayers.miscible(table, nonpolar, polar));
+        ContentCell cell = ContentCell.of(nonpolar, 1.0, 0.4)
+                .add(medium, 1.0, 0.3, 1.0).cell()
+                .add(polar, 1.0, 0.3, 1.0).cell();
+        List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
+        for (LiquidLayers.Layer layer : layers) {
+            List<CompositionData> members = layer.species();
+            for (int first = 0; first < members.size(); first++) {
+                for (int second = first + 1; second < members.size(); second++) {
+                    assertTrue(LiquidLayers.miscible(table, members.get(first),
+                            members.get(second)));
+                }
+            }
+            assertFalse(members.contains(nonpolar) && members.contains(polar));
+        }
+        assertEquals(3.0, layers.stream().mapToDouble(LiquidLayers.Layer::moles).sum(),
+                1.0e-9);
+        assertEquals(1.0, layers.stream().mapToDouble(LiquidLayers.Layer::volume).sum(),
+                1.0e-9);
+    }
+
+    @Test
     void transferVolumesFollowTheSameMassSharesAsLayers() {
         ElementTable table = table();
         ContentCell cell = ContentCell.of(species(0, 2), 2.0, 0.4)
@@ -115,5 +144,19 @@ class LiquidLayersTest {
                         List.of(), false),
                 new Element(1, 1, 2, "B", "b", 3, 9.0, 9.0, 6, 7.0,
                         List.of(), false)));
+    }
+
+    private static ElementTable polarTable() {
+        return new ElementTable(1234L, List.of(
+                new Element(0, 1, 1, "A", "a", 2, 0.0, 2.0, 4, 3.0,
+                        List.of(), false),
+                new Element(1, 1, 2, "B", "b", 3, atanh(0.4), 2.0, 6, 3.0,
+                        List.of(), false),
+                new Element(2, 1, 3, "C", "c", 4, atanh(0.8), 2.0, 8, 3.0,
+                        List.of(), false)));
+    }
+
+    private static double atanh(double value) {
+        return 0.5 * Math.log((1.0 + value) / (1.0 - value));
     }
 }
