@@ -14,9 +14,11 @@ server, freezes the integrated server with `/tick freeze`, and drives every capt
 Captures are written by the vanilla `Screenshot` path to `run/screenshots/`, and one
 manifest entry per capture is written to
 `run/elesora/visual-matrix/manifest.json` (rewritten after every capture, so a crash keeps
-the finished entries).
+the finished entries). The manifest also carries a per-case summary and series.
 
-## Case list (13 captures)
+## Capture plan (195 captures, bounded)
+
+The 13 curated captures:
 
 | # | file | sample | case | angle |
 |---|---|---|---|---|
@@ -34,24 +36,95 @@ the finished entries).
 | 12 | `vis_e_settled_oblique.png` | e | settled | oblique |
 | 13 | `vis_e_break_oblique.png` | e | real player break | oblique |
 
-Samples are curated, not a cross product. All five angles, all five samples and all four
-cases appear at least once. Species are picked at runtime from the world's element table
-by `Solubility.polarityOf` against `FluidRules.mixing().polarityGap()`; the chosen formulas
-are logged. If the table cannot supply a sample, its captures are skipped with a WARN.
+The 11 extreme samples (`stairs`, `slab`, `fence`, `wall`, `pane`, `trapdoor_closed`,
+`trapdoor_open`, `door_open`, `carpet`, `air`, `solid`) add per-tick sequences at the
+fixed oblique angle, always starting at t0:
 
-## Actions under test
+| group | samples | ticks after t0 | captures |
+|---|---|---|---|
+| BREAK | all 11 extremes | 6 | 77 |
+| SETTLED | stairs, slab, fence, pane, trapdoor_open, carpet | 6 | 42 |
+| SETTLED | layered a, b, e | 6 | 21 |
+| PLACE | stairs, slab, fence, wall, pane, trapdoor_closed | 6 | 42 |
 
-- break: `MultiPlayerGameMode.destroyBlock(pos)` followed by
+Total = 13 + 77 + 42 + 21 + 42 = 195. With 8 post-action ticks the plan would be 247, over
+the cap of 200, so it is bounded to 6 ticks (this also drops the top-down t0 shots and
+keeps only the oblique angle). The manifest header records `"bounded": true` and
+`"plannedCaptures": 195`; `LiquidVisualMatrixPlanTest` asserts the exact count and the
+group sizes.
+
+Extreme samples and their blocks:
+
+| sample | block at the focus | notes |
+|---|---|---|
+| `stairs` | `oak_stairs[waterlogged=true]` | contained void |
+| `slab` | `oak_slab[waterlogged=true]` | contained void |
+| `fence` | `oak_fence[waterlogged=true]` | contained void |
+| `wall` | `cobblestone_wall[waterlogged=true]` | contained void |
+| `pane` | `glass_pane[waterlogged=true]` | contained void |
+| `trapdoor_closed` | `oak_trapdoor[open=false, waterlogged=true]` | contained void |
+| `trapdoor_open` | `oak_trapdoor[open=true, waterlogged=true]` | contained void |
+| `door_open` | `oak_door[open=true, waterlogged=true]` | both halves placed, cell in the lower half |
+| `carpet` | `white_carpet` | no capacity; the cell is forced |
+| `air` | `air` | control; no block to break, `destroyBlock` returns false |
+| `solid` | `stone` | control; no void, the cell is forced |
+
+## Per-tick sequences
+
+Each sequence is one scene followed by capture t0, the action (break or place, settled
+has none), then one `/tick step 1` per captured tick. The camera is the fixed oblique
+angle for the whole sequence and the HUD stays hidden. The action path is logged:
+
+- BREAK: `MultiPlayerGameMode.destroyBlock(pos)` followed by
   `MultiPlayerGameMode.startDestroyBlock(pos, face)`. `destroyBlock` alone destroys only on
   the client and sends no packet, so the probe also goes through `startDestroyBlock`, which
-  is the real player action path and calls `destroyBlock` again in creative. The log line
-  `action break path=...` states this.
-- placement (sample d stairs): `MultiPlayerGameMode.useItemOn(player, MAIN_HAND,
-  BlockHitResult)` with `minecraft:oak_stairs` in the selected slot. The log line
-  `action place path=...` states this.
-- setup/scaffolding (platform, cells, waterlogged block) is done server-side through
+  is the real player action path and calls `destroyBlock` again in creative.
+- PLACE: `MultiPlayerGameMode.useItemOn(player, MAIN_HAND, BlockHitResult)` with the block
+  item matching the sample (`oak_stairs`, `oak_slab`, ...) in the selected slot, placing the
+  waterloggable block into a cell that already holds liquid.
+- Setup/scaffolding (platform, cells, waterlogged block) is done server-side through
   `ServerLevel.setBlock`, `ContentField.put` and `LiquidFieldManager.sync`; every scene log
   line says `setup=server-direct`.
+
+## Assertions
+
+The checks run inside the server-side snapshot (`LiquidVisualMatrixChecks`) and are copied
+into each manifest entry as `{"name", "expected", "actual", "pass", "skipped"}`:
+
+| name | expected | pass means |
+|---|---|---|
+| `conservation` | no creation: `dVolume<=0` and `dMoles<=0` over the snapshot cells | an increase is a failure; decreases are reported as vent/environment loss |
+| `layer_sanity` | layers have formulas and their mole sum equals the cell sum | no empty formula, no moles without volume, no layers without species, layer sum matches |
+| `miscibility_chain` | `>=2` layers and A,C separated | only for sample b while both A and C are present; skipped otherwise |
+| `reaction_progress` | product moles increase, reactant moles decrease | activates only when a species set changes; skipped when no reaction anchor is detected |
+| `artifact_plain_break` | volume/moles must not increase across a plain break | compares each tick of a BREAK sequence with its t0 |
+
+The artifact guard for the previously reported "blue region with empty formula" is the
+`layer_sanity` empty-formula/layers-without-species/moles-without-volume checks.
+
+## Deltas and anomalies
+
+Each entry has `"delta": {"volume", "moles", "layers"}` against the previous captured tick.
+A sequence is flagged in `"anomaly"` when:
+
+- three or more consecutive ticks have zero delta and the next tick jumps, or
+- `abs(dVolume) > 2.5 * max(0.25, max(previousVolume, volume))` (same for moles).
+
+The bound is a heuristic (the spread engine moves at most a cell volume per direction per
+tick); it is recorded only as a flag, never as a pass/fail of a chemical assertion.
+
+## Summary
+
+After every capture the probe updates a per-case summary, written to the manifest
+(`"summary"`) and logged at cleanup:
+
+```
+liquid matrix: SUMMARY <sample>/<case> ticks=... pass=... fail=... skip=...
+  maxDVolume=... maxDMoles=... anomalies=...
+```
+
+Each summary also keeps the full `series` of `{t, volume, moles, layers}` points, so an
+offline script can re-check continuity without parsing the PNGs.
 
 ## Manifest
 
@@ -61,20 +134,40 @@ are logged. If the table cannot supply a sample, its captures are skipped with a
   "world": "<level name>",
   "worldSeed": 0,
   "elementSeed": 0,
+  "bounded": true,
+  "plannedCaptures": 195,
+  "capturedEntries": 1,
+  "summary": [
+    {"case": "stairs/break", "ticks": 2, "passed": 8, "failed": 0, "skipped": 1,
+     "maxDeltaVolume": 0.2, "maxDeltaMoles": 0.2, "anomalies": 0,
+     "series": [{"t": 0, "volume": 0.2, "moles": 0.2, "layers": 1}]}
+  ],
   "entries": [
     {
-      "file": "vis_a_settled_top.png",
-      "sample": "a",
-      "case": "settled",
-      "angle": "top",
-      "player": {"x": 0, "y": 0, "z": 0, "xRot": 90, "yRot": 0},
+      "file": "vis_stairs_break_oblique_t1.png",
+      "sample": "stairs",
+      "case": "break",
+      "angle": "oblique",
+      "tickOffset": 1,
+      "player": {"x": 0, "y": 0, "z": 0, "xRot": 45, "yRot": 135},
       "tick": 0,
       "clientTick": 0,
+      "blockBefore": "minecraft:oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=true]",
+      "holderBefore": "content_field",
+      "holderAfter": "block_entity",
+      "cellBefore": {"formula": "X2", "volume": 0.2, "temperature": 300},
+      "cellAfter": {"formula": "X2", "volume": 0.2, "temperature": 300},
+      "delta": {"volume": 0, "moles": 0, "layers": 0},
+      "anomaly": "",
+      "assertions": [
+        {"name": "conservation", "expected": "no creation", "actual": "dVolume=0 dMoles=0",
+         "pass": true, "skipped": false}
+      ],
       "cells": [
         {"pos": [0, 0, 0], "block": "elesora:content_display",
          "volume": 1, "temperature": 300,
          "species": [{"formula": "X2", "moles": 1}],
-         "layers": [{"tint": "9a6699", "volume": 0.5}]}
+         "layers": [{"tint": "9a6699", "volume": 0.5, "moles": 1}]}
       ]
     }
   ]
@@ -82,9 +175,13 @@ are logged. If the table cannot supply a sample, its captures are skipped with a
 ```
 
 `tick` is the server game time read on the server thread just before the capture;
-`clientTick` is the probe's client tick counter. `cells` lists every non-empty cell (and
-substance liquid block entity cell) within 3 blocks of the focus, with block state,
-volume, temperature, species and derived layers.
+`clientTick` is the probe's client tick counter. `tickOffset` is the number of ticks after
+the action (`0` = before it). `blockBefore`, `holderBefore` and `cellBefore` are captured at
+t0 of a sequence and reused for its later ticks; `holderAfter` and `cellAfter` are captured
+at this tick. `holder` is `content_field`, `block_entity` or `none`. `cells` lists every
+non-empty cell (and substance liquid block entity cell) within 3 blocks of the focus, with
+block state, volume, temperature, species and derived layers, so consecutive frames can be
+diffed offline by `sample`/`case`/`angle`/`tickOffset`.
 
 ## Environment variables
 
@@ -111,18 +208,22 @@ $env:ELESORA_QUICKPLAY='<world name>'
 
 Then inspect `run/screenshots/vis_*.png` and `run/elesora/visual-matrix/manifest.json`.
 Log lines start with `liquid matrix:` and include scene contents, command ticks, camera
-rotations, requested shots, written sizes and the final cleanup summary.
+rotations, requested shots, written sizes, per-case summaries and the cleanup summary.
 
 ## Determinism
 
 - One state machine driven by `ClientTickEvent.Post`; no sleeps, no timestamps in the
   manifest.
-- `/tick freeze` is confirmed by a server-side `tickRateManager().isFrozen()` check before
-  any scene work; `/tick unfreeze` is confirmed the same way in cleanup.
-- Every capture runs `/tick step 1` (flow repeats it 20 times) and then waits 4 client
-  ticks; the camera is re-applied every tick and settles for 3 ticks before a shot.
-- Scene order, species selection and manifest entries are ordered lists; the case list and
-  manifest serialization are unit tested (`LiquidVisualMatrixPlanTest`).
+- `/tick freeze` is confirmed by a `tickRateManager().isFrozen()` check before any scene
+  work; `/tick unfreeze` is confirmed the same way in cleanup.
+- Every capture is preceded by a server snapshot; sequence ticks are exactly one
+  `/tick step 1` each, with a 4 client-tick wait for the command round-trip.
+- Awaits are bounded (200 ticks) and drive `/tick step 1` on retries; the overall deadline
+  is 6000 client ticks.
+- Scene order, species selection, assertions and manifest entries are ordered lists; the
+  case list, manifest serialization, species selection and check engine are unit tested
+  (`LiquidVisualMatrixPlanTest`, `LiquidVisualMatrixSpeciesTest`,
+  `LiquidVisualMatrixChecksTest`).
 
 ## Cleanup guarantees
 
@@ -139,12 +240,40 @@ catch path. It restores:
   original block entity NBT, and every content cell in that region (cleared, then the
   original cells put back and synced).
 
-The final line is `liquid matrix: CLEANUP restored ...` with the restored values, block
-and cell counts, capture count, pending screenshots and manifest path.
+The final lines are the per-case `SUMMARY` table and
+`liquid matrix: CLEANUP restored ...` with the restored values, block and cell counts,
+capture count, pending screenshots and manifest path.
 
 Caveat: if the process is killed mid-run, no cleanup can run; the world may keep the
 temporary platform and cells until the next run's cleanup or a manual restore. The matrix
 does not save the world explicitly.
+
+## Deadlock and timeouts
+
+Evidence from a merged matrix run in the main checkout:
+
+```
+action natural-neighbour-break path=gameMode.destroyBlock(...)=true then startDestroyBlock=true
+(no further matrix log for 8 minutes; the client had to be killed; BUILD FAILED exit -1)
+```
+
+Root cause: `AWAIT_*` retried a server-side condition once per client tick without a bound.
+When the break was rejected on the server (for example by the `canInteractWithBlock` reach
+check) the condition never became true, and the loop retried forever without logging and
+without driving `/tick step`.
+
+Fix:
+
+- the await check runs synchronously in the client tick against the frozen server level, so
+  the retry counter always advances (a stuck server task cannot block it);
+- on retries it sends `/tick step 1` before re-checking (`driveTicks`); freeze/unfreeze
+  awaits do not step;
+- every await is bounded by `AWAIT_TIMEOUT = 200` ticks. On timeout it logs
+  `liquid matrix: ABORT <case> <file> waited=<ticks> await=<what>` and continues with the
+  next case;
+- the matrix keeps an overall deadline (`DEADLINE_TICKS = 6000` client ticks, 5 minutes).
+  On expiry the failure path restores the client state, sends `tick unfreeze`, restores the
+  server region and stops the matrix, so cleanup still runs on abort.
 
 ## Root cause and fix: empty species pool
 
@@ -180,14 +309,19 @@ Fix (`LiquidVisualMatrixSpecies`):
 ## Notes and new issues (no BUGS IDs)
 
 - `LiquidFieldRenderer` skips cells whose block shape is empty, so liquid in a truly air
-  block is not drawn by the field renderer. The free-volume carrier in this matrix is
-  therefore `elesora:content_display` (a transparent full block), not air.
-- `MultiPlayerGameMode.destroyBlock(pos)` does not send a packet by itself; the probe pairs
-  it with `startDestroyBlock(pos, face)` so the server really breaks the block.
+  block is not drawn by the field renderer. The free-volume carrier in the curated scenes is
+  `elesora:content_display` (a transparent full block), not air. The `air` extreme sample is
+  a deliberate control for that case.
+- `carpet`, `air` and `solid` have no liquid capacity (`ContentCapacity` is 0 for a partial
+  non-waterlogged shape or a full solid), so their cells are forced through
+  `ContentField.put`; `putExtremeCell` logs `forced=true` with the capacity.
 - The `inside` angle puts the eye inside the neighbouring block volume, not inside the
   liquid cell: the renderer skips the cell in the camera's own block.
 - Screenshot writes are asynchronous; sizes are logged in the write callback and the probe
   waits for pending writes before exiting.
+- The reaction-progress check is heuristic: it activates when a species set changes, which
+  a physical move (for example a break into a block entity) can also cause. It is skipped
+  when no change is detected.
 - The visuals were not reviewed here: this worktree only compiled and ran unit tests. No
   client run was performed.
 
@@ -198,4 +332,6 @@ Fix (`LiquidVisualMatrixSpecies`):
 - `602e6f1` fix(probe): publish matrix state across client and server threads
 - `bd87e7a` fix(visual): select liquid matrix species from a multi-element pool
 - `e7a7fcf` test(visual): assert the multi-element species selection
+- `99bfef1` feat(visual): capture extreme liquid samples with bounded tick waits
+- `fe96f61` feat(visual): add per-tick sequences with server-side assertions
 - docs: this file (`1c2f602`, `8deacaa`, then this update)
