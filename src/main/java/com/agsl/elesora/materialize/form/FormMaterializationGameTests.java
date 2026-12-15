@@ -906,6 +906,31 @@ public final class FormMaterializationGameTests {
             helper.fail("stack physical projection mismatch");
             return;
         }
+        double unitVolume = blockVolume / blockUnits;
+        double blockDensity = FormPhysical.density(table, material, blockForm);
+        List<String> allForms = new java.util.ArrayList<>(ITEM_FORMS);
+        allForms.addAll(BLOCK_FORMS);
+        for (String form : allForms) {
+            ResourceLocation formId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, form);
+            int units = FormConversion.units(formId);
+            double volume = FormPhysical.volume(formId);
+            if (units <= 0 || volume <= 0.0) {
+                helper.fail("form missing units/volume projection: " + form
+                        + " units=" + units + " volume=" + volume);
+                return;
+            }
+            double ratio = volume / units;
+            if (Math.abs(ratio - unitVolume) > unitVolume * 1.0e-6) {
+                helper.fail("form units/volume ratio mismatch: " + form
+                        + " ratio=" + ratio + " expected=" + unitVolume);
+                return;
+            }
+            double density = FormPhysical.density(table, material, formId);
+            if (Math.abs(density - blockDensity) > Math.max(1.0e-6, Math.abs(blockDensity) * 1.0e-6)) {
+                helper.fail("form density diverged from units/volume: " + form + " " + density);
+                return;
+            }
+        }
         helper.succeed();
     }
 

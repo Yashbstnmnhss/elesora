@@ -99,9 +99,11 @@ class FormConversionTest {
     @Test
     void stationFiltersConversionRules() {
         CompositionData material = new CompositionData("A2", List.of(new ElementCount(0, 2)));
-        assertTrue(FormConversion.plan(form("ingot"), material, 9, form("dust"), "grinding").isPresent());
-        assertTrue(FormConversion.plan(form("ingot"), material, 9, form("dust"), "crafting").isEmpty());
-        assertTrue(FormConversion.plan(form("nugget"), material, 1, form("dust"), "grinding").isEmpty());
+        int ingot = FormConversion.units(form("ingot"));
+        assertTrue(FormConversion.plan(form("ingot"), material, ingot, form("dust"), "grinding").isPresent());
+        assertTrue(FormConversion.plan(form("ingot"), material, ingot, form("dust"), "crafting").isEmpty());
+        assertTrue(FormConversion.plan(form("nugget"), material,
+                FormConversion.units(form("nugget")), form("dust"), "grinding").isEmpty());
     }
 
     private static ResourceLocation form(String path) {

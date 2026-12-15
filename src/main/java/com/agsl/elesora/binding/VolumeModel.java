@@ -35,7 +35,19 @@ public final class VolumeModel {
         }
         List<Map.Entry<String, Double>> tags = new ArrayList<>(VolumeHolder.get().tags().entrySet());
         tags.sort(Map.Entry.comparingByKey());
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
         for (Map.Entry<String, Double> entry : tags) {
+            if (!entry.getKey().startsWith("#")) {
+                ResourceLocation exact = ResourceLocation.tryParse(entry.getKey());
+                if (exact != null && exact.equals(itemId)) {
+                    return Math.max(1.0e-9, Math.min(1.0, entry.getValue()));
+                }
+            }
+        }
+        for (Map.Entry<String, Double> entry : tags) {
+            if (!entry.getKey().startsWith("#")) {
+                continue;
+            }
             ResourceLocation tagId = ResourceLocation.tryParse(stripHash(entry.getKey()));
             if (tagId == null) {
                 continue;
