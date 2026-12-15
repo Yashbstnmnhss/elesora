@@ -3282,7 +3282,7 @@ m_after = m_before + m_oxidant − m_vent
 > - binding 编译期必须对齐 form 投影并进入快照/审计（`form_unknown`/`form_violation` 为派生审计量）；体积数值仍归 `binding/volume/*.json` + `VolumeModel`，质量仍归 `MassLedger`，`forms.json` 不重复写数值。
 > - 现有 `SubstanceView.Form` 与物理 `Form` 撞名，计划改名为 `CompositionForm`。
 >
-> **2026-12-15 实现状态**：`rules/forms.json` 已落地（22 个 form：手持 9 + 方块 13）；binding 快照/审计/导出已带 form 投影与 `form_unknown`/`form_violation`；`#minecraft:wool`→`block`、`#minecraft:wool_carpets`→`carpet`；`elesora:vial` 已移除，`SubstanceView.Form` 已改名 `CompositionForm`。通用 Form 物品/方块模板、模型与贴图表现尚未实现。
+> **2026-12-15 实现状态**：`rules/forms.json` 已落地（22 个 form：手持 9 + 方块 13）；binding 快照/审计/导出已带 form 投影与 `form_unknown`/`form_violation`；`#minecraft:wool`→`block`、`#minecraft:wool_carpets`→`carpet`；`elesora:vial` 已移除，`SubstanceView.Form` 已改名 `CompositionForm`；程序化灰度贴图已由 `tools/generate_form_textures.py` 生成（9 张物品牌 + 10 张方块牌，灰度 × 运行时 tint）。通用 Form 物品/方块模板与模型/渲染接线尚未实现。
 
 **先回答"物品会不会推成液体、算不算错误"**：不算错误，那是**范畴错误**。`item` 不是相态的载体，`material` 才是。
 
