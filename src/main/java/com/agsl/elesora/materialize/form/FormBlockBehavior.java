@@ -25,7 +25,7 @@ public final class FormBlockBehavior {
         if (!(blockEntity instanceof FormBlockEntity entity) || entity.composition().empty()) {
             return null;
         }
-        return FormProperties.of(form.formId(), entity.composition());
+        return FormProperties.of(form.formId(), entity.composition(), entity.structure());
     }
 
     public static float destroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {

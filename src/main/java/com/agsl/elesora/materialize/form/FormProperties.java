@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.form;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.PorosityRules;
 import com.agsl.elesora.binding.StructureKind;
+import com.agsl.elesora.container.InsulationModel;
 import com.agsl.elesora.container.PhaseEnvelope;
 import com.agsl.elesora.container.PhaseEnvelopeHolder;
 import com.agsl.elesora.materialize.liquid.HeatCapacity;
@@ -33,6 +34,7 @@ public record FormProperties(
         double soundVolume,
         double soundPitch,
         double thermalConductivity,
+        double solidThermalConductivity,
         double heatCapacity,
         double conductivity,
         double flammability,
@@ -42,26 +44,37 @@ public record FormProperties(
         boolean formValid
 ) {
     public static final FormProperties NEUTRAL = new FormProperties(
-            null, Phase.SOLID, true, 1.0, 1.0, 0, 0.6, 0.8, 0.7, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true);
+            null, Phase.SOLID, true, 1.0, 1.0, 0, 0.6, 0.8, 0.7, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true);
 
     public static FormProperties neutral(ResourceLocation form) {
         return new FormProperties(form, NEUTRAL.phase(), NEUTRAL.envelopeSolid(), NEUTRAL.hardness(),
                 NEUTRAL.blastResistance(), NEUTRAL.light(), NEUTRAL.friction(), NEUTRAL.soundVolume(),
-                NEUTRAL.soundPitch(), NEUTRAL.thermalConductivity(), NEUTRAL.heatCapacity(),
-                NEUTRAL.conductivity(), NEUTRAL.flammability(), NEUTRAL.porosity(), NEUTRAL.energy(),
-                NEUTRAL.stability(), true);
+                NEUTRAL.soundPitch(), NEUTRAL.thermalConductivity(), NEUTRAL.solidThermalConductivity(),
+                NEUTRAL.heatCapacity(), NEUTRAL.conductivity(), NEUTRAL.flammability(), NEUTRAL.porosity(),
+                NEUTRAL.energy(), NEUTRAL.stability(), true);
     }
 
     public static FormProperties of(ResourceLocation form, CompositionData material) {
+        return of(form, material, StructureKind.AMORPHOUS);
+    }
+
+    public static FormProperties of(ResourceLocation form, CompositionData material,
+                                    StructureKind structure) {
         ElementTable table = ElementTableHolder.get();
         if (form == null || material == null || material.empty() || table == null || table.elements().isEmpty()) {
             return neutral(form);
         }
-        return of(form, material, table, FormPropertiesRules.Holder.get());
+        return of(form, material, table, FormPropertiesRules.Holder.get(), structure);
     }
 
     public static FormProperties of(ResourceLocation form, CompositionData material,
                                     ElementTable table, FormPropertiesRules rules) {
+        return of(form, material, table, rules, StructureKind.AMORPHOUS);
+    }
+
+    public static FormProperties of(ResourceLocation form, CompositionData material,
+                                    ElementTable table, FormPropertiesRules rules,
+                                    StructureKind structure) {
         if (form == null || material == null || material.empty() || table == null || table.elements().isEmpty()) {
             return neutral(form);
         }
@@ -78,7 +91,7 @@ public record FormProperties(
                 && PhaseResolver.resolve(compound, envelope.maxTemperature(),
                 thermo.standardPressure(), thermo) == Phase.SOLID;
         Map<String, Double> properties = PropertyCalculator.all(compound, table, Phase.SOLID, thermo);
-        double porosity = porosity(compound);
+        double porosity = porosity(compound, structure == null ? StructureKind.AMORPHOUS : structure);
         double hardnessProp = properties.getOrDefault("hardness", 0.0);
         double strength = properties.getOrDefault("strength", 0.0);
         double lightProp = properties.getOrDefault("light", 0.0);
@@ -110,9 +123,12 @@ public record FormProperties(
                 (base.get("sound_pitch_base") + metrics.cohesion() * base.get("sound_pitch_cohesion")
                         - metrics.mass() * base.get("sound_pitch_mass")) * profile.soundPitch(),
                 base.get("sound_pitch_min"), base.get("sound_pitch_max"));
-        double thermal = clamp(
+        double solidThermal = clamp(
                 ((conductivityProp + energy * base.get("thermal_energy")) * base.get("thermal_scale")
-                        * profile.thermalConductivity() * (1.0 - porosity)),
+                        * profile.thermalConductivity()),
+                base.get("thermal_min"), base.get("thermal_max"));
+        double thermal = clamp(
+                InsulationModel.porosityConductivity(solidThermal, porosity),
                 base.get("thermal_min"), base.get("thermal_max"));
         double heatCapacity = HeatCapacity.of(table, material.counts(), "solid") * profile.heatCapacity();
         double conductivity = clamp(
@@ -131,11 +147,11 @@ public record FormProperties(
                 && conductivity <= profile.maxConductivity()
                 && hardness <= profile.maxHardness();
         return new FormProperties(form, phase, envelopeSolid, hardness, blast, light, friction,
-                soundVolume, soundPitch, thermal, heatCapacity, conductivity, flammability,
-                porosity, energy, stability, valid);
+                soundVolume, soundPitch, thermal, solidThermal, heatCapacity, conductivity,
+                flammability, porosity, energy, stability, valid);
     }
 
-    private static double porosity(Compound compound) {
+    private static double porosity(Compound compound, StructureKind structure) {
         MoleculeGraph graph = compound.graph();
         int atoms = Math.max(1, graph.size());
         GraphDescriptors descriptors = GraphDescriptors.of(graph, Collections.nCopies(atoms, 1.0));
@@ -143,7 +159,8 @@ public record FormProperties(
         double ring = descriptors.ringCount() / (double) atoms;
         double branch = descriptors.branchAtoms() / (double) atoms;
         double packing = clamp(descriptors.crowding(), 0.0, 1.0);
-        double base = rules.base().getOrDefault(StructureKind.AMORPHOUS.name(), 0.0);
+        double base = rules.base().getOrDefault(structure.name(),
+                rules.base().getOrDefault(StructureKind.AMORPHOUS.name(), 0.0));
         double phi = base + rules.ring() * ring - rules.branch() * branch - rules.packing() * packing;
         return clamp(phi, rules.min(), rules.max());
     }

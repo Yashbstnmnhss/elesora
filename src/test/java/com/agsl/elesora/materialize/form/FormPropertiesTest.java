@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.binding.StructureKind;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -140,6 +141,20 @@ class FormPropertiesTest {
         assertEquals(Phase.SOLID, properties.phase());
         assertFalse(properties.envelopeSolid());
         assertFalse(properties.formValid());
+    }
+
+    @Test
+    void structureChangesPorosityAndEffectiveConductivity() {
+        ElementTable table = table();
+        CompositionData material = material(1);
+        FormProperties amorphous = FormProperties.of(form("block"), material, table,
+                FormPropertiesRules.DEFAULT, StructureKind.AMORPHOUS);
+        FormProperties crystal = FormProperties.of(form("block"), material, table,
+                FormPropertiesRules.DEFAULT, StructureKind.SINGLE_CRYSTAL);
+        assertTrue(crystal.porosity() < amorphous.porosity());
+        assertEquals(amorphous.solidThermalConductivity(), crystal.solidThermalConductivity(), 1.0e-9);
+        assertTrue(crystal.thermalConductivity() > amorphous.thermalConductivity());
+        assertTrue(crystal.thermalConductivity() < crystal.solidThermalConductivity());
     }
 
     @Test

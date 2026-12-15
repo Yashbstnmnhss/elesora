@@ -37,6 +37,34 @@ class InsulationModelTest {
     }
 
     @Test
+    void volumeDerivedAreaConductanceAndBiotGuard() {
+        assertEquals(6.0, InsulationModel.surfaceArea(1.0), 1.0e-9);
+        assertEquals(6.0 * Math.pow(0.125, 2.0 / 3.0), InsulationModel.surfaceArea(0.125), 1.0e-9);
+        assertEquals(12.0, InsulationModel.conductance(2.0, 6.0), 1.0e-9);
+        double length = InsulationModel.characteristicLength(1.0, 6.0);
+        assertEquals(1.0 / 6.0, length, 1.0e-9);
+        double bi = InsulationModel.biotNumber(12.0, length, 2.0);
+        assertEquals(1.0, bi, 1.0e-9);
+        assertTrue(InsulationModel.lumpedValid(bi, 0.1) == false);
+        assertTrue(InsulationModel.lumpedValid(
+                InsulationModel.biotNumber(1.0, length, 2.0), 0.1));
+        assertEquals(Double.POSITIVE_INFINITY,
+                InsulationModel.biotNumber(1.0, length, 0.0));
+    }
+
+    @Test
+    void wallExchangeConservesEnergy() {
+        ThermoSystem system = new ThermoSystem(Boundary.SEALED, 400.0, 1.0, 8);
+        system.setWallState(5.0, 300.0);
+        double heat = system.exchangeWithWall(10.0, 1.0);
+        assertEquals(5500.0 / 15.0, system.temperature(), 1.0e-9);
+        assertEquals(5500.0 / 15.0, system.wallTemperature(), 1.0e-9);
+        assertEquals(10.0 * 400.0 + 5.0 * 300.0,
+                10.0 * system.temperature() + 5.0 * system.wallTemperature(), 1.0e-9);
+        assertTrue(heat < 0.0);
+    }
+
+    @Test
     void conductivityCoefficientsComeFromPorosityRules() {
         PorosityRules original = PorosityRules.Holder.get();
         try {

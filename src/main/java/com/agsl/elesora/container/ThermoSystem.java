@@ -15,6 +15,8 @@ public final class ThermoSystem implements ReactionEnvironment {
     private double ambientPressure;
     private String wallMaterial = "";
     private String catalystSurface = "";
+    private double wallHeatCapacity;
+    private double wallTemperature = Double.NaN;
 
     public ThermoSystem(Boundary boundary, double temperature, double pressure, int volume) {
         this(boundary, ThermalBoundary.CONDUCTIVE, temperature, pressure, volume,
@@ -69,6 +71,35 @@ public final class ThermoSystem implements ReactionEnvironment {
 
     public String catalystSurface() {
         return catalystSurface;
+    }
+
+    public double wallHeatCapacity() {
+        return wallHeatCapacity;
+    }
+
+    public double wallTemperature() {
+        return Double.isNaN(wallTemperature) ? temperature : wallTemperature;
+    }
+
+    public void setWallState(double heatCapacity, double temperature) {
+        wallHeatCapacity = Math.max(0.0, heatCapacity);
+        wallTemperature = temperature;
+    }
+
+    public double exchangeWithWall(double internalCapacity, double rate) {
+        double wall = wallHeatCapacity;
+        double inner = Math.max(0.0, internalCapacity);
+        if (wall <= 1.0e-9 || inner <= 1.0e-9) {
+            return 0.0;
+        }
+        double wallT = wallTemperature();
+        double fraction = Math.max(0.0, Math.min(1.0, rate));
+        double equalized = (temperature * inner + wallT * wall) / (inner + wall);
+        double nextInner = temperature + (equalized - temperature) * fraction;
+        double heat = inner * (nextInner - temperature);
+        temperature = nextInner;
+        wallTemperature = wallT - heat / wall;
+        return heat;
     }
 
     public void setWallMaterial(String value) {

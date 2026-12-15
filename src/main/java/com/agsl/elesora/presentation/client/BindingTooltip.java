@@ -6,6 +6,7 @@ import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.form.FormMaterializer;
 import com.agsl.elesora.materialize.form.FormProperties;
+import com.agsl.elesora.materialize.form.FormStructure;
 import com.agsl.elesora.materialize.form.FormPropertiesRules;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
@@ -134,8 +135,10 @@ public final class BindingTooltip {
         if (materialized == null || !ElementTableState.ready()) {
             return;
         }
+        FormStructure structure = stack.get(ElesoraComponents.STRUCTURE.get());
         FormProperties properties = FormProperties.of(materialized.form(), data,
-                ElementTableState.table(), FormPropertiesRules.Holder.get());
+                ElementTableState.table(), FormPropertiesRules.Holder.get(),
+                structure == null ? null : structure.kind());
         tooltip.add(SubstanceText.labeled("elesora.form.tooltip.hardness",
                 SubstanceText.number(properties.hardness()), GRAY));
         tooltip.add(SubstanceText.labeled("elesora.form.tooltip.blast",
