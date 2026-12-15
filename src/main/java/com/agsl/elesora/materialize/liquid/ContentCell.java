@@ -107,7 +107,8 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
         StringBuilder key = new StringBuilder(species.formula());
         key.append('|');
         for (ElementCount count : species.counts()) {
-            key.append(count.elementIndex()).append(':').append(count.count()).append(',');
+            key.append(count.elementIndex()).append(':').append(count.variantId())
+                    .append(':').append(count.count()).append(',');
         }
         return key.toString();
     }
