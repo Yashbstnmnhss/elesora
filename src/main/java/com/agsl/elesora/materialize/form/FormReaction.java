@@ -119,6 +119,20 @@ public final class FormReaction {
         return equilibrium / (1.0 + equilibrium);
     }
 
+    public static double diffusionGradientFactor(double used, int budget) {
+        if (budget <= 0) {
+            return 1.0;
+        }
+        double remaining = Math.max(0.0, 1.0 - Math.max(0.0, used) / budget);
+        return Math.max(0.1, remaining);
+    }
+
+    public static double catalystActivity(double occupancy, double integrity) {
+        double free = Math.max(0.0, 1.0 - Math.max(0.0, Math.min(1.0, occupancy)));
+        double alive = Math.max(0.0, Math.min(1.0, integrity));
+        return free * alive;
+    }
+
     public static double progressStep(ReactionChannel channel, double porosity) {
         if (channel == null || channel.rate() <= 0.0) {
             return 0.0;
@@ -133,14 +147,40 @@ public final class FormReaction {
     }
 
     private static boolean advanceProgress(FormBlockEntity entity, ReactionChannel channel,
-                                           double porosity) {
-        double next = entity.reactionProgress() + progressStep(channel, porosity);
+                                           double porosity, FormBlockEntity catalyst) {
+        FormKineticsRules rules = FormKineticsRules.Holder.get();
+        double activity = catalyst == null ? 1.0
+                : catalystActivity(catalyst.catalystOccupancy(), catalyst.catalystIntegrity());
+        double gradient = diffusionGradientFactor(entity.diffusionGradientUsed(),
+                rules.diffusionGradientBudget());
+        double step = progressStep(channel, porosity) * activity * gradient;
+        entity.setDiffusionGradientUsed(entity.diffusionGradientUsed() + 1.0);
+        if (catalyst != null && step > 0.0) {
+            double occupancy = catalyst.catalystOccupancy()
+                    + (1.0 - catalyst.catalystOccupancy())
+                    * Math.min(rules.catalystOccupancyLimit(), step);
+            double integrity = Math.max(0.0, catalyst.catalystIntegrity()
+                    - rules.catalystDeactivationRate() * step);
+            catalyst.setCatalystState(occupancy, integrity);
+        }
+        if (step <= 1.0e-9) {
+            return false;
+        }
+        double next = entity.reactionProgress() + step;
         if (next < 1.0) {
             entity.setReactionProgress(next);
             return false;
         }
         entity.setReactionProgress(0.0);
         return true;
+    }
+
+    private static Optional<CompositionData> productFor(ElementTable table, FormBlockEntity entity,
+                                                        Candidate candidate) {
+        if (!candidate.channel().spontaneous() && !entity.reverseComposition().empty()) {
+            return Optional.of(entity.reverseComposition());
+        }
+        return productComposition(table, candidate.channel());
     }
 
     public static Optional<CompositionData> productComposition(ElementTable table,
@@ -185,18 +225,19 @@ public final class FormReaction {
         double temperature = Math.max(entity.temperature(), FieldManager.temperatureAt(level, pos));
         double pressure = FieldManager.state(level).gasPressureAt(
                 pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-        CompositionData catalyst = catalystAt(level, pos, table, entity, null);
+        FormBlockEntity catalyst = catalystBlockAt(level, pos, table, entity, null);
         Candidate candidate = find(table, entity.composition(), partner,
                 environment(level, pos, table, entity, null, temperature, pressure),
-                catalyst).orElse(null);
+                catalyst == null ? null : catalyst.composition()).orElse(null);
         if (candidate == null) {
             return false;
         }
-        CompositionData product = productComposition(table, candidate.channel()).orElse(null);
+        CompositionData product = productFor(table, entity, candidate).orElse(null);
         if (product == null) {
             return false;
         }
-        if (!advanceProgress(entity, candidate.channel(), porosityAt(level, pos, table, entity))) {
+        if (!advanceProgress(entity, candidate.channel(),
+                porosityAt(level, pos, table, entity), catalyst)) {
             return true;
         }
         double absorbed = FieldManager.absorbGas(level, pos, rules.reactionRadius(),
@@ -240,8 +281,8 @@ public final class FormReaction {
         return 0.0;
     }
 
-    private static CompositionData catalystAt(ServerLevel level, BlockPos pos, ElementTable table,
-                                              FormBlockEntity entity, BlockPos excluded) {
+    private static FormBlockEntity catalystBlockAt(ServerLevel level, BlockPos pos, ElementTable table,
+                                                   FormBlockEntity entity, BlockPos excluded) {
         FormKineticsRules rules = FormKineticsRules.Holder.get();
         int budget = Math.max(0, rules.reactionBudget());
         int checked = 0;
@@ -258,11 +299,19 @@ public final class FormReaction {
                 continue;
             }
             double porosity = porosityAt(level, other, table, candidate);
-            if (porosity >= rules.catalystMinPorosity()) {
-                return candidate.composition();
+            if (porosity >= rules.catalystMinPorosity()
+                    && catalystActivity(candidate.catalystOccupancy(),
+                    candidate.catalystIntegrity()) > 1.0e-6) {
+                return candidate;
             }
         }
         return null;
+    }
+
+    private static CompositionData catalystAt(ServerLevel level, BlockPos pos, ElementTable table,
+                                              FormBlockEntity entity, BlockPos excluded) {
+        FormBlockEntity catalyst = catalystBlockAt(level, pos, table, entity, excluded);
+        return catalyst == null ? null : catalyst.composition();
     }
 
     private static boolean reactSolidNeighbour(ServerLevel level, BlockPos pos, ElementTable table,
@@ -281,18 +330,20 @@ public final class FormReaction {
             double temperature = Math.max(entity.temperature(), partner.temperature());
             double pressure = FieldManager.state(level).gasPressureAt(
                     other.getX() + 0.5, other.getY() + 0.5, other.getZ() + 0.5);
+            FormBlockEntity catalyst = catalystBlockAt(level, pos, table, entity, other);
             Candidate candidate = find(table, entity.composition(), partner.composition(),
                     environment(level, pos, table, entity, partner.composition(),
                             temperature, pressure),
-                    catalystAt(level, pos, table, entity, other)).orElse(null);
+                    catalyst == null ? null : catalyst.composition()).orElse(null);
             if (candidate == null) {
                 continue;
             }
-            CompositionData product = productComposition(table, candidate.channel()).orElse(null);
+            CompositionData product = productFor(table, entity, candidate).orElse(null);
             if (product == null) {
                 continue;
             }
-            if (!advanceProgress(entity, candidate.channel(), porosityAt(level, pos, table, entity))) {
+            if (!advanceProgress(entity, candidate.channel(),
+                    porosityAt(level, pos, table, entity), catalyst)) {
                 return true;
             }
             HeatLedger.Report before = HeatLedger.report(level);
@@ -328,17 +379,19 @@ public final class FormReaction {
             double temperature = Math.max(entity.temperature(), cell.temperature());
             double pressure = FieldManager.state(level).gasPressureAt(
                     other.getX() + 0.5, other.getY() + 0.5, other.getZ() + 0.5);
+            FormBlockEntity catalyst = catalystBlockAt(level, pos, table, entity, other);
             Candidate candidate = find(table, entity.composition(), partner,
                     environment(level, pos, table, entity, partner, temperature, pressure),
-                    catalystAt(level, pos, table, entity, other)).orElse(null);
+                    catalyst == null ? null : catalyst.composition()).orElse(null);
             if (candidate == null) {
                 continue;
             }
-            CompositionData product = productComposition(table, candidate.channel()).orElse(null);
+            CompositionData product = productFor(table, entity, candidate).orElse(null);
             if (product == null) {
                 continue;
             }
-            if (!advanceProgress(entity, candidate.channel(), porosityAt(level, pos, table, entity))) {
+            if (!advanceProgress(entity, candidate.channel(),
+                    porosityAt(level, pos, table, entity), catalyst)) {
                 return true;
             }
             double amount = cell.moles().getOrDefault(partner, 0.0);
@@ -379,7 +432,8 @@ public final class FormReaction {
                     + delta / capacity);
         }
         double before = FormHeat.capacity(table, entity) * entity.temperature();
-        entity.setComposition(product);
+        CompositionData previous = entity.composition();
+        entity.applyReaction(product, previous, channel.spontaneous() ? 1 : -1);
         double after = FormHeat.capacity(table, entity) * entity.temperature();
         HeatLedger.addEnvironment(level, before - after);
     }

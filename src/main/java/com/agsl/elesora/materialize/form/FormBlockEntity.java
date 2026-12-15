@@ -30,6 +30,11 @@ public class FormBlockEntity extends BlockEntity {
     private double temperature = HeatRules.Holder.get().standard();
     private StructureKind structure;
     private double reactionProgress;
+    private CompositionData reverseComposition = CompositionData.EMPTY;
+    private int reactionDirection;
+    private double catalystOccupancy;
+    private double catalystIntegrity = 1.0;
+    private double diffusionGradientUsed;
 
     public FormBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.FORM.get(), pos, state);
@@ -51,6 +56,9 @@ public class FormBlockEntity extends BlockEntity {
         composition = next;
         structure = null;
         reactionProgress = 0.0;
+        reverseComposition = CompositionData.EMPTY;
+        reactionDirection = 0;
+        diffusionGradientUsed = 0.0;
         setChanged();
         sync();
     }
@@ -69,6 +77,53 @@ public class FormBlockEntity extends BlockEntity {
             return;
         }
         reactionProgress = next;
+        setChanged();
+        sync();
+    }
+
+    public CompositionData reverseComposition() {
+        return reverseComposition;
+    }
+
+    public int reactionDirection() {
+        return reactionDirection;
+    }
+
+    public double catalystOccupancy() {
+        return catalystOccupancy;
+    }
+
+    public double catalystIntegrity() {
+        return catalystIntegrity;
+    }
+
+    public double diffusionGradientUsed() {
+        return diffusionGradientUsed;
+    }
+
+    public void setCatalystState(double occupancy, double integrity) {
+        catalystOccupancy = Math.max(0.0, Math.min(1.0, occupancy));
+        catalystIntegrity = Math.max(0.0, Math.min(1.0, integrity));
+        setChanged();
+        sync();
+    }
+
+    public void setDiffusionGradientUsed(double value) {
+        double next = Math.max(0.0, value);
+        if (Math.abs(next - diffusionGradientUsed) <= 1.0e-9) {
+            return;
+        }
+        diffusionGradientUsed = next;
+        setChanged();
+        sync();
+    }
+
+    public void applyReaction(CompositionData product, CompositionData previous, int direction) {
+        composition = product == null ? CompositionData.EMPTY : product;
+        reverseComposition = previous == null ? CompositionData.EMPTY : previous;
+        reactionDirection = direction;
+        reactionProgress = 0.0;
+        diffusionGradientUsed = 0.0;
         setChanged();
         sync();
     }
@@ -179,6 +234,23 @@ public class FormBlockEntity extends BlockEntity {
         if (reactionProgress > 1.0e-9) {
             tag.putDouble("reaction_progress", reactionProgress);
         }
+        if (!reverseComposition.empty()) {
+            CompositionData.CODEC.encodeStart(NbtOps.INSTANCE, reverseComposition)
+                    .result()
+                    .ifPresent(value -> tag.put("reverse_composition", value));
+        }
+        if (reactionDirection != 0) {
+            tag.putInt("reaction_direction", reactionDirection);
+        }
+        if (catalystOccupancy > 1.0e-9) {
+            tag.putDouble("catalyst_occupancy", catalystOccupancy);
+        }
+        if (Math.abs(catalystIntegrity - 1.0) > 1.0e-9) {
+            tag.putDouble("catalyst_integrity", catalystIntegrity);
+        }
+        if (diffusionGradientUsed > 1.0e-9) {
+            tag.putDouble("diffusion_gradient_used", diffusionGradientUsed);
+        }
     }
 
     @Override
@@ -194,6 +266,16 @@ public class FormBlockEntity extends BlockEntity {
                 : HeatRules.Holder.get().standard();
         structure = parseStructure(tag.getString(STRUCTURE_KEY));
         reactionProgress = Math.max(0.0, Math.min(1.0, tag.getDouble("reaction_progress")));
+        Tag reverse = tag.get("reverse_composition");
+        reverseComposition = reverse == null ? CompositionData.EMPTY
+                : CompositionData.CODEC.parse(NbtOps.INSTANCE, reverse).result()
+                .orElse(CompositionData.EMPTY);
+        reactionDirection = tag.getInt("reaction_direction");
+        catalystOccupancy = Math.max(0.0, Math.min(1.0, tag.getDouble("catalyst_occupancy")));
+        catalystIntegrity = tag.contains("catalyst_integrity")
+                ? Math.max(0.0, Math.min(1.0, tag.getDouble("catalyst_integrity")))
+                : 1.0;
+        diffusionGradientUsed = Math.max(0.0, tag.getDouble("diffusion_gradient_used"));
     }
 
     private static StructureKind parseStructure(String value) {

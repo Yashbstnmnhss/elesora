@@ -17,7 +17,10 @@ public record FormKineticsRules(
         double catalystMinPorosity,
         double specificSurfaceScale,
         double diffusionPenalty,
-        int reactionBudget
+        int reactionBudget,
+        double catalystOccupancyLimit,
+        double catalystDeactivationRate,
+        int diffusionGradientBudget
 ) {
     private static final String RESOURCE = "data/elesora/rules/form_kinetics.json";
     private static final Codec<FormKineticsRules> STRICT_CODEC = RecordCodecBuilder.create(instance ->
@@ -34,7 +37,13 @@ public record FormKineticsRules(
                     Codec.DOUBLE.fieldOf("catalyst_min_porosity").forGetter(FormKineticsRules::catalystMinPorosity),
                     Codec.DOUBLE.fieldOf("specific_surface_scale").forGetter(FormKineticsRules::specificSurfaceScale),
                     Codec.DOUBLE.fieldOf("diffusion_penalty").forGetter(FormKineticsRules::diffusionPenalty),
-                    Codec.INT.fieldOf("reaction_budget").forGetter(FormKineticsRules::reactionBudget)
+                    Codec.INT.fieldOf("reaction_budget").forGetter(FormKineticsRules::reactionBudget),
+                    Codec.DOUBLE.fieldOf("catalyst_occupancy_limit")
+                            .forGetter(FormKineticsRules::catalystOccupancyLimit),
+                    Codec.DOUBLE.fieldOf("catalyst_deactivation_rate")
+                            .forGetter(FormKineticsRules::catalystDeactivationRate),
+                    Codec.INT.fieldOf("diffusion_gradient_budget")
+                            .forGetter(FormKineticsRules::diffusionGradientBudget)
             ).apply(instance, FormKineticsRules::new));
 
     public static final FormKineticsRules DEFAULT = RuleDefaults.load(RESOURCE, STRICT_CODEC);

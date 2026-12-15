@@ -19,6 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -850,6 +851,50 @@ public final class FormMaterializationGameTests {
         if (entity.isAlive()) {
             entity.discard();
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void reactionStatePersistsOnBlockEntity(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData material = validMaterial(table, List.of("block"));
+        if (material == null) {
+            helper.fail("no material valid for block form");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        ResourceLocation formId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(pos, ModBlocks.formBlock(formId).defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof FormBlockEntity entity)) {
+            helper.fail("form block entity missing");
+            return;
+        }
+        CompositionData product = new CompositionData("P", material.counts());
+        entity.setComposition(material);
+        entity.applyReaction(product, material, 1);
+        entity.setReactionProgress(0.25);
+        entity.setCatalystState(0.4, 0.7);
+        entity.setDiffusionGradientUsed(3.0);
+        CompoundTag tag = entity.saveWithFullMetadata(level.registryAccess());
+        FormBlockEntity loaded = new FormBlockEntity(pos, level.getBlockState(pos));
+        loaded.loadWithComponents(tag, level.registryAccess());
+        if (!product.equals(loaded.composition()) || !material.equals(loaded.reverseComposition())
+                || loaded.reactionDirection() != 1
+                || Math.abs(loaded.reactionProgress() - 0.25) > 1.0e-9
+                || Math.abs(loaded.catalystOccupancy() - 0.4) > 1.0e-9
+                || Math.abs(loaded.catalystIntegrity() - 0.7) > 1.0e-9
+                || Math.abs(loaded.diffusionGradientUsed() - 3.0) > 1.0e-9) {
+            helper.fail("reaction state did not survive block entity round-trip");
+            return;
+        }
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        levelCleanup(helper, pos);
         helper.succeed();
     }
 

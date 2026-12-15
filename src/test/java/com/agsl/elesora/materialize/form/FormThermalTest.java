@@ -113,6 +113,18 @@ class FormThermalTest {
         assertEquals(0.0, FormReaction.progressStep(blocked, 0.4), 1.0e-9);
     }
 
+    @Test
+    void catalystOccupancyAndDiffusionBudgetLimitActivity() {
+        assertEquals(1.0, FormReaction.catalystActivity(0.0, 1.0), 1.0e-9);
+        assertTrue(FormReaction.catalystActivity(0.7, 1.0) < 0.35);
+        assertTrue(FormReaction.catalystActivity(0.0, 0.2) < 0.25);
+        assertEquals(1.0, FormReaction.diffusionGradientFactor(0.0, 8), 1.0e-9);
+        assertTrue(FormReaction.diffusionGradientFactor(4.0, 8)
+                < FormReaction.diffusionGradientFactor(1.0, 8));
+        assertEquals(0.1, FormReaction.diffusionGradientFactor(100.0, 8), 1.0e-9);
+        assertEquals(1.0, FormReaction.diffusionGradientFactor(5.0, 0), 1.0e-9);
+    }
+
     private static int atoms(List<ElementCount> counts) {
         return counts.stream().mapToInt(ElementCount::count).sum();
     }
