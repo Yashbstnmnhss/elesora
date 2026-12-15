@@ -70,6 +70,15 @@
 
 三者都不是身份，但都可以缓存。**缓存允许，第二真相不允许。**
 
+### 3.1 Materialize `Form` 的等级（2026-12-15）
+
+- `Form` 不是新的化学身份原语，不加入第 ② 层；化学身份仍只由元素计数、图结构、`Bundle` 分数与结构态决定。
+- `Form` 是 **L4 materialize 的形态分类 / codec 模板视图**：`data/elesora/rules/forms.json` 声明形态词表、放置方式（`item` / `block`）与匹配约束；运行期由 binding 快照投影只读。
+- `material × form × structure` 中的 `form` 是物化对象模板的几何/放置描述，不改变 `material` 的化学身份。
+- `Form` 不拥有体积或质量的数值：物品体积仍归 `binding/volume/*.json` + `VolumeModel`，方块体积仍归 `VoxelShape`，质量仍归 `MassLedger`；`forms.json` 只引用标签/谓词做分类。
+- `form_unknown` / `form_violation` 是绑定编译/审计的派生结果，不写回物质身份。
+- 设计决定见 `systems/DECISIONS.md` FM1–FM6。
+
 ---
 
 ## 4. 三身份的原语 / 视图对照
@@ -177,6 +186,10 @@
 2. `Phase` 词汇是原语，某格/某物质的相赋值由 `T/P/规则` 派生（`PhaseResolver` 是视图，见 §3/§4）。
 3. `COMPOSITE` 角色是原语、`Formulation` 角色是派生，这条差异是硬规范（见 §4）。
 4. 命名约定是评审约定，不自动强制；架构测试落地后再升级为硬约束。
+
+已定（2026-12-15，记录见 `systems/DECISIONS.md` FM1–FM6）：
+
+5. `Form` 是 L4 materialize 的 codec 分类/只读投影，不是新的化学身份原语；`rules/forms.json` 声明词表与约束，binding 编译期投影对齐，体积/质量数值仍由既有 owner 持有。
 
 ---
 

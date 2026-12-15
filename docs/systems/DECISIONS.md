@@ -417,3 +417,14 @@
 | RD2 | `InsulationModel` 的多孔导热系数（`gas_conductivity`、`conductivity_exponent`）归 `rules/porosity.json` → `PorosityRules`，代码只读 Holder | 已定 |
 | RD3 | `binding/generated/*.json` 必须带整数 `version`，当前 `GeneratedSpec.VERSION = 1`；加载时逐条校验，不匹配仅 WARN（不回溯旧世界）；生成语义变化时递增版本 | 已定 |
 | RD4 | 质量唯一入口为 `MassAudit.resolveMass(id, volumeMass)`：有账本用账本值，否则用体积质量；审计先核对 `massPathsAgree`（不一致计 `ledgerError`），再归类 `multiYield`/`convention`；`MassLedger.solve()` 求解前清空旧账本 | 已定 |
+
+## 物化 Form（2026-12-15）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| FM1 | `Form` 是 L4 materialize 的形态分类 / codec 视图，不是新的化学身份原语；`material × form × structure` 中的 `form` 只是物化对象模板的几何/放置描述。词表、放置方式、匹配约束放 `rules/forms.json`，谓词复用 `preds/`；`Form` 不重复拥有体积/质量（仍归 `binding/volume` + `VolumeModel` / `VoxelShape` / `MassLedger`） | 已定（docs 对齐，待实现） |
+| FM2 | 最终手持 Form：`raw / nugget / dust / gem / ingot / plate / rod / brick / shard`；最终方块 Form：`block / slab / stairs / wall / pillar / pane / bars / fence / fence_gate / door / trapdoor / cluster / carpet`。`brick` 独立 Form、`shard` 纳入 v1、`raw` 取代 `lump`、`nugget` 替代 `granule`、`gem` 表示手持晶体（微观晶型仍 `StructureKind.SINGLE_CRYSTAL`）；命名按原版词缀；`bud` 暂缓，木质 `log/wood/stem/hyphae` 不进通用词表 | 已定（docs 对齐，待实现） |
+| FM3 | binding 必须完全对齐：编译期按 `rules/forms.json` 计算每个绑定目标的 form 投影并进入快照/审计；`form_unknown`/`form_violation` 是派生审计量；`binding/domain/form.json` 仍是 `relation: form` 关系视图，`binding/volume/*.json` 仍是体积数值唯一 owner；快照 schema/版本按 PS2/PS3 处理 | 已定（docs 对齐，待实现） |
+| FM4 | `carpet` 是薄层方块形态，不绑定羊毛、不做材质/结构名单查表；原版 `#minecraft:wool`→`block`、`#minecraft:wool_carpets`→`carpet`，组成仍可相同；未来材料可行性用派生谓词，不在 forms.json 写具体材质白名单 | 已定（docs 对齐，待实现） |
+| FM5 | `vial` 不再作为独立物品；Ponder 引用改原版空瓶 `minecraft:glass_bottle`，hover/tooltip 仍读栈上原组成数据，不改原版瓶子行为；容器/器皿/工具（含 `crucible`、`article`）不进入固相 Form 词表 | 已定（docs 对齐，待实现） |
+| FM6 | 现有 `SubstanceView.Form` 计划改名 `CompositionForm`，避免与物理 `Form` 撞名；实现完成后从 `AGENTS.md §9` / deferred 清单删除 materialize Form 未实现记录 | 已定（docs 对齐，待实现） |

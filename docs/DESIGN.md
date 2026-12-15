@@ -3268,7 +3268,19 @@ m_after = m_before + m_oxidant − m_vent
 | 速率标定 | 太快像腐蚀，太慢像没做 | 以"世界年龄"为尺度：默认一个游戏日的暴露 < 1 级；数据可调 |
 | 不可复现 | 固定点迭代对顺序敏感 | 全部有序遍历 + 迭代上限 + 收敛判据写进日志 |
 
-### 16.59 物化（Materialize）：Form × Material × Presentation（提案，未实现）
+### 16.59 物化（Materialize）：Form × Material × Presentation（2026-12-15 已对齐，未实现）
+
+> **2026-12-15 对齐结论（与下方草稿冲突时以本块为准，决定记录见 `systems/DECISIONS.md` FM1–FM6）**
+>
+> - `Form` 是 L4 materialize 的 **形态分类 / codec 视图**，不是新的化学身份原语；化学身份仍由元素计数、图结构、`Bundle`、结构态决定。
+> - 词表、放置方式与匹配约束放 `data/elesora/rules/forms.json`；谓词复用 `preds/`，不另造选择器语言。
+> - 最终手持 Form：`raw / nugget / dust / gem / ingot / plate / rod / brick / shard`；`gem` 是手持晶体形态，`StructureKind.SINGLE_CRYSTAL` 仍表示微观晶型。
+> - 最终方块 Form：`block / slab / stairs / wall / pillar / pane / bars / fence / fence_gate / door / trapdoor / cluster / carpet`；命名按原版词缀。`bud` 暂不做；木质专用 `log/wood/stem/hyphae` 不进通用词表。
+> - `brick` 独立 Form；`shard` 纳入 v1；`raw` 取代 `lump`；`nugget` 用原版词，不造 `granule`。
+> - `carpet` 是薄层方块形态，不绑定羊毛、不做材质/结构名单查表；原版 `#minecraft:wool`→`block`、`#minecraft:wool_carpets`→`carpet`，材质组成仍可相同。未来若需材料可行性，由性质/结构派生谓词判断。
+> - `vial` 不再作为独立物品；Ponder 引用改用原版空瓶子 `minecraft:glass_bottle`，hover/tooltip 仍读取栈上原有组成数据，不改原版瓶子行为。容器/器皿与 `article`/工具属于 COMPOSITE/Assembly/容器，不进入固相 Form 词表；`crucible` 从固相 Form 移出。
+> - binding 编译期必须对齐 form 投影并进入快照/审计（`form_unknown`/`form_violation` 为派生审计量）；体积数值仍归 `binding/volume/*.json` + `VolumeModel`，质量仍归 `MassLedger`，`forms.json` 不重复写数值。
+> - 现有 `SubstanceView.Form` 与物理 `Form` 撞名，计划改名为 `CompositionForm`。
 
 **先回答"物品会不会推成液体、算不算错误"**：不算错误，那是**范畴错误**。`item` 不是相态的载体，`material` 才是。
 
@@ -3346,8 +3358,11 @@ hard 违规 = 0 是硬门；soft 只统计不否决
 原版物品继续用原版形态和派生绑定。**新物质**（合金、合成化合物）需要能"装得下"：
 
 ```
-generic: ingot / nugget / dust / plate / rod / block / vial / crucible / pile
+item:  raw / nugget / dust / gem / ingot / plate / rod / brick / shard
+block: block / slab / stairs / wall / pillar / pane / bars / fence / fence_gate / door / trapdoor / cluster / carpet
 ```
+
+（容器/器皿/工具不属于固相 Form：`vial` 已删除，`crucible` 归容器，`pile` 仅作外观呈现，`bud` 暂缓。）
 
 每个模板带一个 `material` 组件（与 `defects` 同级，**进身份**，因为它就是这个物品的本体）。这样：
 
@@ -3355,7 +3370,7 @@ generic: ingot / nugget / dust / plate / rod / block / vial / crucible / pile
 - 熔炼/浇铸 = `material` 在 `Tm` 两侧切换 form（固 → 液 → 固）
 - 原版锭 ↔ 通用锭 可以互转，但配方默认仍吃原版，避免连锁破坏
 
-**身份问题**：`(material, form, structure)` 才是身份；`(item id)` 只是原版物品的退化情形。这与"名字只是标签"一致。
+**身份问题**：`(material, form, structure)` 描述物化对象模板；按 `ONTOLOGY.md`，`form` 是 codec 形态分类/投影，不是化学身份原语，化学身份仍只由组成/图/结构态决定；`(item id)` 只是原版物品的退化情形。这与"名字只是标签"一致。
 
 #### 6. 渲染：组成 → 外观（palette 的延伸）
 

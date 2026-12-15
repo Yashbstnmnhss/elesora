@@ -1,5 +1,6 @@
 package com.agsl.elesora.reaction;
 
+import com.agsl.elesora.container.ReactionEnvironment;
 import com.agsl.elesora.substance.compound.*;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableGenerator;
@@ -36,7 +37,8 @@ class ReactionTest {
     private static ReactionContext context(Compound first, Compound second, double temperature) {
         ElementTable table = table();
         var thermo = ThermoHolder.get();
-        return new ReactionContext(table, first, second, temperature, thermo.standardPressure());
+        return new ReactionContext(table, first, second,
+                ReactionEnvironment.fixed(temperature, thermo.standardPressure()));
     }
 
     private static double formationBarrier(ReactionContext context) {
@@ -123,14 +125,17 @@ class ReactionTest {
         Compound second = branchy(table);
         Compound catalyst = CompoundGenerator.sample(table, 4).get(3);
 
-        double without = formationBarrier(new ReactionContext(table, first, second, 500.0, 1.0));
-        double with = formationBarrier(new ReactionContext(table, first, second, catalyst, 500.0, 1.0));
+        double without = formationBarrier(new ReactionContext(table, first, second,
+                ReactionEnvironment.fixed(500.0, 1.0)));
+        double with = formationBarrier(new ReactionContext(table, first, second, catalyst,
+                ReactionEnvironment.fixed(500.0, 1.0)));
 
         assertTrue(with < without,
                 () -> "catalyst path should lower barrier: without=" + without + " with=" + with);
 
         ReactionChannel catalyzed = ReactionEngine.evaluate(
-                        new ReactionContext(table, first, second, catalyst, 500.0, 1.0)).stream()
+                        new ReactionContext(table, first, second, catalyst,
+                                ReactionEnvironment.fixed(500.0, 1.0))).stream()
                 .filter(channel -> channel.kind().equals("formation"))
                 .max(Comparator.comparingDouble(ReactionChannel::activationEnergy))
                 .orElseThrow();

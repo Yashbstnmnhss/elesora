@@ -164,14 +164,14 @@ public final class ReactionEngine {
         }
         ThermoRules rules = ThermoHolder.get();
         Phase standard = PhaseResolver.resolve(compound, rules.standardTemperature(),
-                context.pressure(), rules);
-        Phase sampled = PhaseResolver.resolve(compound, context.temperature(), context.pressure(),
+                context.environment().pressure(), rules);
+        Phase sampled = PhaseResolver.resolve(compound, context.environment().temperature(), context.environment().pressure(),
                 rules);
         if (standard == sampled) {
             return;
         }
         double barrier = Math.max(1.0, Math.abs(
-                PhaseResolver.boilingPoint(compound, rules) - context.temperature()));
+                PhaseResolver.boilingPoint(compound, rules) - context.environment().temperature()));
         List<ElementaryStep> steps = List.of(new ElementaryStep("phase",
                 standard + " -> " + sampled, round(barrier)));
         emit(context, out, "phase", List.of(compound),
@@ -199,9 +199,9 @@ public final class ReactionEngine {
         }
         activation = round(activation);
 
-        double temperature = Math.max(1.0, context.temperature());
+        double temperature = Math.max(1.0, context.environment().temperature());
         double quotient = FreeEnergy.reactionQuotient(reactants.size(), products.size(),
-                context.pressure(), rules.standardPressure());
+                context.environment().pressure(), rules.standardPressure());
         out.add(new ReactionChannel(
                 kind,
                 stoich(reactants),
@@ -220,8 +220,8 @@ public final class ReactionEngine {
 
     private static double gibbs(Compound compound, ReactionContext context) {
         ThermoRules rules = ThermoHolder.get();
-        var phase = PhaseResolver.resolve(compound, context.temperature(), context.pressure(), rules);
-        return FreeEnergy.gibbs(compound, phase, context.temperature(), rules);
+        var phase = PhaseResolver.resolve(compound, context.environment().temperature(), context.environment().pressure(), rules);
+        return FreeEnergy.gibbs(compound, phase, context.environment().temperature(), rules);
     }
 
     private static double radius(ElementTable table, int elementIndex) {

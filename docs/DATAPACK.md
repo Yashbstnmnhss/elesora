@@ -175,6 +175,47 @@ data/elesora/
 > 不实现 blockstate 的 `variants` 状态矩阵，也不实现 model 的 `parent` 链；需要时再按 predicate 语义扩展。
 > 这条同时适用于 containers、variants、anchors、items、values、counts、axes、observables、volumes、ores…
 
+### 4.5 `rules/forms.json`（物化 Form，2026-12-15 对齐）
+
+- 位置：`data/elesora/rules/forms.json`，全局单例；不新增顶层目录、不在 `binding/` 下另建 Form 定义（binding 只负责消费与对齐）。
+- 概念等级：`Form` 是 L4 materialize 的形态分类 / codec 视图，不是化学身份原语；见 `ONTOLOGY.md §3.1` 与 `DECISIONS.md` FM1–FM6。
+- 词表：手持 `raw / nugget / dust / gem / ingot / plate / rod / brick / shard`；方块 `block / slab / stairs / wall / pillar / pane / bars / fence / fence_gate / door / trapdoor / cluster / carpet`。`vial`/`crucible` 不进入固相 Form；`bud` 暂缓；木质 `log/wood/stem/hyphae` 不进通用词表。
+- 形态声明草案：
+
+```json
+{
+  "forms": [
+    {
+      "id": "elesora:ingot",
+      "placement": "item",
+      "when": { "type": "elesora:has_tag", "tag": "c:ingots" }
+    },
+    {
+      "id": "elesora:carpet",
+      "placement": "block",
+      "when": { "type": "elesora:has_tag", "tag": "minecraft:wool_carpets" }
+    }
+  ]
+}
+```
+
+- 字段：
+  - `id`：Form 词条 id；
+  - `placement`：`item` 或 `block`；
+  - `when`：复用 `preds/` 原版 predicate 语义与 `elesora:` 叶子条件，匹配目标物品/方块；不另造选择器语言；
+  - `requires`（可选，后续）：材料可行性约束，必须是可派生谓词，不得写具体材质/物品白名单，也不得查表决定结构态；
+  - **禁止**在 forms.json 写 `volume`/`mass` 数值：体积仍归 `binding/volume/*.json` + `VolumeModel`，方块体积归 `VoxelShape`，质量归 `MassLedger`。
+- 匹配确定性与审计：
+  - 列表按声明顺序匹配，首个命中生效；重复/冲突/未知 form id 加载时 WARN；
+  - binding 编译期把 form 投影写入绑定快照；`BindingDump`/`BindingAudit` 输出 form 与 `form_unknown`/`form_violation`（均为派生审计量，不写回物质身份）；
+  - 新增/变更快照字段按 PS2/PS3 处理 schema 与版本，不静默改旧世界快照；
+  - `RulesReloadListener` 加载 `forms.json`，`/reload` 必须覆盖。
+- 现有 `binding/domain/form.json` 的 `relation: form` 继续是“组成不变、体积变”的关系视图；它不充当 Form 原语，也不作为 form 词表 owner。
+- 现有 `binding/volume/*.json` 是具体体积数值的唯一 owner；forms 匹配规则与 volume 标签对齐（如 `#c:ingots`、`#c:dusts`、`#c:gems`、`#c:nuggets`、`#c:plates`、`#c:rods`、`#c:raw_materials`），但不复制数字。
+- `carpet` 是薄层方块形态：`#minecraft:wool` → `block`、`#minecraft:wool_carpets` → `carpet`（同材质组成仍由 `binding/domain/wool.json` 管理）；不写“羊毛专属”，不新增结构查表。
+- `vial` 删除为独立物品；Ponder 引用改原版空瓶 `minecraft:glass_bottle`，hover/tooltip 仍读栈上组成数据，不改原版瓶子行为。
+- 现有 `SubstanceView.Form` 计划改名 `CompositionForm`，避免与物理 `Form` 撞名。
+
 ---
 
 ## 5. 谓词与约束（直接采用 Wiki `predicate` 格式）
@@ -452,7 +493,7 @@ data/elesora/
 
 ```
 data/elesora/
-  rules/*.json               # ambient/biology/continuity/fluid/gas/heat/isotopes/
+  rules/*.json               # ambient/biology/continuity/fluid/forms/gas/heat/isotopes/
                              # kinetics/languages/markov_en/mass/objects/palette/
                              # periodic_law/potion_content/properties/reservoir/solver/tags/thermodynamics
   binding/<type>/<id>.json   # absorbent, anchor, atmosphere, axis, block_property,

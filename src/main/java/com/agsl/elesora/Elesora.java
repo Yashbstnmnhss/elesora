@@ -21,6 +21,7 @@ import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.platform.network.ElementTablePayload;
 import com.agsl.elesora.platform.network.ModNetworking;
 import com.agsl.elesora.presentation.text.FormulaText;
+import com.agsl.elesora.container.ReactionEnvironment;
 import com.agsl.elesora.reaction.ReactionContext;
 import com.agsl.elesora.reaction.ReactionEngine;
 import com.agsl.elesora.reaction.StoichEntry;
@@ -2481,7 +2482,8 @@ public class Elesora {
             Compound a = compounds.get(i);
             Compound b = compounds.get(i + 1);
             ReactionContext context = new ReactionContext(table, a, b,
-                    thermo.standardTemperature(), thermo.standardPressure());
+                    ReactionEnvironment.fixed(
+                            thermo.standardTemperature(), thermo.standardPressure()));
             var channels = ReactionEngine.evaluate(context);
             source.sendSuccess(() -> Component.literal(a.formula() + " + " + b.formula()
                     + " -> " + channels.size() + " channels"), false);

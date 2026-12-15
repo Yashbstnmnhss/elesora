@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.container.FieldManager;
+import com.agsl.elesora.container.ReactionEnvironment;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.reaction.ReactionChannel;
@@ -386,7 +387,8 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         double pressure = FieldManager.state(level).gasPressureAt(worldPosition.getX() + 0.5,
                 worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5);
         List<ReactionChannel> channels = ReactionEngine.evaluate(
-                new ReactionContext(table, compound, null, temperature, pressure));
+                new ReactionContext(table, compound, null,
+                        ReactionEnvironment.fixed(temperature, pressure)));
         Phase phase = PhaseResolver.resolve(compound, temperature, pressure, ThermoHolder.get());
         for (ReactionChannel channel : channels) {
             if ("phase".equals(channel.kind())) {

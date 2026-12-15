@@ -1,5 +1,6 @@
 package com.agsl.elesora.reaction;
 
+import com.agsl.elesora.container.ReactionEnvironment;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -34,7 +35,7 @@ class ReactionReportTest {
             List<ReactionChannel> high = null;
             for (double temperature : new double[]{300.0, 900.0}) {
                 ReactionContext context = new ReactionContext(table, first, second,
-                        temperature, thermo.standardPressure());
+                        ReactionEnvironment.fixed(temperature, thermo.standardPressure()));
                 List<ReactionChannel> channels = ReactionEngine.evaluate(context);
                 long spontaneous = channels.stream().filter(ReactionChannel::spontaneous).count();
                 String kinds = channels.stream().map(ReactionChannel::kind).distinct().toList().toString();

@@ -5,7 +5,7 @@ import com.agsl.elesora.thermo.ThermoHolder;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-public final class ThermoSystem {
+public final class ThermoSystem implements ReactionEnvironment {
     private final int volume;
     private final double gasConstant;
     private final Map<String, Integer> contents = new LinkedHashMap<>();
@@ -13,6 +13,8 @@ public final class ThermoSystem {
     private ThermalBoundary thermal;
     private double temperature;
     private double ambientPressure;
+    private String wallMaterial = "";
+    private String catalystSurface = "";
 
     public ThermoSystem(Boundary boundary, double temperature, double pressure, int volume) {
         this(boundary, ThermalBoundary.CONDUCTIVE, temperature, pressure, volume,
@@ -53,12 +55,28 @@ public final class ThermoSystem {
         return ambientPressure;
     }
 
-    public int volume() {
+    public double volume() {
         return volume;
     }
 
     public Map<String, Integer> contents() {
         return Map.copyOf(contents);
+    }
+
+    public String wallMaterial() {
+        return wallMaterial;
+    }
+
+    public String catalystSurface() {
+        return catalystSurface;
+    }
+
+    public void setWallMaterial(String value) {
+        wallMaterial = value == null ? "" : value;
+    }
+
+    public void setCatalystSurface(String value) {
+        catalystSurface = value == null ? "" : value;
     }
 
     public int total() {

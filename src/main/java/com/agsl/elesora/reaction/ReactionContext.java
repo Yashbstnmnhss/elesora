@@ -1,5 +1,6 @@
 package com.agsl.elesora.reaction;
 
+import com.agsl.elesora.container.ReactionEnvironment;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.TagRegistry;
@@ -13,18 +14,23 @@ public record ReactionContext(
         Compound a,
         Compound b,
         Compound catalyst,
-        double temperature,
-        double pressure,
+        ReactionEnvironment environment,
         double resistance
 ) {
+    public ReactionContext {
+        if (environment == null) {
+            environment = ReactionEnvironment.fixed(0.0, 0.0);
+        }
+    }
+
     public ReactionContext(ElementTable table, Compound a, Compound b, Compound catalyst,
-                           double temperature, double pressure) {
-        this(table, a, b, catalyst, temperature, pressure, 0.0);
+                           ReactionEnvironment environment) {
+        this(table, a, b, catalyst, environment, 0.0);
     }
 
     public ReactionContext(ElementTable table, Compound a, Compound b,
-                           double temperature, double pressure) {
-        this(table, a, b, null, temperature, pressure, 0.0);
+                           ReactionEnvironment environment) {
+        this(table, a, b, null, environment, 0.0);
     }
 
     public double barrierFactor() {

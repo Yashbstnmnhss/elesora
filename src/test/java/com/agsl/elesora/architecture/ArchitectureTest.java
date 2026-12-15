@@ -20,6 +20,9 @@ class ArchitectureTest {
     private static final String CONTENT_DIR = "/content/";
     private static final String BINDING_DIR = "/binding/";
     private static final String MATERIALIZE_IMPORT = "com.agsl.elesora.materialize";
+    private static final String REACTION_DIR = "/reaction/";
+    private static final String REACTION_CONTAINER_CONTRACT =
+            "com.agsl.elesora.container.ReactionEnvironment";
 
     @Test
     void serverSourcesDoNotReferenceTheClientPackage() throws IOException {
@@ -75,6 +78,24 @@ class ArchitectureTest {
         }
         assertTrue(violations.isEmpty(),
                 "L3 binding must not depend on L4 materialize: " + violations);
+    }
+
+    @Test
+    void reactionOnlyDependsOnContainerThroughReactionEnvironment() throws IOException {
+        List<String> violations = new ArrayList<>();
+        for (SourceFile file : sources()) {
+            if (!file.relative().contains(REACTION_DIR)) {
+                continue;
+            }
+            for (String line : file.lines()) {
+                if (line.contains("com.agsl.elesora.container")
+                        && !line.contains(REACTION_CONTAINER_CONTRACT)) {
+                    violations.add(file.relative() + " -> " + line.trim());
+                }
+            }
+        }
+        assertTrue(violations.isEmpty(),
+                "reaction may only depend on container via ReactionEnvironment: " + violations);
     }
 
     private static List<SourceFile> sources() throws IOException {

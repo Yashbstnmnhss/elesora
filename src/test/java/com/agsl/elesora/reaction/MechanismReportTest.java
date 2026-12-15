@@ -1,5 +1,6 @@
 package com.agsl.elesora.reaction;
 
+import com.agsl.elesora.container.ReactionEnvironment;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.compound.ElementCount;
@@ -17,7 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MechanismReportTest {
     private static double minFormationBarrier(ElementTable table, Compound first,
                                               Compound second, Compound catalyst) {
-        ReactionContext context = new ReactionContext(table, first, second, catalyst, 600.0, 1.0);
+        ReactionContext context = new ReactionContext(table, first, second, catalyst,
+                ReactionEnvironment.fixed(600.0, 1.0));
         return ReactionEngine.evaluate(context).stream()
                 .filter(channel -> channel.kind().equals("formation"))
                 .mapToDouble(ReactionChannel::activationEnergy)
@@ -51,7 +53,8 @@ class MechanismReportTest {
         System.out.println("mode | kind | dG | Ea | steps | rate | K | spontaneous");
         for (String mode : new String[]{"direct", "catalyzed"}) {
             Compound cat = mode.equals("catalyzed") ? catalyst : null;
-            ReactionContext context = new ReactionContext(table, first, second, cat, 600.0, 1.0);
+            ReactionContext context = new ReactionContext(table, first, second, cat,
+                    ReactionEnvironment.fixed(600.0, 1.0));
             for (ReactionChannel channel : ReactionEngine.evaluate(context)) {
                 StringBuilder steps = new StringBuilder();
                 for (ElementaryStep step : channel.steps()) {
