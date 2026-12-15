@@ -5,12 +5,5 @@
     "type": "literal",
     "name": "milk"
   },
-  "when": {
-    "condition": "elesora:item",
-    "predicate": {
-      "items": [
-        "minecraft:milk_bucket"
-      ]
-    }
-  }
+  "when": { "condition": "elesora:item_id", "id": "minecraft:milk_bucket" }
 }

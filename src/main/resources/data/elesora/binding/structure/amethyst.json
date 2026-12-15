@@ -1,12 +1,5 @@
 {
   "id": "elesora:structure_amethyst",
-  "when": {
-    "condition": "elesora:item",
-    "predicate": {
-      "items": [
-        "minecraft:amethyst_shard"
-      ]
-    }
-  },
+  "when": { "condition": "elesora:item_id", "id": "minecraft:amethyst_shard" },
   "structure": "SINGLE_CRYSTAL"
 }

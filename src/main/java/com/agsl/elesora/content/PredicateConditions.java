@@ -5,7 +5,8 @@ import com.agsl.elesora.binding.Anchors;
 import com.agsl.elesora.binding.view.ContainerView;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.advancements.critereon.ItemPredicate;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.RegistryCodecs;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -13,6 +14,8 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
@@ -25,14 +28,11 @@ public final class PredicateConditions {
     public static final DeferredRegister<LootItemConditionType> TYPES =
             DeferredRegister.create(Registries.LOOT_CONDITION_TYPE, Elesora.MODID);
 
-    public static final DeferredHolder<LootItemConditionType, LootItemConditionType> ITEM =
-            TYPES.register("item", () -> new LootItemConditionType(ItemCondition.CODEC));
-
-    public static final DeferredHolder<LootItemConditionType, LootItemConditionType> TAG =
-            TYPES.register("tag", () -> new LootItemConditionType(TagCondition.CODEC));
-
     public static final DeferredHolder<LootItemConditionType, LootItemConditionType> ITEM_ID =
             TYPES.register("item_id", () -> new LootItemConditionType(ItemIdCondition.CODEC));
+
+    public static final DeferredHolder<LootItemConditionType, LootItemConditionType> MATCH_BLOCK =
+            TYPES.register("match_block", () -> new LootItemConditionType(MatchBlockCondition.CODEC));
 
     public static final DeferredHolder<LootItemConditionType, LootItemConditionType> IS_CONTAINER =
             TYPES.register("is_container", () -> new LootItemConditionType(ContainerCondition.CODEC));
@@ -61,20 +61,30 @@ public final class PredicateConditions {
         TYPES.register(bus);
     }
 
-    public record ItemCondition(ItemPredicate predicate) implements LootItemCondition {
-        public static final MapCodec<ItemCondition> CODEC =
-                ItemPredicate.CODEC.fieldOf("predicate")
-                        .xmap(ItemCondition::new, ItemCondition::predicate);
+    public record MatchBlockCondition(HolderSet<Block> blocks) implements LootItemCondition {
+        public static final MapCodec<MatchBlockCondition> CODEC =
+                RegistryCodecs.homogeneousList(Registries.BLOCK).fieldOf("blocks")
+                        .xmap(MatchBlockCondition::new, MatchBlockCondition::blocks);
 
         @Override
         public LootItemConditionType getType() {
-            return ITEM.get();
+            return MATCH_BLOCK.get();
         }
 
         @Override
         public boolean test(LootContext context) {
-            ItemStack stack = context.getParamOrNull(LootContextParams.TOOL);
-            return stack != null && !stack.isEmpty() && predicate.test(stack);
+            return matches(blocks,
+                    context.getParamOrNull(LootContextParams.BLOCK_STATE),
+                    context.getParamOrNull(LootContextParams.TOOL));
+        }
+
+        static boolean matches(HolderSet<Block> blocks, BlockState state, ItemStack stack) {
+            if (state != null) {
+                return state.is(blocks);
+            }
+            return stack != null && !stack.isEmpty()
+                    && stack.getItem() instanceof BlockItem blockItem
+                    && blocks.contains(blockItem.getBlock().builtInRegistryHolder());
         }
     }
 
@@ -131,22 +141,6 @@ public final class PredicateConditions {
             ItemStack stack = context.getParamOrNull(LootContextParams.TOOL);
             return stack != null && !stack.isEmpty()
                     && id.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
-        }
-    }
-
-    public record TagCondition(TagKey<Item> tag) implements LootItemCondition {
-        public static final MapCodec<TagCondition> CODEC =
-                ITEM_TAG.fieldOf("tag").xmap(TagCondition::new, TagCondition::tag);
-
-        @Override
-        public LootItemConditionType getType() {
-            return TAG.get();
-        }
-
-        @Override
-        public boolean test(LootContext context) {
-            ItemStack stack = context.getParamOrNull(LootContextParams.TOOL);
-            return stack != null && !stack.isEmpty() && stack.is(tag);
         }
     }
 

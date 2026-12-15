@@ -81,7 +81,7 @@ class BindingRulesTest {
     @Test
     void badAnchorModeIsRejected() {
         BindingRules rules = rules(List.of(), List.of(anchor("""
-                {"id":"elesora:mode","mode":"sometimes","require":{"type":"elesora:has_tag","tag":"inert"}}
+                {"id":"elesora:mode","mode":"sometimes","require":{"type":"elesora:lacks_tag","tag":"inert"}}
                 """)));
         assertTrue(rules.validate().stream().anyMatch(e -> e.contains("mode must be")));
     }
@@ -99,7 +99,7 @@ class BindingRulesTest {
                 {"id":"elesora:nested","mode":"hard","require":{
                   "type":"elesora:all_of",
                   "all_of":[
-                    {"type":"elesora:has_tag","tag":"inert"},
+                    {"type":"elesora:lacks_tag","tag":"inert"},
                     {"type":"elesora:unknown_nested"}
                   ]
                 }}

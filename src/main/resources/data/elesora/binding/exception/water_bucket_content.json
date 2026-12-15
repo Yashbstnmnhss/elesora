@@ -1,13 +1,6 @@
 {
   "id": "elesora:water_bucket_content",
-  "when": {
-    "condition": "elesora:item",
-    "predicate": {
-      "items": [
-        "minecraft:water_bucket"
-      ]
-    }
-  },
+  "when": { "condition": "elesora:item_id", "id": "minecraft:water_bucket" },
   "kind": "CONTENT",
   "priority": 100
 }

@@ -5,13 +5,11 @@
     "type": "potion"
   },
   "when": {
-    "condition": "elesora:item",
-    "predicate": {
-      "items": [
-        "minecraft:potion",
-        "minecraft:splash_potion",
-        "minecraft:lingering_potion"
-      ]
-    }
+    "condition": "minecraft:any_of",
+    "terms": [
+      { "condition": "elesora:item_id", "id": "minecraft:potion" },
+      { "condition": "elesora:item_id", "id": "minecraft:splash_potion" },
+      { "condition": "elesora:item_id", "id": "minecraft:lingering_potion" }
+    ]
   }
 }

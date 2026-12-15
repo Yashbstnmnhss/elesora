@@ -14,13 +14,13 @@ public final class BindingPrimitives {
     );
 
     public static final Set<String> CONSTRAINT_TYPES = Set.of(
-            "elesora:has_tag",
             "elesora:lacks_tag",
             "elesora:ratio",
             "elesora:range",
             "elesora:phase_is",
             "elesora:target_tag",
             "elesora:item_id",
+            "elesora:match_block",
             "elesora:all_of",
             "elesora:any_of",
             "elesora:not",
