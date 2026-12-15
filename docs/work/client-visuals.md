@@ -151,3 +151,19 @@ scene; the colour rule is unit tested (`LiquidSurfaceColorsTest`).
 - Documentation drift: `docs/systems/08-text-ponder.md:44` still says the formula falls
   back to the server string when an element is missing; partial compositions now render
   the known shares plus a grey `?`.
+
+## Guidance for this scope (recorded 2026-12-15, no code changes made)
+
+1. Visual probes should drive frames with tick stepping (`/tick` freeze/step) instead of
+   wall-clock timing, so screenshots are deterministic and fine-grained.
+2. Temporary blocks, entities, gamerules and saved state created for probes must always
+   be cleaned up.
+3. Generalised-waterlogged block rendering is delicate: its semantics must not be
+   changed just to make a screenshot look better.
+
+Applied to the work above: the renderer changes only affect face shading, surface
+clamping and overlay rims; void/capacity/wetting semantics are untouched. The probe
+clears its demo blocks and cells (`clearDemo`), and the screenshot guard waits for
+pending writes. Not yet done: the probe still leaves `doDaylightCycle=false`,
+`time set day`, `weather clear` and the night-vision effect in the world - it does not
+restore them.
