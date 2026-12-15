@@ -431,10 +431,13 @@ public class Elesora {
                 LOGGER.info("  conservation file: {}", MassAudit.writeConservation(
                         event.getServer().getServerDirectory(), conservationAudit));
                 BindingAudit.Report bindAudit = BindingAudit.run(event.getServer().getServerDirectory());
-                LOGGER.info("binding audit: items={} long={} noParts={} massTagged={} multiYield={} convention={} ledgerError={} unsourced={} file={}",
+                LOGGER.info("binding audit: items={} long={} noParts={} massTagged={} multiYield={} convention={} ledgerError={} unsourced={} formUnknown={} formViolation={} file={}",
                         bindAudit.items(), bindAudit.longFormulas(), bindAudit.emptyParts(),
                         bindAudit.unstableMass(), bindAudit.multiYield(), bindAudit.convention(),
-                        bindAudit.ledgerError(), bindAudit.unsourced(), bindAudit.file());
+                        bindAudit.ledgerError(), bindAudit.unsourced(), bindAudit.formUnknown(),
+                        bindAudit.formViolation(), bindAudit.file());
+                LOGGER.info("  audit form unknown e.g. {}", bindAudit.formUnknownSamples());
+                LOGGER.info("  audit form violation e.g. {}", bindAudit.formViolationSamples());
                 LOGGER.info("  audit ledger errors e.g. {}", bindAudit.ledgerSamples());
                 LOGGER.info("  audit parts mismatch={} e.g. {}", bindAudit.mismatch(), bindAudit.mismatchSamples());
                 LOGGER.info("  audit unsourced e.g. {}", bindAudit.unsourcedSamples());
@@ -677,6 +680,8 @@ public class Elesora {
                                             + " long=" + report.longFormulas()
                                             + " noParts=" + report.emptyParts()
                                             + " massTagged=" + report.unstableMass()
+                                            + " formUnknown=" + report.formUnknown()
+                                            + " formViolation=" + report.formViolation()
                                             + " file=" + written), false);
                             context.getSource().sendSuccess(() -> Component.literal(
                                     "worst: " + String.join(", ", report.worst())), false);

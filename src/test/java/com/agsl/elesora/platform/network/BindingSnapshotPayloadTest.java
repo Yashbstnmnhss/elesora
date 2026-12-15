@@ -17,7 +17,7 @@ class BindingSnapshotPayloadTest {
     void snapshotRoundTrips() {
         BindingSnapshotPayload payload = new BindingSnapshotPayload(List.of(
                 new BindingSnapshotPayload.Entry(ResourceLocation.parse("minecraft:iron_ingot"),
-                        "Fe2", 0xA12722, "piglin", "music_disc_13", 1, 12.5F, 0.111F,
+                        "Fe2", 0xA12722, "piglin", "music_disc_13", "elesora:ingot", 1, 12.5F, 0.111F,
                         1811.0F, 3134.0F, true, true,
                         List.of("head Fe2", "handle C6"),
                         List.of(new ElementCount(3, 0, 2), new ElementCount(7, 1, 1)))));
@@ -33,6 +33,7 @@ class BindingSnapshotPayloadTest {
         assertEquals(0xA12722, entry.color());
         assertEquals("piglin", entry.pattern());
         assertEquals("music_disc_13", entry.sound());
+        assertEquals("elesora:ingot", entry.form());
         assertEquals(1, entry.phase());
         assertEquals(12.5F, entry.mass(), 0.0001F);
         assertEquals(0.111F, entry.volume(), 0.0001F);

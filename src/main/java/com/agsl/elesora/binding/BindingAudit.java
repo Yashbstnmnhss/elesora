@@ -6,6 +6,7 @@ import com.agsl.elesora.binding.compile.MassAudit;
 import com.agsl.elesora.binding.compile.MassLedger;
 import com.agsl.elesora.binding.conversion.ConversionHolder;
 import com.agsl.elesora.binding.conversion.ConversionSpec;
+import com.agsl.elesora.binding.form.FormProjection;
 import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.source.SourceHolder;
@@ -79,7 +80,7 @@ public final class BindingAudit {
                 conversionRelations, ConversionHolder.size(), conversionKinds, conversionMissing,
                 conversionMissingSamples.stream().limit(6).toList());
         List<String> lines = new ArrayList<>();
-        lines.add("id\tformula\telements\tphase\tmass\tledger\tedge\tforced\tcounts\tforcedCounts\tprimitive\tcomponent\tedges\tartifact\tparts\tunstable\tflags");
+        lines.add("id\tformula\telements\tphase\tmass\tledger\tedge\tforced\tcounts\tforcedCounts\tprimitive\tcomponent\tedges\tartifact\tparts\tunstable\tflags\tform");
         int items = 0;
         int opaque = 0;
         int longFormulas = 0;
@@ -94,6 +95,10 @@ public final class BindingAudit {
         int unsourcedCount = 0;
         List<String> ledgerSamples = new ArrayList<>();
         List<String> unsourcedSamples = new ArrayList<>();
+        int formUnknown = 0;
+        int formViolation = 0;
+        List<String> formUnknownSamples = new ArrayList<>();
+        List<String> formViolationSamples = new ArrayList<>();
         List<String> review = new ArrayList<>();
         review.add("id\tverdict\tformula\tmass\treason");
         int untagged = 0;
@@ -108,6 +113,19 @@ public final class BindingAudit {
             if (binding.opaque()) {
                 opaque++;
                 continue;
+            }
+            FormProjection.Result form = FormProjection.of(id);
+            if (form.unknown()) {
+                formUnknown++;
+                if (formUnknownSamples.size() < 12) {
+                    formUnknownSamples.add(id.getPath());
+                }
+            }
+            if (form.violation()) {
+                formViolation++;
+                if (formViolationSamples.size() < 12) {
+                    formViolationSamples.add(id.getPath() + "=" + form.form());
+                }
             }
             int elements = 0;
             for (var count : CompositionStore.get(id)) {
@@ -232,10 +250,15 @@ public final class BindingAudit {
                             + (needsParts ? "noParts " : "")
                             + (unsourced ? "unsourced " : "")
                             + (mismatchNow ? "mismatch " : "")
-                            + (unstable ? "mass" : "")));
+                            + (form.unknown() ? "form_unknown " : "")
+                            + (form.violation() ? "form_violation " : "")
+                            + (unstable ? "mass" : ""),
+                    form.form() == null ? "-" : form.form().toString()));
         }
         Elesora.LOGGER.info("binding mismatch: {} e.g. {}", mismatch,
                 mismatchSamples.stream().limit(6).toList());
+        Elesora.LOGGER.info("binding forms: unknown={} violation={} unknown e.g. {} violation e.g. {}",
+                formUnknown, formViolation, formUnknownSamples, formViolationSamples);
         Path file = null;
         if (root != null) {
             try {
@@ -250,8 +273,10 @@ public final class BindingAudit {
         }
         return new Report(items, opaque, longFormulas, emptyParts, unstableMass,
                 multiYield, convention, ledgerError, unsourcedCount, mismatch,
+                formUnknown, formViolation,
                 List.copyOf(worst), List.copyOf(ledgerSamples), List.copyOf(unsourcedSamples),
-                List.copyOf(mismatchSamples), file);
+                List.copyOf(mismatchSamples), List.copyOf(formUnknownSamples),
+                List.copyOf(formViolationSamples), file);
     }
 
     private static boolean resolvable(ConversionSpec.Selector selector) {
@@ -492,7 +517,10 @@ public final class BindingAudit {
 
     public record Report(int items, int opaque, int longFormulas, int emptyParts, int unstableMass,
                          int multiYield, int convention, int ledgerError, int unsourced,
-                         int mismatch, List<String> worst, List<String> ledgerSamples,
-                         List<String> unsourcedSamples, List<String> mismatchSamples, Path file) {
+                         int mismatch, int formUnknown, int formViolation,
+                         List<String> worst, List<String> ledgerSamples,
+                         List<String> unsourcedSamples, List<String> mismatchSamples,
+                         List<String> formUnknownSamples, List<String> formViolationSamples,
+                         Path file) {
     }
 }

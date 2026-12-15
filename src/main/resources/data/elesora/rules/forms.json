@@ -1,0 +1,281 @@
+{
+  "forms": [
+    {
+      "id": "elesora:shard",
+      "placement": "item",
+      "when": {
+        "condition": "elesora:item",
+        "predicate": {
+          "items": [
+            "minecraft:amethyst_shard",
+            "minecraft:prismarine_shard",
+            "minecraft:echo_shard"
+          ]
+        }
+      }
+    },
+    {
+      "id": "elesora:brick",
+      "placement": "item",
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          { "condition": "elesora:target_tag", "tag": "#c:bricks" },
+          {
+            "condition": "elesora:item",
+            "predicate": {
+              "items": [
+                "minecraft:brick",
+                "minecraft:nether_brick"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "elesora:nugget",
+      "placement": "item",
+      "when": { "condition": "elesora:target_tag", "tag": "#c:nuggets" }
+    },
+    {
+      "id": "elesora:dust",
+      "placement": "item",
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          { "condition": "elesora:target_tag", "tag": "#c:dusts" },
+          {
+            "condition": "elesora:item",
+            "predicate": {
+              "items": [
+                "minecraft:glowstone_dust",
+                "minecraft:redstone",
+                "minecraft:sugar",
+                "minecraft:gunpowder",
+                "minecraft:blaze_powder"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "elesora:raw",
+      "placement": "item",
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          { "condition": "elesora:target_tag", "tag": "#c:raw_materials" },
+          {
+            "condition": "elesora:item",
+            "predicate": {
+              "items": [
+                "minecraft:coal",
+                "minecraft:charcoal",
+                "minecraft:flint",
+                "minecraft:clay_ball",
+                "minecraft:netherite_scrap"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "elesora:gem",
+      "placement": "item",
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          { "condition": "elesora:target_tag", "tag": "#c:gems" },
+          {
+            "condition": "elesora:item",
+            "predicate": {
+              "items": [
+                "minecraft:diamond",
+                "minecraft:emerald",
+                "minecraft:quartz",
+                "minecraft:lapis_lazuli",
+                "minecraft:prismarine_crystals"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "elesora:ingot",
+      "placement": "item",
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          { "condition": "elesora:target_tag", "tag": "#c:ingots" },
+          {
+            "condition": "elesora:item",
+            "predicate": {
+              "items": [
+                "minecraft:iron_ingot",
+                "minecraft:copper_ingot",
+                "minecraft:gold_ingot",
+                "minecraft:netherite_ingot"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "elesora:plate",
+      "placement": "item",
+      "when": { "condition": "elesora:target_tag", "tag": "#c:plates" }
+    },
+    {
+      "id": "elesora:rod",
+      "placement": "item",
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          { "condition": "elesora:target_tag", "tag": "#c:rods" },
+          {
+            "condition": "elesora:item",
+            "predicate": {
+              "items": [
+                "minecraft:stick",
+                "minecraft:blaze_rod",
+                "minecraft:breeze_rod"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "elesora:slab",
+      "placement": "block",
+      "when": { "condition": "elesora:target_tag", "tag": "#minecraft:slabs" }
+    },
+    {
+      "id": "elesora:stairs",
+      "placement": "block",
+      "when": { "condition": "elesora:target_tag", "tag": "#minecraft:stairs" }
+    },
+    {
+      "id": "elesora:wall",
+      "placement": "block",
+      "when": { "condition": "elesora:target_tag", "tag": "#minecraft:walls" }
+    },
+    {
+      "id": "elesora:fence",
+      "placement": "block",
+      "when": { "condition": "elesora:target_tag", "tag": "#minecraft:fences" }
+    },
+    {
+      "id": "elesora:fence_gate",
+      "placement": "block",
+      "when": { "condition": "elesora:target_tag", "tag": "#minecraft:fence_gates" }
+    },
+    {
+      "id": "elesora:door",
+      "placement": "block",
+      "when": { "condition": "elesora:target_tag", "tag": "#minecraft:doors" }
+    },
+    {
+      "id": "elesora:trapdoor",
+      "placement": "block",
+      "when": { "condition": "elesora:target_tag", "tag": "#minecraft:trapdoors" }
+    },
+    {
+      "id": "elesora:pane",
+      "placement": "block",
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          { "condition": "elesora:target_tag", "tag": "#c:glass_panes" },
+          {
+            "condition": "elesora:item",
+            "predicate": {
+              "items": [
+                "minecraft:glass_pane",
+                "minecraft:white_stained_glass_pane",
+                "minecraft:orange_stained_glass_pane",
+                "minecraft:magenta_stained_glass_pane",
+                "minecraft:light_blue_stained_glass_pane",
+                "minecraft:yellow_stained_glass_pane",
+                "minecraft:lime_stained_glass_pane",
+                "minecraft:pink_stained_glass_pane",
+                "minecraft:gray_stained_glass_pane",
+                "minecraft:light_gray_stained_glass_pane",
+                "minecraft:cyan_stained_glass_pane",
+                "minecraft:purple_stained_glass_pane",
+                "minecraft:blue_stained_glass_pane",
+                "minecraft:brown_stained_glass_pane",
+                "minecraft:green_stained_glass_pane",
+                "minecraft:red_stained_glass_pane",
+                "minecraft:black_stained_glass_pane"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "elesora:bars",
+      "placement": "block",
+      "when": {
+        "condition": "elesora:item",
+        "predicate": { "items": ["minecraft:iron_bars"] }
+      }
+    },
+    {
+      "id": "elesora:pillar",
+      "placement": "block",
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          { "condition": "elesora:target_tag", "tag": "#minecraft:logs" },
+          {
+            "condition": "elesora:item",
+            "predicate": {
+              "items": [
+                "minecraft:quartz_pillar",
+                "minecraft:purpur_pillar"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "elesora:cluster",
+      "placement": "block",
+      "when": {
+        "condition": "elesora:item",
+        "predicate": { "items": ["minecraft:amethyst_cluster"] }
+      }
+    },
+    {
+      "id": "elesora:carpet",
+      "placement": "block",
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          { "condition": "elesora:target_tag", "tag": "#minecraft:wool_carpets" },
+          {
+            "condition": "elesora:item",
+            "predicate": {
+              "items": [
+                "minecraft:moss_carpet"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "elesora:block",
+      "placement": "block",
+      "when": { "condition": "elesora:block_item" }
+    }
+  ]
+}

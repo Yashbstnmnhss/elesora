@@ -7,6 +7,7 @@ import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.compile.MassAudit;
 import com.agsl.elesora.binding.domain.ColorRules;
 import com.agsl.elesora.binding.domain.ViewKeys;
+import com.agsl.elesora.binding.form.FormProjection;
 import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.view.ArtifactView;
@@ -38,6 +39,7 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
                         int color = buf.readVarInt();
                         String pattern = buf.readUtf(96);
                         String sound = buf.readUtf(96);
+                        String form = buf.readUtf(96);
                         int phase = buf.readVarInt();
                         float mass = buf.readFloat();
                         float volume = buf.readFloat();
@@ -55,7 +57,7 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
                         for (int atom = 0; atom < countSize; atom++) {
                             counts.add(ElementCount.STREAM_CODEC.decode(buf));
                         }
-                        entries.add(new Entry(id, formula, color, pattern, sound, phase, mass, volume,
+                        entries.add(new Entry(id, formula, color, pattern, sound, form, phase, mass, volume,
                                 melting, boiling, artifact, massUnstable, List.copyOf(parts),
                                 List.copyOf(counts)));
                     }
@@ -71,6 +73,7 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
                         buf.writeVarInt(entry.color());
                         buf.writeUtf(entry.pattern(), 96);
                         buf.writeUtf(entry.sound(), 96);
+                        buf.writeUtf(entry.form(), 96);
                         buf.writeVarInt(entry.phase());
                         buf.writeFloat(entry.mass());
                         buf.writeFloat(entry.volume());
@@ -109,9 +112,11 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
             if (formula.isEmpty()) {
                 formula = binding.formula();
             }
+            FormProjection.Result form = FormProjection.of(id);
             entries.add(new Entry(id, formula, ColorRules.colorOf(id),
                     ViewKeys.patternOf(id, BuiltInRegistries.ITEM.get(id).getDefaultInstance()),
                     ViewKeys.soundOf(id, BuiltInRegistries.ITEM.get(id).getDefaultInstance()),
+                    form.form() == null ? "" : form.form().toString(),
                     binding.phase() == null ? -1 : binding.phase().ordinal(),
                     (float) binding.mass(), (float) VolumeModel.volumeOf(id),
                     (float) binding.melting(), (float) binding.boiling(), artifact,
@@ -280,7 +285,7 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
     }
 
     public record Entry(ResourceLocation id, String formula, int color, String pattern, String sound,
-                        int phase, float mass, float volume, float melting, float boiling,
+                        String form, int phase, float mass, float volume, float melting, float boiling,
                         boolean artifact, boolean massUnstable, List<String> parts,
                         List<ElementCount> counts) {
     }

@@ -4,6 +4,7 @@ import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.domain.ColorRules;
 import com.agsl.elesora.binding.domain.Domains;
 import com.agsl.elesora.binding.domain.ViewKeys;
+import com.agsl.elesora.binding.form.FormProjection;
 import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
@@ -26,7 +27,7 @@ public final class BindingDump {
     public static Report write(MinecraftServer server, Path directory) {
         Map<ResourceLocation, String> tabs = creativeTabs(server);
         List<String> rows = new ArrayList<>();
-        rows.add("tab\tid\tformula\telements\tmass\tphase\tprimitive\troot\tedge\tslots\tparts\tflags\tcolor\tpattern\tsound\tresistance\tvolume\tstructure");
+        rows.add("tab\tid\tformula\telements\tmass\tphase\tprimitive\troot\tedge\tslots\tparts\tflags\tcolor\tpattern\tsound\tresistance\tvolume\tstructure\tform");
         int opaque = 0;
         int mismatch = 0;
         for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
@@ -35,7 +36,7 @@ public final class BindingDump {
             if (binding.opaque()) {
                 opaque++;
                 rows.add(tab + "\t" + id + "\t" + binding.formula() + "\t0\t0\t-"
-                        + "\tOPAQUE\t\t\t0\t\topaque\t-\t\t\t0.00\t0.0");
+                        + "\tOPAQUE\t\t\t0\t\topaque\t-\t\t\t0.00\t0.0\t-");
                 continue;
             }
             List<com.agsl.elesora.substance.compound.ElementCount> counts = CompositionStore.get(id);
@@ -73,7 +74,8 @@ public final class BindingDump {
                     + "\t" + Domains.resistanceOf(id)
                     + "\t" + Math.round(VolumeModel.volumeOf(id) * 1000.0) / 1000.0
                     + "\t" + (com.agsl.elesora.binding.StructureSpec.Holder.match(id) == null
-                    ? "-" : com.agsl.elesora.binding.StructureSpec.Holder.match(id).name()));
+                    ? "-" : com.agsl.elesora.binding.StructureSpec.Holder.match(id).name())
+                    + "\t" + formOf(id));
         }
         Path file = directory.resolve("elesora").resolve("bind_dump.tsv");
         try {
@@ -84,6 +86,11 @@ public final class BindingDump {
         }
         return new Report(rows.size() - 1, new LinkedHashSet<>(tabs.values()).size(),
                 opaque, mismatch, file);
+    }
+
+    private static String formOf(ResourceLocation id) {
+        FormProjection.Result result = FormProjection.of(id);
+        return result.form() == null ? "-" : result.form().toString();
     }
 
     private static boolean contentPartsMismatch(ResourceLocation id) {

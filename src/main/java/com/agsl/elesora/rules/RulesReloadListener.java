@@ -9,6 +9,8 @@ import com.agsl.elesora.binding.domain.AssetIndex;
 import com.agsl.elesora.binding.domain.ColorRules;
 import com.agsl.elesora.binding.domain.DomainHolder;
 import com.agsl.elesora.binding.domain.DomainSpec;
+import com.agsl.elesora.binding.form.FormRules;
+import com.agsl.elesora.binding.form.FormRulesHolder;
 import com.agsl.elesora.binding.isotope.IsotopeRules;
 import com.agsl.elesora.binding.medium.MediumHolder;
 import com.agsl.elesora.binding.medium.MediumSpec;
@@ -603,6 +605,25 @@ public final class RulesReloadListener implements PreparableReloadListener {
         return ResourceLocation.tryParse(tail.substring(0, slash) + ":" + tail.substring(slash + 1));
     }
 
+    private static FormRules loadForms(ResourceManager manager) {
+        ResourceLocation id = ResourceLocation.parse("elesora:rules/forms.json");
+        try {
+            var resource = manager.getResource(id);
+            if (resource.isEmpty()) {
+                Elesora.LOGGER.warn("Missing required rules: {}", id);
+                return FormRules.EMPTY;
+            }
+            try (InputStream stream = resource.get().open()) {
+                JsonElement json = GsonHelper.parse(
+                        new InputStreamReader(stream, StandardCharsets.UTF_8));
+                return FormRules.load(json, Elesora.LOGGER::warn);
+            }
+        } catch (Exception error) {
+            Elesora.LOGGER.warn("Failed to load {}: {}", id, error.getMessage());
+            return FormRules.EMPTY;
+        }
+    }
+
     private static <T> T load(ResourceManager manager, String path, Codec<T> codec, T fallback) {
         ResourceLocation id = ResourceLocation.parse("elesora:" + path);
         try {
@@ -709,6 +730,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     SolverStages.CODEC, SolverStages.DEFAULT);
             DebugSceneRules debugScene = load(manager, "rules/debug_scene.json",
                     DebugSceneRules.CODEC, DebugSceneRules.DEFAULT);
+            FormRules forms = loadForms(manager);
             List<SourceSpec> sources = decodeAll(tree, "source", SourceSpec::decode);
             BindingRules binding = new BindingRules(observables, projections, anchors, List.copyOf(contributions),
                     loadItems(manager), decodeAll(tree, "variant", VariantSpec::decode));
@@ -760,7 +782,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     heat, porosity, reservoir, debugScene, contentHash);
             return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
                     ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
-                    lootItems, lootEntityDrops, values, counts, predicates, materialClasses, views);
+                    lootItems, lootEntityDrops, values, counts, predicates, materialClasses, forms, views);
         }, prepareExecutor);
 
         CompletableFuture<?> waited = barrier.wait(prepared);
@@ -821,6 +843,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             Porosity.clear();
             ReservoirRules.Holder.set(views.reservoir());
             DebugSceneRules.Holder.set(views.debugScene());
+            FormRulesHolder.set(snapshot.forms());
+            Elesora.LOGGER.info("forms: {} entries", snapshot.forms().size());
             contentHash = views.contentHash();
             Elesora.LOGGER.info("loot items: {} world, {} entity, {} predicates", snapshot.lootItems().size(),
                     snapshot.entityDrops().size(), PredicateSpecs.size());
@@ -908,6 +932,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                                  Map<ResourceLocation, NumberProvider> counts,
                                  Map<ResourceLocation, JsonElement> predicates,
                                  MaterialClasses materialClasses,
+                                 FormRules forms,
                                  ViewSpecs views) {
     }
 }

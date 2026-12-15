@@ -10,6 +10,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
@@ -44,6 +45,9 @@ public final class PredicateConditions {
 
     public static final DeferredHolder<LootItemConditionType, LootItemConditionType> LACKS_TAG =
             TYPES.register("lacks_tag", () -> new LootItemConditionType(LacksTagCondition.CODEC));
+
+    public static final DeferredHolder<LootItemConditionType, LootItemConditionType> BLOCK_ITEM =
+            TYPES.register("block_item", () -> new LootItemConditionType(BlockItemCondition.CODEC));
 
     private static final Codec<TagKey<Item>> ITEM_TAG = Codec.STRING.xmap(
             value -> TagKey.create(Registries.ITEM, ResourceLocation.parse(
@@ -159,6 +163,21 @@ public final class PredicateConditions {
         public boolean test(LootContext context) {
             ItemStack stack = context.getParamOrNull(LootContextParams.TOOL);
             return stack != null && !stack.isEmpty() && stack.is(tag);
+        }
+    }
+
+    public record BlockItemCondition() implements LootItemCondition {
+        public static final MapCodec<BlockItemCondition> CODEC = MapCodec.unit(BlockItemCondition::new);
+
+        @Override
+        public LootItemConditionType getType() {
+            return BLOCK_ITEM.get();
+        }
+
+        @Override
+        public boolean test(LootContext context) {
+            ItemStack stack = context.getParamOrNull(LootContextParams.TOOL);
+            return stack != null && !stack.isEmpty() && stack.getItem() instanceof BlockItem;
         }
     }
 
