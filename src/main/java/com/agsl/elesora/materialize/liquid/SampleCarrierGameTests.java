@@ -9,6 +9,7 @@ import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -78,6 +79,98 @@ public final class SampleCarrierGameTests {
         if (stack.get(ElesoraComponents.CONTENT_CELL.get()) != null
                 || stack.get(ElesoraComponents.COMPOSITION.get()) != null) {
             helper.fail("pour left components on the stack");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void pourIntoSealedFullTargetKeepsTheRemainderOnce(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().size() < 2) {
+            helper.fail("element table too small");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos target = helper.absolutePos(new BlockPos(2, 1, 2));
+        ReservoirBody.clear();
+        ReservoirHeat.clear(level);
+        FieldManager.clearGas(level);
+        LiquidCellIndex.clear();
+        LiquidCellArchive.clear(level);
+        ContentField field = ContentField.get(level);
+        field.clear();
+        for (Direction direction : Direction.values()) {
+            level.setBlockAndUpdate(target.relative(direction), Blocks.BARRIER.defaultBlockState());
+        }
+        CompositionData first = new CompositionData("A2", List.of(new ElementCount(0, 2)));
+        CompositionData second = new CompositionData("B2", List.of(new ElementCount(1, 2)));
+        LiquidFieldManager.add(level, target, first, 2.0, 1.0);
+        ContentCell before = field.cell(target);
+        double beforeEnvironment = ContentLedger.environmentVolume(level);
+        ItemStack stack = new ItemStack(ModItems.COMPOUND_SAMPLE.get());
+        ContentCell carried = new ContentCell(0.5, Map.of(first, 1.0, second, 1.0), 400.0);
+        stack.set(ElesoraComponents.COMPOSITION.get(), LiquidCarrier.sampleOf(carried));
+        stack.set(ElesoraComponents.CONTENT_CELL.get(), carried);
+        LiquidCarrier.pour(level, target, stack);
+        ContentCell left = stack.get(ElesoraComponents.CONTENT_CELL.get());
+        if (left == null || Math.abs(left.volume() - 0.5) > 1.0e-6
+                || Math.abs(left.totalMoles() - 2.0) > 1.0e-6) {
+            helper.fail("pour did not return the whole remainder to the bottle: " + left);
+            return;
+        }
+        if (ContentLedger.environmentVolume(level) - beforeEnvironment > 1.0e-9) {
+            helper.fail("pour booked the remainder to the environment as well");
+            return;
+        }
+        ContentCell after = field.cell(target);
+        if (Math.abs(after.volume() - before.volume()) > 1.0e-9
+                || Math.abs(after.totalMoles() - before.totalMoles()) > 1.0e-9) {
+            helper.fail("pour changed a full target");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void pourIntoFullTargetSpillsWithoutKeepingASecondCopy(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("no element table");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos target = helper.absolutePos(new BlockPos(2, 1, 2));
+        ReservoirBody.clear();
+        ReservoirHeat.clear(level);
+        FieldManager.clearGas(level);
+        LiquidCellIndex.clear();
+        LiquidCellArchive.clear(level);
+        ContentField field = ContentField.get(level);
+        field.clear();
+        for (Direction direction : Direction.values()) {
+            if (direction != Direction.UP) {
+                level.setBlockAndUpdate(target.relative(direction),
+                        Blocks.BARRIER.defaultBlockState());
+            }
+        }
+        level.setBlockAndUpdate(target.above(), Blocks.AIR.defaultBlockState());
+        CompositionData first = new CompositionData("A2", List.of(new ElementCount(0, 2)));
+        LiquidFieldManager.add(level, target, first, 2.0, 1.0);
+        ItemStack stack = new ItemStack(ModItems.COMPOUND_SAMPLE.get());
+        ContentCell carried = new ContentCell(0.5, Map.of(first, 2.0), 400.0);
+        stack.set(ElesoraComponents.COMPOSITION.get(), LiquidCarrier.sampleOf(carried));
+        stack.set(ElesoraComponents.CONTENT_CELL.get(), carried);
+        LiquidCarrier.pour(level, target, stack);
+        if (stack.get(ElesoraComponents.CONTENT_CELL.get()) != null
+                || stack.get(ElesoraComponents.COMPOSITION.get()) != null) {
+            helper.fail("bottle kept liquid that the neighbour already accepted");
+            return;
+        }
+        ContentCell above = field.cell(target.above());
+        if (Math.abs(above.volume() - 0.5) > 1.0e-6
+                || Math.abs(above.totalMoles() - 2.0) > 1.0e-6) {
+            helper.fail("spill to the neighbour is missing: " + above);
             return;
         }
         helper.succeed();

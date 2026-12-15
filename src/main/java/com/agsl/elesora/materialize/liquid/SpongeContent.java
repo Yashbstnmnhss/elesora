@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -47,13 +48,13 @@ public final class SpongeContent {
             if (taken.empty()) {
                 continue;
             }
-            double total = Math.max(1.0e-9, taken.totalMoles());
             double rejectedVolume = 0.0;
             Map<CompositionData, Double> rejected = new LinkedHashMap<>();
-            for (Map.Entry<CompositionData, Double> species : taken.moles().entrySet()) {
-                double share = species.getValue() / total;
-                ContentCell.Transfer transfer = sponge.add(species.getKey(), species.getValue(),
-                        taken.volume() * share, capacity);
+            for (Map.Entry<CompositionData, Double> species
+                    : LiquidLayers.volumeShares(ElementTableHolder.get(), taken).entrySet()) {
+                double moles = taken.moles().getOrDefault(species.getKey(), 0.0);
+                ContentCell.Transfer transfer = sponge.add(species.getKey(), moles,
+                        taken.volume() * species.getValue(), capacity);
                 sponge = transfer.cell();
                 rejectedVolume += transfer.rejectedVolume();
                 for (Map.Entry<CompositionData, Double> left : transfer.rejectedMoles().entrySet()) {

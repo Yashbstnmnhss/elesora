@@ -194,6 +194,17 @@ public final class LiquidLayers {
         return LiquidProperties.of(table, species.counts()).density();
     }
 
+    public static Map<CompositionData, Double> volumeShares(ElementTable table, ContentCell cell) {
+        Map<CompositionData, Double> shares = new LinkedHashMap<>();
+        if (cell == null || cell.empty()) {
+            return shares;
+        }
+        for (CompositionData species : cell.moles().keySet()) {
+            shares.put(species, volumeShare(table, cell, species));
+        }
+        return shares;
+    }
+
     public static double volumeShare(ElementTable table, ContentCell cell, CompositionData species) {
         double totalMoles = Math.max(1.0e-9, cell.totalMoles());
         if (table == null) {
