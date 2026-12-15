@@ -1,13 +1,18 @@
 package com.agsl.elesora.materialize.liquid;
 
+import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.substance.compound.ElementCount;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LiquidFieldTickerSyncTest {
@@ -68,5 +73,22 @@ class LiquidFieldTickerSyncTest {
                 "ticker must funnel all syncs through one batch helper");
         assertTrue(text.contains("LiquidFieldManager.sync(level, changed)"),
                 "batch helper must pass the ordered changed positions");
+        assertTrue(relax.contains("if (!differs(cell, relaxed))"),
+                "relax must skip unchanged cells before marking them changed");
+    }
+
+    @Test
+    void differsDetectsTemperatureThresholdCompositionAndVolume() {
+        CompositionData first = new CompositionData("A",
+                List.of(new ElementCount(0, 2)));
+        CompositionData second = new CompositionData("B",
+                List.of(new ElementCount(1, 2)));
+        ContentCell base = new ContentCell(0.5, Map.of(first, 1.0), 300.0);
+
+        assertFalse(LiquidFieldTicker.differs(base, base.withTemperature(300.0 + 5.0e-10)));
+        assertTrue(LiquidFieldTicker.differs(base, base.withTemperature(300.0 + 2.0e-9)));
+        assertFalse(LiquidFieldTicker.differs(base, new ContentCell(0.5, Map.of(first, 1.0), 300.0)));
+        assertTrue(LiquidFieldTicker.differs(base, new ContentCell(0.4, Map.of(first, 1.0), 300.0)));
+        assertTrue(LiquidFieldTicker.differs(base, new ContentCell(0.5, Map.of(second, 1.0), 300.0)));
     }
 }

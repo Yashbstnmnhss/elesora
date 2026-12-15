@@ -165,7 +165,7 @@ public final class LiquidFieldTicker {
             double ambient = LiquidFieldManager.ambient(level, entry.getKey());
             ContentCell relaxed = cell.relaxTo(ambient,
                     HeatRules.Holder.get().ambientRelax());
-            if (Math.abs(relaxed.temperature() - cell.temperature()) <= 1.0e-9) {
+            if (!differs(cell, relaxed)) {
                 continue;
             }
             if (table != null) {
@@ -179,6 +179,12 @@ public final class LiquidFieldTicker {
             HeatLedger.addEnvironment(level, -exchanged);
         }
         syncChanged(level, changed);
+    }
+
+    static boolean differs(ContentCell before, ContentCell after) {
+        return Math.abs(after.temperature() - before.temperature()) > 1.0e-9
+                || Double.compare(after.volume(), before.volume()) != 0
+                || !after.moles().equals(before.moles());
     }
 
     public static void conduct(ServerLevel level) {
