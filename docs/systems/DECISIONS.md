@@ -454,3 +454,17 @@
 | WS17 | 壁是一个有热容的相：整个 enclosure 一个 `T_wall`，`C_wall = Σ` 边界方块热容（按壁材组成求和），`T_wall` 与 `enclosureId` 一起持久化；逐方块壁温度留待后续 | 已定（2026-12-15；满足 `DESIGN.md` §16.66“预热时间 ∝ C_wall”） |
 | WS18 | 高级工作区：自建壳（材料涌现）还是预先注册的分级方块 | 待定（倾向自建壳为主、原版方块为基础 spec） |
 | WS19 | `Da` 取样窗口与分类阈值、结构态多生产者（冷却 vs 机械）的优先级、退火重置规则 | 待定 |
+
+## 固相 material 固化（2026-12-15 追加）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| FM13 | 固相热账本扩展：`FormBlockIndex`/`FormBlockArchive` 统计已加载/未加载 Form 方块 `C_solid·T`，`HeatLedger.Report` 增加 `solids`/`items` 账目；物品热 tick 对玩家背包与 `ItemEntity` 冷却并把差额记入 `environment`，物品过热超过相态阈值时转入 liquid/gas 并闭合总账 | 已实现 |
+| FM14 | 反向相变：`FormThermal.solidifyLiquid`/`depositGas` 将低温 liquid/gas 物化为固相 Form，受 `solidify_interval_ticks`/`solidify_budget` 与 `FormProperties.formValid` 约束 | 已实现 |
+| FM15 | 加工结构态：`elesora:structure` 组件 + `FormBlockEntity` 持久化；`Da = |dT/dt| / J`，`J = J₀·exp(−B/(ΔT²·T))`，B 由 `GraphDescriptors` 派生；穿过 `T_m/3` 时按 `rules/heat.json` 阈值分类，`T>T_m` 重熔清除，结构参与 `PorosityRules` 与导热投影 | 已实现 |
+| FM16 | 热物性与 enclosure：`FormProperties` 输出 `k_solid`/结构感知 `φ`/`InsulationModel` `k_eff`；`InsulationModel` 提供 `surfaceArea/conductance/characteristicLength/biotNumber/lumpedValid`；`EnclosureThermal.wallHeatCapacity` 按边界方块组成求和；`ThermoSystem` 支持壁热容/壁温与壁内换热 | 已实现 |
+| FM17 | enclosure 壁状态持久化：`Enclosure.geometryKey` 使用 origin+bbox+cellSize；`EnclosureWallSavedData` 按几何键保存 `T_wall/C_wall`，`EnclosureThermal.loadWall/saveWall` 与 `ContainerResolver.reactorSystem(ServerLevel,...)` 接线 | 已实现 |
+| FM18 | 固相多相反应：`FormReaction` 支持固-气/固-固/固-液，表面催化、孔隙比表面/扩散预算、反应进度/方向与逆反应组成持久化、催化位点占用/失活/恢复；逆反应按 `StoichEntry` 化学计量向多邻接气/液/固相回吐伙伴并闭合热账 | 已实现 |
+| FM19 | 相变潜热平台与 R4：`FormBlockEntity` 持久化 `phaseChangeProgress/target`，相变期间温度钉在 `T_m/T_b` 并按显热差累积潜热；密封 enclosure 中气相分压达到 `LiquidVapour.saturationPressure` 时禁止固→气相变并保持热账 | 已实现 |
+| FM20 | 能力红石接线：爆炸型 Form 受 `neighborChanged` 红石信号触发 `FormExplosive.detonate`；导电型 Form 通过 `isSignalSource/getSignal` 以 `FormElectrical.transmit` 逐格衰减发射 | 已实现 |
+| FM21 | Form 物理投影统一：`FormPhysical` 用 `VolumeModel`（含 `binding/volume/form_*.json` 精确 ID）+ `FormConversion.units` + `CompoundMetrics.mass` 计算 `volume/mass/density/volumeOfUnits`；22 个 Form 满足 `volume = units / 2073600` | 已实现 |

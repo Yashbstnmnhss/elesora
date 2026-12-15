@@ -4088,4 +4088,13 @@ Solubility(溶质, 相极性) × 相体积 → 各相份量（允许跨相分配
 
 **跨存档可迁移的规律**："极性差大就分相、溶质往亲和的相跑、移走产物反应继续"；不迁移"哪两种物质分层"——那由种子和组成决定。
 
+### 固相 Form 固化状态（2026-12-15 追加）
+
+- **热与相变**：`FormBlockEntity` 持久化 `composition/temperature/structure/phase_change_progress/target/reaction_progress/reverse_composition/reaction_direction/catalyst_* /diffusion_gradient_used`；`FormThermal` 实现 solid→liquid/gas、liquid/gas→solid、潜热钉温平台（`T_m/T_b`）与密封容器 R4 饱和蒸气压限制，全部经 `HeatLedger`（含 `solids`/`items` 账目）闭合。
+- **结构态与物性**：`elesora:structure` 加工结构组件 + WS11/WS19/WS25 `Da` 冷却判定；`FormProperties` 输出 `k_solid/φ/k_eff`（结构感知 `PorosityRules` + `InsulationModel` + `VolumeModel` 面积）；WS24 `Bi` 守卫；`Enclosure.geometryKey` 与 `EnclosureWallSavedData` 持久化 `T_wall/C_wall`（WS17）。
+- **多相反应与能力**：`FormReaction` 覆盖固-气/固-固/固-液、表面催化、孔隙比表面/扩散预算、进度/平衡/逆反应组成、化学计量回吐多邻接相；`FormExplosive` 红石触发、`FormElectrical` 红石发射/衰减已接线。
+- **质量/体积与 units**：`rules/form_conversions.json` 的 22 个 units 与 `VolumeModel`/`VoxelShape` 按 `S=2073600` 统一（`volume=units/S`）；`binding/volume/form_*.json` 补齐 9 个手持 Form 精确体积，`VolumeModel` 支持精确 ID；`FormPhysical` 统一 `volume/mass/density/conservesVolume/conservesMass` 投影并按全 22 Form 校验。
+- **要求谓词**：`forms.json` 的 `requires` 已实现为材料派生属性谓词（`elesora:material_property`），约束不再重复存放在 `form_properties.json`。
+- 最新验证基线：单测 434/0、GameTest 135/135、`gradlew build` 通过（提交 `7b02f6b` 起）。
+
 
