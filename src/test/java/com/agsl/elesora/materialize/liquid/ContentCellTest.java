@@ -74,6 +74,19 @@ class ContentCellTest {
     }
 
     @Test
+    void mixtureKeepsEveryElementOfATinyCell() {
+        ContentCell cell = ContentCell.of(species(0, 2), 0.001, 0.001)
+                .add(species(1, 1), 0.001, 0.001, 1.0).cell();
+        Map<Integer, Integer> atoms = new java.util.TreeMap<>();
+        for (ElementCount count : cell.mixture()) {
+            atoms.put(count.elementIndex(), count.count());
+        }
+        assertEquals(java.util.Set.of(0, 1), atoms.keySet());
+        assertEquals(1, atoms.get(0));
+        assertEquals(1, atoms.get(1));
+    }
+
+    @Test
     void emptyCellRejectsEverything() {
         ContentCell.Transfer transfer = ContentCell.EMPTY.add(species(0, 1), 1.0, 1.0, 0.0);
         assertEquals(1.0, transfer.rejectedVolume(), 1.0e-9);
