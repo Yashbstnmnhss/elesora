@@ -3,7 +3,6 @@ package com.agsl.elesora.presentation.client;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.content.ModBlocks;
-import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.materialize.liquid.ContentCapacity;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
@@ -11,10 +10,7 @@ import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
 import com.agsl.elesora.materialize.liquid.LiquidLayers;
 import com.agsl.elesora.materialize.liquid.LiquidProperties;
-import com.agsl.elesora.materialize.liquid.Solubility;
 import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity;
-import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.client.Minecraft;
@@ -47,7 +43,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -186,7 +181,7 @@ final class LiquidVisualMatrixProbe {
     private static int clientTicks;
     private static List<Stage> stages = List.of();
     private static LiquidVisualMatrixPlan.Capture current;
-    private static SpeciesChoice mix;
+    private static LiquidVisualMatrixSpecies.Selection mix;
     private static BlockPos origin;
     private static BlockPos focus;
     private static BlockPos stairs;
@@ -276,7 +271,12 @@ final class LiquidVisualMatrixProbe {
             return;
         }
         ElementTable table = ElementTableState.table();
-        mix = SpeciesChoice.choose(table);        List<LiquidVisualMatrixPlan.Capture> selected = new ArrayList<>();
+        mix = LiquidVisualMatrixSpecies.choose(table);
+        Elesora.LOGGER.info("liquid matrix: species pool={} fallback={} {}",
+                mix.poolSize(), mix.fallback(), mix.describe());
+        if (mix.fallback()) {
+            Elesora.LOGGER.warn("liquid matrix: species pool fell back to pure-element species");
+        }        List<LiquidVisualMatrixPlan.Capture> selected = new ArrayList<>();
         for (LiquidVisualMatrixPlan.Capture capture : LiquidVisualMatrixPlan.captures()) {
             if (mix.supports(capture.sample())) {
                 selected.add(capture);
@@ -1037,142 +1037,6 @@ final class LiquidVisualMatrixProbe {
             });
         }
         finished = true;
-    }
-
-    private record SpeciesChoice(CompositionData immiscibleA, CompositionData immiscibleB,
-                                 CompositionData chainA, CompositionData chainB,
-                                 CompositionData chainC, CompositionData miscibleA,
-                                 CompositionData miscibleB, CompositionData outsider) {
-        boolean supports(LiquidVisualMatrixPlan.Sample sample) {
-            return switch (sample) {
-                case A_IMMISCIBLE, C_LOW_VOLUME, D_STAIRS ->
-                        immiscibleA != null && immiscibleB != null;
-                case B_CHAIN -> chainA != null;
-                case E_MIXED -> miscibleA != null && outsider != null;
-            };
-        }
-
-        String describe() {
-            return "immiscible=(" + formula(immiscibleA) + "," + formula(immiscibleB)
-                    + ") chain=(" + formula(chainA) + "," + formula(chainB) + ","
-                    + formula(chainC) + ") miscible=(" + formula(miscibleA) + ","
-                    + formula(miscibleB) + ") outsider=" + formula(outsider);
-        }
-
-        private static String formula(CompositionData species) {
-            return species == null ? "none" : species.formula();
-        }
-
-        static SpeciesChoice choose(ElementTable table) {
-            List<Element> elements = new ArrayList<>(table.elements());
-            elements.sort(Comparator.comparingInt(Element::index));
-            List<CompositionData> singles = new ArrayList<>();
-            Map<CompositionData, Double> polarity = new LinkedHashMap<>();
-            for (Element element : elements) {
-                CompositionData species = species(table,
-                        List.of(new ElementCount(element.index(), 2)));
-                singles.add(species);
-                polarity.put(species, Solubility.polarityOf(table, species));
-            }
-            double limit = FluidRules.get().mixing().polarityGap();
-            CompositionData immiscibleA = null;
-            CompositionData immiscibleB = null;
-            double bestGap = -1.0;
-            for (int first = 0; first < singles.size(); first++) {
-                for (int second = first + 1; second < singles.size(); second++) {
-                    double gap = Math.abs(polarity.get(singles.get(first))
-                            - polarity.get(singles.get(second)));
-                    if (gap > limit && gap > bestGap) {
-                        bestGap = gap;
-                        immiscibleA = singles.get(first);
-                        immiscibleB = singles.get(second);
-                    }
-                }
-            }
-            CompositionData miscibleA = null;
-            CompositionData miscibleB = null;
-            double bestSmall = Double.MAX_VALUE;
-            for (int first = 0; first < singles.size(); first++) {
-                for (int second = first + 1; second < singles.size(); second++) {
-                    double gap = Math.abs(polarity.get(singles.get(first))
-                            - polarity.get(singles.get(second)));
-                    if (gap <= limit && gap < bestSmall) {
-                        bestSmall = gap;
-                        miscibleA = singles.get(first);
-                        miscibleB = singles.get(second);
-                    }
-                }
-            }
-            List<CompositionData> sorted = new ArrayList<>(singles);
-            sorted.sort(Comparator
-                    .comparingDouble((CompositionData species) -> polarity.get(species))
-                    .thenComparing(CompositionData::canonicalKey));
-            List<CompositionData> chain = chain(sorted, polarity, limit);
-            if (chain == null) {
-                List<CompositionData> expanded = new ArrayList<>(singles);
-                for (Element first : elements) {
-                    for (Element second : elements) {
-                        if (first.index() == second.index()) {
-                            continue;
-                        }
-                        CompositionData species = species(table, List.of(
-                                new ElementCount(first.index(), 2),
-                                new ElementCount(second.index(), 1)));
-                        if (!polarity.containsKey(species)) {
-                            expanded.add(species);
-                            polarity.put(species, Solubility.polarityOf(table, species));
-                        }
-                    }
-                }
-                expanded.sort(Comparator
-                        .comparingDouble((CompositionData species) -> polarity.get(species))
-                        .thenComparing(CompositionData::canonicalKey));
-                chain = chain(expanded, polarity, limit);
-            }
-            CompositionData outsider = null;
-            if (miscibleA != null && miscibleB != null) {
-                for (CompositionData candidate : sorted) {
-                    if (candidate.equals(miscibleA) || candidate.equals(miscibleB)) {
-                        continue;
-                    }
-                    double firstGap = Math.abs(polarity.get(candidate)
-                            - polarity.get(miscibleA));
-                    double secondGap = Math.abs(polarity.get(candidate)
-                            - polarity.get(miscibleB));
-                    if (firstGap > limit && secondGap > limit) {
-                        outsider = candidate;
-                        break;
-                    }
-                }
-            }
-            if (outsider == null && chain != null) {
-                outsider = chain.get(2);
-            }
-            return new SpeciesChoice(immiscibleA, immiscibleB,
-                    chain == null ? null : chain.get(0),
-                    chain == null ? null : chain.get(1),
-                    chain == null ? null : chain.get(2), miscibleA, miscibleB, outsider);
-        }
-
-        private static List<CompositionData> chain(List<CompositionData> sorted,
-                                                   Map<CompositionData, Double> polarity,
-                                                   double limit) {
-            for (int middle = 1; middle < sorted.size() - 1; middle++) {
-                double low = polarity.get(sorted.get(middle - 1));
-                double center = polarity.get(sorted.get(middle));
-                double high = polarity.get(sorted.get(middle + 1));
-                if (center - low <= limit && high - center <= limit && high - low > limit) {
-                    return List.of(sorted.get(middle - 1), sorted.get(middle),
-                            sorted.get(middle + 1));
-                }
-            }
-            return null;
-        }
-    }
-
-    private static CompositionData species(ElementTable table, List<ElementCount> counts) {
-        List<ElementCount> canonical = GasSubstance.canonical(counts);
-        return new CompositionData(GasSubstance.of(table, canonical).formula(), canonical);
     }
 
     private static final org.slf4j.Logger ELog = Elesora.LOGGER;
