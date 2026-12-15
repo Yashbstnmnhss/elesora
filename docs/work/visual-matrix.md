@@ -146,6 +146,37 @@ Caveat: if the process is killed mid-run, no cleanup can run; the world may keep
 temporary platform and cells until the next run's cleanup or a manual restore. The matrix
 does not save the world explicitly.
 
+## Root cause and fix: empty species pool
+
+The first matrix run in the main checkout produced no captures:
+
+```
+liquid matrix: skip vis_a_... (sample a unavailable)
+...
+liquid matrix: no sample can be built from the element table
+```
+
+Root cause: the first selector only built single-element species
+(`ElementCount(index, 2)`). `CompoundMetrics` leaves the polarity of a one-element
+composition at `0`, so every pair had gap `0`, `chain()` returned null and `outsider`
+stayed null; `supports()` was false for every sample.
+
+Fix (`LiquidVisualMatrixSpecies`):
+
+- primary pool: every element pair as `2:1`, `1:2` and `2:2`, plus `1:1:1` triples over
+  the affinity-sorted element list; counts are canonicalized with
+  `GasSubstance.canonical` and the pool is ordered by `canonicalKey`;
+- polarity from `Solubility.polarityOf`; immiscible = the two polarity extremes, chain =
+  a centre whose lowest/highest species within `mixing.polarity_gap` span more than the
+  gap, miscible = an adjacent pair, outsider = an extreme more than the gap away from
+  both members;
+- pure-element `X2` species are only added when the primary pool cannot fill every
+  sample. The probe logs `species pool=... fallback=...` and a WARN
+  `species pool fell back to pure-element species` in that case.
+- `LiquidVisualMatrixSpeciesTest` generates a fixed-seed table and asserts the
+  immiscible/chain/miscible/outsider relations, determinism, the non-fallback pool and
+  the single-element fallback.
+
 ## Notes and new issues (no BUGS IDs)
 
 - `LiquidFieldRenderer` skips cells whose block shape is empty, so liquid in a truly air
@@ -165,4 +196,6 @@ does not save the world explicitly.
 - `878973b` test(visual): add deterministic liquid visual matrix plan and case list
 - `dfdec96` feat(probe): add hidden-HUD liquid visual matrix captures
 - `602e6f1` fix(probe): publish matrix state across client and server threads
-- docs: this file (`1c2f602`, then updated with the probe fix hash)
+- `bd87e7a` fix(visual): select liquid matrix species from a multi-element pool
+- `e7a7fcf` test(visual): assert the multi-element species selection
+- docs: this file (`1c2f602`, `8deacaa`, then this update)
