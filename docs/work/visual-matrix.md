@@ -164,4 +164,5 @@ does not save the world explicitly.
 
 - `878973b` test(visual): add deterministic liquid visual matrix plan and case list
 - `dfdec96` feat(probe): add hidden-HUD liquid visual matrix captures
-- docs commit: this file (committed separately)
+- `602e6f1` fix(probe): publish matrix state across client and server threads
+- docs: this file (`1c2f602`, then updated with the probe fix hash)
