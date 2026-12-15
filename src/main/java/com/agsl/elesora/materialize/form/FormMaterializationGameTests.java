@@ -15,6 +15,7 @@ import com.agsl.elesora.reaction.ReactionChannel;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
+import com.agsl.elesora.thermo.Phase;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -851,6 +852,126 @@ public final class FormMaterializationGameTests {
         if (entity.isAlive()) {
             entity.discard();
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void reversePartnerReleaseConservesMassHeatAndBudget(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData material = validMaterial(table, List.of("block"));
+        if (material == null) {
+            helper.fail("no material valid for block form");
+            return;
+        }
+        List<ElementCount> counts = material.counts();
+        int atomsPerMolecule = counts.stream().mapToInt(ElementCount::count).sum();
+        String formula = GasSubstance.of(table, counts).formula();
+        CompositionData partner = new CompositionData(formula, counts);
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 3, 3));
+        List<BlockPos> neighbors = FormReaction.diffusionTargets(pos, 6);
+        for (BlockPos neighbor : neighbors) {
+            level.setBlockAndUpdate(neighbor, Blocks.AIR.defaultBlockState());
+            ContentField.get(level).put(neighbor, ContentCell.EMPTY);
+        }
+        FieldManager.clearGas(level);
+        double tolerance = 1.0e-3;
+        double gasBefore = HeatLedger.report(level).total();
+        FormReaction.ReleaseResult gas = FormReaction.releasePartner(level, pos, table, partner,
+                Phase.GAS, 2.0, 300.0, 3);
+        if (!gas.released() || gas.slots() != 3) {
+            helper.fail("gas reverse release did not use diffusion budget: " + gas);
+            return;
+        }
+        double gasMoles = FieldManager.state(level).gasSpeciesAt(pos.getX() + 0.5,
+                pos.getY() + 0.5, pos.getZ() + 0.5, 3.0).getOrDefault(formula, 0.0);
+        if (Math.abs(gasMoles * atomsPerMolecule - 2.0 * atomsPerMolecule) > tolerance) {
+            helper.fail("gas reverse release lost element count: " + gasMoles);
+            return;
+        }
+        double gasAfter = HeatLedger.report(level).total();
+        if (Math.abs(gasAfter - gasBefore) > Math.max(1.0e-3, Math.abs(gasBefore) * 1.0e-9)) {
+            helper.fail("gas reverse release broke heat ledger");
+            return;
+        }
+        FieldManager.clearGas(level);
+        double liquidBefore = HeatLedger.report(level).total();
+        FormReaction.ReleaseResult liquid = FormReaction.releasePartner(level, pos, table, partner,
+                Phase.LIQUID, 2.0, 300.0, 2);
+        if (!liquid.released() || liquid.slots() != 2) {
+            helper.fail("liquid reverse release did not use diffusion budget: " + liquid);
+            return;
+        }
+        double liquidMoles = 0.0;
+        for (var entry : ContentField.get(level).snapshot().entrySet()) {
+            if (entry.getKey().distManhattan(pos) > 1) {
+                continue;
+            }
+            for (var species : entry.getValue().moles().entrySet()) {
+                if (species.getKey().counts().equals(counts)) {
+                    liquidMoles += species.getValue();
+                }
+            }
+        }
+        if (Math.abs(liquidMoles - 2.0) > tolerance) {
+            helper.fail("liquid reverse release lost moles: " + liquidMoles);
+            return;
+        }
+        double liquidAfter = HeatLedger.report(level).total();
+        if (Math.abs(liquidAfter - liquidBefore) > Math.max(1.0e-3, Math.abs(liquidBefore) * 1.0e-9)) {
+            helper.fail("liquid reverse release broke heat ledger");
+            return;
+        }
+        for (BlockPos neighbor : neighbors) {
+            ContentField.get(level).put(neighbor, ContentCell.EMPTY);
+        }
+        double solidBefore = HeatLedger.report(level).total();
+        FormReaction.ReleaseResult solid = FormReaction.releasePartner(level, pos, table, partner,
+                Phase.SOLID, 2.0, 300.0, 2);
+        if (!solid.released() || solid.slots() != 2) {
+            helper.fail("solid reverse release did not use diffusion budget: " + solid);
+            return;
+        }
+        int placedAtoms = 0;
+        for (BlockPos neighbor : neighbors) {
+            if (level.getBlockEntity(neighbor) instanceof FormBlockEntity released
+                    && released.composition().counts().equals(counts)) {
+                placedAtoms += atomsPerMolecule;
+            }
+        }
+        if (placedAtoms != 2 * atomsPerMolecule) {
+            helper.fail("solid reverse release lost element count: " + placedAtoms);
+            return;
+        }
+        double solidAfter = HeatLedger.report(level).total();
+        if (Math.abs(solidAfter - solidBefore) > Math.max(1.0e-3, Math.abs(solidBefore) * 1.0e-9)) {
+            helper.fail("solid reverse release broke heat ledger");
+            return;
+        }
+        for (BlockPos neighbor : neighbors) {
+            level.setBlockAndUpdate(neighbor, Blocks.STONE.defaultBlockState());
+        }
+        double fallbackBefore = HeatLedger.report(level).total();
+        FormReaction.ReleaseResult blocked = FormReaction.releasePartner(level, pos, table, partner,
+                Phase.SOLID, 1.0, 300.0, 2);
+        if (blocked.released() || blocked.slots() != 0) {
+            helper.fail("blocked solid reverse release did not fall back: " + blocked);
+            return;
+        }
+        double fallbackAfter = HeatLedger.report(level).total();
+        if (Math.abs(fallbackAfter - fallbackBefore)
+                > Math.max(1.0e-3, Math.abs(fallbackBefore) * 1.0e-9)) {
+            helper.fail("blocked reverse release broke heat ledger");
+            return;
+        }
+        for (BlockPos neighbor : neighbors) {
+            level.setBlockAndUpdate(neighbor, Blocks.AIR.defaultBlockState());
+        }
+        FieldManager.clearGas(level);
         helper.succeed();
     }
 
