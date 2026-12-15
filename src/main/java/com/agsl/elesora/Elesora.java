@@ -197,6 +197,7 @@ public class Elesora {
                             com.agsl.elesora.materialize.liquid.ContentField.get(level)
                                     .put(pos, cell);
                         }
+                        com.agsl.elesora.materialize.liquid.LiquidFieldManager.sync(level, pos);
                         return;
                     }
                     if (com.agsl.elesora.materialize.liquid.LiquidFieldManager.canHold(level, pos)) {
@@ -221,7 +222,9 @@ public class Elesora {
                         } catch (RuntimeException ignored) {
                         }
                         if (!(event.getPlacedBlock().getBlock()
-                                instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock)) {
+                                instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock)
+                                && !com.agsl.elesora.materialize.liquid.LiquidFieldManager
+                                .canHold(placed, event.getPos())) {
                             com.agsl.elesora.materialize.liquid.ContentCell displaced =
                                     com.agsl.elesora.materialize.liquid.ContentField
                                             .get(placed).cell(event.getPos());
