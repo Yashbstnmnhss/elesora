@@ -176,7 +176,7 @@ final class LiquidVisualMatrixProbe {
     private static boolean started;
     private static boolean finished;
     private static boolean clientSaved;
-    private static boolean serverSaved;
+    private static volatile boolean serverSaved;
     private static volatile boolean serverPending;
     private static volatile boolean awaitOk;
     private static boolean cameraActive;
