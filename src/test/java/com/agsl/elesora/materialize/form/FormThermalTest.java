@@ -125,6 +125,16 @@ class FormThermalTest {
         assertEquals(1.0, FormReaction.diffusionGradientFactor(5.0, 0), 1.0e-9);
     }
 
+    @Test
+    void catalystRecoversOccupancyAndIntegrity() {
+        assertEquals(0.3, FormReaction.catalystRecoveredOccupancy(0.4, 0.1), 1.0e-9);
+        assertEquals(1.0, FormReaction.catalystRecoveredIntegrity(0.95, 0.1), 1.0e-9);
+        assertTrue(FormReaction.catalystActivity(
+                FormReaction.catalystRecoveredOccupancy(0.8, 0.1),
+                FormReaction.catalystRecoveredIntegrity(0.5, 0.1))
+                > FormReaction.catalystActivity(0.8, 0.5));
+    }
+
     private static int atoms(List<ElementCount> counts) {
         return counts.stream().mapToInt(ElementCount::count).sum();
     }

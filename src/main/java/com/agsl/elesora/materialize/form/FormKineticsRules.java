@@ -18,10 +18,18 @@ public record FormKineticsRules(
         double specificSurfaceScale,
         double diffusionPenalty,
         int reactionBudget,
-        double catalystOccupancyLimit,
-        double catalystDeactivationRate,
-        int diffusionGradientBudget
+        int diffusionGradientBudget,
+        Catalyst catalyst
 ) {
+    public record Catalyst(double occupancyLimit, double deactivationRate, double recoveryRate) {
+        public static final Codec<Catalyst> CODEC = RecordCodecBuilder.create(instance ->
+                instance.group(
+                        Codec.DOUBLE.fieldOf("occupancy_limit").forGetter(Catalyst::occupancyLimit),
+                        Codec.DOUBLE.fieldOf("deactivation_rate").forGetter(Catalyst::deactivationRate),
+                        Codec.DOUBLE.fieldOf("recovery_rate").forGetter(Catalyst::recoveryRate)
+                ).apply(instance, Catalyst::new));
+    }
+
     private static final String RESOURCE = "data/elesora/rules/form_kinetics.json";
     private static final Codec<FormKineticsRules> STRICT_CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
@@ -38,12 +46,9 @@ public record FormKineticsRules(
                     Codec.DOUBLE.fieldOf("specific_surface_scale").forGetter(FormKineticsRules::specificSurfaceScale),
                     Codec.DOUBLE.fieldOf("diffusion_penalty").forGetter(FormKineticsRules::diffusionPenalty),
                     Codec.INT.fieldOf("reaction_budget").forGetter(FormKineticsRules::reactionBudget),
-                    Codec.DOUBLE.fieldOf("catalyst_occupancy_limit")
-                            .forGetter(FormKineticsRules::catalystOccupancyLimit),
-                    Codec.DOUBLE.fieldOf("catalyst_deactivation_rate")
-                            .forGetter(FormKineticsRules::catalystDeactivationRate),
                     Codec.INT.fieldOf("diffusion_gradient_budget")
-                            .forGetter(FormKineticsRules::diffusionGradientBudget)
+                            .forGetter(FormKineticsRules::diffusionGradientBudget),
+                    Catalyst.CODEC.fieldOf("catalyst").forGetter(FormKineticsRules::catalyst)
             ).apply(instance, FormKineticsRules::new));
 
     public static final FormKineticsRules DEFAULT = RuleDefaults.load(RESOURCE, STRICT_CODEC);

@@ -893,6 +893,11 @@ public final class FormMaterializationGameTests {
             helper.fail("reaction state did not survive block entity round-trip");
             return;
         }
+        FormReaction.regenerateCatalyst(loaded);
+        if (loaded.catalystOccupancy() >= 0.4 || loaded.catalystIntegrity() <= 0.7) {
+            helper.fail("catalyst regeneration did not recover occupancy/integrity");
+            return;
+        }
         level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
         levelCleanup(helper, pos);
         helper.succeed();

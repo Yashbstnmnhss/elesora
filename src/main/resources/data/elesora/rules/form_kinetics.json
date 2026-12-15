@@ -12,7 +12,10 @@
   "specific_surface_scale": 2.0,
   "diffusion_penalty": 0.5,
   "reaction_budget": 8,
-  "catalyst_occupancy_limit": 0.85,
-  "catalyst_deactivation_rate": 0.02,
-  "diffusion_gradient_budget": 8
+  "diffusion_gradient_budget": 8,
+  "catalyst": {
+    "occupancy_limit": 0.85,
+    "deactivation_rate": 0.02,
+    "recovery_rate": 0.01
+  }
 }
