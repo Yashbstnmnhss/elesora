@@ -4,8 +4,10 @@ import com.agsl.elesora.presentation.text.FormNames;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -70,5 +72,18 @@ public final class FormBlockBehavior {
 
     public static MutableComponent name(ResourceLocation formId) {
         return FormNames.form(formId);
+    }
+
+    public static void neighborChanged(BlockState state, Level level, BlockPos pos) {
+        if (!(level instanceof ServerLevel server)) {
+            return;
+        }
+        FormProperties properties = properties(state, level, pos);
+        if (properties == null || !FormExplosive.explosive(properties)) {
+            return;
+        }
+        if (server.hasNeighborSignal(pos)) {
+            FormExplosive.detonate(server, pos);
+        }
     }
 }

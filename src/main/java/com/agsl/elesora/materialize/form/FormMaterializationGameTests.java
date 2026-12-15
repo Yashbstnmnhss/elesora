@@ -856,6 +856,54 @@ public final class FormMaterializationGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
+    public static void explosiveFormDetonatesOnNeighborSignal(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData explosive = null;
+        for (int index = 0; index < table.elements().size() && explosive == null; index++) {
+            for (int count = 1; count <= 3; count++) {
+                CompositionData candidate = new CompositionData("M" + count,
+                        List.of(new ElementCount(index, count)));
+                if (FormProperties.of(ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block"),
+                        candidate).formValid()
+                        && FormExplosive.explosive(FormProperties.of(
+                        ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block"), candidate))) {
+                    explosive = candidate;
+                    break;
+                }
+            }
+        }
+        if (explosive == null) {
+            helper.fail("no explosive form material found");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(5, 4, 5));
+        BlockPos signalPos = pos.east();
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(signalPos, Blocks.AIR.defaultBlockState());
+        ResourceLocation formId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
+        level.setBlockAndUpdate(pos, ModBlocks.formBlock(formId).defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof FormBlockEntity entity)) {
+            helper.fail("form block entity missing");
+            return;
+        }
+        entity.setComposition(explosive);
+        level.setBlockAndUpdate(signalPos, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        if (level.getBlockState(pos).getBlock() == ModBlocks.formBlock(formId)) {
+            helper.fail("explosive form did not detonate on redstone signal");
+            return;
+        }
+        for (BlockPos cleanup : BlockPos.betweenClosed(pos.offset(-4, -4, -4), pos.offset(4, 4, 4))) {
+            level.setBlockAndUpdate(cleanup, Blocks.AIR.defaultBlockState());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
     public static void reversePartnerReleaseConservesMassHeatAndBudget(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {

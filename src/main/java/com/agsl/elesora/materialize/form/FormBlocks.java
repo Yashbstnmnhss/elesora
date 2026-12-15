@@ -101,6 +101,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                       BlockPos neighborPos, boolean movedByPiston) {
+            super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
+            FormBlockBehavior.neighborChanged(state, level, pos);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -163,6 +170,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                       BlockPos neighborPos, boolean movedByPiston) {
+            super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
+            FormBlockBehavior.neighborChanged(state, level, pos);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -222,6 +236,13 @@ public final class FormBlocks {
                                 boolean movedByPiston) {
             FormDrops.onRemove(level, pos, state, newState);
             super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                       BlockPos neighborPos, boolean movedByPiston) {
+            super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
+            FormBlockBehavior.neighborChanged(state, level, pos);
         }
 
         @Override
@@ -402,6 +423,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                       BlockPos neighborPos, boolean movedByPiston) {
+            super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
+            FormBlockBehavior.neighborChanged(state, level, pos);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -473,6 +501,13 @@ public final class FormBlocks {
                                 boolean movedByPiston) {
             FormDrops.onRemove(level, pos, state, newState);
             super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                       BlockPos neighborPos, boolean movedByPiston) {
+            super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
+            FormBlockBehavior.neighborChanged(state, level, pos);
         }
 
         @Override
@@ -571,6 +606,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                       BlockPos neighborPos, boolean movedByPiston) {
+            super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
+            FormBlockBehavior.neighborChanged(state, level, pos);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -640,6 +682,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                       BlockPos neighborPos, boolean movedByPiston) {
+            super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
+            FormBlockBehavior.neighborChanged(state, level, pos);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -699,6 +748,13 @@ public final class FormBlocks {
                                 boolean movedByPiston) {
             FormDrops.onRemove(level, pos, state, newState);
             super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                       BlockPos neighborPos, boolean movedByPiston) {
+            super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
+            FormBlockBehavior.neighborChanged(state, level, pos);
         }
 
         @Override
@@ -804,6 +860,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                       BlockPos neighborPos, boolean movedByPiston) {
+            super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
+            FormBlockBehavior.neighborChanged(state, level, pos);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -863,6 +926,13 @@ public final class FormBlocks {
                                 boolean movedByPiston) {
             FormDrops.onRemove(level, pos, state, newState);
             super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                       BlockPos neighborPos, boolean movedByPiston) {
+            super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
+            FormBlockBehavior.neighborChanged(state, level, pos);
         }
 
         @Override
@@ -928,6 +998,13 @@ public final class FormBlocks {
         }
 
         @Override
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                       BlockPos neighborPos, boolean movedByPiston) {
+            super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
+            FormBlockBehavior.neighborChanged(state, level, pos);
+        }
+
+        @Override
         public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                                   BlockEntity blockEntity, ItemStack tool) {
             FormDrops.playerDestroy(this, level, player, pos, state, blockEntity, tool);
@@ -987,6 +1064,13 @@ public final class FormBlocks {
                                 boolean movedByPiston) {
             FormDrops.onRemove(level, pos, state, newState);
             super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                       BlockPos neighborPos, boolean movedByPiston) {
+            super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
+            FormBlockBehavior.neighborChanged(state, level, pos);
         }
 
         @Override
