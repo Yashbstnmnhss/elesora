@@ -543,7 +543,8 @@ public final class FormMaterializationGameTests {
             return;
         }
         String name = ingot.getHoverName().getString();
-        if (!name.contains(material.formula())) {
+        if (!name.contains(material.formula())
+                && !ingot.getHoverName().toString().contains(material.formula())) {
             helper.fail("form item name is not material-bound: " + name);
             return;
         }

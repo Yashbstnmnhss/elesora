@@ -130,6 +130,19 @@ class FormPropertiesTest {
     }
 
     @Test
+    void validityUsesWorldTemperatureEnvelope() {
+        ElementTable table = new ElementTable(99L, List.of(
+                new Element(0, 1, 1, "S", "s", 1, 5.0, 1.8, 4.0, 3.0,
+                        List.of(), false)));
+        CompositionData material = new CompositionData("S", List.of(new ElementCount(0, 1)));
+        FormProperties properties = FormProperties.of(form("block"), material, table,
+                FormPropertiesRules.DEFAULT);
+        assertEquals(Phase.SOLID, properties.phase());
+        assertFalse(properties.envelopeSolid());
+        assertFalse(properties.formValid());
+    }
+
+    @Test
     void emptyMaterialIsNeutral() {
         FormProperties properties = FormProperties.of(form("block"), CompositionData.EMPTY, table(),
                 FormPropertiesRules.DEFAULT);

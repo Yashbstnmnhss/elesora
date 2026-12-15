@@ -3,6 +3,8 @@ package com.agsl.elesora.materialize.form;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.PorosityRules;
 import com.agsl.elesora.binding.StructureKind;
+import com.agsl.elesora.container.PhaseEnvelope;
+import com.agsl.elesora.container.PhaseEnvelopeHolder;
 import com.agsl.elesora.materialize.liquid.HeatCapacity;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
@@ -23,6 +25,7 @@ import java.util.Map;
 public record FormProperties(
         ResourceLocation form,
         Phase phase,
+        boolean envelopeSolid,
         double hardness,
         double blastResistance,
         int light,
@@ -39,13 +42,14 @@ public record FormProperties(
         boolean formValid
 ) {
     public static final FormProperties NEUTRAL = new FormProperties(
-            null, Phase.SOLID, 1.0, 1.0, 0, 0.6, 0.8, 0.7, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true);
+            null, Phase.SOLID, true, 1.0, 1.0, 0, 0.6, 0.8, 0.7, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true);
 
     public static FormProperties neutral(ResourceLocation form) {
-        return new FormProperties(form, NEUTRAL.phase(), NEUTRAL.hardness(), NEUTRAL.blastResistance(),
-                NEUTRAL.light(), NEUTRAL.friction(), NEUTRAL.soundVolume(), NEUTRAL.soundPitch(),
-                NEUTRAL.thermalConductivity(), NEUTRAL.heatCapacity(), NEUTRAL.conductivity(),
-                NEUTRAL.flammability(), NEUTRAL.porosity(), NEUTRAL.energy(), NEUTRAL.stability(), true);
+        return new FormProperties(form, NEUTRAL.phase(), NEUTRAL.envelopeSolid(), NEUTRAL.hardness(),
+                NEUTRAL.blastResistance(), NEUTRAL.light(), NEUTRAL.friction(), NEUTRAL.soundVolume(),
+                NEUTRAL.soundPitch(), NEUTRAL.thermalConductivity(), NEUTRAL.heatCapacity(),
+                NEUTRAL.conductivity(), NEUTRAL.flammability(), NEUTRAL.porosity(), NEUTRAL.energy(),
+                NEUTRAL.stability(), true);
     }
 
     public static FormProperties of(ResourceLocation form, CompositionData material) {
@@ -68,6 +72,11 @@ public record FormProperties(
         var thermo = ThermoHolder.get();
         Phase phase = PhaseResolver.resolve(compound, thermo.standardTemperature(),
                 thermo.standardPressure(), thermo);
+        PhaseEnvelope envelope = PhaseEnvelopeHolder.get();
+        boolean envelopeSolid = PhaseResolver.resolve(compound, envelope.minTemperature(),
+                thermo.standardPressure(), thermo) == Phase.SOLID
+                && PhaseResolver.resolve(compound, envelope.maxTemperature(),
+                thermo.standardPressure(), thermo) == Phase.SOLID;
         Map<String, Double> properties = PropertyCalculator.all(compound, table, Phase.SOLID, thermo);
         double porosity = porosity(compound);
         double hardnessProp = properties.getOrDefault("hardness", 0.0);
@@ -114,15 +123,16 @@ public record FormProperties(
                         + volatility * base.get("flammability_volatility")
                         - stability * base.get("flammability_stability")) * profile.flammability(),
                 base.get("flammability_min"), base.get("flammability_max"));
-        boolean valid = phase == Phase.SOLID
+        boolean valid = envelopeSolid
                 && metrics.cohesion() >= profile.minCohesion()
                 && stability >= profile.minStability()
                 && porosity <= profile.maxPorosity()
                 && metrics.polarity() <= profile.maxPolarity()
                 && conductivity <= profile.maxConductivity()
                 && hardness <= profile.maxHardness();
-        return new FormProperties(form, phase, hardness, blast, light, friction, soundVolume, soundPitch,
-                thermal, heatCapacity, conductivity, flammability, porosity, energy, stability, valid);
+        return new FormProperties(form, phase, envelopeSolid, hardness, blast, light, friction,
+                soundVolume, soundPitch, thermal, heatCapacity, conductivity, flammability,
+                porosity, energy, stability, valid);
     }
 
     private static double porosity(Compound compound) {
