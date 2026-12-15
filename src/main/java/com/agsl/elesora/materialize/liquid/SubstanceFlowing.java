@@ -1,8 +1,12 @@
 package com.agsl.elesora.materialize.liquid;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
@@ -10,6 +14,7 @@ import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 public abstract class SubstanceFlowing extends BaseFlowingFluid {
     private static final ThreadLocal<LiquidProperties> CURRENT = new ThreadLocal<>();
+    private static final ThreadLocal<BlockPos> CURRENT_POS = new ThreadLocal<>();
 
     protected SubstanceFlowing(Properties properties) {
         super(properties);
@@ -18,6 +23,7 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
     @Override
     public void tick(Level level, BlockPos pos, FluidState state) {
         CURRENT.set(LiquidProbe.properties(level, pos));
+        CURRENT_POS.set(pos);
         try {
             if (!state.isSource()
                     && level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
@@ -28,6 +34,36 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
             super.tick(level, pos, state);
         } finally {
             CURRENT.remove();
+            CURRENT_POS.remove();
+        }
+    }
+
+    @Override
+    protected void spreadTo(LevelAccessor level, BlockPos pos, BlockState state,
+                            Direction direction, FluidState fluidState) {
+        if (!(level instanceof ServerLevel server)) {
+            super.spreadTo(level, pos, state, direction, fluidState);
+            return;
+        }
+        BlockPos source = CURRENT_POS.get();
+        if (source == null
+                || !(server.getBlockEntity(source) instanceof SubstanceLiquidBlockEntity from)) {
+            super.spreadTo(level, pos, state, direction, fluidState);
+            return;
+        }
+        if (from.cell().empty()) {
+            return;
+        }
+        double wanted = fluidState.getAmount() / (double) LiquidVolume.LEVELS;
+        super.spreadTo(level, pos, state, direction, fluidState);
+        if (wanted <= 0.0
+                || !(server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity to)
+                || !to.cell().empty()) {
+            return;
+        }
+        ContentCell portion = from.drain(wanted);
+        if (!portion.empty()) {
+            to.setCell(portion);
         }
     }
 

@@ -27,6 +27,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -80,6 +81,47 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         refresh();
         sync();
         syncLevel();
+    }
+
+    record Split(ContentCell portion, ContentCell remaining) {
+    }
+
+    static Split split(ContentCell source, double volume) {
+        double taken = Math.min(Math.max(0.0, volume), source.volume());
+        if (taken <= 0.0 || source.empty()) {
+            return new Split(ContentCell.EMPTY, source);
+        }
+        double keep = taken / source.volume();
+        Map<CompositionData, Double> portion = new LinkedHashMap<>();
+        Map<CompositionData, Double> remaining = new LinkedHashMap<>();
+        for (Map.Entry<CompositionData, Double> entry : source.moles().entrySet()) {
+            double part = entry.getValue() * keep;
+            double rest = entry.getValue() - part;
+            if (part > 0.0) {
+                portion.put(entry.getKey(), part);
+            }
+            if (rest > 0.0) {
+                remaining.put(entry.getKey(), rest);
+            }
+        }
+        return new Split(new ContentCell(taken, portion, source.temperature()),
+                new ContentCell(source.volume() - taken, remaining, source.temperature()));
+    }
+
+    public ContentCell drain(double volume) {
+        Split parts = split(cell, volume);
+        if (parts.portion().empty()) {
+            return ContentCell.EMPTY;
+        }
+        cell = parts.remaining();
+        refresh();
+        if (cell.empty() && level instanceof ServerLevel server) {
+            server.setBlock(worldPosition, Blocks.AIR.defaultBlockState(), 3);
+            return parts.portion();
+        }
+        sync();
+        syncLevel();
+        return parts.portion();
     }
 
     private void syncLevel() {

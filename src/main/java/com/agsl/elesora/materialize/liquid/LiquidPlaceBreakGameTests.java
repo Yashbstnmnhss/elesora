@@ -9,6 +9,7 @@ import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -22,6 +23,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.material.FluidState;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -204,7 +209,9 @@ public final class LiquidPlaceBreakGameTests {
         level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
                 .setValue(BlockStateProperties.WATERLOGGED, true));
         double cap = ContentCapacity.of(level, pos);
-        LiquidFieldManager.add(level, pos, species(table, new ElementCount(0, 2)), 2.0, cap * 0.5);
+        CompositionData species = new CompositionData("w31_probe",
+                List.of(new ElementCount(0, 2)));
+        LiquidFieldManager.add(level, pos, species, 2.0, cap * 0.5);
         double before = LiquidFieldManager.cell(level, pos).totalMoles();
         double volumeBefore = LiquidFieldManager.cell(level, pos).volume();
         if (before <= 0.0) {
@@ -230,20 +237,88 @@ public final class LiquidPlaceBreakGameTests {
                 return;
             }
             helper.runAfterDelay(20, () -> {
-                BlockState later = level.getBlockState(pos);
-                net.minecraft.world.level.block.entity.BlockEntity laterBe = level.getBlockEntity(pos);
-                if (!(laterBe instanceof SubstanceLiquidBlockEntity laterHolder)) {
-                    helper.fail("BE vanished after ticks: state=" + later + " be=" + laterBe);
-                    return;
-                }
-                if (Math.abs(laterHolder.cell().totalMoles() - before) > 1.0e-6) {
-                    helper.fail("moles changed over ticks: " + before + " -> "
-                            + laterHolder.cell().totalMoles() + " state=" + later);
+                double after = speciesMoles(level, species);
+                if (Math.abs(after - before) > 1.0e-6) {
+                    helper.fail("moles left the ledger over ticks: " + before + " -> "
+                            + after + " state=" + level.getBlockState(pos));
                     return;
                 }
                 helper.succeed();
             });
         });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void placingWaterloggableBlockKeepsTheCell(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("no element table");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER);
+        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState());
+        ContentCell cell = new ContentCell(0.5,
+                Map.of(species(table, new ElementCount(0, 2)), 2.0), 300.0);
+        ContentField.get(level).put(pos, cell);
+        BlockSnapshot snapshot = BlockSnapshot.create(level.dimension(), level, pos);
+        NeoForge.EVENT_BUS.post(new BlockEvent.EntityPlaceEvent(snapshot,
+                Blocks.AIR.defaultBlockState(), null));
+        ContentCell after = ContentField.get(level).cell(pos);
+        if (!after.equals(cell)) {
+            helper.fail("waterloggable placement did not keep the cell: " + after);
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void convertedBlockOutflowTransfersTheActualCell(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("no element table");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER);
+        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(BlockStateProperties.WATERLOGGED, true));
+        double cap = ContentCapacity.of(level, pos);
+        LiquidFieldManager.add(level, pos, species(table, new ElementCount(0, 2)), 2.0, cap * 0.5);
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
+            helper.fail("converted block has no block entity: " + level.getBlockState(pos));
+            return;
+        }
+        double volumeBefore = holder.cell().volume();
+        ContentLedger.Audit before = ContentLedger.audit(level);
+        FluidState fluid = level.getFluidState(pos);
+        fluid.tick(level, pos);
+        ContentLedger.Audit after = ContentLedger.audit(level);
+        if (!after.balanced(before.totalMoles(), 1.0e-6)) {
+            helper.fail("outflow changed the total mole ledger: before=" + before
+                    + " after=" + after);
+            return;
+        }
+        boolean transferred = false;
+        for (Direction direction : Direction.values()) {
+            if (level.getBlockEntity(pos.relative(direction))
+                    instanceof SubstanceLiquidBlockEntity neighbour
+                    && !neighbour.cell().empty()) {
+                transferred = true;
+                break;
+            }
+        }
+        if (!transferred) {
+            helper.fail("outflow created no neighbouring liquid cell");
+            return;
+        }
+        if (holder.cell().volume() >= volumeBefore) {
+            helper.fail("outflow left the source volume untouched: " + volumeBefore
+                    + " -> " + holder.cell().volume());
+            return;
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
@@ -528,6 +603,17 @@ public final class LiquidPlaceBreakGameTests {
                 helper.succeed();
             });
         });
+    }
+
+    private static double speciesMoles(ServerLevel level, CompositionData species) {
+        double total = 0.0;
+        for (ContentCell cell : ContentField.get(level).snapshot().values()) {
+            total += cell.moles().getOrDefault(species, 0.0);
+        }
+        for (ContentCell cell : LiquidCellIndex.loadedCells(level)) {
+            total += cell.moles().getOrDefault(species, 0.0);
+        }
+        return total;
     }
 
     private static double gasMoles(ServerLevel level, BlockPos pos) {
