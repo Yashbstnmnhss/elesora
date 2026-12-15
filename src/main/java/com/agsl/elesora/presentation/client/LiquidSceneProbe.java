@@ -67,10 +67,14 @@ public final class LiquidSceneProbe {
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (System.getenv("ELESORA_LIQUID_MATRIX") != null) {
+            LiquidVisualMatrixProbe.tick(minecraft);
+            return;
+        }
         if (System.getenv("ELESORA_LIQUID_SCENE") == null) {
             return;
         }
-        Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) {
             return;
         }
