@@ -11,28 +11,18 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LiquidVisualMatrixPlanTest {
-    private static final List<String> EXPECTED_FILES = List.of(
-            "vis_a_settled_top.png",
-            "vis_a_settled_oblique.png",
-            "vis_a_break_oblique.png",
-            "vis_a_flow_oblique.png",
-            "vis_b_settled_oblique.png",
-            "vis_b_settled_inside.png",
-            "vis_b_natural_oblique.png",
-            "vis_c_settled_side.png",
-            "vis_c_settled_grazing.png",
-            "vis_d_settled_oblique.png",
-            "vis_e_settled_top.png",
-            "vis_e_settled_oblique.png",
-            "vis_e_break_oblique.png"
-    );
-
     @Test
     void captureListIsDeterministicAndUnique() {
-        assertEquals(EXPECTED_FILES, LiquidVisualMatrixPlan.files());
-        assertEquals(EXPECTED_FILES, LiquidVisualMatrixPlan.files());
+        List<LiquidVisualMatrixPlan.Capture> first = LiquidVisualMatrixPlan.captures();
+        List<LiquidVisualMatrixPlan.Capture> second = LiquidVisualMatrixPlan.captures();
+        assertEquals(first, second);
+        assertEquals(LiquidVisualMatrixPlan.files(), LiquidVisualMatrixPlan.files());
         Set<String> unique = new HashSet<>(LiquidVisualMatrixPlan.files());
-        assertEquals(EXPECTED_FILES.size(), unique.size());
+        assertEquals(first.size(), unique.size());
+        assertTrue(first.size() <= LiquidVisualMatrixPlan.MAX_CAPTURES,
+                "captures must stay within the bound: " + first.size());
+        assertTrue(LiquidVisualMatrixPlan.bounded());
+        assertEquals(195, first.size());
     }
 
     @Test
@@ -53,6 +43,47 @@ class LiquidVisualMatrixPlanTest {
     }
 
     @Test
+    void boundedSequencesKeepOneAngleAndSixTicks() {
+        List<LiquidVisualMatrixPlan.Capture> captures = LiquidVisualMatrixPlan.captures();
+        int lastOffset = LiquidVisualMatrixPlan.bounded()
+                ? LiquidVisualMatrixPlan.BOUNDED_BREAK_TICKS
+                : LiquidVisualMatrixPlan.FULL_BREAK_TICKS;
+        for (LiquidVisualMatrixPlan.Capture capture : captures) {
+            if (!capture.sequence()) {
+                continue;
+            }
+            assertEquals(LiquidVisualMatrixPlan.Angle.OBLIQUE, capture.angle());
+            assertTrue(capture.tickOffset() >= 0 && capture.tickOffset() <= lastOffset);
+        }
+        for (LiquidVisualMatrixPlan.Sample sample : LiquidVisualMatrixPlan.EXTREMES) {
+            assertEquals(lastOffset + 1, count(captures, sample,
+                    LiquidVisualMatrixPlan.Case.BREAK));
+        }
+        for (LiquidVisualMatrixPlan.Sample sample : LiquidVisualMatrixPlan.EXTREME_SETTLED) {
+            assertEquals(lastOffset + 1, count(captures, sample,
+                    LiquidVisualMatrixPlan.Case.SETTLED));
+        }
+        for (LiquidVisualMatrixPlan.Sample sample : LiquidVisualMatrixPlan.LAYERED) {
+            assertEquals(lastOffset + 1, count(captures, sample,
+                    LiquidVisualMatrixPlan.Case.SETTLED));
+        }
+        for (LiquidVisualMatrixPlan.Sample sample : LiquidVisualMatrixPlan.EXTREME_PLACE) {
+            assertEquals(lastOffset + 1, count(captures, sample,
+                    LiquidVisualMatrixPlan.Case.PLACE));
+        }
+    }
+
+    private static long count(List<LiquidVisualMatrixPlan.Capture> captures,
+                              LiquidVisualMatrixPlan.Sample sample,
+                              LiquidVisualMatrixPlan.Case caseName) {
+        return captures.stream()
+                .filter(capture -> capture.sample() == sample)
+                .filter(capture -> capture.caseName() == caseName)
+                .filter(LiquidVisualMatrixPlan.Capture::sequence)
+                .count();
+    }
+
+    @Test
     void anglesKeepTheDocumentedRotations() {
         assertEquals(90.0F, LiquidVisualMatrixPlan.Angle.TOP.xRot());
         assertEquals(0.0F, LiquidVisualMatrixPlan.Angle.TOP.yRot());
@@ -69,20 +100,50 @@ class LiquidVisualMatrixPlanTest {
     @Test
     void manifestJsonIsDeterministicAndEscapesText() {
         LiquidVisualMatrixPlan.Entry entry = new LiquidVisualMatrixPlan.Entry(
-                "vis_a_settled_top.png", "a", "settled", "top",
-                1.5, 64.0, -3.25, 90.0F, 0.0F, 1234L, 77L,
+                "vis_stairs_break_oblique_t1.png", "stairs", "break", "oblique", 1,
+                1.5, 64.0, -3.25, 45.0F, 135.0F, 1234L, 77L,
+                "minecraft:oak_stairs[waterlogged=true]", "content_field", "block_entity",
+                new LiquidVisualMatrixPlan.CellState("H\"2O", 1.0, 300.0),
+                new LiquidVisualMatrixPlan.CellState("H\"2O", 0.5, 301.0),
+                new LiquidVisualMatrixPlan.Delta(0.25, 0.5, 1),
+                List.of(new LiquidVisualMatrixPlan.Assertion("conservation",
+                        "no creation", "dVolume=0.25", false, false)),
+                "volume jump",
                 List.of(new LiquidVisualMatrixPlan.CellView(1, 64, -3,
                         "minecraft:content_display", 1.0, 300.0,
                         List.of(new LiquidVisualMatrixPlan.Species("H\"2O", 1.0)),
-                        List.of(new LiquidVisualMatrixPlan.Layer("9a6699", 0.5)))));
-        String first = LiquidVisualMatrixPlan.manifest("world \"one\"", 42L, 7L, List.of(entry));
-        String second = LiquidVisualMatrixPlan.manifest("world \"one\"", 42L, 7L, List.of(entry));
+                        List.of(new LiquidVisualMatrixPlan.Layer("9a6699", 0.5, 1.0)))));
+        LiquidVisualMatrixPlan.CaseSummary summary = new LiquidVisualMatrixPlan.CaseSummary(
+                "stairs/break", 2, 1, 1, 0, 0.25, 0.5, 1,
+                List.of(new LiquidVisualMatrixPlan.SeriesPoint(0, 1.0, 2.0, 1),
+                        new LiquidVisualMatrixPlan.SeriesPoint(1, 1.25, 2.5, 2)));
+        String first = LiquidVisualMatrixPlan.manifest("world \"one\"", 42L, 7L, 3, true,
+                List.of(summary), List.of(entry));
+        String second = LiquidVisualMatrixPlan.manifest("world \"one\"", 42L, 7L, 3, true,
+                List.of(summary), List.of(entry));
         assertEquals(first, second);
-        assertTrue(first.contains("\"file\": \"vis_a_settled_top.png\""));
+        assertTrue(first.contains("\"file\": \"vis_stairs_break_oblique_t1.png\""));
+        assertTrue(first.contains("\"tickOffset\": 1"));
+        assertTrue(first.contains("\"bounded\": true"));
+        assertTrue(first.contains("\"plannedCaptures\": 3"));
+        assertTrue(first.contains("\"capturedEntries\": 1"));
         assertTrue(first.contains("\"player\": {\"x\": 1.5, \"y\": 64, \"z\": -3.25, "
-                + "\"xRot\": 90, \"yRot\": 0}"));
-        assertTrue(first.contains("\"formula\": \"H\\\"2O\""));
-        assertTrue(first.contains("\"tint\": \"9a6699\""));
+                + "\"xRot\": 45, \"yRot\": 135}"));
+        assertTrue(first.contains("\"blockBefore\": \"minecraft:oak_stairs[waterlogged=true]\""));
+        assertTrue(first.contains("\"holderBefore\": \"content_field\""));
+        assertTrue(first.contains("\"holderAfter\": \"block_entity\""));
+        assertTrue(first.contains("\"cellBefore\": {\"formula\": \"H\\\"2O\", \"volume\": 1, "
+                + "\"temperature\": 300}"));
+        assertTrue(first.contains("\"cellAfter\": {\"formula\": \"H\\\"2O\", \"volume\": 0.5, "
+                + "\"temperature\": 301}"));
+        assertTrue(first.contains("\"delta\": {\"volume\": 0.25, \"moles\": 0.5, "
+                + "\"layers\": 1}"));
+        assertTrue(first.contains("\"anomaly\": \"volume jump\""));
+        assertTrue(first.contains("\"name\": \"conservation\""));
+        assertTrue(first.contains("\"case\": \"stairs/break\", \"ticks\": 2, \"passed\": 1, "
+                + "\"failed\": 1"));
+        assertTrue(first.contains("\"series\": [{\"t\": 0, \"volume\": 1, \"moles\": 2, "
+                + "\"layers\": 1}"));
         assertTrue(first.contains("\"world\": \"world \\\"one\\\"\""));
         assertFalse(first.contains("NaN"));
         assertTrue(first.endsWith("}\n"));
