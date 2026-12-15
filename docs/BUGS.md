@@ -102,8 +102,10 @@ ConservationTest 扩展        端到端三律：支撑⊆输入 / 计数不增 
 ## 九、建议优先级
 
 1. **P0**：无。
-2. **P1**：W29（WATERLOGGED 视图驱动原版水/岩浆反应）、W31（含水破坏流出按公式重建 cell，破坏守恒）、W32（我们的液体与原版水/岩浆互不反应）、W33（样品瓶倾倒把被拒液体双记账，可增殖）、W37（`add` 上方空气时返回 0 静默丢液，未入账）。
-3. **P2**：W27（桶取混合 cell 的组成/扣除不一致）、W30（放置不完整方块时容器接不住液体）、W34（海绵/样品瓶仍用摩尔份额分体积，W2 未贯通）、W35（含水方块破坏转换路径未 sync）；X24（谓词条件类型漂移）。
+2. **P1**：W29（WATERLOGGED 视图驱动原版水/岩浆反应）、W32（我们的液体与原版水/岩浆互不反应）。
+3. **P2**：W27（桶取混合 cell 的组成/扣除不一致）。
+
+> 2026-12-15 并行批次已修复：W30/W31/W33/W34/W35/W37/X24 与 V1/V3–V7（提交与测试见 `docs/work/*.md` 及各 merge commit）。`openliquidsreactaftermixing` 在合并后复现一次，重跑 144/144 通过（§七 已知共享 Store 时序问题）。
 
 ---
 
@@ -161,6 +163,14 @@ ConservationTest 扩展        端到端三律：支撑⊆输入 / 计数不增 
 - 文档旧路径/旧状态（`domains/`、`container/view/`、`variants/`、`substances.json`、`world/*.json`、`DATAPACK.md:363`）：属文档漂移，不是代码违规。
 - 仅标注“未实现”的提案（发现系统、跨相萃取、结构态 `Da` 判定、activity/μ 模型、`Ponder` 更多场景）：按委托要求不在本轮统计。
 - 已核对合规、勿重做：数值提供器只剩 `constant/ref`（`NumberProvider.java:43-48`）；reload listener 已注册（`Elesora.java:100`）；无 `getResourceAsStream`；`SolverStages` 驱动求解（`BindingSolver.java:61`）；催化剂是机理而非标记（`ReactionEngine.java:72-77`）；`jitter()` 已删；`SolventModel` 的 `valence==1/2` 已删（`SolventModel.java:29-41`）。
+
+### 10.7 并行批次发现的新问题（2026-12-15，由整合者编号）
+
+| # | 问题 | 证据 |
+|---|---|---|
+| W38 | `fillLiquidLayersAt`（`/elesora debugscene`、`/elesora liquidlayers`）按"纯元素且不互溶"挑样；X1 改为极性判据后纯单质极性恒 0，命令总是输出 `no immiscible element pair` 并留下空格。探针改用 `ELESORA_LIQUID_DEMO` 写受控 cell 绕过 | `Elesora.java:1368`；`docs/work/client-visuals.md` |
+| W39 | `mix` 与 W33 同型双记账：`addBatch` 已把拒绝量记入环境账，`mix` 又把同一部分退还给源 | `LiquidFieldManager.mix`；`docs/work/liquid-manager.md` |
+| X25 | `water_not_flammable` 锚点匹配的 `#minecraft:water` 是流体 tag，不是物品 tag → 锚点永不命中；`match_block` 对无物品的方块不可达；`is_container`/`is_anchor` 需 §10 裁决；`ratio/range/phase_is` 仍是无注册的约束词汇 | `preds/water_not_flammable.json`；`docs/work/predicates.md` |
 
 ---
 
