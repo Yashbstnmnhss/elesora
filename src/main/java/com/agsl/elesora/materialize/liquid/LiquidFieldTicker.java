@@ -4,7 +4,6 @@ import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.content.ModFluids;
 import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
@@ -20,10 +19,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 public final class LiquidFieldTicker {
     private static final double SHARE = 0.4;
@@ -50,6 +51,7 @@ public final class LiquidFieldTicker {
         }
         ElementTable reactionTable = ElementTableHolder.get();
         if (reactionTable != null) {
+            TreeSet<BlockPos> changed = new TreeSet<>();
             for (Map.Entry<BlockPos, ContentCell> entry : field.snapshot().entrySet()) {
                 ContentCell cell = entry.getValue();
                 if (cell.moles().size() < 2) {
@@ -59,8 +61,16 @@ public final class LiquidFieldTicker {
                         reactionTable);
                 if (reacted != cell) {
                     field.put(entry.getKey(), reacted);
+                    changed.add(entry.getKey());
                 }
             }
+            syncChanged(level, changed);
+        }
+    }
+
+    private static void syncChanged(ServerLevel level, Collection<BlockPos> changed) {
+        if (!changed.isEmpty()) {
+            LiquidFieldManager.sync(level, changed);
         }
     }
 
@@ -71,6 +81,7 @@ public final class LiquidFieldTicker {
         }
         ContentField field = ContentField.get(level);
         int budget = EVAPORATION_BUDGET;
+        TreeSet<BlockPos> changed = new TreeSet<>();
         for (Map.Entry<BlockPos, ContentCell> entry : field.snapshot().entrySet()) {
             if (budget-- <= 0) {
                 break;
@@ -120,6 +131,7 @@ public final class LiquidFieldTicker {
             double heatDrop = LatentHeat.drop(table, remaining.mixture(), heatAtoms);
             field.put(pos, remaining.withTemperature(HeatRules.Holder.get().clamp(
                     cell.temperature() - heatDrop)));
+            changed.add(pos);
             for (Map.Entry<CompositionData, Double> species : removed.entrySet()) {
                 String vapor = GasSubstance.of(table, species.getKey().counts()).formula();
                 FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 1.0,
@@ -127,6 +139,7 @@ public final class LiquidFieldTicker {
             }
             HeatLedger.balanceSensible(level, ledgerBefore);
         }
+        syncChanged(level, changed);
     }
 
     private static boolean exposed(ServerLevel level, BlockPos pos) {
@@ -143,6 +156,7 @@ public final class LiquidFieldTicker {
         ElementTable table = ElementTableHolder.get();
         ContentField field = ContentField.get(level);
         double exchanged = 0.0;
+        TreeSet<BlockPos> changed = new TreeSet<>();
         for (Map.Entry<BlockPos, ContentCell> entry : field.snapshot().entrySet()) {
             ContentCell cell = entry.getValue();
             if (cell.empty()) {
@@ -151,7 +165,7 @@ public final class LiquidFieldTicker {
             double ambient = LiquidFieldManager.ambient(level, entry.getKey());
             ContentCell relaxed = cell.relaxTo(ambient,
                     HeatRules.Holder.get().ambientRelax());
-            if (Math.abs(relaxed.temperature() - cell.temperature()) <= 1.0e-9) {
+            if (!differs(cell, relaxed)) {
                 continue;
             }
             if (table != null) {
@@ -159,10 +173,18 @@ public final class LiquidFieldTicker {
                         - HeatCapacity.of(table, cell) * cell.temperature();
             }
             field.put(entry.getKey(), relaxed);
+            changed.add(entry.getKey());
         }
         if (table != null) {
             HeatLedger.addEnvironment(level, -exchanged);
         }
+        syncChanged(level, changed);
+    }
+
+    static boolean differs(ContentCell before, ContentCell after) {
+        return Math.abs(after.temperature() - before.temperature()) > 1.0e-9
+                || Double.compare(after.volume(), before.volume()) != 0
+                || !after.moles().equals(before.moles());
     }
 
     public static void conduct(ServerLevel level) {
@@ -173,7 +195,7 @@ public final class LiquidFieldTicker {
         ContentField field = ContentField.get(level);
         Map<BlockPos, ContentCell> current = new HashMap<>(field.snapshot());
         double rate = HeatRules.Holder.get().conduction();
-        boolean changed = false;
+        TreeSet<BlockPos> changed = new TreeSet<>();
         for (Map.Entry<BlockPos, ContentCell> entry : field.snapshot().entrySet()) {
             BlockPos pos = entry.getKey();
             for (Direction direction : Direction.values()) {
@@ -192,7 +214,8 @@ public final class LiquidFieldTicker {
                     if (Math.abs(pair.first().temperature() - first.temperature()) > 1.0e-9) {
                         current.put(pos, pair.first());
                         current.put(other, pair.second());
-                        changed = true;
+                        changed.add(pos);
+                        changed.add(other);
                     }
                     continue;
                 }
@@ -218,11 +241,12 @@ public final class LiquidFieldTicker {
                 current.put(pos, first.withTemperature(
                         first.temperature() + heat / cellCapacity));
                 ReservoirHeat.set(level, reservoir, other, state.exchangeHeat(-heat));
-                changed = true;
+                changed.add(pos);
             }
         }
-        if (changed) {
+        if (!changed.isEmpty()) {
             field.putAll(current);
+            syncChanged(level, changed);
         }
     }
 
