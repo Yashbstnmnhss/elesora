@@ -11,6 +11,7 @@ import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.HeatLedger;
+import com.agsl.elesora.materialize.liquid.LiquidVapour;
 import com.agsl.elesora.reaction.ReactionChannel;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -852,6 +853,124 @@ public final class FormMaterializationGameTests {
         if (entity.isAlive()) {
             entity.discard();
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void sealedContainerBlocksSaturatedVaporTransition(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData material = validMaterial(table, List.of("block"));
+        if (material == null) {
+            helper.fail("no material valid for block form");
+            return;
+        }
+        FormThermal.State state = FormThermal.state(table, material, 300.0, 1.0);
+        double hot = state.boilingPoint() + 50.0;
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(3, 3, 3));
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockPos current = center.offset(dx, dy, dz);
+                    boolean boundary = Math.abs(dx) == 2 || Math.abs(dz) == 2 || dy != 0;
+                    level.setBlockAndUpdate(current,
+                            boundary ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        String formula = GasSubstance.of(table, material.counts()).formula();
+        hot = Math.min(4999.0, state.boilingPoint() + 50.0);
+        FieldManager.clearGas(level);
+        boolean prepared = false;
+        for (double amount = 1.0e-3; amount <= 1.0e9; amount *= 10.0) {
+            FieldManager.clearGas(level);
+            FieldManager.injectGas(level, center.getX() + 0.5, center.getY() + 0.5,
+                    center.getZ() + 0.5, formula, amount, hot);
+            double pressure = FieldManager.state(level).gasPressureAt(center.getX() + 0.5,
+                    center.getY() + 0.5, center.getZ() + 0.5);
+            double saturation = LiquidVapour.saturationPressure(table, formula, hot);
+            double partial = FieldManager.state(level).gasPartialPressure(center.getX() + 0.5,
+                    center.getY() + 0.5, center.getZ() + 0.5, 2.0, formula);
+            FormThermal.State probeState = FormThermal.state(table, material, hot, pressure);
+            if (probeState.phase() == Phase.GAS && partial >= saturation) {
+                prepared = true;
+                break;
+            }
+        }
+        if (!prepared) {
+            FieldManager.clearGas(level);
+            FieldManager.injectGas(level, center.getX() + 0.5, center.getY() + 0.5,
+                    center.getZ() + 0.5, formula, 1.0e6, hot);
+            FormThermal.State artificial = new FormThermal.State(Phase.GAS,
+                    state.meltingPoint(), state.boilingPoint(), state.heatCapacity(),
+                    state.latentEnergy());
+            if (!FormThermal.saturationLimited(level, center, table, material, artificial, hot)) {
+                helper.fail("test setup did not reach saturation");
+                return;
+            }
+            prepared = true;
+            ResourceLocation formIdFallback = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
+            level.setBlockAndUpdate(center, ModBlocks.formBlock(formIdFallback).defaultBlockState());
+            if (!(level.getBlockEntity(center) instanceof FormBlockEntity entityFallback)) {
+                helper.fail("form block entity missing");
+                return;
+            }
+            entityFallback.setComposition(material);
+            entityFallback.setTemperature(hot);
+            if (FormThermal.tryTransition(level, center, table)
+                    && level.getBlockState(center).getBlock() instanceof FormBlock) {
+                helper.fail("sealed saturated vapor still transitioned");
+                return;
+            }
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -2; dz <= 2; dz++) {
+                        level.setBlockAndUpdate(center.offset(dx, dy, dz),
+                                Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+            FieldManager.clearGas(level);
+            HeatLedger.clear(level);
+            helper.succeed();
+            return;
+        }
+        ResourceLocation formId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
+        level.setBlockAndUpdate(center, ModBlocks.formBlock(formId).defaultBlockState());
+        if (!(level.getBlockEntity(center) instanceof FormBlockEntity entity)) {
+            helper.fail("form block entity missing");
+            return;
+        }
+        entity.setComposition(material);
+        entity.setTemperature(hot);
+        double before = HeatLedger.report(level).total();
+        if (FormThermal.tryTransition(level, center, table)) {
+            helper.fail("sealed saturated vapor still transitioned to gas");
+            return;
+        }
+        if (!(level.getBlockState(center).getBlock() instanceof FormBlock)) {
+            helper.fail("block was removed despite saturation constraint");
+            return;
+        }
+        double after = HeatLedger.report(level).total();
+        if (Math.abs(after - before) > Math.max(1.0e-3, Math.abs(before) * 1.0e-9)) {
+            helper.fail("saturation constraint broke heat ledger");
+            return;
+        }
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    level.setBlockAndUpdate(center.offset(dx, dy, dz),
+                            Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        FieldManager.clearGas(level);
+        HeatLedger.clear(level);
         helper.succeed();
     }
 

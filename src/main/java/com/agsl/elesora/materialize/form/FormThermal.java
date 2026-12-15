@@ -4,6 +4,7 @@ import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.StructureKind;
 import com.agsl.elesora.binding.form.FormRules;
 import com.agsl.elesora.binding.form.FormRulesHolder;
+import com.agsl.elesora.container.EnclosureScanner;
 import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.content.ModBlocks;
@@ -19,6 +20,7 @@ import com.agsl.elesora.materialize.liquid.HeatRules;
 import com.agsl.elesora.materialize.liquid.LatentHeat;
 import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
 import com.agsl.elesora.materialize.liquid.LiquidPhaseChange;
+import com.agsl.elesora.materialize.liquid.LiquidVapour;
 import com.agsl.elesora.materialize.liquid.LiquidVolume;
 import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock;
 import com.agsl.elesora.substance.compound.Compound;
@@ -84,6 +86,9 @@ public final class FormThermal {
             if (entity.phaseChangeProgress() > 0.0 || entity.phaseChangeTarget() > 0.0) {
                 entity.setPhaseChangeState(0.0, 0.0);
             }
+            return false;
+        }
+        if (saturationLimited(level, pos, table, entity.composition(), state, temperature)) {
             return false;
         }
         double threshold = state.phase() == Phase.LIQUID
@@ -158,6 +163,24 @@ public final class FormThermal {
         HeatLedger.Report after = HeatLedger.report(level);
         HeatLedger.addEnvironment(level, before.total() - after.total());
         return true;
+    }
+
+    public static boolean saturationLimited(ServerLevel level, BlockPos pos, ElementTable table,
+                                            CompositionData material, State state,
+                                            double temperature) {
+        if (state.phase() != Phase.GAS && state.phase() != Phase.PLASMA) {
+            return false;
+        }
+        EnclosureScanner.Probe probe = EnclosureScanner.probe(
+                cell -> !cell.equals(pos) && level.getBlockState(cell).isSolidRender(level, cell),
+                pos, 4096, 16);
+        if (!probe.enclosure().sealed()) {
+            return false;
+        }
+        String formula = GasSubstance.of(table, material.counts()).formula();
+        double partial = FieldManager.gasPartialPressure(level, pos, 2.0, formula);
+        double saturation = LiquidVapour.saturationPressure(table, formula, temperature);
+        return saturation > 0.0 && partial >= saturation;
     }
 
     public static void tickWorld(ServerLevel level) {
