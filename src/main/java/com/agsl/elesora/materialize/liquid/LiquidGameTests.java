@@ -510,6 +510,43 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void addAboveAirBooksTheRemainder(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("no element table");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER);
+        BlockPos above = pos.above();
+        for (Direction direction : Direction.values()) {
+            if (direction != Direction.UP) {
+                level.setBlockAndUpdate(pos.relative(direction), Blocks.BARRIER.defaultBlockState());
+            }
+            if (direction != Direction.DOWN) {
+                level.setBlockAndUpdate(above.relative(direction),
+                        Blocks.BARRIER.defaultBlockState());
+            }
+        }
+        List<ElementCount> counts = List.of(new ElementCount(0, 2));
+        CompositionData species = new CompositionData(
+                GasSubstance.of(table, counts).formula(), counts);
+        LiquidFieldManager.add(level, pos, species, 2.0, 1.0);
+        LiquidFieldManager.add(level, above, species, 2.0, 1.0);
+        double beforeVolume = ContentLedger.environmentVolume(level);
+        double beforeMoles = ContentLedger.environmentMoles(level);
+        LiquidFieldManager.add(level, pos, species, 2.0, 0.5);
+        double lostVolume = ContentLedger.environmentVolume(level) - beforeVolume;
+        double lostMoles = ContentLedger.environmentMoles(level) - beforeMoles;
+        if (lostVolume < 0.5 - 1.0e-6 || lostMoles < 2.0 - 1.0e-6) {
+            helper.fail("remainder above air was dropped: volume=" + lostVolume
+                    + " moles=" + lostMoles);
+            return;
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void openLiquidsReactAfterMixing(GameTestHelper helper) {
         openLiquidsReactAfterMixing(helper, 0);

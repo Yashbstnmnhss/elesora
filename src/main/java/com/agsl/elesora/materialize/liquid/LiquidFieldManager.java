@@ -167,9 +167,6 @@ public final class LiquidFieldManager {
                 return 0.0;
             }
         }
-        if (level.getBlockState(pos.above()).isAir()) {
-            return 0.0;
-        }
         return remaining;
     }
 
