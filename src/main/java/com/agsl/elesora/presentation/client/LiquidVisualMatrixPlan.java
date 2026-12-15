@@ -74,7 +74,7 @@ final class LiquidVisualMatrixPlan {
         BREAK("break"),
         FLOW("flow"),
         NATURAL("natural"),
-        SEQUENCE("sequence");
+        PLACE("place");
 
         private final String id;
 
@@ -87,14 +87,15 @@ final class LiquidVisualMatrixPlan {
         }
     }
 
-    record Capture(Sample sample, Case caseName, Angle angle, int tickOffset) {
+    record Capture(Sample sample, Case caseName, Angle angle, int tickOffset,
+                   boolean sequence) {
         Capture(Sample sample, Case caseName, Angle angle) {
-            this(sample, caseName, angle, 0);
+            this(sample, caseName, angle, 0, false);
         }
 
         String file() {
             String base = "vis_" + sample.id() + "_" + caseName.id() + "_" + angle.id();
-            if (caseName == Case.SEQUENCE) {
+            if (sequence) {
                 base += "_t" + tickOffset;
             }
             return base + ".png";
@@ -104,7 +105,7 @@ final class LiquidVisualMatrixPlan {
     record Species(String formula, double moles) {
     }
 
-    record Layer(String tint, double volume) {
+    record Layer(String tint, double volume, double moles) {
     }
 
     record CellView(int x, int y, int z, String block, double volume, double temperature,
@@ -115,11 +116,27 @@ final class LiquidVisualMatrixPlan {
         static final CellState EMPTY = new CellState("", 0.0, 0.0);
     }
 
+    record Assertion(String name, String expected, String actual, boolean pass,
+                     boolean skipped) {
+    }
+
+    record Delta(double volume, double moles, int layers) {
+        static final Delta ZERO = new Delta(0.0, 0.0, 0);
+    }
+
     record Entry(String file, String sample, String caseName, String angle, int tickOffset,
                  double x, double y, double z, float xRot, float yRot,
                  long tick, long clientTick, String blockBefore, String holderBefore,
-                 String holderAfter, CellState cellBefore, CellState cellAfter,
-                 List<CellView> cells) {
+                 String holderAfter, CellState cellBefore, CellState cellAfter, Delta delta,
+                 List<Assertion> assertions, String anomaly, List<CellView> cells) {
+    }
+
+    record SeriesPoint(int tickOffset, double volume, double moles, int layers) {
+    }
+
+    record CaseSummary(String caseKey, int ticks, int passed, int failed, int skipped,
+                       double maxDeltaVolume, double maxDeltaMoles, int anomalies,
+                       List<SeriesPoint> series) {
     }
 
     private record Plan(List<Capture> captures, boolean bounded) {
@@ -130,9 +147,20 @@ final class LiquidVisualMatrixPlan {
             Sample.TRAPDOOR_CLOSED, Sample.TRAPDOOR_OPEN, Sample.DOOR_OPEN,
             Sample.CARPET, Sample.AIR, Sample.SOLID);
 
-    static final int MAX_CAPTURES = 120;
-    static final int FULL_BREAK_TICKS = 10;
-    static final int BOUNDED_BREAK_TICKS = 8;
+    static final List<Sample> EXTREME_SETTLED = List.of(
+            Sample.STAIRS, Sample.SLAB, Sample.FENCE, Sample.PANE,
+            Sample.TRAPDOOR_OPEN, Sample.CARPET);
+
+    static final List<Sample> LAYERED = List.of(
+            Sample.A_IMMISCIBLE, Sample.B_CHAIN, Sample.E_MIXED);
+
+    static final List<Sample> EXTREME_PLACE = List.of(
+            Sample.STAIRS, Sample.SLAB, Sample.FENCE, Sample.WALL,
+            Sample.PANE, Sample.TRAPDOOR_CLOSED);
+
+    static final int MAX_CAPTURES = 200;
+    static final int FULL_BREAK_TICKS = 8;
+    static final int BOUNDED_BREAK_TICKS = 6;
 
     private static final List<Capture> CURATED = List.of(
             new Capture(Sample.A_IMMISCIBLE, Case.SETTLED, Angle.TOP),
@@ -164,28 +192,33 @@ final class LiquidVisualMatrixPlan {
     }
 
     private static Plan plan() {
-        List<Capture> full = build(FULL_BREAK_TICKS, true);
+        List<Capture> full = build(FULL_BREAK_TICKS);
         if (full.size() <= MAX_CAPTURES) {
             return new Plan(List.copyOf(full), false);
         }
-        return new Plan(List.copyOf(build(BOUNDED_BREAK_TICKS, false)), true);
+        return new Plan(List.copyOf(build(BOUNDED_BREAK_TICKS)), true);
     }
 
-    private static List<Capture> build(int breakTicks, boolean topDown) {
+    private static List<Capture> build(int ticks) {
         List<Capture> captures = new ArrayList<>(CURATED);
-        for (Sample sample : EXTREMES) {
-            for (int offset = 0; offset <= breakTicks; offset++) {
-                captures.add(new Capture(sample, Case.SEQUENCE, Angle.OBLIQUE, offset));
-            }
-            if (topDown) {
-                captures.add(new Capture(sample, Case.SEQUENCE, Angle.TOP, 0));
-            }
-        }
+        sequences(captures, EXTREMES, Case.BREAK, ticks);
+        sequences(captures, EXTREME_SETTLED, Case.SETTLED, ticks);
+        sequences(captures, LAYERED, Case.SETTLED, ticks);
+        sequences(captures, EXTREME_PLACE, Case.PLACE, ticks);
         return captures;
     }
 
+    private static void sequences(List<Capture> captures, List<Sample> samples, Case caseName,
+                                  int ticks) {
+        for (Sample sample : samples) {
+            for (int offset = 0; offset <= ticks; offset++) {
+                captures.add(new Capture(sample, caseName, Angle.OBLIQUE, offset, true));
+            }
+        }
+    }
+
     static String manifest(String world, long worldSeed, long elementSeed, int plannedCaptures,
-                           boolean bounded, List<Entry> entries) {
+                           boolean bounded, List<CaseSummary> summary, List<Entry> entries) {
         StringBuilder json = new StringBuilder();
         json.append("{\n");
         json.append("  \"matrix\": \"elesora-liquid-visual\",\n");
@@ -195,6 +228,12 @@ final class LiquidVisualMatrixPlan {
         json.append("  \"bounded\": ").append(bounded).append(",\n");
         json.append("  \"plannedCaptures\": ").append(plannedCaptures).append(",\n");
         json.append("  \"capturedEntries\": ").append(entries.size()).append(",\n");
+        json.append("  \"summary\": [");
+        for (int index = 0; index < summary.size(); index++) {
+            json.append(index == 0 ? "\n" : ",\n");
+            json.append(summaryJson(summary.get(index), "    "));
+        }
+        json.append(summary.isEmpty() ? "],\n" : "\n  ],\n");
         json.append("  \"entries\": [");
         for (int index = 0; index < entries.size(); index++) {
             json.append(index == 0 ? "\n" : ",\n");
@@ -202,6 +241,32 @@ final class LiquidVisualMatrixPlan {
         }
         json.append(entries.isEmpty() ? "]\n" : "\n  ]\n");
         json.append("}\n");
+        return json.toString();
+    }
+
+    static String summaryJson(CaseSummary summary, String indent) {
+        StringBuilder json = new StringBuilder();
+        String field = indent + "  ";
+        json.append(indent).append("{\"case\": \"").append(escape(summary.caseKey()))
+                .append("\", \"ticks\": ").append(summary.ticks())
+                .append(", \"passed\": ").append(summary.passed())
+                .append(", \"failed\": ").append(summary.failed())
+                .append(", \"skipped\": ").append(summary.skipped())
+                .append(", \"maxDeltaVolume\": ").append(number(summary.maxDeltaVolume()))
+                .append(", \"maxDeltaMoles\": ").append(number(summary.maxDeltaMoles()))
+                .append(", \"anomalies\": ").append(summary.anomalies())
+                .append(", \"series\": [");
+        for (int index = 0; index < summary.series().size(); index++) {
+            SeriesPoint point = summary.series().get(index);
+            if (index > 0) {
+                json.append(", ");
+            }
+            json.append("{\"t\": ").append(point.tickOffset())
+                    .append(", \"volume\": ").append(number(point.volume()))
+                    .append(", \"moles\": ").append(number(point.moles()))
+                    .append(", \"layers\": ").append(point.layers()).append('}');
+        }
+        json.append("]}");
         return json.toString();
     }
 
@@ -231,6 +296,21 @@ final class LiquidVisualMatrixPlan {
                 .append(",\n");
         json.append(field).append("\"cellAfter\": ").append(cellStateJson(entry.cellAfter()))
                 .append(",\n");
+        json.append(field).append("\"delta\": ").append(deltaJson(entry.delta())).append(",\n");
+        json.append(field).append("\"anomaly\": \"").append(escape(entry.anomaly()))
+                .append("\",\n");
+        json.append(field).append("\"assertions\": [");
+        List<Assertion> assertions = entry.assertions();
+        for (int index = 0; index < assertions.size(); index++) {
+            Assertion assertion = assertions.get(index);
+            json.append(index == 0 ? "\n" : ",\n");
+            json.append(field).append("  {\"name\": \"").append(escape(assertion.name()))
+                    .append("\", \"expected\": \"").append(escape(assertion.expected()))
+                    .append("\", \"actual\": \"").append(escape(assertion.actual()))
+                    .append("\", \"pass\": ").append(assertion.pass())
+                    .append(", \"skipped\": ").append(assertion.skipped()).append('}');
+        }
+        json.append(assertions.isEmpty() ? "],\n" : "\n" + field + "],\n");
         json.append(field).append("\"cells\": [");
         List<CellView> cells = entry.cells();
         for (int index = 0; index < cells.size(); index++) {
@@ -240,6 +320,12 @@ final class LiquidVisualMatrixPlan {
         json.append(cells.isEmpty() ? "]\n" : "\n" + field + "]\n");
         json.append(indent).append('}');
         return json.toString();
+    }
+
+    private static String deltaJson(Delta delta) {
+        Delta value = delta == null ? Delta.ZERO : delta;
+        return "{\"volume\": " + number(value.volume()) + ", \"moles\": "
+                + number(value.moles()) + ", \"layers\": " + value.layers() + "}";
     }
 
     private static String cellStateJson(CellState state) {
@@ -272,7 +358,8 @@ final class LiquidVisualMatrixPlan {
                 json.append(", ");
             }
             json.append("{\"tint\": \"").append(escape(layer.tint()))
-                    .append("\", \"volume\": ").append(number(layer.volume())).append('}');
+                    .append("\", \"volume\": ").append(number(layer.volume()))
+                    .append(", \"moles\": ").append(number(layer.moles())).append('}');
         }
         json.append("]}");
         return json.toString();
