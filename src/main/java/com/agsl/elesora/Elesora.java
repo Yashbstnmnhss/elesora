@@ -17,6 +17,8 @@ import com.agsl.elesora.container.*;
 import com.agsl.elesora.content.GasParticles;
 import com.agsl.elesora.materialize.form.FormBlockArchive;
 import com.agsl.elesora.materialize.form.FormBlockIndex;
+import com.agsl.elesora.materialize.form.FormItemHeat;
+import com.agsl.elesora.materialize.form.FormThermal;
 import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
@@ -111,6 +113,8 @@ public class Elesora {
             FieldManager.tick(event.getServer());
             for (net.minecraft.server.level.ServerLevel level : event.getServer().getAllLevels()) {
                 com.agsl.elesora.materialize.liquid.LiquidFieldTicker.tick(level);
+                FormItemHeat.tick(level);
+                FormThermal.tickWorld(level);
                 if (level.getGameTime() % 200L == 0L) {
                     FormBlockArchive.reconcile(level);
                 }

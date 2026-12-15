@@ -1,8 +1,16 @@
 package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.binding.form.FormRules;
+import com.agsl.elesora.binding.form.FormRulesHolder;
 import com.agsl.elesora.container.FieldManager;
+import com.agsl.elesora.content.ModBlocks;
+import com.agsl.elesora.materialize.gas.engine.GasFormula;
+import com.agsl.elesora.materialize.gas.engine.GasGrid;
+import com.agsl.elesora.materialize.gas.engine.GasParcel;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
+import com.agsl.elesora.materialize.liquid.ContentCell;
+import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.HeatCapacity;
 import com.agsl.elesora.materialize.liquid.HeatLedger;
 import com.agsl.elesora.materialize.liquid.HeatRules;
@@ -10,8 +18,10 @@ import com.agsl.elesora.materialize.liquid.LatentHeat;
 import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
 import com.agsl.elesora.materialize.liquid.LiquidPhaseChange;
 import com.agsl.elesora.materialize.liquid.LiquidVolume;
+import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.agsl.elesora.thermo.Phase;
@@ -19,8 +29,14 @@ import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 
 public final class FormThermal {
     private FormThermal() {
@@ -77,6 +93,227 @@ public final class FormThermal {
         HeatLedger.addLatent(level, state.latentEnergy());
         HeatLedger.addEnvironment(level, -state.latentEnergy());
         return true;
+    }
+
+    public static void tickWorld(ServerLevel level) {
+        if (level == null) {
+            return;
+        }
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            return;
+        }
+        FormKineticsRules rules = FormKineticsRules.Holder.get();
+        if (rules.solidifyIntervalTicks() <= 0
+                || level.getGameTime() % rules.solidifyIntervalTicks() != 0) {
+            return;
+        }
+        tickWorldNow(level, table, rules);
+    }
+
+    public static void tickWorldNow(ServerLevel level, ElementTable table, FormKineticsRules rules) {
+        if (level == null || table == null || rules == null) {
+            return;
+        }
+        int budget = Math.max(0, rules.solidifyBudget());
+        for (Map.Entry<BlockPos, ContentCell> entry : ContentField.get(level).snapshot().entrySet()) {
+            if (budget-- <= 0) {
+                return;
+            }
+            BlockPos pos = entry.getKey();
+            BlockState blockState = level.getBlockState(pos);
+            if (!blockState.isAir() && !(blockState.getBlock() instanceof SubstanceLiquidBlock)) {
+                continue;
+            }
+            if (solidifyLiquid(level, pos, table)) {
+                continue;
+            }
+        }
+        List<GasGrid.Node> nodes = new ArrayList<>(FieldManager.state(level).gasNodes());
+        nodes.sort(Comparator.comparingInt(GasGrid.Node::x)
+                .thenComparingInt(GasGrid.Node::y)
+                .thenComparingInt(GasGrid.Node::z));
+        for (GasGrid.Node node : nodes) {
+            if (budget-- <= 0) {
+                return;
+            }
+            BlockPos pos = new BlockPos(node.x(), node.y(), node.z());
+            if (!level.getBlockState(pos).isAir()) {
+                continue;
+            }
+            String formula = null;
+            double available = 0.0;
+            for (Map.Entry<GasSubstance, GasParcel> part : node.parts().entrySet()) {
+                GasSubstance substance = part.getKey();
+                if (substance.counts().isEmpty() || substance.formula().isEmpty()) {
+                    continue;
+                }
+                double moles = part.getValue().moles();
+                if (formula == null || moles > available
+                        || (Math.abs(moles - available) <= 1.0e-9
+                        && substance.formula().compareTo(formula) < 0)) {
+                    formula = substance.formula();
+                    available = moles;
+                }
+            }
+            if (formula == null || available <= 1.0e-9) {
+                continue;
+            }
+            depositGas(level, pos, table, formula, available, node.temperature());
+        }
+    }
+
+    public static boolean solidifyLiquid(ServerLevel level, BlockPos pos, ElementTable table) {
+        if (level == null || pos == null || table == null) {
+            return false;
+        }
+        ContentField field = ContentField.get(level);
+        ContentCell cell = field.cell(pos);
+        if (cell.empty()) {
+            return false;
+        }
+        BlockState current = level.getBlockState(pos);
+        if (!current.isAir() && !(current.getBlock() instanceof SubstanceLiquidBlock)) {
+            return false;
+        }
+        CompositionData material = largestSpecies(cell);
+        if (material == null) {
+            return false;
+        }
+        double pressure = FieldManager.state(level).gasPressureAt(
+                pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+        double ambient = FieldManager.temperatureAt(level, pos);
+        double temperature = Math.max(cell.temperature(), ambient);
+        State state = state(table, material, temperature, pressure);
+        if (state.phase() != Phase.SOLID) {
+            return false;
+        }
+        FormRules.Rule rule = solidForm(table, material);
+        if (rule == null) {
+            return false;
+        }
+        Block block = ModBlocks.formBlock(rule.id());
+        if (block == null) {
+            return false;
+        }
+        double amount = cell.moles().getOrDefault(material, 0.0);
+        if (amount <= 0.0) {
+            return false;
+        }
+        HeatLedger.Report before = HeatLedger.report(level);
+        field.put(pos, cell.remove(material, amount));
+        placeSolid(level, pos, block, material, temperature);
+        HeatLedger.balanceSensible(level, before);
+        HeatLedger.addLatent(level, -state.latentEnergy());
+        HeatLedger.addEnvironment(level, state.latentEnergy());
+        return true;
+    }
+
+    public static boolean depositGas(ServerLevel level, BlockPos pos, ElementTable table,
+                                     String formula, double available, double temperature) {
+        if (level == null || pos == null || table == null || formula == null
+                || formula.isEmpty() || available <= 1.0e-9) {
+            return false;
+        }
+        BlockState current = level.getBlockState(pos);
+        if (!current.isAir() && !current.canBeReplaced()) {
+            return false;
+        }
+        List<ElementCount> counts;
+        try {
+            counts = GasFormula.parse(table, formula);
+        } catch (IllegalArgumentException error) {
+            return false;
+        }
+        CompositionData material = new CompositionData(GasSubstance.of(table, counts).formula(), counts);
+        if (material.empty()) {
+            return false;
+        }
+        double pressure = FieldManager.state(level).gasPressureAt(
+                pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+        double ambient = FieldManager.temperatureAt(level, pos);
+        double sampleTemperature = Math.max(temperature, ambient);
+        State state = state(table, material, sampleTemperature, pressure);
+        if (state.phase() != Phase.SOLID) {
+            return false;
+        }
+        FormRules.Rule rule = solidForm(table, material);
+        if (rule == null) {
+            return false;
+        }
+        Block block = ModBlocks.formBlock(rule.id());
+        if (block == null) {
+            return false;
+        }
+        FormKineticsRules kinetics = FormKineticsRules.Holder.get();
+        double requested = Math.min(available, Math.max(1.0e-6, kinetics.reactionMoles()));
+        HeatLedger.Report before = HeatLedger.report(level);
+        double absorbed = FieldManager.absorbGas(level, pos,
+                Math.max(0.5, kinetics.reactionRadius()), material.formula(), requested);
+        if (absorbed <= 1.0e-9) {
+            return false;
+        }
+        int atoms = Math.max(1, (int) Math.round(
+                LiquidPhaseChange.atoms(counts) * absorbed));
+        double capacity = HeatCapacity.of(table, counts, "solid");
+        double rise = capacity <= 1.0e-9 ? 0.0 : LatentHeat.energy(atoms) / capacity;
+        double solidTemperature = HeatRules.Holder.get().clamp(sampleTemperature + rise);
+        placeSolid(level, pos, block, material, solidTemperature);
+        HeatLedger.balanceSensible(level, before);
+        HeatLedger.addLatent(level, -state.latentEnergy());
+        HeatLedger.addEnvironment(level, state.latentEnergy());
+        return true;
+    }
+
+    private static CompositionData largestSpecies(ContentCell cell) {
+        CompositionData best = null;
+        double most = -1.0;
+        for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
+            CompositionData species = entry.getKey();
+            double moles = entry.getValue();
+            if (species == null || species.empty() || moles <= 0.0) {
+                continue;
+            }
+            if (best == null || moles > most + 1.0e-12
+                    || (Math.abs(moles - most) <= 1.0e-12
+                    && species.canonicalKey().compareTo(best.canonicalKey()) < 0)) {
+                best = species;
+                most = moles;
+            }
+        }
+        return best;
+    }
+
+    private static FormRules.Rule solidForm(ElementTable table, CompositionData material) {
+        FormRules.Rule best = null;
+        int bestUnits = -1;
+        for (FormRules.Rule rule : FormRulesHolder.get().rules()) {
+            if (rule.placement() != FormRules.Placement.BLOCK
+                    || ModBlocks.formBlock(rule.id()) == null) {
+                continue;
+            }
+            FormProperties properties = FormProperties.of(rule.id(), material, table,
+                    FormPropertiesRules.Holder.get());
+            if (!properties.formValid()) {
+                continue;
+            }
+            int units = FormConversion.units(rule.id());
+            if (units > bestUnits || (units == bestUnits && (best == null
+                    || rule.id().toString().compareTo(best.id().toString()) < 0))) {
+                best = rule;
+                bestUnits = units;
+            }
+        }
+        return best;
+    }
+
+    private static void placeSolid(ServerLevel level, BlockPos pos, Block block,
+                                   CompositionData material, double temperature) {
+        level.setBlock(pos, block.defaultBlockState(), 3);
+        if (level.getBlockEntity(pos) instanceof FormBlockEntity entity) {
+            entity.setComposition(material);
+            entity.setTemperature(temperature);
+        }
     }
 
     public static void tick(ServerLevel level, BlockPos pos, BlockState state, FormBlockEntity entity) {

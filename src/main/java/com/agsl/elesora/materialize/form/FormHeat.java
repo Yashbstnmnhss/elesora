@@ -1,5 +1,6 @@
 package com.agsl.elesora.materialize.form;
 
+import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.materialize.liquid.HeatCapacity;
 import com.agsl.elesora.materialize.liquid.HeatRules;
@@ -95,6 +96,55 @@ public final class FormHeat {
             return 0.0;
         }
         return HeatCapacity.of(table, entity.composition().counts(), "solid");
+    }
+
+    public static double capacity(ElementTable table, ItemStack stack) {
+        if (table == null || stack == null || stack.isEmpty()) {
+            return 0.0;
+        }
+        CompositionData material = stack.get(ElesoraComponents.COMPOSITION.get());
+        if (material == null || material.empty()) {
+            return 0.0;
+        }
+        return HeatCapacity.of(table, material.counts(), "solid") * stack.getCount();
+    }
+
+    public static double excessHeat(ElementTable table, ItemStack stack, double ambient) {
+        Double temperature = temperatureOf(stack);
+        if (temperature == null || ambient <= 0.0 || temperature <= ambient + EPSILON) {
+            return 0.0;
+        }
+        return capacity(table, stack) * (temperature - ambient);
+    }
+
+    public static double exchangeItem(ServerLevel level, ElementTable table, ItemStack stack,
+                                      double ambient) {
+        if (level == null || table == null || stack == null || stack.isEmpty()) {
+            return 0.0;
+        }
+        Double temperature = temperatureOf(stack);
+        if (temperature == null) {
+            return 0.0;
+        }
+        double reference = ambient > 0.0 ? ambient : ambient();
+        if (temperature <= reference + EPSILON) {
+            return 0.0;
+        }
+        double capacity = capacity(table, stack);
+        if (capacity <= 1.0e-9) {
+            return 0.0;
+        }
+        double oldExcess = capacity * (temperature - reference);
+        double relaxed = HeatCapacity.relax(temperature, reference,
+                HeatRules.Holder.get().ambientRelax());
+        apply(stack, relaxed, reference);
+        Double next = temperatureOf(stack);
+        double newExcess = next == null ? 0.0 : capacity * Math.max(0.0, next - reference);
+        double delta = newExcess - oldExcess;
+        if (Math.abs(delta) > 1.0e-9) {
+            HeatLedger.addEnvironment(level, -delta);
+        }
+        return -delta;
     }
 
     public static double exchange(ServerLevel level, ElementTable table,

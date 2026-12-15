@@ -5,6 +5,7 @@ import com.agsl.elesora.materialize.form.FormBlockArchive;
 import com.agsl.elesora.materialize.form.FormBlockEntity;
 import com.agsl.elesora.materialize.form.FormBlockIndex;
 import com.agsl.elesora.materialize.form.FormHeat;
+import com.agsl.elesora.materialize.form.FormItemHeat;
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
 import com.agsl.elesora.materialize.gas.engine.GasParcel;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
@@ -23,10 +24,10 @@ public final class HeatLedger extends SavedData {
     private static final String LATENT = "latent";
     private static final String ENVIRONMENT = "environment";
 
-    public record Report(double cells, double gas, double reservoirs, double solids, double latent,
-                         double environment) {
+    public record Report(double cells, double gas, double reservoirs, double solids, double items,
+                         double latent, double environment) {
         public double total() {
-            return cells + gas + reservoirs + solids + latent + environment;
+            return cells + gas + reservoirs + solids + items + latent + environment;
         }
     }
 
@@ -79,7 +80,8 @@ public final class HeatLedger extends SavedData {
             }
             solids += FormBlockArchive.unloadedHeat(level);
         }
-        return new Report(cells, gas, reservoirs, solids, get(level).latent,
+        double items = FormItemHeat.heat(level, table);
+        return new Report(cells, gas, reservoirs, solids, items, get(level).latent,
                 get(level).environment);
     }
 

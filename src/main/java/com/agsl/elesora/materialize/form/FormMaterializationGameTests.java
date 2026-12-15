@@ -6,6 +6,8 @@ import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.content.ModBlocks;
 import com.agsl.elesora.content.ModRecipes;
+import com.agsl.elesora.materialize.gas.engine.GasSubstance;
+import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.HeatLedger;
 import com.agsl.elesora.reaction.ReactionChannel;
@@ -646,6 +648,158 @@ public final class FormMaterializationGameTests {
             helper.fail("invalid material form was materialized");
             return;
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void formItemHeatCoolsInWorldAndConservesLedger(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData material = validMaterial(table, List.of("block", "ingot"));
+        if (material == null) {
+            helper.fail("no material valid for ingot form");
+            return;
+        }
+        ResourceLocation ingotForm = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "ingot");
+        ItemStack stack = FormMaterializer.item(ingotForm, material).orElse(null);
+        if (stack == null) {
+            helper.fail("ingot form item missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 3, 3));
+        FormHeat.apply(stack, 450.0, 300.0);
+        ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5,
+                pos.getZ() + 0.5, stack);
+        entity.setNoGravity(true);
+        level.addFreshEntity(entity);
+        double ambient = FieldManager.temperatureAt(level, entity.blockPosition());
+        HeatLedger.Report before = HeatLedger.report(level);
+        if (before.items() <= 0.0) {
+            helper.fail("hot item entity heat was not in ledger");
+            return;
+        }
+        FormItemHeat.tickNow(level);
+        HeatLedger.Report after = HeatLedger.report(level);
+        Double temperature = FormHeat.temperatureOf(entity.getItem());
+        if (temperature == null || temperature >= 450.0) {
+            helper.fail("item entity did not cool: " + temperature + " ambient=" + ambient);
+            return;
+        }
+        double tolerance = Math.max(1.0e-4, Math.abs(before.total()) * 1.0e-9);
+        if (Math.abs(after.total() - before.total()) > tolerance) {
+            helper.fail("item cooling broke heat ledger: " + before.total() + " -> "
+                    + after.total());
+            return;
+        }
+        if (after.items() >= before.items()) {
+            helper.fail("item heat did not decrease: " + before.items() + " -> " + after.items());
+            return;
+        }
+        entity.discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void liquidSolidifiesIntoFormAndConservesLedger(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData material = validMaterial(table, List.of("block"));
+        if (material == null) {
+            helper.fail("no material valid for block form");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        ContentField.get(level).put(pos, ContentCell.of(material, 1.0, 1.0, 250.0));
+        HeatLedger.Report before = HeatLedger.report(level);
+        if (!FormThermal.solidifyLiquid(level, pos, table)) {
+            helper.fail("cold liquid did not solidify");
+            return;
+        }
+        if (!(level.getBlockEntity(pos) instanceof FormBlockEntity entity)
+                || !entity.composition().equals(material)) {
+            helper.fail("solidified liquid did not create a material form block");
+            return;
+        }
+        if (!ContentField.get(level).cell(pos).empty()) {
+            helper.fail("solidified liquid remained in the liquid field");
+            return;
+        }
+        HeatLedger.Report after = HeatLedger.report(level);
+        double tolerance = Math.max(1.0e-4, Math.abs(before.total()) * 1.0e-9);
+        if (Math.abs(after.total() - before.total()) > tolerance) {
+            helper.fail("liquid solidification broke heat ledger: " + before.total() + " -> "
+                    + after.total());
+            return;
+        }
+        if (Math.abs(after.latent() - before.latent()) <= 1.0e-6
+                || after.environment() < before.environment() - tolerance) {
+            helper.fail("solidification latent exchange was not recorded: latent "
+                    + before.latent() + " -> " + after.latent() + " env "
+                    + before.environment() + " -> " + after.environment());
+            return;
+        }
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void gasDepositsIntoFormAndConservesLedger(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData material = validMaterial(table, List.of("block"));
+        if (material == null) {
+            helper.fail("no material valid for block form");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 4, 2));
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        FieldManager.clearGas(level);
+        String formula = GasSubstance.of(table, material.counts()).formula();
+        FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                formula, 1.0, 200.0);
+        HeatLedger.Report before = HeatLedger.report(level);
+        if (!FormThermal.depositGas(level, pos, table, formula, 1.0, 200.0)) {
+            helper.fail("cold gas did not deposit");
+            return;
+        }
+        if (!(level.getBlockEntity(pos) instanceof FormBlockEntity entity)
+                || !entity.composition().counts().equals(material.counts())) {
+            helper.fail("gas deposition did not create a material form block");
+            return;
+        }
+        HeatLedger.Report after = HeatLedger.report(level);
+        double tolerance = Math.max(1.0e-4, Math.abs(before.total()) * 1.0e-9);
+        if (Math.abs(after.total() - before.total()) > tolerance) {
+            helper.fail("gas deposition broke heat ledger: " + before.total() + " -> "
+                    + after.total());
+            return;
+        }
+        if (after.gas() >= before.gas()) {
+            helper.fail("gas was not consumed by deposition");
+            return;
+        }
+        if (Math.abs(after.latent() - before.latent()) <= 1.0e-6
+                || after.environment() < before.environment() - tolerance) {
+            helper.fail("deposition latent exchange was not recorded: latent "
+                    + before.latent() + " -> " + after.latent() + " env "
+                    + before.environment() + " -> " + after.environment());
+            return;
+        }
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        FieldManager.clearGas(level);
         helper.succeed();
     }
 
