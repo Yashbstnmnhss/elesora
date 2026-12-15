@@ -45,4 +45,19 @@ public final class TextComponentGameTests {
                 "unknown marker should be a question mark");
         helper.succeed();
     }
+
+    @GameTest(template = "empty", timeoutTicks = 20)
+    public static void partiallyKnownCompositionShowsUnknownAsOneGreyQuestionMark(
+            GameTestHelper helper) {
+        Component text = SubstanceText.formula("Ab?2", List.of(
+                new ElementShare("Ab", 1, 0x112233, 0.5, true),
+                new ElementShare("?", 2, 0xAAAAAA, 0.5, false)), 0xFFFFFF);
+
+        helper.assertTrue("Ab?".equals(text.getString()),
+                "unknown element must not be embedded as ?2 in the symbol, got "
+                        + text.getString());
+        helper.assertTrue(text.getSiblings().size() == 2,
+                "one symbol plus one unknown marker should be present");
+        helper.succeed();
+    }
 }

@@ -2,6 +2,7 @@ package com.agsl.elesora.presentation.client;
 
 import com.agsl.elesora.presentation.text.PartNames;
 import com.agsl.elesora.presentation.text.SegmentBar;
+import com.agsl.elesora.presentation.text.SegmentLabels;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -43,10 +44,8 @@ public final class ClientSegmentBar implements ClientTooltipComponent {
             }
             int color = segment.known() ? segment.color() & 0xFFFFFF : 0x5C5C5C;
             graphics.fill(left, y, right, y + BAR, 0xFF000000 | color);
-            String label = segment.label();
-            String shown = PartNames.label(label);
-            if (!shown.isEmpty() && shown.length() <= 3
-                    && font.width(shown) <= right - left - 3) {
+            String shown = inBarLabel(font, segment, right - left);
+            if (!shown.isEmpty()) {
                 int textX = left + (right - left - font.width(shown)) / 2;
                 graphics.drawString(font, shown, textX, y + (BAR - 8) / 2,
                         bright(color) ? 0xFF202020 : 0xFFFFFFFF, false);
@@ -61,11 +60,10 @@ public final class ClientSegmentBar implements ClientTooltipComponent {
             double fraction = 0.0;
             for (SegmentBar.Segment segment : segments) {
                 int width = (int) Math.round(Math.max(0.0, segment.fraction()) * WIDTH);
-                String label = segment.label();
-                String shown = PartNames.label(label);
-                if (shown.length() > 3 && font.width(shown) <= width - 2) {
+                String shown = belowLabel(font, segment, width);
+                if (!shown.isEmpty()) {
                     graphics.drawString(font, shown, cursor + (width - font.width(shown)) / 2,
-                            y + BAR + 2, 0xFFAAAAAA, false);
+                            y + BAR + 2, segment.known() ? 0xFFAAAAAA : 0xFF707070, false);
                 }
                 cursor += width;
                 fraction += segment.fraction();
@@ -75,6 +73,22 @@ public final class ClientSegmentBar implements ClientTooltipComponent {
             }
         }
         graphics.renderOutline(x - 1, y - 1, WIDTH + 2, BAR + 2, 0xFF000000);
+    }
+
+    private static String inBarLabel(Font font, SegmentBar.Segment segment, int room) {
+        return SegmentLabels.inBar(symbol(segment), percent(segment), room, font::width);
+    }
+
+    private static String belowLabel(Font font, SegmentBar.Segment segment, int room) {
+        return SegmentLabels.below(symbol(segment), percent(segment), room, font::width);
+    }
+
+    private static String symbol(SegmentBar.Segment segment) {
+        return PartNames.label(segment.label());
+    }
+
+    private static String percent(SegmentBar.Segment segment) {
+        return SegmentLabels.percent(segment.fraction());
     }
 
     private boolean needsBelowLabel() {

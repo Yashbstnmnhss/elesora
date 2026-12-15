@@ -14,7 +14,7 @@ public final class SubstanceText {
     }
 
     public static Component formula(String fallback, List<ElementShare> shares, int color) {
-        if (!complete(shares)) {
+        if (shares.isEmpty() || shares.stream().noneMatch(ElementShare::known)) {
             if (fallback.isEmpty()) {
                 return unknown();
             }
@@ -24,6 +24,10 @@ public final class SubstanceText {
         }
         MutableComponent root = Component.empty();
         for (ElementShare share : shares) {
+            if (!share.known()) {
+                root.append(unknown());
+                continue;
+            }
             int elementColor = rgb(share.color());
             root.append(Component.literal(share.symbol()).withStyle(style -> style
                     .withColor(elementColor)
