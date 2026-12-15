@@ -857,6 +857,59 @@ public final class FormMaterializationGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
+    public static void formPhysicalProjectionConservesMassAndVolume(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData material = validMaterial(table, List.of("block", "ingot"));
+        if (material == null) {
+            helper.fail("no material valid for block and ingot");
+            return;
+        }
+        ResourceLocation blockForm = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
+        ResourceLocation ingotForm = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "ingot");
+        double blockMass = FormPhysical.mass(table, material, blockForm);
+        double ingotMass = FormPhysical.mass(table, material, ingotForm);
+        if (blockMass <= 0.0 || ingotMass <= 0.0) {
+            helper.fail("physical mass projection was not positive");
+            return;
+        }
+        int blockUnits = FormConversion.units(blockForm);
+        int ingotUnits = FormConversion.units(ingotForm);
+        if (!FormPhysical.conservesMass(blockUnits, ingotUnits * 9, 1.0e-9)
+                || Math.abs(blockMass - ingotMass * 9.0) > 1.0e-6) {
+            helper.fail("mass projection did not follow form units: block=" + blockMass
+                    + " nineIngots=" + ingotMass * 9.0);
+            return;
+        }
+        double blockVolume = FormPhysical.volume(blockForm);
+        double ingotVolume = FormPhysical.volume(ingotForm);
+        if (blockVolume <= 0.0 || ingotVolume <= 0.0) {
+            helper.fail("physical volume projection was not positive");
+            return;
+        }
+        if (!FormPhysical.conservesVolume(blockForm, 1, ingotForm, 9, 0.15)) {
+            helper.fail("block/ingot volume projection diverged: block=" + blockVolume
+                    + " nineIngots=" + ingotVolume * 9.0);
+            return;
+        }
+        if (FormPhysical.volumeOfUnits(blockForm, blockUnits) != blockVolume
+                && Math.abs(FormPhysical.volumeOfUnits(blockForm, blockUnits) - blockVolume) > 1.0e-9) {
+            helper.fail("volumeOfUnits did not preserve full-block volume");
+            return;
+        }
+        ItemStack stack = FormMaterializer.blockItem(blockForm, material).orElse(null);
+        if (stack == null || Math.abs(FormPhysical.volume(stack) - blockVolume) > 1.0e-9
+                || Math.abs(FormPhysical.mass(stack, table) - blockMass) > 1.0e-6) {
+            helper.fail("stack physical projection mismatch");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
     public static void sealedContainerBlocksSaturatedVaporTransition(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
