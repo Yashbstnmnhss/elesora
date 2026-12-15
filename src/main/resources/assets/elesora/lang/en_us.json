@@ -79,6 +79,5 @@
   "elesora.gauge.hint": "Aim at it to read the value",
   "fluid_type.elesora.substance": "Substance",
   "block.elesora.substance": "Substance",
-  "item.elesora.vial": "Vial",
   "item.elesora.compound_sample": "Compound Sample"
 }

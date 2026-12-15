@@ -16,7 +16,7 @@ class SubstanceViewTest {
     void compoundUsesElementBarOnly() {
         SubstanceView view = SubstanceView.of(ELEMENTS, List.of(), new LiquidLayerChips(List.of()));
 
-        assertEquals(SubstanceView.Form.COMPOUND, view.form());
+        assertEquals(SubstanceView.CompositionForm.COMPOUND, view.compositionForm());
         assertEquals(1, view.bars().size());
         assertInstanceOf(CompositionBar.class, view.bars().getFirst());
     }
@@ -28,7 +28,7 @@ class SubstanceViewTest {
                 new LiquidLayerChips.Chip(0x22BB33, 0.5, "Bb2")));
         SubstanceView view = SubstanceView.of(ELEMENTS, List.of(), layers);
 
-        assertEquals(SubstanceView.Form.MIXTURE, view.form());
+        assertEquals(SubstanceView.CompositionForm.MIXTURE, view.compositionForm());
         assertEquals(2, view.bars().size());
         assertInstanceOf(LiquidLayerChips.class, view.bars().get(0));
         assertInstanceOf(CompositionBar.class, view.bars().get(1));
@@ -39,7 +39,7 @@ class SubstanceViewTest {
         SubstanceView view = SubstanceView.of(ELEMENTS,
                 List.of("head Fe2", "handle C6"), new LiquidLayerChips(List.of()));
 
-        assertEquals(SubstanceView.Form.COMPOSITE, view.form());
+        assertEquals(SubstanceView.CompositionForm.COMPOSITE, view.compositionForm());
         assertEquals(2, view.bars().size());
         assertInstanceOf(PartsBar.class, view.bars().get(0));
         assertInstanceOf(CompositionBar.class, view.bars().get(1));
@@ -51,7 +51,7 @@ class SubstanceViewTest {
                 new ElementShare("Xx", 2, 0xFF112233, 1.0, true)),
                 List.of(), new LiquidLayerChips(List.of()));
 
-        assertEquals(SubstanceView.Form.COMPOUND, view.form());
+        assertEquals(SubstanceView.CompositionForm.COMPOUND, view.compositionForm());
         assertEquals(0, view.bars().size());
     }
 }

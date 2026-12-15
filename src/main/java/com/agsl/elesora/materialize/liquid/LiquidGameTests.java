@@ -732,12 +732,6 @@ public final class LiquidGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
-    public static void vialFillsAndPoursBack(GameTestHelper helper) {
-        carrierFillsAndPoursBack(helper,
-                com.agsl.elesora.content.ModItems.VIAL.get(), "vial");
-    }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
     public static void compoundSampleFillsAndPoursBack(GameTestHelper helper) {
         carrierFillsAndPoursBack(helper,
                 com.agsl.elesora.content.ModItems.COMPOUND_SAMPLE.get(),

@@ -78,12 +78,12 @@ public final class SpongeContentGameTests {
         ContentField.get(level).put(pos, cell);
         Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
         player.setItemInHand(InteractionHand.MAIN_HAND,
-                new ItemStack(ModItems.VIAL.get()));
+                new ItemStack(ModItems.COMPOUND_SAMPLE.get()));
         var result = SpongeContent.squeeze(level, pos, player, InteractionHand.MAIN_HAND,
                 new AbsorbentSpec(ResourceLocation.parse("elesora:test"),
                         List.of(ResourceLocation.parse("minecraft:wet_sponge")), 1.0, 2, WET, DRY));
         if (!result.consumesAction()) {
-            helper.fail("squeeze rejected a vial carrier");
+            helper.fail("squeeze rejected a sample carrier");
             return;
         }
         ItemStack stack = player.getMainHandItem();

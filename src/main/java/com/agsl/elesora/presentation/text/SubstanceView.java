@@ -3,9 +3,9 @@ package com.agsl.elesora.presentation.text;
 import java.util.ArrayList;
 import java.util.List;
 
-public record SubstanceView(Form form, List<ElementShare> elements, List<String> parts,
+public record SubstanceView(CompositionForm compositionForm, List<ElementShare> elements, List<String> parts,
                             LiquidLayerChips layers) {
-    public enum Form {
+    public enum CompositionForm {
         COMPOUND, COMPOSITE, MIXTURE
     }
 
@@ -18,17 +18,17 @@ public record SubstanceView(Form form, List<ElementShare> elements, List<String>
                                    LiquidLayerChips layers) {
         LiquidLayerChips safeLayers = layers == null ? new LiquidLayerChips(List.of()) : layers;
         List<String> safeParts = parts == null ? List.of() : parts;
-        Form form = !safeParts.isEmpty() ? Form.COMPOSITE
-                : safeLayers.layered() ? Form.MIXTURE : Form.COMPOUND;
+        CompositionForm form = !safeParts.isEmpty() ? CompositionForm.COMPOSITE
+                : safeLayers.layered() ? CompositionForm.MIXTURE : CompositionForm.COMPOUND;
         return new SubstanceView(form, elements, safeParts, safeLayers);
     }
 
     public List<SegmentBar> bars() {
         List<SegmentBar> bars = new ArrayList<>(2);
-        if (form == Form.COMPOSITE && !parts.isEmpty()) {
+        if (compositionForm == CompositionForm.COMPOSITE && !parts.isEmpty()) {
             bars.add(new PartsBar(parts));
         }
-        if (form == Form.MIXTURE && layers.layered()) {
+        if (compositionForm == CompositionForm.MIXTURE && layers.layered()) {
             bars.add(layers);
         }
         if (elements.size() >= 2) {

@@ -79,6 +79,5 @@
     "elesora.gauge.hint": "对准仪表以读取数值",
     "fluid_type.elesora.substance": "物质",
     "block.elesora.substance": "物质",
-    "item.elesora.vial": "采样瓶",
     "item.elesora.compound_sample": "化合物样本"
 }

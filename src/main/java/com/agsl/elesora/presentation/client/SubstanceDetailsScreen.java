@@ -67,7 +67,7 @@ public class SubstanceDetailsScreen extends Screen {
                     cell.temperature(), GRAY)));
         }
         elements.add(Either.left(Component.translatable(
-                "elesora.form." + view.form().name().toLowerCase())));
+                "elesora.form." + view.compositionForm().name().toLowerCase())));
         DetailsSelection.suppressHint(true);
         try {
             graphics.renderComponentTooltipFromElements(font, elements, width / 2 + 8,
