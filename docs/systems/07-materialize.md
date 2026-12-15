@@ -269,7 +269,7 @@ bodies: 连通分量，体积=节点数
 ### 9.1 数据
 
 - `ContentCell`：`volume`（原版 level 即体积）+ `Map<组成身份, 摩尔数>`；**不存层**，层是派生视图；
-- `LiquidLayers.of(table, cell)`：先按 `liquidSpeciesBudget`（默认 24）取摩尔最大的物种，其余按“最接近的已选物种密度”并入；再按 `mixing.polarity_gap` 做并查集分组（密度只用于排序与二次切分），并对每组按密度跨度二次切分（避免传递闭包把跨度大的组分进一层）；按密度降序（索引 0 为最重/最底层），层体积按**质量份额**（moles × density）分摊，无质量时回落摩尔份额；Σ层体积 = cell 体积、Σ层摩尔 = cell 摩尔，不落存档；
+- `LiquidLayers.of(table, cell)`：先按 `liquidSpeciesBudget`（默认 24）取摩尔最大的物种，其余按“最接近的已选物种密度”并入；按 `canonicalKey` 排序后做贪心地标分组，保证同组任意两者极性差 ≤ `mixing.polarity_gap`（密度只用于排序与质量份额分摊）；按密度降序（索引 0 为最重/最底层），层体积按**质量份额**（moles × density）分摊，无质量时回落摩尔份额；Σ层体积 = cell 体积、Σ层摩尔 = cell 摩尔，不落存档；
 - `ContentField`：每维度 `SavedData`，`BlockPos -> ContentCell`，只存有液体/内容的位置；只持久化组成与体积；
 - `LiquidFieldManager`：`add`（容量溢出按方向推送）/ `remove` / `mix`（只转移，不堆层）/ `takeLayer`（按点击高度选层）/ `spill`（方块放入时挤开液体）/ `sync`；
 - `ContentCapacity`：自由方块容量 1.0；固体按 `Porosity` 算孔隙容量；`AbsorbentSpec` 可覆盖海绵类容量；
