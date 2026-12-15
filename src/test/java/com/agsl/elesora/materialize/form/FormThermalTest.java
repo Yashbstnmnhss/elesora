@@ -5,6 +5,8 @@ import com.agsl.elesora.binding.StructureKind;
 import com.agsl.elesora.container.ReactionEnvironment;
 import com.agsl.elesora.materialize.liquid.HeatRules;
 import com.agsl.elesora.reaction.ReactionChannel;
+import com.agsl.elesora.reaction.StoichEntry;
+import net.minecraft.core.BlockPos;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -133,6 +135,22 @@ class FormThermalTest {
                 FormReaction.catalystRecoveredOccupancy(0.8, 0.1),
                 FormReaction.catalystRecoveredIntegrity(0.5, 0.1))
                 > FormReaction.catalystActivity(0.8, 0.5));
+    }
+
+    @Test
+    void reversePartnerUsesChannelStoichiometryAndDiffusionTargets() {
+        ReactionChannel channel = new ReactionChannel("formation",
+                List.of(new StoichEntry("A", 1), new StoichEntry("B", 2)), List.of(),
+                List.of(new ElementCount(0, 1)), List.of(new ElementCount(0, 1)),
+                List.of(), -12.0, 1.0, 100.0, 1.0, true, List.of());
+        CompositionData partner = new CompositionData("B", List.of(new ElementCount(1, 1)));
+        assertEquals(2.0 * FormKineticsRules.Holder.get().reactionMoles(),
+                FormReaction.reversePartnerMoles(channel, partner), 1.0e-9);
+        List<BlockPos> targets = FormReaction.diffusionTargets(BlockPos.ZERO, 2);
+        assertEquals(2, targets.size());
+        assertEquals(new BlockPos(0, -1, 0), targets.get(0));
+        assertEquals(new BlockPos(0, 1, 0), targets.get(1));
+        assertTrue(FormReaction.diffusionTargets(BlockPos.ZERO, 0).isEmpty());
     }
 
     private static int atoms(List<ElementCount> counts) {

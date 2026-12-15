@@ -16,6 +16,7 @@ import com.agsl.elesora.materialize.liquid.LiquidVolume;
 import com.agsl.elesora.content.ModBlocks;
 import com.agsl.elesora.reaction.ReactionChannel;
 import com.agsl.elesora.reaction.ReactionContext;
+import com.agsl.elesora.reaction.StoichEntry;
 import com.agsl.elesora.reaction.ReactionEngine;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
@@ -27,6 +28,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -160,13 +162,88 @@ public final class FormReaction {
         }
     }
 
+    public static double reversePartnerMoles(ReactionChannel channel, CompositionData partner) {
+        if (channel == null || partner == null || partner.empty()) {
+            return 0.0;
+        }
+        double coefficient = partnerCoefficient(channel.reactants(), partner.formula());
+        if (coefficient <= 0.0) {
+            coefficient = partnerCoefficient(channel.products(), partner.formula());
+        }
+        return FormKineticsRules.Holder.get().reactionMoles() * Math.max(1.0, coefficient);
+    }
+
+    private static double partnerCoefficient(List<StoichEntry> entries, String formula) {
+        double total = 0.0;
+        for (var entry : entries) {
+            if (entry.formula().equals(formula)) {
+                total += Math.max(1, entry.coefficient());
+            }
+        }
+        return total;
+    }
+
+    public static List<BlockPos> diffusionTargets(BlockPos origin, int budget) {
+        if (origin == null || budget <= 0) {
+            return List.of();
+        }
+        List<BlockPos> targets = new ArrayList<>();
+        for (Direction direction : Direction.values()) {
+            if (targets.size() >= budget) {
+                break;
+            }
+            targets.add(origin.relative(direction));
+        }
+        return List.copyOf(targets);
+    }
+
+    private static void releaseGas(ServerLevel level, BlockPos pos, String formula,
+                                   double moles, double temperature, int budget) {
+        List<BlockPos> targets = diffusionTargets(pos, budget);
+        if (targets.isEmpty() || moles <= 1.0e-9) {
+            return;
+        }
+        double share = moles / targets.size();
+        for (BlockPos target : targets) {
+            FieldManager.injectGas(level, target.getX() + 0.5, target.getY() + 0.5,
+                    target.getZ() + 0.5, formula, share, temperature);
+        }
+    }
+
+    private static void releaseLiquid(ServerLevel level, BlockPos pos, CompositionData partner,
+                                      double moles, double temperature, int budget) {
+        List<BlockPos> targets = diffusionTargets(pos, budget);
+        if (targets.isEmpty() || moles <= 1.0e-9) {
+            return;
+        }
+        double remaining = moles;
+        double totalVolume = LiquidVolume.FULL;
+        for (BlockPos target : targets) {
+            if (remaining <= 1.0e-9 || !LiquidFieldManager.canHold(level, target)) {
+                continue;
+            }
+            double free = Math.max(0.0, LiquidFieldManager.capacity(level, target)
+                    - LiquidFieldManager.cell(level, target).volume());
+            if (free <= 1.0e-6) {
+                continue;
+            }
+            double share = Math.min(remaining, moles / targets.size());
+            double volume = Math.min(free, totalVolume * (share / Math.max(1.0e-9, moles)));
+            if (volume <= 1.0e-6) {
+                continue;
+            }
+            LiquidFieldManager.add(level, target, partner, share, volume, temperature);
+            remaining -= share;
+        }
+    }
+
     private static void closeLedger(ServerLevel level, HeatLedger.Report before) {
         HeatLedger.Report after = HeatLedger.report(level);
         HeatLedger.addEnvironment(level, before.total() - after.total());
     }
 
     private static boolean releaseSolid(ServerLevel level, BlockPos pos, ElementTable table,
-                                        CompositionData partner, double temperature) {
+                                        CompositionData partner, double temperature, int maxBlocks) {
         FormRules.Rule rule = null;
         int bestUnits = -1;
         for (FormRules.Rule candidate : FormRulesHolder.get().rules()) {
@@ -187,28 +264,23 @@ public final class FormReaction {
         if (rule == null) {
             return false;
         }
-        BlockPos target = null;
-        for (Direction direction : Direction.values()) {
-            BlockPos next = pos.relative(direction);
-            if (level.getBlockState(next).isAir()) {
-                target = next;
-                break;
-            }
-        }
-        if (target == null) {
-            return false;
-        }
         Block block = ModBlocks.formBlock(rule.id());
         if (block == null) {
             return false;
         }
-        level.setBlock(target, block.defaultBlockState(), 3);
-        if (level.getBlockEntity(target) instanceof FormBlockEntity released) {
-            released.setComposition(partner);
-            released.setTemperature(temperature);
-            return true;
+        int placed = 0;
+        for (BlockPos target : diffusionTargets(pos, Math.max(1, maxBlocks))) {
+            if (!level.getBlockState(target).isAir()) {
+                continue;
+            }
+            level.setBlock(target, block.defaultBlockState(), 3);
+            if (level.getBlockEntity(target) instanceof FormBlockEntity released) {
+                released.setComposition(partner);
+                released.setTemperature(temperature);
+                placed++;
+            }
         }
-        return false;
+        return placed > 0;
     }
 
     public static double progressStep(ReactionChannel channel, double porosity) {
@@ -323,9 +395,9 @@ public final class FormReaction {
                 && !entity.reverseComposition().empty();
         if (reverse) {
             HeatLedger.Report before = HeatLedger.report(level);
-            FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5,
-                    pos.getZ() + 0.5, partner.formula(), rules.reactionMoles(),
-                    entity.temperature());
+            releaseGas(level, pos, partner.formula(),
+                    reversePartnerMoles(candidate.channel(), partner), entity.temperature(),
+                    rules.diffusionGradientBudget());
             applyComposition(level, table, entity, product, candidate.channel());
             closeLedger(level, before);
             return true;
@@ -440,7 +512,11 @@ public final class FormReaction {
                     && !entity.reverseComposition().empty();
             HeatLedger.Report before = HeatLedger.report(level);
             if (reverse) {
-                releaseSolid(level, pos, table, partner.composition(), temperature);
+                double partnerMoles = reversePartnerMoles(candidate.channel(), partner.composition());
+                int blocks = Math.max(1, (int) Math.round(
+                        partnerMoles / Math.max(1.0e-6, FormKineticsRules.Holder.get().reactionMoles())));
+                releaseSolid(level, pos, table, partner.composition(), temperature,
+                        Math.min(blocks, Math.max(1, FormKineticsRules.Holder.get().diffusionGradientBudget())));
                 applyComposition(level, table, entity, product, candidate.channel());
                 closeLedger(level, before);
                 return true;
@@ -497,9 +573,9 @@ public final class FormReaction {
             double amount = cell.moles().getOrDefault(partner, 0.0);
             HeatLedger.Report before = HeatLedger.report(level);
             if (reverse) {
-                LiquidFieldManager.add(level, other, partner,
-                        FormKineticsRules.Holder.get().reactionMoles(),
-                        LiquidVolume.FULL, temperature);
+                releaseLiquid(level, pos, partner,
+                        reversePartnerMoles(candidate.channel(), partner), temperature,
+                        FormKineticsRules.Holder.get().diffusionGradientBudget());
                 applyComposition(level, table, entity, product, candidate.channel());
                 closeLedger(level, before);
                 return true;
