@@ -70,3 +70,9 @@ BUILD SUCCESSFUL in 33s
 - `LiquidFieldManager.sync` sends a full client replacement but only includes cells near the supplied centers. A sync for one region therefore drops the client visuals of distant regions until their next sync. Noticed while adding the W35 sync; existing sync callers share the behaviour.
 - `SubstanceFlowing.spreadTo` now refuses to create outflow from an empty BE cell, but an empty `SubstanceLiquidBlock` that already exists is only cleaned up by vanilla decay; there is no explicit removal in `tick`. Consider removing empty BE blocks on tick.
 - `SubstanceLiquidBlockEntity.setContent` still rebuilds the cell from atom counts and `fluidAmount()/8`. It is no longer on the outflow path, but command/phase-change callers that already have real moles should prefer `setCell` to avoid a second truth.
+
+## Scope guidance (user, 2026-12-15)
+
+- Generalised-waterlogged blocks are not easy to fix. Keep the W30/W31/W35 fixes conservative; do not change vanilla waterlogged semantics beyond what the entry needs.
+- For visual verification, use tick stepping (`/tick` freeze/step) to capture precise frames instead of relying on wall-clock timing, then compare frames.
+- Always clean up temporary blocks, entities, gamerules and saved state created for probes.
