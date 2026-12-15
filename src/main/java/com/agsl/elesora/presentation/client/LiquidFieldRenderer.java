@@ -122,7 +122,8 @@ public final class LiquidFieldRenderer {
                     for (int index = 0; index < stacked.size(); index++) {
                         LiquidFieldPayload.Layer layer = stacked.get(index);
                         boolean uppermost = index == stacked.size() - 1;
-                        List<Integer> rims = uppermost ? rims(stacked, index) : List.of();
+                        List<Integer> rims = uppermost ? rims(stacked, index, cellVolume)
+                                : List.of();
                         double from = cursor;
                         cursor += layer.height();
                         double top = Math.min(surfaceY, voidMinY + Math.min(1.0,
@@ -164,7 +165,8 @@ public final class LiquidFieldRenderer {
             for (int index = 0; index < layers.size(); index++) {
                 LiquidFieldPayload.Layer layer = layers.get(index);
                 boolean uppermost = index == layers.size() - 1;
-                List<Integer> rims = uppermost ? rims(layers, index) : List.of();
+                List<Integer> rims = uppermost ? rims(layers, index, cellVolume)
+                        : List.of();
                 int color = layer.tint();
                 float red = ((color >> 16) & 0xFF) / 255.0F;
                 float green = ((color >> 8) & 0xFF) / 255.0F;
@@ -508,7 +510,11 @@ public final class LiquidFieldRenderer {
         }
     }
 
-    private static List<Integer> rims(List<LiquidFieldPayload.Layer> layers, int uppermost) {
+    private static List<Integer> rims(List<LiquidFieldPayload.Layer> layers, int uppermost,
+                                      double volume) {
+        if (uppermost == 0 && layers.getFirst().height() >= volume * 0.9) {
+            return List.of();
+        }
         int[] tints = new int[layers.size()];
         for (int index = 0; index < layers.size(); index++) {
             tints[index] = layers.get(index).tint();

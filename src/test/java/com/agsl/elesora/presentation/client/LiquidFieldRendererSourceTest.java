@@ -29,9 +29,9 @@ class LiquidFieldRendererSourceTest {
     @Test
     void stackedLayersGetAnInterfaceRimAndShadedSides() throws Exception {
         String text = source();
-        assertTrue(text.contains("List<Integer> rims = uppermost ? rims(layers, index) : List.of();"),
+        assertTrue(text.contains("List<Integer> rims = uppermost ? rims(layers, index, cellVolume)"),
                 "the upper layer of a free stack must derive interface rims");
-        assertTrue(text.contains("List<Integer> rims = uppermost ? rims(stacked, index) : List.of();"),
+        assertTrue(text.contains("List<Integer> rims = uppermost ? rims(stacked, index, cellVolume)"),
                 "the upper layer of a contained stack must derive interface rims");
         assertTrue(text.contains("private static void surface("),
                 "the surface must be drawn with its interface rings");
