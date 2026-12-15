@@ -14,11 +14,14 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class LiquidFieldManager {
@@ -431,14 +434,18 @@ public final class LiquidFieldManager {
     }
 
     public static void sync(ServerLevel level, BlockPos center) {
+        sync(level, List.of(center));
+    }
+
+    static void sync(ServerLevel level, Collection<BlockPos> centers) {
+        if (centers == null || centers.isEmpty()) {
+            return;
+        }
         ElementTable table = ElementTableHolder.get();
+        Map<BlockPos, ContentCell> snapshot = ContentField.get(level).snapshot();
         List<LiquidFieldPayload.Cell> cells = new ArrayList<>();
-        for (Map.Entry<BlockPos, ContentCell> entry : ContentField.get(level).snapshot().entrySet()) {
-            BlockPos pos = entry.getKey();
-            if (pos.distSqr(center) > 64.0 * 64.0 || entry.getValue().moles().isEmpty()) {
-                continue;
-            }
-            ContentCell cell = entry.getValue();
+        for (BlockPos pos : syncPositions(snapshot, centers)) {
+            ContentCell cell = snapshot.get(pos);
             int tint = table == null ? 0xB8C6D9
                     : LiquidProperties.of(table, cell.mixture(), cell.temperature()).tint();
             List<LiquidFieldPayload.Layer> layers = new ArrayList<>();
@@ -474,6 +481,49 @@ public final class LiquidFieldManager {
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, payload);
             }
         }
+    }
+
+    static List<BlockPos> syncPositions(Map<BlockPos, ContentCell> snapshot,
+                                        Collection<BlockPos> centers) {
+        Set<BlockPos> ordered = new TreeSet<>(centers);
+        Map<BlockPos, List<BlockPos>> buckets = new HashMap<>();
+        for (BlockPos center : ordered) {
+            BlockPos bucket = new BlockPos(Math.floorDiv(center.getX(), 64),
+                    Math.floorDiv(center.getY(), 64), Math.floorDiv(center.getZ(), 64));
+            buckets.computeIfAbsent(bucket, ignored -> new ArrayList<>()).add(center);
+        }
+        List<BlockPos> selected = new ArrayList<>();
+        for (Map.Entry<BlockPos, ContentCell> entry : snapshot.entrySet()) {
+            if (entry.getValue().moles().isEmpty()) {
+                continue;
+            }
+            if (nearAny(entry.getKey(), buckets)) {
+                selected.add(entry.getKey());
+            }
+        }
+        return List.copyOf(selected);
+    }
+
+    private static boolean nearAny(BlockPos pos, Map<BlockPos, List<BlockPos>> buckets) {
+        int x = Math.floorDiv(pos.getX(), 64);
+        int y = Math.floorDiv(pos.getY(), 64);
+        int z = Math.floorDiv(pos.getZ(), 64);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    List<BlockPos> centers = buckets.get(new BlockPos(x + dx, y + dy, z + dz));
+                    if (centers == null) {
+                        continue;
+                    }
+                    for (BlockPos center : centers) {
+                        if (pos.distSqr(center) <= 64.0 * 64.0) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     public static void mix(ServerLevel level, BlockPos from, BlockPos to, double fraction) {
