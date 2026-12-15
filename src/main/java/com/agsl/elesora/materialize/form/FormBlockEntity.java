@@ -29,6 +29,7 @@ public class FormBlockEntity extends BlockEntity {
     private CompositionData composition = CompositionData.EMPTY;
     private double temperature = HeatRules.Holder.get().standard();
     private StructureKind structure;
+    private double reactionProgress;
 
     public FormBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.FORM.get(), pos, state);
@@ -49,12 +50,27 @@ public class FormBlockEntity extends BlockEntity {
         }
         composition = next;
         structure = null;
+        reactionProgress = 0.0;
         setChanged();
         sync();
     }
 
     public StructureKind structure() {
         return structure;
+    }
+
+    public double reactionProgress() {
+        return reactionProgress;
+    }
+
+    public void setReactionProgress(double value) {
+        double next = Math.max(0.0, Math.min(1.0, value));
+        if (Math.abs(next - reactionProgress) <= 1.0e-9) {
+            return;
+        }
+        reactionProgress = next;
+        setChanged();
+        sync();
     }
 
     public void setStructure(StructureKind value) {
@@ -160,6 +176,9 @@ public class FormBlockEntity extends BlockEntity {
         if (structure != null) {
             tag.putString(STRUCTURE_KEY, structure.name());
         }
+        if (reactionProgress > 1.0e-9) {
+            tag.putDouble("reaction_progress", reactionProgress);
+        }
     }
 
     @Override
@@ -174,6 +193,7 @@ public class FormBlockEntity extends BlockEntity {
                 ? HeatRules.Holder.get().clamp(tag.getDouble(TEMPERATURE_KEY))
                 : HeatRules.Holder.get().standard();
         structure = parseStructure(tag.getString(STRUCTURE_KEY));
+        reactionProgress = Math.max(0.0, Math.min(1.0, tag.getDouble("reaction_progress")));
     }
 
     private static StructureKind parseStructure(String value) {

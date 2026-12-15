@@ -95,6 +95,24 @@ class FormThermalTest {
         }
     }
 
+    @Test
+    void reactionProgressUsesPorosityDiffusionAndEquilibrium() {
+        ReactionChannel channel = new ReactionChannel("formation", List.of(), List.of(),
+                List.of(new ElementCount(0, 1)), List.of(new ElementCount(0, 1)),
+                List.of(), -12.0, 1.0, 100.0, 1.0, true, List.of());
+        double low = FormReaction.specificSurface(0.2);
+        double high = FormReaction.specificSurface(0.6);
+        assertTrue(high > low);
+        assertTrue(FormReaction.diffusionFactor(0.6) < FormReaction.diffusionFactor(0.2));
+        assertEquals(0.5, FormReaction.equilibriumFactor(channel), 1.0e-9);
+        double step = FormReaction.progressStep(channel, 0.4);
+        assertTrue(step > 0.0 && step <= 1.0);
+        ReactionChannel blocked = new ReactionChannel("formation", List.of(), List.of(),
+                List.of(new ElementCount(0, 1)), List.of(new ElementCount(0, 1)),
+                List.of(), -12.0, 1.0, 100.0, 0.0, true, List.of());
+        assertEquals(0.0, FormReaction.progressStep(blocked, 0.4), 1.0e-9);
+    }
+
     private static int atoms(List<ElementCount> counts) {
         return counts.stream().mapToInt(ElementCount::count).sum();
     }

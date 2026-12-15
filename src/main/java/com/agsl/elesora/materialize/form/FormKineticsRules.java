@@ -11,7 +11,13 @@ public record FormKineticsRules(
         int solidifyBudget,
         double reactionRadius,
         double reactionMoles,
-        double reactionHeatScale
+        double reactionHeatScale,
+        double reactionProgressRate,
+        double reverseRateScale,
+        double catalystMinPorosity,
+        double specificSurfaceScale,
+        double diffusionPenalty,
+        int reactionBudget
 ) {
     private static final String RESOURCE = "data/elesora/rules/form_kinetics.json";
     private static final Codec<FormKineticsRules> STRICT_CODEC = RecordCodecBuilder.create(instance ->
@@ -22,7 +28,13 @@ public record FormKineticsRules(
                     Codec.INT.fieldOf("solidify_budget").forGetter(FormKineticsRules::solidifyBudget),
                     Codec.DOUBLE.fieldOf("reaction_radius").forGetter(FormKineticsRules::reactionRadius),
                     Codec.DOUBLE.fieldOf("reaction_moles").forGetter(FormKineticsRules::reactionMoles),
-                    Codec.DOUBLE.fieldOf("reaction_heat_scale").forGetter(FormKineticsRules::reactionHeatScale)
+                    Codec.DOUBLE.fieldOf("reaction_heat_scale").forGetter(FormKineticsRules::reactionHeatScale),
+                    Codec.DOUBLE.fieldOf("reaction_progress_rate").forGetter(FormKineticsRules::reactionProgressRate),
+                    Codec.DOUBLE.fieldOf("reverse_rate_scale").forGetter(FormKineticsRules::reverseRateScale),
+                    Codec.DOUBLE.fieldOf("catalyst_min_porosity").forGetter(FormKineticsRules::catalystMinPorosity),
+                    Codec.DOUBLE.fieldOf("specific_surface_scale").forGetter(FormKineticsRules::specificSurfaceScale),
+                    Codec.DOUBLE.fieldOf("diffusion_penalty").forGetter(FormKineticsRules::diffusionPenalty),
+                    Codec.INT.fieldOf("reaction_budget").forGetter(FormKineticsRules::reactionBudget)
             ).apply(instance, FormKineticsRules::new));
 
     public static final FormKineticsRules DEFAULT = RuleDefaults.load(RESOURCE, STRICT_CODEC);

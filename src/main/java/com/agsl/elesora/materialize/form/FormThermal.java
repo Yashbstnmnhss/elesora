@@ -5,6 +5,7 @@ import com.agsl.elesora.binding.StructureKind;
 import com.agsl.elesora.binding.form.FormRules;
 import com.agsl.elesora.binding.form.FormRulesHolder;
 import com.agsl.elesora.container.FieldManager;
+import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.content.ModBlocks;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
@@ -31,6 +32,7 @@ import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -95,6 +97,38 @@ public final class FormThermal {
         HeatLedger.balanceSensible(level, before);
         HeatLedger.addLatent(level, state.latentEnergy());
         HeatLedger.addEnvironment(level, -state.latentEnergy());
+        return true;
+    }
+
+    public static boolean overheatItem(ServerLevel level, ElementTable table, ItemStack stack,
+                                       BlockPos pos, double ambient) {
+        if (level == null || table == null || stack == null || stack.isEmpty() || pos == null) {
+            return false;
+        }
+        CompositionData material = stack.get(ElesoraComponents.COMPOSITION.get());
+        if (material == null || material.empty()) {
+            return false;
+        }
+        Double stored = FormHeat.temperatureOf(stack);
+        double temperature = stored == null ? ambient : stored;
+        double pressure = ThermoHolder.get().standardPressure();
+        State state = state(table, material, Math.max(temperature, ambient), pressure);
+        if (state.phase() == Phase.SOLID) {
+            return false;
+        }
+        HeatLedger.Report before = HeatLedger.report(level);
+        stack.remove(ElesoraComponents.STRUCTURE.get());
+        stack.shrink(1);
+        double moleAmount = FormKineticsRules.Holder.get().reactionMoles();
+        if (state.phase() == Phase.LIQUID) {
+            LiquidFieldManager.add(level, pos, material, moleAmount, LiquidVolume.FULL, temperature);
+        } else {
+            String formula = GasSubstance.of(table, material.counts()).formula();
+            FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                    formula, moleAmount, temperature);
+        }
+        HeatLedger.Report after = HeatLedger.report(level);
+        HeatLedger.addEnvironment(level, before.total() - after.total());
         return true;
     }
 

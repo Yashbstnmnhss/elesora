@@ -5,5 +5,11 @@
   "solidify_budget": 16,
   "reaction_radius": 2.0,
   "reaction_moles": 1.0,
-  "reaction_heat_scale": 0.05
+  "reaction_heat_scale": 0.05,
+  "reaction_progress_rate": 0.25,
+  "reverse_rate_scale": 0.25,
+  "catalyst_min_porosity": 0.5,
+  "specific_surface_scale": 2.0,
+  "diffusion_penalty": 0.5,
+  "reaction_budget": 8
 }

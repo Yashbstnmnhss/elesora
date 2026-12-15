@@ -805,6 +805,55 @@ public final class FormMaterializationGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
+    public static void overheatedItemTransitionsAndConservesLedger(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData material = validMaterial(table, List.of("block", "ingot"));
+        if (material == null) {
+            helper.fail("no material valid for ingot form");
+            return;
+        }
+        ResourceLocation ingotForm = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "ingot");
+        ItemStack stack = FormMaterializer.item(ingotForm, material).orElse(null);
+        if (stack == null) {
+            helper.fail("ingot form item missing");
+            return;
+        }
+        FormThermal.State state = FormThermal.state(table, material, 300.0, 1.0);
+        double hot = state.meltingPoint() + 20.0;
+        FormHeat.apply(stack, hot, 300.0);
+        stack.set(ElesoraComponents.STRUCTURE.get(), new FormStructure(StructureKind.POLYCRYSTAL));
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 3, 3));
+        ContentField.get(level).put(pos, ContentCell.EMPTY);
+        ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5,
+                pos.getZ() + 0.5, stack);
+        entity.setNoGravity(true);
+        level.addFreshEntity(entity);
+        HeatLedger.Report before = HeatLedger.report(level);
+        FormItemHeat.tickNow(level);
+        HeatLedger.Report after = HeatLedger.report(level);
+        if (entity.isAlive() && !entity.getItem().isEmpty()) {
+            helper.fail("overheated solid item survived phase transition: " + entity.getItem());
+            return;
+        }
+        double tolerance = Math.max(1.0e-4, Math.abs(before.total()) * 1.0e-9);
+        if (Math.abs(after.total() - before.total()) > tolerance) {
+            helper.fail("overheated item transition broke heat ledger: " + before.total()
+                    + " -> " + after.total());
+            return;
+        }
+        ContentField.get(level).put(pos, ContentCell.EMPTY);
+        if (entity.isAlive()) {
+            entity.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
     public static void formStructurePersistsAndClearsOnRemelt(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
