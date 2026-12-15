@@ -13,17 +13,39 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class LiquidFieldRendererSourceTest {
     @Test
     void quadsAreEmittedOnceWithOffsetSurface() throws Exception {
-        Path source = Path.of("src/main/java/com/agsl/elesora/presentation/client/LiquidFieldRenderer.java");
-        Assumptions.assumeTrue(Files.isRegularFile(source),
-                "source tree not available from " + Path.of(".").toAbsolutePath());
-        String text = Files.readString(source, StandardCharsets.UTF_8);
+        String text = source();
         assertFalse(text.contains("-nx, -ny, -nz"),
                 "quads must not emit a mirrored coplanar back face");
         int emits = text.split("emit\\(consumer, pose,", -1).length - 1;
         assertTrue(emits == 1, "expected one vertex emission path per quad, saw " + emits);
         assertTrue(text.contains("SURFACE_OFFSET"),
                 "liquid surface must be lifted off block faces");
-        assertTrue(text.contains("double top = bottom + height + SURFACE_OFFSET;"),
-                "box top must apply the surface offset");
+        assertTrue(text.contains("double offset = Math.min(SURFACE_OFFSET, height * 0.25);"),
+                "thin layers must not get a full-height surface offset");
+        assertTrue(text.contains("double top = Math.min(ceiling - 1.0e-4, bottom + height + offset);"),
+                "box top must stay below the container ceiling");
+    }
+
+    @Test
+    void stackedLayersGetAnInterfaceRimAndShadedSides() throws Exception {
+        String text = source();
+        assertTrue(text.contains("List<Integer> rims = uppermost ? rims(layers, index) : List.of();"),
+                "the upper layer of a free stack must derive interface rims");
+        assertTrue(text.contains("List<Integer> rims = uppermost ? rims(stacked, index) : List.of();"),
+                "the upper layer of a contained stack must derive interface rims");
+        assertTrue(text.contains("private static void surface("),
+                "the surface must be drawn with its interface rings");
+        assertTrue(text.contains("private static List<Integer> rims("),
+                "interface rims must be derived from the layers below");
+        assertTrue(text.contains("float sideRed = red * SIDE_SHADE;"),
+                "side quads must be shaded so a thin layer reads as a volume");
+    }
+
+    private static String source() throws Exception {
+        Path source = Path.of(
+                "src/main/java/com/agsl/elesora/presentation/client/LiquidFieldRenderer.java");
+        Assumptions.assumeTrue(Files.isRegularFile(source),
+                "source tree not available from " + Path.of(".").toAbsolutePath());
+        return Files.readString(source, StandardCharsets.UTF_8);
     }
 }
