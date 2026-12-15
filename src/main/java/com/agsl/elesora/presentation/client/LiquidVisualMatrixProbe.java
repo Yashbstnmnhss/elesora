@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -64,7 +65,8 @@ final class LiquidVisualMatrixProbe {
     private static final int REGION_RADIUS = 7;
     private static final int REGION_DOWN = 3;
     private static final int REGION_UP = 6;
-    private static final int DEADLINE_TICKS = 12000;
+    private static final int DEADLINE_TICKS = 6000;
+    private static final int AWAIT_TIMEOUT = 200;
     private static final int SNAPSHOT_RADIUS = 3;
 
     private enum Kind {
@@ -173,7 +175,7 @@ final class LiquidVisualMatrixProbe {
     private static boolean clientSaved;
     private static volatile boolean serverSaved;
     private static volatile boolean serverPending;
-    private static volatile boolean awaitOk;
+    private static int awaitAttempts;
     private static boolean cameraActive;
     private static int wait;
     private static int stageIndex;
@@ -192,6 +194,16 @@ final class LiquidVisualMatrixProbe {
     private static String worldName = "unknown";
     private static long snapshotTick;
     private static List<LiquidVisualMatrixPlan.CellView> snapshot = List.of();
+    private static LiquidVisualMatrixPlan.CellState snapshotCell =
+            LiquidVisualMatrixPlan.CellState.EMPTY;
+    private static String snapshotHolder = "none";
+    private static String sceneBlockBefore = "unknown";
+    private static LiquidVisualMatrixPlan.CellState sequenceCellBefore =
+            LiquidVisualMatrixPlan.CellState.EMPTY;
+    private static String sequenceHolderBefore = "none";
+    private static String sequenceBlockBefore = "unknown";
+    private static int plannedCaptures;
+    private static boolean bounded;
     private static final List<LiquidVisualMatrixPlan.Entry> entries = new ArrayList<>();
     private static final AtomicInteger pendingShots = new AtomicInteger();
 
@@ -276,7 +288,8 @@ final class LiquidVisualMatrixProbe {
                 mix.poolSize(), mix.fallback(), mix.describe());
         if (mix.fallback()) {
             Elesora.LOGGER.warn("liquid matrix: species pool fell back to pure-element species");
-        }        List<LiquidVisualMatrixPlan.Capture> selected = new ArrayList<>();
+        }
+        List<LiquidVisualMatrixPlan.Capture> selected = new ArrayList<>();
         for (LiquidVisualMatrixPlan.Capture capture : LiquidVisualMatrixPlan.captures()) {
             if (mix.supports(capture.sample())) {
                 selected.add(capture);
@@ -290,6 +303,8 @@ final class LiquidVisualMatrixProbe {
             finished = true;
             return;
         }
+        plannedCaptures = selected.size();
+        bounded = LiquidVisualMatrixPlan.bounded();
         playerId = minecraft.player.getUUID();
         if (minecraft.screen != null) {
             Elesora.LOGGER.info("liquid matrix: closing screen {}",
@@ -318,8 +333,8 @@ final class LiquidVisualMatrixProbe {
         deadline = DEADLINE_TICKS;
         started = true;
         Elesora.LOGGER.info("liquid matrix: start origin={} focus={} stairs={} neighbour={} "
-                        + "captures={} species={}", origin, focus, stairs, neighbour,
-                selected.size(), mix.describe());
+                        + "captures={} bounded={} species={}", origin, focus, stairs, neighbour,
+                selected.size(), bounded, mix.describe());
     }
 
     private static List<Stage> buildStages(List<LiquidVisualMatrixPlan.Capture> selected) {
@@ -328,37 +343,26 @@ final class LiquidVisualMatrixProbe {
         list.add(Stage.awaitFrozen());
         list.add(Stage.command("effect give @s minecraft:night_vision 99999 0 true", 1));
         list.add(Stage.awaitCreative());
-        for (LiquidVisualMatrixPlan.Capture capture : selected) {
-            list.add(Stage.scene(capture));
-            list.add(Stage.camera(capture));
-            list.add(Stage.wait(WAIT_SETTLE));
-            if (capture.sample() == LiquidVisualMatrixPlan.Sample.D_STAIRS) {
-                list.add(Stage.place());
-                list.add(Stage.awaitStairs());
-                list.add(Stage.fillStairs());
+        int index = 0;
+        while (index < selected.size()) {
+            LiquidVisualMatrixPlan.Capture capture = selected.get(index);
+            if (capture.caseName() == LiquidVisualMatrixPlan.Case.SEQUENCE) {
+                int end = index + 1;
+                while (end < selected.size()) {
+                    LiquidVisualMatrixPlan.Capture next = selected.get(end);
+                    if (next.caseName() != LiquidVisualMatrixPlan.Case.SEQUENCE
+                            || next.sample() != capture.sample()
+                            || next.angle() != capture.angle()) {
+                        break;
+                    }
+                    end++;
+                }
+                appendSequence(list, selected.subList(index, end));
+                index = end;
+                continue;
             }
-            switch (capture.caseName()) {
-                case SETTLED -> list.add(Stage.step());
-                case BREAK -> {
-                    list.add(Stage.breakBlock());
-                    list.add(Stage.awaitBroken());
-                    list.addAll(Stage.steps(BREAK_TICKS));
-                }
-                case FLOW -> {
-                    list.add(Stage.breakBlock());
-                    list.add(Stage.awaitBroken());
-                    list.addAll(Stage.steps(FLOW_TICKS));
-                }
-                case NATURAL -> {
-                    list.add(Stage.breakNeighbour());
-                    list.add(Stage.awaitNeighbourAir());
-                    list.addAll(Stage.steps(NATURAL_TICKS));
-                }
-            }
-            list.add(Stage.wait(WAIT_SETTLE));
-            list.add(Stage.snapshot());
-            list.add(Stage.capture(capture));
-            list.add(Stage.wait(WAIT_SHOT));
+            appendCurated(list, capture);
+            index++;
         }
         list.add(Stage.restoreServer());
         list.add(Stage.command("tick unfreeze", WAIT_COMMAND));
@@ -368,6 +372,59 @@ final class LiquidVisualMatrixProbe {
         list.add(Stage.cleanupLog());
         list.add(Stage.exit());
         return List.copyOf(list);
+    }
+
+    private static void appendSequence(List<Stage> list,
+                                       List<LiquidVisualMatrixPlan.Capture> group) {
+        list.add(Stage.scene(group.getFirst()));
+        list.add(Stage.camera(group.getFirst()));
+        list.add(Stage.wait(WAIT_SETTLE));
+        list.add(Stage.snapshot());
+        list.add(Stage.capture(group.getFirst()));
+        if (group.size() <= 1) {
+            return;
+        }
+        list.add(Stage.breakBlock());
+        for (int index = 1; index < group.size(); index++) {
+            list.add(Stage.step());
+            list.add(Stage.snapshot());
+            list.add(Stage.capture(group.get(index)));
+        }
+    }
+
+    private static void appendCurated(List<Stage> list,
+                                      LiquidVisualMatrixPlan.Capture capture) {
+        list.add(Stage.scene(capture));
+        list.add(Stage.camera(capture));
+        list.add(Stage.wait(WAIT_SETTLE));
+        if (capture.sample() == LiquidVisualMatrixPlan.Sample.D_STAIRS) {
+            list.add(Stage.place());
+            list.add(Stage.awaitStairs());
+            list.add(Stage.fillStairs());
+        }
+        switch (capture.caseName()) {
+            case SETTLED -> list.add(Stage.step());
+            case BREAK -> {
+                list.add(Stage.breakBlock());
+                list.add(Stage.awaitBroken());
+                list.addAll(Stage.steps(BREAK_TICKS));
+            }
+            case FLOW -> {
+                list.add(Stage.breakBlock());
+                list.add(Stage.awaitBroken());
+                list.addAll(Stage.steps(FLOW_TICKS));
+            }
+            case NATURAL -> {
+                list.add(Stage.breakNeighbour());
+                list.add(Stage.awaitNeighbourAir());
+                list.addAll(Stage.steps(NATURAL_TICKS));
+            }
+            case SEQUENCE -> throw new IllegalStateException("sequence runs as a group");
+        }
+        list.add(Stage.wait(WAIT_SETTLE));
+        list.add(Stage.snapshot());
+        list.add(Stage.capture(capture));
+        list.add(Stage.wait(WAIT_SHOT));
     }
 
     private static String nightVisionRestore() {
@@ -412,36 +469,45 @@ final class LiquidVisualMatrixProbe {
             }
             case AWAIT_CREATIVE -> {
                 if (minecraft.gameMode.getPlayerMode() == GameType.CREATIVE) {
+                    awaitAttempts = 0;
                     Elesora.LOGGER.info("liquid matrix: client game mode creative");
                     return 0;
                 }
+                if (awaitAttempts >= AWAIT_TIMEOUT) {
+                    awaitAttempts = 0;
+                    ELog.warn("liquid matrix: ABORT {} {} waited={} await=creative",
+                            current == null ? "precondition" : current.caseName().id(),
+                            current == null ? "no-capture" : current.file(), AWAIT_TIMEOUT);
+                    return 0;
+                }
+                awaitAttempts++;
                 stageIndex--;
                 return 1;
             }
             case AWAIT_FROZEN -> {
                 return await(minecraft,
                         level -> level.getServer().tickRateManager().isFrozen(),
-                        "server frozen");
+                        "server frozen", false);
             }
             case AWAIT_UNFROZEN -> {
                 return await(minecraft,
                         level -> !level.getServer().tickRateManager().isFrozen(),
-                        "server unfrozen");
+                        "server unfrozen", false);
             }
             case AWAIT_BROKEN -> {
                 return await(minecraft,
                         level -> level.getBlockState(focus).getBlock()
                                 != ModBlocks.CONTENT_DISPLAY.get(),
-                        "break at " + focus);
+                        "break at " + focus, true);
             }
             case AWAIT_NEIGHBOUR_AIR -> {
                 return await(minecraft, level -> level.getBlockState(neighbour).isAir(),
-                        "neighbour break at " + neighbour);
+                        "neighbour break at " + neighbour, true);
             }
             case AWAIT_STAIRS -> {
                 return await(minecraft,
                         level -> level.getBlockState(stairs).getBlock() == Blocks.OAK_STAIRS,
-                        "stairs at " + stairs);
+                        "stairs at " + stairs, true);
             }
             case FILL_STAIRS -> {
                 schedule(minecraft, LiquidVisualMatrixProbe::fillStairs);
@@ -524,14 +590,26 @@ final class LiquidVisualMatrixProbe {
         boolean test(ServerLevel level);
     }
 
-    private static int await(Minecraft minecraft, ServerCheck check, String label) {
-        if (awaitOk) {
-            awaitOk = false;
+    private static int await(Minecraft minecraft, ServerCheck check, String label,
+                             boolean driveTicks) {
+        var server = minecraft.getSingleplayerServer();
+        boolean satisfied = server != null && check.test(server.overworld());
+        if (satisfied) {
+            awaitAttempts = 0;
             ELog.info("liquid matrix: await ok {}", label);
             return 0;
         }
-        awaitOk = false;
-        schedule(minecraft, level -> awaitOk = check.test(level));
+        if (awaitAttempts >= AWAIT_TIMEOUT) {
+            awaitAttempts = 0;
+            ELog.warn("liquid matrix: ABORT {} {} waited={} await={}",
+                    current == null ? "precondition" : current.caseName().id(),
+                    current == null ? "no-capture" : current.file(), AWAIT_TIMEOUT, label);
+            return 0;
+        }
+        if (driveTicks && awaitAttempts > 0) {
+            send(minecraft, "tick step 1");
+        }
+        awaitAttempts++;
         stageIndex--;
         return 1;
     }
@@ -692,7 +770,10 @@ final class LiquidVisualMatrixProbe {
             }
             case D_STAIRS -> putDisplay(level, focus, sampleCell(serverTable,
                     LiquidVisualMatrixPlan.Sample.D_STAIRS));
+            case STAIRS, SLAB, FENCE, WALL, PANE, TRAPDOOR_CLOSED, TRAPDOOR_OPEN,
+                 DOOR_OPEN, CARPET, AIR, SOLID -> putExtremeCell(level, capture.sample());
         }
+        sceneBlockBefore = level.getBlockState(focus).toString();
         ContentCell cell = ContentField.get(level).cell(focus);
         ELog.info("liquid matrix: scene {} setup=server-direct sample={} case={} angle={} "
                         + "focus={} cell={} block={} stairsBlock={} neighbourBlock={}",
@@ -729,6 +810,51 @@ final class LiquidVisualMatrixProbe {
         set(level, pos, state);
         ELog.info("liquid matrix: natural waterlogged oak_stairs at {} (vanilla water, "
                 + "no content cell)", pos);
+    }
+
+    private static void putExtremeCell(ServerLevel level, LiquidVisualMatrixPlan.Sample sample) {
+        BlockState state = extremeState(sample);
+        if (sample == LiquidVisualMatrixPlan.Sample.DOOR_OPEN) {
+            set(level, focus.above(), state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF,
+                    DoubleBlockHalf.UPPER));
+        }
+        set(level, focus, state);
+        double capacity = ContentCapacity.of(level, focus);
+        double volume = capacity > 1.0e-6 ? Math.min(capacity * 0.8, 0.5) : 0.5;
+        ContentCell cell = new ContentCell(volume, Map.of(mix.immiscibleA(), volume));
+        ContentField field = ContentField.get(level);
+        field.put(focus, cell);
+        LiquidFieldManager.sync(level, focus);
+        ELog.info("liquid matrix: extreme {} setup=server-direct block={} capacity={} "
+                        + "volume={} forced={}", sample.id(), level.getBlockState(focus),
+                capacity, volume, capacity < volume);
+    }
+
+    private static BlockState extremeState(LiquidVisualMatrixPlan.Sample sample) {
+        return switch (sample) {
+            case STAIRS -> Blocks.OAK_STAIRS.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, true);
+            case SLAB -> Blocks.OAK_SLAB.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, true);
+            case FENCE -> Blocks.OAK_FENCE.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, true);
+            case WALL -> Blocks.COBBLESTONE_WALL.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, true);
+            case PANE -> Blocks.GLASS_PANE.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, true);
+            case TRAPDOOR_CLOSED -> Blocks.OAK_TRAPDOOR.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, true);
+            case TRAPDOOR_OPEN -> Blocks.OAK_TRAPDOOR.defaultBlockState()
+                    .setValue(BlockStateProperties.OPEN, true)
+                    .setValue(BlockStateProperties.WATERLOGGED, true);
+            case DOOR_OPEN -> Blocks.OAK_DOOR.defaultBlockState()
+                    .setValue(BlockStateProperties.OPEN, true)
+                    .setValue(BlockStateProperties.WATERLOGGED, true);
+            case CARPET -> Blocks.WHITE_CARPET.defaultBlockState();
+            case AIR -> Blocks.AIR.defaultBlockState();
+            case SOLID -> Blocks.STONE.defaultBlockState();
+            default -> throw new IllegalStateException("not an extreme sample " + sample);
+        };
     }
 
     private static ContentCell sampleCell(ElementTable table, LiquidVisualMatrixPlan.Sample sample) {
@@ -811,7 +937,38 @@ final class LiquidVisualMatrixProbe {
         }
         snapshot = List.copyOf(views);
         snapshotTick = level.getGameTime();
-        ELog.info("liquid matrix: snapshot tick={} cells={}", snapshotTick, views.size());
+        ContentCell focusCell = field.cell(focus);
+        String holder = focusCell.empty() ? "none" : "content_field";
+        if (focusCell.empty() && level.getBlockEntity(focus)
+                instanceof SubstanceLiquidBlockEntity blockEntity
+                && !blockEntity.cell().empty()) {
+            focusCell = blockEntity.cell();
+            holder = "block_entity";
+        }
+        snapshotCell = cellState(focusCell);
+        snapshotHolder = holder;
+        ELog.info("liquid matrix: snapshot tick={} cells={} focus={} holder={}",
+                snapshotTick, views.size(), describeState(snapshotCell), holder);
+    }
+
+    private static LiquidVisualMatrixPlan.CellState cellState(ContentCell cell) {
+        if (cell == null || cell.empty()) {
+            return LiquidVisualMatrixPlan.CellState.EMPTY;
+        }
+        StringBuilder formula = new StringBuilder();
+        for (CompositionData species : cell.moles().keySet()) {
+            if (formula.length() > 0) {
+                formula.append('+');
+            }
+            formula.append(species.formula());
+        }
+        return new LiquidVisualMatrixPlan.CellState(formula.toString(), cell.volume(),
+                cell.temperature());
+    }
+
+    private static String describeState(LiquidVisualMatrixPlan.CellState state) {
+        return state.formula() + ":v" + LiquidVisualMatrixPlan.number(state.volume())
+                + ":T" + LiquidVisualMatrixPlan.number(state.temperature());
     }
 
     private static LiquidVisualMatrixPlan.CellView view(ServerLevel level, ElementTable table,
@@ -862,11 +1019,31 @@ final class LiquidVisualMatrixProbe {
             ELog.warn("liquid matrix: framebuffer not ready for {}", capture.file());
             return;
         }
+        LiquidVisualMatrixPlan.CellState before;
+        String holderBefore;
+        String blockBefore;
+        if (capture.caseName() == LiquidVisualMatrixPlan.Case.SEQUENCE) {
+            if (capture.tickOffset() == 0) {
+                sequenceCellBefore = snapshotCell;
+                sequenceHolderBefore = snapshotHolder;
+                sequenceBlockBefore = sceneBlockBefore;
+            }
+            before = sequenceCellBefore;
+            holderBefore = sequenceHolderBefore;
+            blockBefore = sequenceBlockBefore;
+        } else {
+            before = snapshotCell;
+            holderBefore = snapshotHolder;
+            blockBefore = sceneBlockBefore;
+        }
         LiquidVisualMatrixPlan.Entry entry = new LiquidVisualMatrixPlan.Entry(
                 capture.file(), capture.sample().id(), capture.caseName().id(),
-                capture.angle().id(), minecraft.player.getX(), minecraft.player.getY(),
+                capture.angle().id(), capture.tickOffset(),
+                minecraft.player.getX(), minecraft.player.getY(),
                 minecraft.player.getZ(), minecraft.player.getXRot(),
-                minecraft.player.getYRot(), snapshotTick, clientTicks, snapshot);
+                minecraft.player.getYRot(), snapshotTick, clientTicks,
+                blockBefore, holderBefore, snapshotHolder, before, snapshotCell,
+                snapshot);
         entries.add(entry);
         writeManifest(minecraft);
         String file = capture.file();
@@ -899,7 +1076,7 @@ final class LiquidVisualMatrixProbe {
                     .resolve("manifest.json");
             Files.createDirectories(path.getParent());
             Files.writeString(path, LiquidVisualMatrixPlan.manifest(worldName, worldSeed,
-                    elementSeed, entries), StandardCharsets.UTF_8);
+                    elementSeed, plannedCaptures, bounded, entries), StandardCharsets.UTF_8);
             if (entries.size() == 1) {
                 ELog.info("liquid matrix: manifest {}", path.toAbsolutePath());
             }

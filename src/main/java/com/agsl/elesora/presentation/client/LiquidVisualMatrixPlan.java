@@ -35,20 +35,37 @@ final class LiquidVisualMatrixPlan {
     }
 
     enum Sample {
-        A_IMMISCIBLE("a"),
-        B_CHAIN("b"),
-        C_LOW_VOLUME("c"),
-        D_STAIRS("d"),
-        E_MIXED("e");
+        A_IMMISCIBLE("a", false),
+        B_CHAIN("b", false),
+        C_LOW_VOLUME("c", false),
+        D_STAIRS("d", false),
+        E_MIXED("e", false),
+        STAIRS("stairs", true),
+        SLAB("slab", true),
+        FENCE("fence", true),
+        WALL("wall", true),
+        PANE("pane", true),
+        TRAPDOOR_CLOSED("trapdoor_closed", true),
+        TRAPDOOR_OPEN("trapdoor_open", true),
+        DOOR_OPEN("door_open", true),
+        CARPET("carpet", true),
+        AIR("air", true),
+        SOLID("solid", true);
 
         private final String id;
+        private final boolean extreme;
 
-        Sample(String id) {
+        Sample(String id, boolean extreme) {
             this.id = id;
+            this.extreme = extreme;
         }
 
         String id() {
             return id;
+        }
+
+        boolean extreme() {
+            return extreme;
         }
     }
 
@@ -56,7 +73,8 @@ final class LiquidVisualMatrixPlan {
         SETTLED("settled"),
         BREAK("break"),
         FLOW("flow"),
-        NATURAL("natural");
+        NATURAL("natural"),
+        SEQUENCE("sequence");
 
         private final String id;
 
@@ -69,9 +87,17 @@ final class LiquidVisualMatrixPlan {
         }
     }
 
-    record Capture(Sample sample, Case caseName, Angle angle) {
+    record Capture(Sample sample, Case caseName, Angle angle, int tickOffset) {
+        Capture(Sample sample, Case caseName, Angle angle) {
+            this(sample, caseName, angle, 0);
+        }
+
         String file() {
-            return "vis_" + sample.id() + "_" + caseName.id() + "_" + angle.id() + ".png";
+            String base = "vis_" + sample.id() + "_" + caseName.id() + "_" + angle.id();
+            if (caseName == Case.SEQUENCE) {
+                base += "_t" + tickOffset;
+            }
+            return base + ".png";
         }
     }
 
@@ -85,12 +111,30 @@ final class LiquidVisualMatrixPlan {
                     List<Species> species, List<Layer> layers) {
     }
 
-    record Entry(String file, String sample, String caseName, String angle,
-                 double x, double y, double z, float xRot, float yRot,
-                 long tick, long clientTick, List<CellView> cells) {
+    record CellState(String formula, double volume, double temperature) {
+        static final CellState EMPTY = new CellState("", 0.0, 0.0);
     }
 
-    private static final List<Capture> CAPTURES = List.of(
+    record Entry(String file, String sample, String caseName, String angle, int tickOffset,
+                 double x, double y, double z, float xRot, float yRot,
+                 long tick, long clientTick, String blockBefore, String holderBefore,
+                 String holderAfter, CellState cellBefore, CellState cellAfter,
+                 List<CellView> cells) {
+    }
+
+    private record Plan(List<Capture> captures, boolean bounded) {
+    }
+
+    static final List<Sample> EXTREMES = List.of(
+            Sample.STAIRS, Sample.SLAB, Sample.FENCE, Sample.WALL, Sample.PANE,
+            Sample.TRAPDOOR_CLOSED, Sample.TRAPDOOR_OPEN, Sample.DOOR_OPEN,
+            Sample.CARPET, Sample.AIR, Sample.SOLID);
+
+    static final int MAX_CAPTURES = 120;
+    static final int FULL_BREAK_TICKS = 10;
+    static final int BOUNDED_BREAK_TICKS = 8;
+
+    private static final List<Capture> CURATED = List.of(
             new Capture(Sample.A_IMMISCIBLE, Case.SETTLED, Angle.TOP),
             new Capture(Sample.A_IMMISCIBLE, Case.SETTLED, Angle.OBLIQUE),
             new Capture(Sample.A_IMMISCIBLE, Case.BREAK, Angle.OBLIQUE),
@@ -106,20 +150,51 @@ final class LiquidVisualMatrixPlan {
             new Capture(Sample.E_MIXED, Case.BREAK, Angle.OBLIQUE)
     );
 
+    private static final Plan PLAN = plan();
+
     private LiquidVisualMatrixPlan() {
     }
 
     static List<Capture> captures() {
-        return CAPTURES;
+        return PLAN.captures();
     }
 
-    static String manifest(String world, long worldSeed, long elementSeed, List<Entry> entries) {
+    static boolean bounded() {
+        return PLAN.bounded();
+    }
+
+    private static Plan plan() {
+        List<Capture> full = build(FULL_BREAK_TICKS, true);
+        if (full.size() <= MAX_CAPTURES) {
+            return new Plan(List.copyOf(full), false);
+        }
+        return new Plan(List.copyOf(build(BOUNDED_BREAK_TICKS, false)), true);
+    }
+
+    private static List<Capture> build(int breakTicks, boolean topDown) {
+        List<Capture> captures = new ArrayList<>(CURATED);
+        for (Sample sample : EXTREMES) {
+            for (int offset = 0; offset <= breakTicks; offset++) {
+                captures.add(new Capture(sample, Case.SEQUENCE, Angle.OBLIQUE, offset));
+            }
+            if (topDown) {
+                captures.add(new Capture(sample, Case.SEQUENCE, Angle.TOP, 0));
+            }
+        }
+        return captures;
+    }
+
+    static String manifest(String world, long worldSeed, long elementSeed, int plannedCaptures,
+                           boolean bounded, List<Entry> entries) {
         StringBuilder json = new StringBuilder();
         json.append("{\n");
         json.append("  \"matrix\": \"elesora-liquid-visual\",\n");
         json.append("  \"world\": \"").append(escape(world)).append("\",\n");
         json.append("  \"worldSeed\": ").append(worldSeed).append(",\n");
         json.append("  \"elementSeed\": ").append(elementSeed).append(",\n");
+        json.append("  \"bounded\": ").append(bounded).append(",\n");
+        json.append("  \"plannedCaptures\": ").append(plannedCaptures).append(",\n");
+        json.append("  \"capturedEntries\": ").append(entries.size()).append(",\n");
         json.append("  \"entries\": [");
         for (int index = 0; index < entries.size(); index++) {
             json.append(index == 0 ? "\n" : ",\n");
@@ -138,6 +213,7 @@ final class LiquidVisualMatrixPlan {
         json.append(field).append("\"sample\": \"").append(escape(entry.sample())).append("\",\n");
         json.append(field).append("\"case\": \"").append(escape(entry.caseName())).append("\",\n");
         json.append(field).append("\"angle\": \"").append(escape(entry.angle())).append("\",\n");
+        json.append(field).append("\"tickOffset\": ").append(entry.tickOffset()).append(",\n");
         json.append(field).append("\"player\": {\"x\": ").append(number(entry.x()))
                 .append(", \"y\": ").append(number(entry.y()))
                 .append(", \"z\": ").append(number(entry.z()))
@@ -145,6 +221,16 @@ final class LiquidVisualMatrixPlan {
                 .append(", \"yRot\": ").append(number(entry.yRot())).append("},\n");
         json.append(field).append("\"tick\": ").append(entry.tick()).append(",\n");
         json.append(field).append("\"clientTick\": ").append(entry.clientTick()).append(",\n");
+        json.append(field).append("\"blockBefore\": \"").append(escape(entry.blockBefore()))
+                .append("\",\n");
+        json.append(field).append("\"holderBefore\": \"").append(escape(entry.holderBefore()))
+                .append("\",\n");
+        json.append(field).append("\"holderAfter\": \"").append(escape(entry.holderAfter()))
+                .append("\",\n");
+        json.append(field).append("\"cellBefore\": ").append(cellStateJson(entry.cellBefore()))
+                .append(",\n");
+        json.append(field).append("\"cellAfter\": ").append(cellStateJson(entry.cellAfter()))
+                .append(",\n");
         json.append(field).append("\"cells\": [");
         List<CellView> cells = entry.cells();
         for (int index = 0; index < cells.size(); index++) {
@@ -154,6 +240,13 @@ final class LiquidVisualMatrixPlan {
         json.append(cells.isEmpty() ? "]\n" : "\n" + field + "]\n");
         json.append(indent).append('}');
         return json.toString();
+    }
+
+    private static String cellStateJson(CellState state) {
+        CellState value = state == null ? CellState.EMPTY : state;
+        return "{\"formula\": \"" + escape(value.formula()) + "\", \"volume\": "
+                + number(value.volume()) + ", \"temperature\": "
+                + number(value.temperature()) + "}";
     }
 
     private static String cellJson(CellView cell, String indent) {
@@ -225,8 +318,8 @@ final class LiquidVisualMatrixPlan {
     }
 
     static List<String> files() {
-        List<String> files = new ArrayList<>(CAPTURES.size());
-        for (Capture capture : CAPTURES) {
+        List<String> files = new ArrayList<>(captures().size());
+        for (Capture capture : captures()) {
             files.add(capture.file());
         }
         return List.copyOf(files);

@@ -28,6 +28,8 @@ final class LiquidVisualMatrixSpecies {
                         immiscibleA != null && immiscibleB != null;
                 case B_CHAIN -> chainA != null && chainB != null && chainC != null;
                 case E_MIXED -> miscibleA != null && miscibleB != null && outsider != null;
+                case STAIRS, SLAB, FENCE, WALL, PANE, TRAPDOOR_CLOSED, TRAPDOOR_OPEN,
+                     DOOR_OPEN, CARPET, AIR, SOLID -> immiscibleA != null;
             };
         }
 
