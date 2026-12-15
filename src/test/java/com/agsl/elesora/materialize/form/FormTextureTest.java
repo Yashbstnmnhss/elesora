@@ -17,7 +17,8 @@ class FormTextureTest {
     private static final List<String> ITEM_TEXTURES = List.of(
             "item/form_raw.png", "item/form_nugget.png", "item/form_dust.png",
             "item/form_gem.png", "item/form_ingot.png", "item/form_plate.png",
-            "item/form_rod.png", "item/form_brick.png", "item/form_shard.png");
+            "item/form_rod.png", "item/form_brick.png", "item/form_shard.png",
+            "item/form_door.png");
     private static final List<String> BLOCK_TEXTURES = List.of(
             "block/form_block.png", "block/form_pillar_side.png", "block/form_pillar_top.png",
             "block/form_pane.png", "block/form_bars.png", "block/form_door_bottom.png",

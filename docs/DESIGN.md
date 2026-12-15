@@ -3268,7 +3268,7 @@ m_after = m_before + m_oxidant − m_vent
 | 速率标定 | 太快像腐蚀，太慢像没做 | 以"世界年龄"为尺度：默认一个游戏日的暴露 < 1 级；数据可调 |
 | 不可复现 | 固定点迭代对顺序敏感 | 全部有序遍历 + 迭代上限 + 收敛判据写进日志 |
 
-### 16.59 物化（Materialize）：Form × Material × Presentation（2026-12-15 已对齐，v1 分类/绑定投影已实现）
+### 16.59 物化（Materialize）：Form × Material × Presentation（2026-12-15 已对齐，v1 分类/投影/模板/贴图已实现）
 
 > **2026-12-15 对齐结论（与下方草稿冲突时以本块为准，决定记录见 `systems/DECISIONS.md` FM1–FM6）**
 >
@@ -3282,7 +3282,7 @@ m_after = m_before + m_oxidant − m_vent
 > - binding 编译期必须对齐 form 投影并进入快照/审计（`form_unknown`/`form_violation` 为派生审计量）；体积数值仍归 `binding/volume/*.json` + `VolumeModel`，质量仍归 `MassLedger`，`forms.json` 不重复写数值。
 > - 现有 `SubstanceView.Form` 与物理 `Form` 撞名，计划改名为 `CompositionForm`。
 >
-> **2026-12-15 实现状态**：`rules/forms.json` 已落地（22 个 form：手持 9 + 方块 13）；binding 快照/审计/导出已带 form 投影与 `form_unknown`/`form_violation`；`#minecraft:wool`→`block`、`#minecraft:wool_carpets`→`carpet`；`elesora:vial` 已移除，`SubstanceView.Form` 已改名 `CompositionForm`；程序化灰度贴图已由 `tools/generate_form_textures.py` 生成（9 张物品牌 + 10 张方块牌，灰度 × 运行时 tint）。通用 Form 物品/方块模板与模型/渲染接线尚未实现。
+> **2026-12-15 实现状态**：`rules/forms.json` 已落地（22 个 form：手持 9 + 方块 13）；binding 快照/审计/导出已带 form 投影与 `form_unknown`/`form_violation`；`#minecraft:wool`→`block`、`#minecraft:wool_carpets`→`carpet`；`elesora:vial` 已移除，`SubstanceView.Form` 已改名 `CompositionForm`；程序化灰度贴图已由 `tools/generate_form_textures.py` 生成（10 张物品牌 + 10 张方块牌，灰度 × 运行时 tint）。9 个手持 Form 物品（`elesora:form_*` + `FormItem` + `elesora:composition`）与 13 个方块 Form（`elesora:form_*` 方块/`FormBlockItem`/`FormBlockEntity`/`FormBlocks`）已注册；`FormMaterializer` 支持 `material × form → item/block` 与 `extract` 往返；`tools/generate_form_models.py` 生成全部展平 tintable 模型与 blockstate；`presentation/client/FormTint` 接入物品/方块颜色处理器。
 
 **先回答"物品会不会推成液体、算不算错误"**：不算错误，那是**范畴错误**。`item` 不是相态的载体，`material` 才是。
 

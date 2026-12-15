@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "elesora:block/form_slab"
+    },
+    "type=double": {
+      "model": "elesora:block/form_block"
+    },
+    "type=top": {
+      "model": "elesora:block/form_slab_top"
+    }
+  }
+}

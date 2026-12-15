@@ -77,7 +77,7 @@
 - `material × form × structure` 中的 `form` 是物化对象模板的几何/放置描述，不改变 `material` 的化学身份。
 - `Form` 不拥有体积或质量的数值：物品体积仍归 `binding/volume/*.json` + `VolumeModel`，方块体积仍归 `VoxelShape`，质量仍归 `MassLedger`；`forms.json` 只引用标签/谓词做分类。
 - `form_unknown` / `form_violation` 是绑定编译/审计的派生结果，不写回物质身份。
-- 2026-12-15 已实现：`rules/forms.json` 词表/分类规则、`binding/form` 解码与投影、binding 快照/审计/导出输出 form；通用 Form 物品/方块模板与表现层未实现。
+- 2026-12-15 已实现：`rules/forms.json` 词表/分类规则、`binding/form` 解码与投影、binding 快照/审计/导出输出 form；9 个手持 Form 物品 + 13 个方块 Form 模板（`FormItem`/`FormBlockItem`/`FormBlockEntity`/`FormMaterializer`）、生成式模型/贴图与 `FormTint` 渲染接线。
 - 设计决定见 `systems/DECISIONS.md` FM1–FM6。
 
 ---

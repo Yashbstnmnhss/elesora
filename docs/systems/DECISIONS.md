@@ -423,8 +423,34 @@
 | ID | 结论 | 状态 |
 |---|---|---|
 | FM1 | `Form` 是 L4 materialize 的形态分类 / codec 视图，不是新的化学身份原语；`material × form × structure` 中的 `form` 只是物化对象模板的几何/放置描述。词表、放置方式、匹配约束放 `rules/forms.json`，谓词复用 `preds/`；`Form` 不重复拥有体积/质量（仍归 `binding/volume` + `VolumeModel` / `VoxelShape` / `MassLedger`） | 已实现（2026-12-15） |
-| FM2 | 最终手持 Form：`raw / nugget / dust / gem / ingot / plate / rod / brick / shard`；最终方块 Form：`block / slab / stairs / wall / pillar / pane / bars / fence / fence_gate / door / trapdoor / cluster / carpet`。`brick` 独立 Form、`shard` 纳入 v1、`raw` 取代 `lump`、`nugget` 替代 `granule`、`gem` 表示手持晶体（微观晶型仍 `StructureKind.SINGLE_CRYSTAL`）；命名按原版词缀；`bud` 暂缓，木质 `log/wood/stem/hyphae` 不进通用词表 | 已实现（规则词表 + 程序化灰度贴图，2026-12-15；通用物品/方块模板待实现） |
+| FM2 | 最终手持 Form：`raw / nugget / dust / gem / ingot / plate / rod / brick / shard`；最终方块 Form：`block / slab / stairs / wall / pillar / pane / bars / fence / fence_gate / door / trapdoor / cluster / carpet`。`brick` 独立 Form、`shard` 纳入 v1、`raw` 取代 `lump`、`nugget` 替代 `granule`、`gem` 表示手持晶体（微观晶型仍 `StructureKind.SINGLE_CRYSTAL`）；命名按原版词缀；`bud` 暂缓，木质 `log/wood/stem/hyphae` 不进通用词表 | 已实现（规则词表 + 贴图 + 通用物品/方块模板 + 模型/tint，2026-12-15） |
 | FM3 | binding 必须完全对齐：编译期按 `rules/forms.json` 计算每个绑定目标的 form 投影并进入快照/审计；`form_unknown`/`form_violation` 是派生审计量；`binding/domain/form.json` 仍是 `relation: form` 关系视图，`binding/volume/*.json` 仍是体积数值唯一 owner；快照 schema/版本按 PS2/PS3 处理 | 已实现（2026-12-15） |
 | FM4 | `carpet` 是薄层方块形态，不绑定羊毛、不做材质/结构名单查表；原版 `#minecraft:wool`→`block`、`#minecraft:wool_carpets`→`carpet`，组成仍可相同；未来材料可行性用派生谓词，不在 forms.json 写具体材质白名单 | 已实现（规则/投影，2026-12-15） |
 | FM5 | `vial` 不再作为独立物品；Ponder 引用改原版空瓶 `minecraft:glass_bottle`，hover/tooltip 仍读栈上原组成数据，不改原版瓶子行为；容器/器皿/工具（含 `crucible`、`article`）不进入固相 Form 词表 | 已实现（2026-12-15） |
-| FM6 | 现有 `SubstanceView.Form` 计划改名 `CompositionForm`，避免与物理 `Form` 撞名；实现完成后从 `AGENTS.md §9` / deferred 清单删除 materialize Form 未实现记录 | 已实现（2026-12-15；通用 Form 物品/方块模板与模型接线仍待实现） |
+| FM6 | 现有 `SubstanceView.Form` 计划改名 `CompositionForm`，避免与物理 `Form` 撞名；实现完成后从 `AGENTS.md §9` / deferred 清单删除 materialize Form 未实现记录 | 已实现（2026-12-15；含通用 Form 物品/方块模板与模型/tint 接线） |
+
+## 工作站 / 热与结构（2026-12-15）
+
+> 来源：工作站理论讨论。`CT1`–`CT8` 是既有的容器/enclosure 结论；本表只记录新增或细化的部分。
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| WS1 | 交换分三类：质量边界、热边界、功（能量通道 `kinetic/electrical/radiant/acoustic`）。工作站只声明“允许哪类交换、速率多少”，不定义反应 | 已定 |
+| WS2 | 工作站三分：**Container**（有内部体积、能存 `n_i`）、**Processor**（不存物质，只施加功/热/表面，如铁砧、砂轮、切石机）、**Hybrid**（两者兼有，如熔炉、炼药台）。Processor 不创建 `ThermoSystem`；铁砧现有的 `SEALED + volume 8` 是范畴错误 | 已定 |
+| WS3 | 槽位是同一系统内的角色分区（沿用 `CT5`），不是外部端口；固相槽中的物品各为独立相/隔间，不与炉膛气体合并成一个 `n_i`；每个物理连通的体积对应一个 chamber | 已定（细化 CT5） |
+| WS4 | 燃料是方块内的固相；燃烧是系统内的相间转移（放热 + 产气进 chamber），不是外部输入 | 已定 |
+| WS5 | 温度按相保存：气相、每个固相物品、可选的壁各自有 `T`，相间传热；允许据此替换原版烹饪判据（`CT6`） | 已定 |
+| WS6 | 固相温度存在 ItemStack 的**条件** DataComponent `elesora:heat { temperature }`：仅当 `T > 环境 + ε` 时存在，量化、不存时间戳，冷却到环境即删除以恢复堆叠；不进入 binding 身份（`ONTOLOGY.md` ③ 状态原语） | 已定 |
+| WS7 | 组件只存温度；任何传热/合并/相变都在瞬时计算 `E = C·T`，避免热容变化时能量凭空跳变 | 已定 |
+| WS8 | 温度算子：合并 `T = (C₁T₁+C₂T₂)/(C₁+C₂)`；拆分保持 `T`；转移保持 `T` 并把 `ΔE` 入账；冷却 `T(t) = T_amb + (T₀−T_amb)e^(−kt)`；相变钉 `T` 并走潜热 | 已定 |
+| WS9 | 物品变换成另一物品：带 `T`，并把 `ΔE = (C_out−C_in)·T` 记入 chamber（无 chamber 则 environment），越界夹紧并 WARN，不静默丢能量；相变走能量式 | 已定 |
+| WS10 | 传热系数 `k = U·A`：`A = 6·V^(2/3)`（`VolumeModel`）；`k_solid` 由元素 `cohesion/energy` 派生；`φ` 走 `PorosityRules`；`k_eff` 复用 `InsulationModel`；`h` 按介质（水淬系数更高）；系数进 `rules/heat.json`、`rules/fluid.json` | 已定 |
+| WS11 | 成核速率取形状 `J = J₀·exp(−B/(ΔT²·T))`，`B` 由 `GraphDescriptors` 派生；`Da = |dT/dt|/J`；不冒称经典成核理论 | 已定 |
+| WS12 | 结构态分两种：**材料结构**（生成期，属 identity，binding 编译期）与**加工结构**（淬火/退火结果，属实例视图组件，存最终枚举不存历史）。后者不进入身份，否则违反 `AGENTS.md` §11.8 运行期只读快照 | 已定 |
+| WS13 | enclosure id 取几何 `origin + bbox + cellSize`；门开关/换墙不改 id（细化 `CT1` 的“内部格集”部分：内部格集是可变状态，不进 id） | 已定 |
+| WS14 | 房间分裂/合并守恒：分裂按体积比例分 `n_i` 且保持 `T`；合并求和 `n/V`，`T` 按 `C` 加权，`P` 重算 | 已定 |
+| WS15 | 几何变化时旧状态迁移：新旧内部区域有交集则迁移，无交集则 vent 到父环境并审计，绝不静默删除 | 已定 |
+| WS16 | 环境是嵌套树：每层只定义与父层的边界并拥有自己的状态，反应读最内层；状态 owner：物品→ItemStack 组件，单格容器→BlockEntity，多方块→`SavedData[enclosureId]`，开放世界→`FieldManager` | 已定 |
+| WS17 | 壁是一个有热容的相：整个 enclosure 一个 `T_wall`，`C_wall = Σ` 边界方块热容（按壁材组成求和），`T_wall` 与 `enclosureId` 一起持久化；逐方块壁温度留待后续 | 已定（2026-12-15；满足 `DESIGN.md` §16.66“预热时间 ∝ C_wall”） |
+| WS18 | 高级工作区：自建壳（材料涌现）还是预先注册的分级方块 | 待定（倾向自建壳为主、原版方块为基础 spec） |
+| WS19 | `Da` 取样窗口与分类阈值、结构态多生产者（冷却 vs 机械）的优先级、退火重置规则 | 待定 |

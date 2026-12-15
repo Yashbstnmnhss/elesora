@@ -38,6 +38,18 @@ public final class FormRules {
         return rules.size();
     }
 
+    public Rule byId(ResourceLocation id) {
+        if (id == null) {
+            return null;
+        }
+        for (Rule rule : rules) {
+            if (rule.id().equals(id)) {
+                return rule;
+            }
+        }
+        return null;
+    }
+
     public Rule match(ResourceLocation target) {
         if (target == null) {
             return null;

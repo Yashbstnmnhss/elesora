@@ -210,7 +210,7 @@ data/elesora/
   - binding 编译期把 form 投影写入绑定快照；`BindingDump`/`BindingAudit` 输出 form 与 `form_unknown`/`form_violation`（均为派生审计量，不写回物质身份）；`placement=block` 命中非方块物品计 `form_violation`；
   - 快照 payload 增加 form 字段；`BindingSavedData` 不新增 form 持久列（form 由编译期投影派生）；schema/版本处理仍按 PS2/PS3；
   - `RulesReloadListener` 加载 `forms.json`，`/reload` 必须覆盖；实现落点 `binding/form/{FormRules,FormRulesHolder,FormProjection}`，启动日志 `forms: 22 entries`。
-  - 2026-12-15 已实现：22 个 form 词条（手持 9 + 方块 13）；`BindingAudit` 对全量物品输出 `formUnknown`/`formViolation`（软约束清单固定，`formViolation=0`）；`SubstanceView.Form` 已改名 `CompositionForm`；`elesora:vial` 已移除；`tools/generate_form_textures.py` 从原版 textures 生成灰度 Form 贴图（item 9 + block 10）。
+  - 2026-12-15 已实现：22 个 form 词条（手持 9 + 方块 13）；`BindingAudit` 对全量物品输出 `formUnknown`/`formViolation`（软约束清单固定，`formViolation=0`）；`SubstanceView.Form` 已改名 `CompositionForm`；`elesora:vial` 已移除；`tools/generate_form_textures.py` 从原版 textures 生成灰度 Form 贴图（item 10 + block 10），`tools/generate_form_models.py` 生成 13 blockstate / 43 方块模型 / 22 物品模型；9 个 `elesora:form_*` 手持物品与 13 个 `elesora:form_*` 方块（`FormBlockItem` + `FormBlockEntity` + `FormTint`）已实现。
 - 现有 `binding/domain/form.json` 的 `relation: form` 继续是“组成不变、体积变”的关系视图；它不充当 Form 原语，也不作为 form 词表 owner。
 - 现有 `binding/volume/*.json` 是具体体积数值的唯一 owner；forms 匹配规则与 volume 标签对齐（如 `#c:ingots`、`#c:dusts`、`#c:gems`、`#c:nuggets`、`#c:plates`、`#c:rods`、`#c:raw_materials`），但不复制数字。
 - `carpet` 是薄层方块形态：`#minecraft:wool` → `block`、`#minecraft:wool_carpets` → `carpet`（同材质组成仍由 `binding/domain/wool.json` 管理）；不写“羊毛专属”，不新增结构查表。

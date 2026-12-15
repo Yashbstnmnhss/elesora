@@ -437,9 +437,16 @@ bodies: 连通分量，体积=节点数
 - 原版对齐：`#minecraft:wool`→`block`、`#minecraft:wool_carpets`+`moss_carpet`→`carpet`（材质组成仍可由 `binding/domain/wool.json` 统一）；`#c:ingots/nuggets/dusts/gems/plates/rods/raw_materials` 与 `#minecraft:slabs/stairs/walls/fences/fence_gates/doors/trapdoors/logs` 等对齐 volume 标签；其余方块物品兜底 `block`。
 - 删除 `elesora:vial` 独立物品（`VialItem` / 模型 / 语言项 / 相关测试）；Ponder 无 vial 引用；旧样本迁移测试改用原版空瓶 `minecraft:glass_bottle`，hover/tooltip 仍读栈上组成数据，不改原版瓶子行为。
 - `SubstanceView.Form` 改名 `CompositionForm`（`presentation/text` 与详情页、测试同步）。
-- 程序化灰度贴图（2026-12-15，沿用 liquid 的“灰度贴图 × 组成 tint”套路）：`tools/generate_form_textures.py` 从原版 assets 去色为 16×16 RGBA（亮度映射 `0.45 + 0.55·L`，保留 alpha），输出 `assets/elesora/textures/item/form_{raw,nugget,dust,gem,ingot,plate,rod,brick,shard}.png` 与 `block/form_{block,pillar_side,pillar_top,pane,bars,door_bottom,door_top,trapdoor,carpet,cluster}.png`。
-- 尚未实现：通用 Form 物品/方块模板（`material × form → item`）与对应模型/渲染接线；`Form` 目前完成规则分类、binding 投影与灰度贴图素材层。
-- 验证：`FormRulesTest`（词表/非法条目 WARN/空规则）、`FormTextureTest`（贴图存在/16×16/灰度/可见像素）、`BindingSnapshotPayloadTest`（form 编解码）、`FormBindingGameTests`（原版目标映射、wool/carpet 同材质异 form、快照 form、违规检测、`block_item` 谓词）；`runGameTestServer` 112/112 通过，启动日志 `forms: 22 entries`、`binding audit formUnknown=277 formViolation=0`。
+- 程序化灰度贴图（2026-12-15，沿用 liquid 的“灰度贴图 × 组成 tint”套路）：`tools/generate_form_textures.py` 从原版 assets 去色为 16×16 RGBA（亮度映射 `0.45 + 0.55·L`，保留 alpha），输出 `assets/elesora/textures/item/form_{raw,nugget,dust,gem,ingot,plate,rod,brick,shard,door}.png` 与 `block/form_{block,pillar_side,pillar_top,pane,bars,door_bottom,door_top,trapdoor,carpet,cluster}.png`。
+- 通用 Form 物品模板（`material × form → item`，2026-12-15 已实现）：
+  - 9 个手持 Form 注册为 `elesora:form_{raw,nugget,dust,gem,ingot,plate,rod,brick,shard}`，物品类 `FormItem`，材料本体存 `elesora:composition` 组件；`FormMaterializer.item(formId, material)` 产出带组成组件与正确 Form 身份的栈，`FormMaterializer.extract(stack)` 返回 `(form, material, stack)`。
+  - 每个 Form 具备 `models/item/form_<form>.json`（生成模型，灰度贴图 layer0）。
+- 通用 Form 方块模板（2026-12-15 已实现）：
+  - 13 个方块 Form 注册为 `elesora:form_{block,slab,stairs,wall,fence,fence_gate,door,trapdoor,pane,bars,pillar,carpet,cluster}`，同时注册 `FormBlockItem`；方块类由 `FormBlocks` 内嵌类复用原版形状类并实现 `FormBlock`/`EntityBlock`（`stairs`/`wall`/`fence`/`fence_gate`/`door`/`trapdoor`/`pane`/`bars`/`pillar`/`carpet`/`cluster`）。
+  - 共享 `FormBlockEntity`（`ModBlockEntities.FORM` 注册名 `elesora:form`）保存 `elesora:composition`；放置时通过 `BlockItem` 的隐式组件回填 `applyImplicitComponents`，门上下半共享同一组成；破坏经 `FormDrops.playerDestroy` 按同 Form + 组成回吐 `FormBlockItem`，`FormBlockEntity` 支持 NBT 持久化与 `getUpdateTag`/`getUpdatePacket` 客户端同步。
+  - 模型/方块状态由 `tools/generate_form_models.py` 从原版 assets 递归展平生成（全部面加 `tintindex: 0`，透明类设 `minecraft:cutout`），方块状态覆盖原版全部状态变体；`FormAssetReferenceTest` 校验 13 个 blockstate、43 个方块模型、22 个物品模型与所有贴图引用。
+  - 客户端 tint：`presentation/client/FormTint` 注册 `RegisterColorHandlersEvent.Item`（手持/方块物品读栈上 `composition`）与 `RegisterColorHandlersEvent.Block`（读 `FormBlockEntity.composition()`），经 `SubstanceTint.of(ElementTableState.table(), counts)` 计算颜色；渲染只读账本/组件。
+- 验证：`FormRulesTest`、`FormTextureTest`、`FormAssetReferenceTest`、`BindingSnapshotPayloadTest`、`FormBindingGameTests`、`FormMaterializationGameTests`（9 个手持 Form 往返 + 13 个方块 Form 放置/组成同步/破坏掉落往返）；`runGameTestServer` 114/114 通过，启动日志 `forms: 22 entries`、`binding audit formUnknown=277 formViolation=0`。
 
 ---
 
