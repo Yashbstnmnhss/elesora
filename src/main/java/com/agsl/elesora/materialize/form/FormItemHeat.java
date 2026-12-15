@@ -1,8 +1,12 @@
 package com.agsl.elesora.materialize.form;
 
+import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.container.FieldManager;
+import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
+import com.agsl.elesora.thermo.Phase;
+import com.agsl.elesora.thermo.ThermoHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -37,16 +41,15 @@ public final class FormItemHeat {
             double ambient = FieldManager.temperatureAt(level, player.blockPosition());
             boolean changed = false;
             for (ItemStack stack : player.getInventory().items) {
-                changed |= FormHeat.exchangeItem(level, table, stack, ambient) != 0.0;
+                changed |= tickStack(level, table, stack, ambient);
             }
             for (ItemStack stack : player.getInventory().armor) {
-                changed |= FormHeat.exchangeItem(level, table, stack, ambient) != 0.0;
+                changed |= tickStack(level, table, stack, ambient);
             }
             for (ItemStack stack : player.getInventory().offhand) {
-                changed |= FormHeat.exchangeItem(level, table, stack, ambient) != 0.0;
+                changed |= tickStack(level, table, stack, ambient);
             }
-            changed |= FormHeat.exchangeItem(level, table,
-                    player.containerMenu.getCarried(), ambient) != 0.0;
+            changed |= tickStack(level, table, player.containerMenu.getCarried(), ambient);
             if (changed) {
                 player.getInventory().setChanged();
                 player.containerMenu.broadcastChanges();
@@ -58,10 +61,36 @@ public final class FormItemHeat {
             }
             ItemStack stack = itemEntity.getItem();
             double ambient = FieldManager.temperatureAt(level, itemEntity.blockPosition());
-            if (FormHeat.exchangeItem(level, table, stack, ambient) != 0.0) {
+            if (tickStack(level, table, stack, ambient)) {
                 itemEntity.setItem(stack);
             }
         }
+    }
+
+    private static boolean tickStack(ServerLevel level, ElementTable table, ItemStack stack,
+                                     double ambient) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        boolean changed = FormHeat.exchangeItem(level, table, stack, ambient) != 0.0;
+        FormStructure structure = stack.get(ElesoraComponents.STRUCTURE.get());
+        if (structure == null) {
+            return changed;
+        }
+        CompositionData material = stack.get(ElesoraComponents.COMPOSITION.get());
+        if (material == null || material.empty()) {
+            stack.remove(ElesoraComponents.STRUCTURE.get());
+            return true;
+        }
+        Double stored = FormHeat.temperatureOf(stack);
+        double temperature = stored == null ? ambient : stored;
+        FormThermal.State state = FormThermal.state(table, material, temperature,
+                ThermoHolder.get().standardPressure());
+        if (temperature > state.meltingPoint() || state.phase() != Phase.SOLID) {
+            stack.remove(ElesoraComponents.STRUCTURE.get());
+            changed = true;
+        }
+        return changed;
     }
 
     public static double heat(ServerLevel level, ElementTable table) {

@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.binding.StructureKind;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.content.ModBlocks;
@@ -800,6 +801,63 @@ public final class FormMaterializationGameTests {
         }
         level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
         FieldManager.clearGas(level);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void formStructurePersistsAndClearsOnRemelt(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("element table unavailable");
+            return;
+        }
+        CompositionData material = validMaterial(table, List.of("block"));
+        if (material == null) {
+            helper.fail("no material valid for block form");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        ResourceLocation formId = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block");
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(pos, ModBlocks.formBlock(formId).defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof FormBlockEntity entity)) {
+            helper.fail("form block entity missing");
+            return;
+        }
+        entity.setComposition(material);
+        entity.setStructure(StructureKind.POLYCRYSTAL);
+        if (entity.structure() != StructureKind.POLYCRYSTAL) {
+            helper.fail("structure was not stored on form block entity");
+            return;
+        }
+        FormThermal.State state = FormThermal.state(table, material,
+                entity.temperature(), 1.0);
+        entity.setTemperature(state.meltingPoint() + 5.0);
+        FormThermal.updateStructure(table, entity, entity.temperature(), entity.temperature(), 20);
+        if (entity.structure() != null) {
+            helper.fail("remelt above Tm did not clear structure");
+            return;
+        }
+        entity.setStructure(StructureKind.POLYCRYSTAL);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockState blockState = level.getBlockState(pos);
+        blockState.getBlock().playerDestroy(level, player, pos, blockState, entity, ItemStack.EMPTY);
+        boolean recovered = false;
+        for (ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class,
+                new AABB(pos).inflate(1.5))) {
+            FormStructure structure = drop.getItem().get(ElesoraComponents.STRUCTURE.get());
+            if (structure != null && structure.kind() == StructureKind.POLYCRYSTAL) {
+                recovered = true;
+                drop.discard();
+                break;
+            }
+        }
+        if (!recovered) {
+            helper.fail("dropped form item lost structure component");
+            return;
+        }
+        levelCleanup(helper, pos);
         helper.succeed();
     }
 

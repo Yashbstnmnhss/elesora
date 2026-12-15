@@ -10,5 +10,11 @@
   "min": 1.0,
   "max": 5000.0,
   "ambient_relax": 0.02,
-  "conduction": 0.25
+  "conduction": 0.25,
+  "nucleation": {
+    "prefactor": 1000.0,
+    "barrier_scale": 1.0,
+    "amorphous_da": 1.0,
+    "polycrystal_da": 0.1
+  }
 }

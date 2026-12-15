@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.binding.StructureKind;
 import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.content.ElesoraComponents;
 import net.minecraft.core.BlockPos;
@@ -44,8 +45,14 @@ public final class FormDrops {
         double temperature = blockEntity instanceof FormBlockEntity entity
                 ? entity.temperature()
                 : FormHeat.ambient();
+        StructureKind structure = blockEntity instanceof FormBlockEntity entity
+                ? entity.structure()
+                : null;
         FormMaterializer.blockItem(form.formId(), material).ifPresent(stack -> {
             FormHeat.apply(stack, temperature, FieldManager.temperatureAt(server, pos));
+            if (structure != null) {
+                stack.set(ElesoraComponents.STRUCTURE.get(), new FormStructure(structure));
+            }
             Block.popResource(server, pos, stack);
         });
     }
@@ -83,6 +90,16 @@ public final class FormDrops {
     public static void applyDoor(Level level, BlockPos pos, BlockState state, ItemStack stack) {
         CompositionData material = stack.get(ElesoraComponents.COMPOSITION.get());
         applyDoor(level, pos, state, material);
+        FormStructure structure = stack.get(ElesoraComponents.STRUCTURE.get());
+        if (structure != null) {
+            applyStructure(level, pos, structure.kind());
+            if (state.hasProperty(DoorBlock.HALF)) {
+                BlockPos other = state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER
+                        ? pos.above()
+                        : pos.below();
+                applyStructure(level, other, structure.kind());
+            }
+        }
         Double temperature = FormHeat.temperatureOf(stack);
         if (temperature == null) {
             return;
@@ -96,6 +113,12 @@ public final class FormDrops {
                     ? pos.above()
                     : pos.below();
             applyTemperature(level, other, temperature, ambient);
+        }
+    }
+
+    public static void applyStructure(Level level, BlockPos pos, StructureKind structure) {
+        if (level.getBlockEntity(pos) instanceof FormBlockEntity entity) {
+            entity.setStructure(structure);
         }
     }
 }

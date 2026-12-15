@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.binding.StructureKind;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.content.ModBlockEntities;
 import com.agsl.elesora.materialize.liquid.HeatRules;
@@ -24,8 +25,10 @@ import java.util.Objects;
 public class FormBlockEntity extends BlockEntity {
     private static final String COMPOSITION_KEY = "composition";
     private static final String TEMPERATURE_KEY = "temperature";
+    private static final String STRUCTURE_KEY = "structure";
     private CompositionData composition = CompositionData.EMPTY;
     private double temperature = HeatRules.Holder.get().standard();
+    private StructureKind structure;
 
     public FormBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.FORM.get(), pos, state);
@@ -45,6 +48,20 @@ public class FormBlockEntity extends BlockEntity {
             return;
         }
         composition = next;
+        structure = null;
+        setChanged();
+        sync();
+    }
+
+    public StructureKind structure() {
+        return structure;
+    }
+
+    public void setStructure(StructureKind value) {
+        if (structure == value) {
+            return;
+        }
+        structure = value;
         setChanged();
         sync();
     }
@@ -76,7 +93,11 @@ public class FormBlockEntity extends BlockEntity {
         if (heat != null) {
             temperature = HeatRules.Holder.get().clamp(heat.temperature());
         }
-        if ((incoming != null && !incoming.empty()) || heat != null) {
+        FormStructure processed = input.get(ElesoraComponents.STRUCTURE.get());
+        if (processed != null) {
+            structure = processed.kind();
+        }
+        if ((incoming != null && !incoming.empty()) || heat != null || processed != null) {
             setChanged();
             sync();
         }
@@ -136,6 +157,9 @@ public class FormBlockEntity extends BlockEntity {
         if (Math.abs(temperature - HeatRules.Holder.get().standard()) > 1.0e-6) {
             tag.putDouble(TEMPERATURE_KEY, temperature);
         }
+        if (structure != null) {
+            tag.putString(STRUCTURE_KEY, structure.name());
+        }
     }
 
     @Override
@@ -149,6 +173,18 @@ public class FormBlockEntity extends BlockEntity {
         temperature = tag.contains(TEMPERATURE_KEY)
                 ? HeatRules.Holder.get().clamp(tag.getDouble(TEMPERATURE_KEY))
                 : HeatRules.Holder.get().standard();
+        structure = parseStructure(tag.getString(STRUCTURE_KEY));
+    }
+
+    private static StructureKind parseStructure(String value) {
+        if (value == null || value.isEmpty()) {
+            return null;
+        }
+        try {
+            return StructureKind.valueOf(value);
+        } catch (IllegalArgumentException error) {
+            return null;
+        }
     }
 
     @Override

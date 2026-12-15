@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.binding.StructureKind;
 import com.agsl.elesora.binding.form.FormRules;
 import com.agsl.elesora.binding.form.FormRulesHolder;
 import com.agsl.elesora.container.FieldManager;
@@ -22,6 +23,7 @@ import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.GraphDescriptors;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.agsl.elesora.thermo.Phase;
@@ -34,6 +36,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -316,6 +319,62 @@ public final class FormThermal {
         }
     }
 
+    public static StructureKind classifyStructure(double da) {
+        HeatRules.Nucleation rules = HeatRules.Holder.get().nucleation();
+        if (da >= rules.amorphousDa()) {
+            return StructureKind.AMORPHOUS;
+        }
+        if (da >= rules.polycrystalDa()) {
+            return StructureKind.POLYCRYSTAL;
+        }
+        return StructureKind.SINGLE_CRYSTAL;
+    }
+
+    public static void updateStructure(ElementTable table, FormBlockEntity entity,
+                                       double beforeTemperature, double afterTemperature,
+                                       int ticks) {
+        if (table == null || entity == null || entity.composition().empty()) {
+            return;
+        }
+        double pressure = ThermoHolder.get().standardPressure();
+        State state = state(table, entity.composition(), entity.temperature(), pressure);
+        if (state.meltingPoint() <= 0.0 || entity.temperature() > state.meltingPoint()
+                || state.phase() != Phase.SOLID) {
+            if (entity.structure() != null) {
+                entity.setStructure(null);
+            }
+            return;
+        }
+        if (entity.structure() != null) {
+            return;
+        }
+        double nose = state.meltingPoint() / 3.0;
+        if (!(beforeTemperature > nose && afterTemperature <= nose)) {
+            return;
+        }
+        double deltaT = Math.max(1.0e-6, state.meltingPoint() - nose);
+        double rate = Math.abs(beforeTemperature - afterTemperature) / Math.max(1, ticks);
+        double barrier = nucleationBarrier(table, entity.composition());
+        double prefactor = HeatRules.Holder.get().nucleation().prefactor();
+        double nucleation = prefactor * Math.exp(
+                -barrier / (deltaT * deltaT * Math.max(1.0, nose)));
+        double da = rate / Math.max(1.0e-12, nucleation);
+        entity.setStructure(classifyStructure(da));
+    }
+
+    private static double nucleationBarrier(ElementTable table, CompositionData material) {
+        Compound compound = CompoundGenerator.create(table, material.counts());
+        if (compound == null) {
+            return 0.0;
+        }
+        int atoms = Math.max(1, compound.graph().size());
+        GraphDescriptors descriptors = GraphDescriptors.of(compound.graph(),
+                Collections.nCopies(atoms, 1.0));
+        double scale = HeatRules.Holder.get().nucleation().barrierScale();
+        return scale * (1.0 + descriptors.ringCount() * 2.0
+                + descriptors.branchAtoms() * 0.5 + descriptors.crowding());
+    }
+
     public static void tick(ServerLevel level, BlockPos pos, BlockState state, FormBlockEntity entity) {
         if (level == null || entity == null || entity.composition().empty()) {
             return;
@@ -327,12 +386,15 @@ public final class FormThermal {
         FormKineticsRules rules = FormKineticsRules.Holder.get();
         if (rules.relaxIntervalTicks() > 0
                 && level.getGameTime() % rules.relaxIntervalTicks() == 0) {
+            double beforeTemperature = entity.temperature();
             double ambient = FieldManager.temperatureAt(level, pos);
             double relaxed = HeatCapacity.relax(entity.temperature(), ambient,
                     HeatRules.Holder.get().ambientRelax());
             if (Math.abs(relaxed - entity.temperature()) > 1.0e-9) {
                 FormHeat.exchange(level, table, entity, relaxed);
             }
+            updateStructure(table, entity, beforeTemperature, entity.temperature(),
+                    rules.relaxIntervalTicks());
             tryTransition(level, pos, table);
         }
         if (rules.reactionIntervalTicks() > 0

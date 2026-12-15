@@ -1,7 +1,9 @@
 package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.binding.StructureKind;
 import com.agsl.elesora.container.ReactionEnvironment;
+import com.agsl.elesora.materialize.liquid.HeatRules;
 import com.agsl.elesora.reaction.ReactionChannel;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
@@ -78,6 +80,19 @@ class FormThermalTest {
         assertEquals(null, FormHeat.merge(Arrays.asList(null, null), List.of(9, 9)));
         assertEquals(null, FormHeat.merge(List.of(hot), List.of(0)));
         assertEquals(null, FormHeat.merge(List.of(hot), List.of()));
+    }
+
+    @Test
+    void coolingDaClassifiesProcessingStructure() {
+        HeatRules previous = HeatRules.Holder.get();
+        HeatRules.Holder.set(HeatRules.DEFAULT);
+        try {
+            assertEquals(StructureKind.AMORPHOUS, FormThermal.classifyStructure(2.0));
+            assertEquals(StructureKind.POLYCRYSTAL, FormThermal.classifyStructure(0.5));
+            assertEquals(StructureKind.SINGLE_CRYSTAL, FormThermal.classifyStructure(0.01));
+        } finally {
+            HeatRules.Holder.set(previous);
+        }
     }
 
     private static int atoms(List<ElementCount> counts) {
