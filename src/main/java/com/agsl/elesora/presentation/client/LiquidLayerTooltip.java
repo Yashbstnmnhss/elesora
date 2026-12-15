@@ -1,18 +1,14 @@
 package com.agsl.elesora.presentation.client;
 
-import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.LiquidLayers;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
 import com.agsl.elesora.presentation.SubstanceTint;
 import com.agsl.elesora.presentation.text.LiquidLayerChips;
-import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 
 public final class LiquidLayerTooltip {
     private LiquidLayerTooltip() {
@@ -25,7 +21,7 @@ public final class LiquidLayerTooltip {
         }
         List<LiquidLayerChips.Chip> chips = new ArrayList<>(layers.size());
         for (LiquidLayers.Layer layer : layers) {
-            int tint = SubstanceTint.of(table, mixture(layer.amounts()));
+            int tint = SubstanceTint.of(table, ContentCell.mixture(layer.amounts()));
             chips.add(new LiquidLayerChips.Chip(tint, layer.volume() / cell.volume(),
                     label(layer)));
         }
@@ -60,23 +56,5 @@ public final class LiquidLayerTooltip {
             return layer.species().getFirst().formula();
         }
         return layer.species().size() + " species";
-    }
-
-    private static List<ElementCount> mixture(Map<CompositionData, Double> amounts) {
-        Map<Integer, Double> totals = new TreeMap<>();
-        for (Map.Entry<CompositionData, Double> entry : amounts.entrySet()) {
-            for (ElementCount count : entry.getKey().counts()) {
-                totals.merge(count.elementIndex(), count.count() * entry.getValue(),
-                        Double::sum);
-            }
-        }
-        List<ElementCount> merged = new ArrayList<>(totals.size());
-        for (Map.Entry<Integer, Double> entry : totals.entrySet()) {
-            int atoms = (int) Math.round(entry.getValue());
-            if (atoms > 0) {
-                merged.add(new ElementCount(entry.getKey(), atoms));
-            }
-        }
-        return merged;
     }
 }

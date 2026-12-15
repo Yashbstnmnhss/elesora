@@ -92,7 +92,7 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
     private static Map<CompositionData, Double> canonical(Map<CompositionData, Double> moles) {
         Map<String, CompositionData> sorted = new TreeMap<>();
         for (Map.Entry<CompositionData, Double> entry : moles.entrySet()) {
-            if (entry.getKey() != null && entry.getValue() > 0.0) {
+            if (entry.getKey() != null && !entry.getKey().empty() && entry.getValue() > 0.0) {
                 sorted.put(signature(entry.getKey()), entry.getKey());
             }
         }
@@ -236,6 +236,10 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
     }
 
     public List<ElementCount> mixture() {
+        return mixture(moles);
+    }
+
+    public static List<ElementCount> mixture(Map<CompositionData, Double> moles) {
         Map<Integer, Double> totals = new TreeMap<>();
         for (Map.Entry<CompositionData, Double> entry : moles.entrySet()) {
             for (ElementCount count : entry.getKey().counts()) {
@@ -245,10 +249,11 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
         }
         List<ElementCount> merged = new ArrayList<>(totals.size());
         for (Map.Entry<Integer, Double> entry : totals.entrySet()) {
-            int atoms = (int) Math.round(entry.getValue());
-            if (atoms > 0) {
-                merged.add(new ElementCount(entry.getKey(), atoms));
+            if (entry.getValue() <= 0.0) {
+                continue;
             }
+            merged.add(new ElementCount(entry.getKey(),
+                    Math.max(1, (int) Math.round(entry.getValue()))));
         }
         return List.copyOf(merged);
     }
