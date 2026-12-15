@@ -1,19 +1,17 @@
 {
   "id": "elesora:class_biological",
   "when": {
-    "condition": "elesora:item",
-    "predicate": {
-      "items": [
-        "minecraft:oak_log",
-        "minecraft:oak_sapling",
-        "minecraft:wheat",
-        "minecraft:beef",
-        "minecraft:porkchop",
-        "minecraft:leather",
-        "minecraft:bone",
-        "minecraft:string"
-      ]
-    }
+    "condition": "minecraft:any_of",
+    "terms": [
+      { "condition": "elesora:item_id", "id": "minecraft:oak_log" },
+      { "condition": "elesora:item_id", "id": "minecraft:oak_sapling" },
+      { "condition": "elesora:item_id", "id": "minecraft:wheat" },
+      { "condition": "elesora:item_id", "id": "minecraft:beef" },
+      { "condition": "elesora:item_id", "id": "minecraft:porkchop" },
+      { "condition": "elesora:item_id", "id": "minecraft:leather" },
+      { "condition": "elesora:item_id", "id": "minecraft:bone" },
+      { "condition": "elesora:item_id", "id": "minecraft:string" }
+    ]
   },
   "profile": {
     "affinity": 0.25,

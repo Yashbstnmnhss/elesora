@@ -94,6 +94,57 @@ public final class PredicateGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 60)
+    public static void matchBlockMatchesBlockItemsByIdTagAndList(GameTestHelper helper) {
+        if (!Predicates.test(matchBlock("\"minecraft:stone\""), STONE)) {
+            helper.fail("match_block did not match the block item id");
+            return;
+        }
+        if (Predicates.test(matchBlock("\"minecraft:stone\""), DIAMOND)) {
+            helper.fail("match_block matched a non-block item");
+            return;
+        }
+        if (!Predicates.test(matchBlock("\"#minecraft:anvil\""),
+                ResourceLocation.parse("minecraft:anvil"))) {
+            helper.fail("match_block did not match a block tag");
+            return;
+        }
+        if (!Predicates.test(matchBlock("[\"minecraft:dirt\",\"minecraft:stone\"]"), STONE)) {
+            helper.fail("match_block did not match a block list");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void matchBlockComposesWithReferenceAndInverted(GameTestHelper helper) {
+        Map<ResourceLocation, JsonElement> saved = PredicateSpecs.all();
+        Map<ResourceLocation, JsonElement> probe = new LinkedHashMap<>(saved);
+        probe.put(PROBE, matchBlock("\"minecraft:stone\""));
+        PredicateSpecs.set(probe);
+        try {
+            if (!Predicates.test(reference(PROBE), STONE)) {
+                helper.fail("reference did not resolve to the match_block body");
+                return;
+            }
+            if (Predicates.test(reference(PROBE), DIAMOND)) {
+                helper.fail("reference matched a non-block item");
+                return;
+            }
+            if (!Predicates.test(inverted(matchBlock("\"minecraft:stone\"")), DIAMOND)) {
+                helper.fail("inverted match_block did not invert");
+                return;
+            }
+            if (Predicates.test(inverted(matchBlock("\"minecraft:stone\"")), STONE)) {
+                helper.fail("inverted match_block matched its term");
+                return;
+            }
+        } finally {
+            PredicateSpecs.set(saved);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
     public static void randomChanceUsesDeterministicContextRng(GameTestHelper helper) {
         JsonObject chance = JsonParser.parseString(
                 "{\"condition\":\"minecraft:random_chance\",\"chance\":0.5}").getAsJsonObject();
@@ -111,6 +162,20 @@ public final class PredicateGameTests {
         JsonObject object = new JsonObject();
         object.addProperty("condition", "minecraft:reference");
         object.addProperty("name", name.toString());
+        return object;
+    }
+
+    private static JsonObject matchBlock(String blocksJson) {
+        JsonObject object = new JsonObject();
+        object.addProperty("condition", "elesora:match_block");
+        object.add("blocks", JsonParser.parseString(blocksJson));
+        return object;
+    }
+
+    private static JsonObject inverted(JsonObject term) {
+        JsonObject object = new JsonObject();
+        object.addProperty("condition", "minecraft:inverted");
+        object.add("term", term);
         return object;
     }
 }

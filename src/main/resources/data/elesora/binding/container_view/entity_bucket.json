@@ -5,16 +5,14 @@
     "type": "item"
   },
   "when": {
-    "condition": "elesora:item",
-    "predicate": {
-      "items": [
-        "minecraft:axolotl_bucket",
-        "minecraft:cod_bucket",
-        "minecraft:pufferfish_bucket",
-        "minecraft:tadpole_bucket",
-        "minecraft:tropical_fish_bucket",
-        "minecraft:salmon_bucket"
-      ]
-    }
+    "condition": "minecraft:any_of",
+    "terms": [
+      { "condition": "elesora:item_id", "id": "minecraft:axolotl_bucket" },
+      { "condition": "elesora:item_id", "id": "minecraft:cod_bucket" },
+      { "condition": "elesora:item_id", "id": "minecraft:pufferfish_bucket" },
+      { "condition": "elesora:item_id", "id": "minecraft:tadpole_bucket" },
+      { "condition": "elesora:item_id", "id": "minecraft:tropical_fish_bucket" },
+      { "condition": "elesora:item_id", "id": "minecraft:salmon_bucket" }
+    ]
   }
 }

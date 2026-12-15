@@ -5,12 +5,5 @@
     "type": "literal",
     "name": "powder_snow"
   },
-  "when": {
-    "condition": "elesora:item",
-    "predicate": {
-      "items": [
-        "minecraft:powder_snow_bucket"
-      ]
-    }
-  }
+  "when": { "condition": "elesora:item_id", "id": "minecraft:powder_snow_bucket" }
 }

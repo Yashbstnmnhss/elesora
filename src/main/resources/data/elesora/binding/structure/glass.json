@@ -1,14 +1,12 @@
 {
   "id": "elesora:structure_glass",
   "when": {
-    "condition": "elesora:item",
-    "predicate": {
-      "items": [
-        "minecraft:glass",
-        "minecraft:glass_pane",
-        "minecraft:tinted_glass"
-      ]
-    }
+    "condition": "minecraft:any_of",
+    "terms": [
+      { "condition": "elesora:item_id", "id": "minecraft:glass" },
+      { "condition": "elesora:item_id", "id": "minecraft:glass_pane" },
+      { "condition": "elesora:item_id", "id": "minecraft:tinted_glass" }
+    ]
   },
   "structure": "AMORPHOUS"
 }

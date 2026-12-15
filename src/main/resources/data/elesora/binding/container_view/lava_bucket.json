@@ -4,12 +4,5 @@
   "content": {
     "type": "fluid"
   },
-  "when": {
-    "condition": "elesora:item",
-    "predicate": {
-      "items": [
-        "minecraft:lava_bucket"
-      ]
-    }
-  }
+  "when": { "condition": "elesora:item_id", "id": "minecraft:lava_bucket" }
 }
