@@ -61,16 +61,21 @@ class ElesoraLiquidHandlersTest {
     }
 
     @Test
-    void conversionBranchSyncsTheFieldExactlyOnce() throws Exception {
+    void breakReleaseClearsTheFocusAndSyncsOnce() throws Exception {
         String notify = listener(source(), "BlockEvent.NeighborNotifyEvent event) -> {",
-                "isAir()");
-        int start = notify.indexOf("if (level.getBlockState(pos).isAir())");
-        int end = notify.indexOf("LiquidFieldManager.canHold(level, pos)");
+                "ContentField");
 
-        assertTrue(start >= 0, "missing conversion branch");
-        assertTrue(end > start, "missing notify branch after conversion");
-        assertEquals(1, occurrences(notify.substring(start, end),
-                        "LiquidFieldManager.sync(level, pos)"),
-                "conversion must sync the field payload exactly once");
+        assertTrue(notify.contains("plainFluid"),
+                "a plain vanilla fluid block at the focus must be treated as displaced");
+        assertTrue(notify.contains("waterlogged(state)"),
+                "a waterlogged carrier must keep its cell instead of being released");
+        assertEquals(1, occurrences(notify, "LiquidFieldManager.sync(level, pos)"),
+                "the release path must sync the field payload exactly once");
+        int clear = notify.indexOf("field.put(pos, "
+                + "com.agsl.elesora.materialize.liquid.ContentCell.EMPTY)");
+        int convert = notify.indexOf("level.setBlock(pos, fluid, 3)");
+        assertTrue(clear >= 0, "release must clear the focus cell");
+        assertTrue(convert > clear,
+                "release must clear the focus before converting it to a flowing block");
     }
 }
