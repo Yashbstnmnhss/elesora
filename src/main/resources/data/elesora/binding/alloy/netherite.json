@@ -1,0 +1,8 @@
+{
+  "id": "minecraft:netherite_ingot",
+  "components": [
+    { "item": "minecraft:netherite_scrap", "count": 4 },
+    { "item": "minecraft:gold_ingot", "count": 4 }
+  ],
+  "role": "elesora:alloying"
+}

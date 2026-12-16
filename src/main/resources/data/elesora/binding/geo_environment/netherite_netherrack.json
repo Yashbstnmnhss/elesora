@@ -1,0 +1,7 @@
+{
+  "id": "elesora:environment/netherite_netherrack",
+  "category": "netherrack",
+  "dimension": "minecraft:the_nether",
+  "depth": 0.8,
+  "roles": { "host": 1, "thermal": 1, "oxidizer": 1 }
+}

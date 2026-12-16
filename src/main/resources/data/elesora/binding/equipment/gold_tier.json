@@ -1,0 +1,8 @@
+{
+  "id": "minecraft:gold",
+  "kind": "tier",
+  "durability": 32,
+  "speed": 12.0,
+  "attack_bonus": 1.0,
+  "enchantability": 22
+}

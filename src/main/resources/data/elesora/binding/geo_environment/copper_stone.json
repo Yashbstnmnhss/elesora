@@ -1,0 +1,7 @@
+{
+  "id": "elesora:environment/copper_stone",
+  "category": "stone",
+  "dimension": "minecraft:overworld",
+  "depth": 0.5,
+  "roles": { "host": 2, "solvent": 1 }
+}

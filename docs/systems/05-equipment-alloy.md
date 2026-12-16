@@ -2,7 +2,7 @@
 
 > 状态：设计草案。
 > 一句话：**档位/护甲材料/耐久从代码 API 生成；合金是“固定配比的混合物”，单独走 `alloys/` 关系。**
-> 实现状态（2026-12-15）：`alloys/` 与合金关系**未实现**（`src/main` 中无 alloy 条目）；已落地的相关部分只有物理变体（`binding/variant/physical_anvil.json`、`physical_copper.json`）与铜氧化 reaction。Tier/ArmorMaterial 生成源需逐个核对。
+> 实现状态（2026-12-16）：v1 已落地。`binding/alloy/netherite.json` 以 Bundle/Formulation 固定配比建模下界合金（不新增 ALLOY 原语，组分身份保留）；`binding/storage/netherite.json` 单向“块 = 锭 × 9”（无环）；`binding/geo_environment/` 地质环境 role+count 与生物环境同构；`rules/equipment.json` + `binding/equipment/` 承载 Tier/ArmorMaterial 硬约束审计、密度质量因子、tint/defect 视图与 `values/repair_bonus`；`binding/generated/item_tier.json`、`item_armor.json` 从注册表生成其余数值，JSON 仅覆盖锚点。铜四态/铁砧三段关系保持未压平。证据：19 个新增 JUnit 全绿，全量 506/0。
 
 ---
 

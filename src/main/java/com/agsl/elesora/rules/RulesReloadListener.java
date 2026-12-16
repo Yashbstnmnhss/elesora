@@ -755,6 +755,24 @@ public final class RulesReloadListener implements PreparableReloadListener {
             FormCapabilitiesRules formCapabilities = load(manager, "rules/form_capabilities.json",
                     FormCapabilitiesRules.CODEC, FormCapabilitiesRules.DEFAULT);
             List<SourceSpec> sources = decodeAll(tree, "source", SourceSpec::decode);
+            List<AlloySpec> alloys = decodeAll(tree, "alloy", AlloySpec::decode);
+            List<StorageSpec> storage = decodeAll(tree, "storage", StorageSpec::decode);
+            for (String error : StorageRelations.validate(storage)) {
+                Elesora.LOGGER.warn("storage rules: {}", error);
+            }
+            List<GeoEnvironmentSpec> geoEnvironments = decodeAll(tree, "geo_environment", GeoEnvironmentSpec::decode);
+            EquipmentRules equipmentRules = load(manager, "rules/equipment.json",
+                    EquipmentRules.CODEC, EquipmentRules.DEFAULT);
+            Map<ResourceLocation, EquipmentSpec> equipment = new LinkedHashMap<>();
+            for (EquipmentSpec spec : EquipmentSources.tier(generated)) {
+                equipment.put(spec.id(), spec);
+            }
+            for (EquipmentSpec spec : EquipmentSources.armor(generated)) {
+                equipment.put(spec.id(), spec);
+            }
+            for (EquipmentSpec spec : decodeAll(tree, "equipment", EquipmentSpec::decode)) {
+                equipment.put(spec.id(), spec);
+            }
             BindingRules binding = new BindingRules(observables, projections, anchors, List.copyOf(contributions),
                     loadItems(manager), decodeAll(tree, "variant", VariantSpec::decode));
             Map<ResourceLocation, NumberProvider> baseValues = loadProviders(manager, "binding/value", "values");
@@ -810,7 +828,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     formConversions, formCapabilities, contentHash);
             return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
                     ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
-                    lootItems, lootEntityDrops, Map.copyOf(values), counts, predicates, materialClasses, forms, views,
+                    lootItems, lootEntityDrops, Map.copyOf(values), counts, predicates, materialClasses, forms,
+                    alloys, storage, geoEnvironments, equipmentRules, Map.copyOf(equipment), views,
                     organs, environments);
         }, prepareExecutor);
 
@@ -838,6 +857,14 @@ public final class RulesReloadListener implements PreparableReloadListener {
             NicheHolder.set(snapshot.niches());
             VolumeHolder.set(snapshot.volumes());
             MineralHolder.set(snapshot.minerals());
+            AlloyHolder.set(snapshot.alloys());
+            StorageHolder.set(snapshot.storage());
+            GeoEnvironmentHolder.set(snapshot.geoEnvironments());
+            EquipmentRulesHolder.set(snapshot.equipmentRules());
+            EquipmentHolder.set(List.copyOf(snapshot.equipment().values()));
+            Elesora.LOGGER.info("equipment alloy: {} alloys, {} storage, {} geo environments, {} equipment specs",
+                    snapshot.alloys().size(), snapshot.storage().size(),
+                    snapshot.geoEnvironments().size(), snapshot.equipment().size());
             LootSourceHolder.set(snapshot.entityDrops(), snapshot.lootItems());
             PredicateSpecs.set(snapshot.predicates());
             MaterialClassesHolder.set(snapshot.materialClasses());
@@ -992,8 +1019,13 @@ public final class RulesReloadListener implements PreparableReloadListener {
                                  Map<ResourceLocation, JsonElement> predicates,
                                  MaterialClasses materialClasses,
                                  FormRules forms,
+                                 List<AlloySpec> alloys,
+                                 List<StorageSpec> storage,
+                                 List<GeoEnvironmentSpec> geoEnvironments,
+                                 EquipmentRules equipmentRules,
+                                 Map<ResourceLocation, EquipmentSpec> equipment,
                                  ViewSpecs views,
-                                  List<OrganSpec> organs,
-                                  List<EnvironmentSpec> environments) {
+                                 List<OrganSpec> organs,
+                                 List<EnvironmentSpec> environments) {
     }
 }
