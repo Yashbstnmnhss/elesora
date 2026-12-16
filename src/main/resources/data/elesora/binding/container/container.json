@@ -1,0 +1,6 @@
+{
+  "id": "elesora:container",
+  "kind": "BARREL",
+  "conductance": 0.2,
+  "capacity": 0.75
+}

@@ -119,6 +119,7 @@ public class Elesora {
                 FormThermal.tickWorld(level);
                 if (level.getGameTime() % 200L == 0L) {
                     FormBlockArchive.reconcile(level);
+                    com.agsl.elesora.container.ContainerStateSavedData.get(level).rescan(level);
                 }
             }
             if (BINDINGS_DIRTY) {

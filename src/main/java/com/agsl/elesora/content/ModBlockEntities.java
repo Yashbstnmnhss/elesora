@@ -1,6 +1,7 @@
 package com.agsl.elesora.content;
 
 import com.agsl.elesora.Elesora;
+import com.agsl.elesora.container.ContainerStateBlockEntity;
 import com.agsl.elesora.materialize.device.PressureGaugeBlockEntity;
 import com.agsl.elesora.materialize.device.ThermometerBlockEntity;
 import com.agsl.elesora.materialize.form.FormBlockEntity;
@@ -33,6 +34,11 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FormBlockEntity>>
             FORM = TYPES.register("form", () -> BlockEntityType.Builder
             .of(FormBlockEntity::new, ModBlocks.formBlocks())
+            .build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ContainerStateBlockEntity>>
+            CONTAINER_STATE = TYPES.register("container_state", () -> BlockEntityType.Builder
+            .of(ContainerStateBlockEntity::new, ModBlocks.CONTAINER.get())
             .build(null));
 
     private ModBlockEntities() {
