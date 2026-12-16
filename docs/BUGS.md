@@ -280,3 +280,17 @@ ConservationTest 扩展        端到端三律：支撑⊆输入 / 计数不增 
 
 > 遗留设计决策：exception 的容器/锚点集合改为物品 id 枚举（快照），新增 `binding/container_view` 或 `binding/anchor` 条目时需同步这两个 exception 文件；或日后由 §10 裁决引入「binding 事实叶子」以消除该快照。
 
+## 十四、有限液体修复与验证（2026-12-16）
+
+| 编号 | 确认的问题与处理 | 复核入口 |
+|---|---|---|
+| W51 | 支撑消失后先向周围分散，空中留下薄片。现在先向下转交，水平分流受源格库存限制。 | `LiquidFieldTicker.java:259`，`fallingCellMovesDownWithoutFloatingNeighbours`。客户端 `vis_air_break_oblique_t6.png` 从 7 格降至 1 格，原位置剩余体积从 0.023328 变为 0。 |
+| W52 | 放置探针只切客户端手持物，楼梯场景服务端仍是空气。改用服务端玩家放置，替换有限液体时按空隙保留并溢流。 | `LiquidVisualMatrixProbe.java:689`，`SubstanceLiquidBlock.java:50`。新版 `vis_stairs_place_oblique_t6.png` 记录楼梯内 0.25 格。六组放置场景的最大体积与 mol 偏差从 0.20 降到 0。 |
+| W53 | 分层与分液对介质和溶质的归属不同，整瓶抽取跨层。共用相分配和组分体积估算，抽取以选中相为限。 | `PhaseDistribution.java:70`，`LiquidFieldManager.java:270`，`PhaseDistributionTest`。 |
+| W54 | 向部分容量方块倾倒会遗失余液，混温计入被拒部分，扩散错扣其他组分。现在保存桶中余量，按接收量计算热容，逐物种扣减。 | `LiquidBucketInteraction.java:99`，`ContentCell.java:172`，`SubstanceLiquidBlockEntity.java:184`，`diffusionConservesEachSpecies`，`bucketInteractionHandlesAnyFluidContainer`。 |
+| W17 补充 | 海绵现可吸取液体方块库存和热量。耕地按介质比例、温度和距离取得临时水源，撤源后取消。尚未实现植物耗水。 | `SpongeContent.java:24`，`ContentField.java:36`，`spongeDrainsFiniteBlockWithHeat`，`irrigationFollowsTheMediumAndEndsWhenRemoved`。 |
+| W55 | 天然储层补给同比缩放所有组分，投料随补给增减。现在仅交换绑定介质，天然熔液按逐组分体积接收投料。 | `ReservoirHeat.java:196`，`Reservoir.java:99`，`rechargeExchangesOnlyBoundMediumEvenWhenItIsNotDominant`，`meltRetainsAddedSpeciesAtReservoirTemperature`。 |
+| W56 | 液相合成耗尽限制反应物时跳过反应，同种反应物可能只扣一份，按式子回读气体会丢变体。现在按带符号系数求进度并核对元素与变体，汽化直接传组成。 | `LiquidReaction.java:167`，`GasSubstance.canonical`，`ContentCellTest`。本次只接入液相保留产物通道，跨系统通量审计仍需另行核对。 |
+
+本轮 `build runGameTestServer` 通过，单测 684 个，必过 GameTest 183 个。客户端使用隔离存档，`build/liquid-reviewed/elesora/visual-matrix/manifest.json` 含 58 组、377 张截图，831 项通过、744 项跳过、0 项失败。偏差指探针采样区内报告值，不证明任意世界或任意反应都守恒。
+

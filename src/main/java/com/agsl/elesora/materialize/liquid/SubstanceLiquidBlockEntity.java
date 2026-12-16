@@ -53,14 +53,6 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         super(ModBlockEntities.SUBSTANCE.get(), pos, state);
     }
 
-    private static int atoms(List<ElementCount> counts) {
-        int total = 0;
-        for (ElementCount count : counts) {
-            total += count.count();
-        }
-        return total;
-    }
-
     public CompositionData composition() {
         return composition;
     }
@@ -153,8 +145,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             properties = LiquidProperties.of(ElementTableHolder.get(), value.counts(),
                     temperature);
         }
-        cell = composition.empty() ? ContentCell.EMPTY
-                : ContentCell.of(composition, atoms(composition.counts()),
+        cell = ContentCell.fromVolume(ElementTableHolder.get(), composition,
                 fluidAmount() / (double) LiquidVolume.LEVELS, properties.temperature());
         setChanged();
         sync();
@@ -166,20 +157,18 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
 
     public double addSpecies(CompositionData species, double moles, double volume,
                              double temperature) {
-        ContentCell.Transfer transfer = cell.add(species, moles, volume, LiquidVolume.FULL);
+        ContentCell.Transfer transfer = cell.addAtTemperature(ElementTableHolder.get(), species,
+                moles, volume, LiquidVolume.FULL, temperature);
         if (transfer.cell() == cell) {
             return transfer.rejectedVolume();
         }
-        ElementTable table = ElementTableHolder.get();
-        double mixed = cell.empty() ? temperature
-                : HeatCapacity.mix(cell.temperature(), HeatCapacity.of(table, cell),
-                temperature, HeatCapacity.of(table, species) * moles);
-        cell = transfer.cell().withTemperature(mixed);
+        cell = transfer.cell();
         refresh();
         if (level instanceof ServerLevel server) {
             react(server);
         }
         sync();
+        syncLevel();
         return transfer.rejectedVolume();
     }
 
@@ -188,7 +177,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             return;
         }
         ContentCell relaxed = cell.relaxTo(
-                com.agsl.elesora.container.FieldManager.temperatureAt(level, worldPosition),
+                FieldManager.temperatureAt(level, worldPosition),
                 HeatRules.Holder.get().ambientRelax());
         if (Math.abs(relaxed.temperature() - cell.temperature()) > 1.0e-9) {
             ElementTable table = ElementTableHolder.get();
@@ -230,19 +219,25 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             }
             SubstanceLiquidBlockEntity from = difference > 0 ? this : other;
             SubstanceLiquidBlockEntity to = difference > 0 ? other : this;
-            double volume = Math.min(from.cell.volume(), to.cell.volume()) * 0.4
-                    * Math.abs(difference);
-            double moles = from.cell.moles().getOrDefault(entry, 0.0)
-                    * (volume / Math.max(1.0e-9, from.cell.volume()));
+            double available = from.cell.volume() * LiquidLayers.volumeShare(table, from.cell, entry);
+            double volume = Math.min(available, Math.min(from.cell.volume(), to.cell.volume())
+                    * 0.4 * Math.abs(difference));
+            if (volume <= 0.0) {
+                continue;
+            }
+            double owned = from.cell.moles().get(entry);
+            double moles = owned * (volume / available);
             double rejected = to.addSpecies(entry, moles, volume, from.cell.temperature());
             double accepted = volume - rejected;
             if (accepted <= 0.0) {
                 continue;
             }
-            from.cell = from.cell.remove(accepted);
+            double moved = moles * (accepted / volume);
+            from.cell = from.cell.removeFraction(Map.of(entry, moved), accepted);
             from.refresh();
             from.react(level);
             from.sync();
+            from.syncLevel();
         }
     }
 
@@ -274,50 +269,40 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
     }
 
     public boolean canEvaporate(ServerLevel level, ElementTable table) {
-        PhaseProbe probe = probe(level, table);
-        return probe != null && (probe.phase() == Phase.GAS || probe.phase() == Phase.PLASMA);
-    }
-
-    public boolean canCondense(ServerLevel level, ElementTable table) {
-        PhaseProbe probe = probe(level, table);
-        return probe != null && (probe.phase() == Phase.LIQUID || probe.phase() == Phase.SOLID);
+        return cell.moles().keySet().stream()
+                .anyMatch(species -> evaporationRate(level, table, species) > 0.0);
     }
 
     public boolean evolve(ServerLevel level, ElementTable table) {
-        if (table == null || composition.empty() || !canEvaporate(level, table)) {
+        if (table == null || cell.empty()) {
             return false;
         }
-        double fraction = FluidRules.get().evaporation().fraction() * evaporationRate(level, table);
-        if (fraction <= 0.0) {
+        var split = LiquidPhaseChange.split(table, cell, species ->
+                FluidRules.get().evaporation().fraction() * evaporationRate(level, table, species));
+        return evaporate(level, table, split);
+    }
+
+    private boolean evaporate(ServerLevel level, ElementTable table, LiquidPhaseChange.Transfer split) {
+        if (split.vapor().isEmpty()) {
             return false;
         }
-        HeatLedger.Report ledgerBefore = HeatLedger.report(level);
-        LiquidPhaseChange.Result result = LiquidPhaseChange.evaporate(table, composition.counts(),
-                fraction);
-        if (result.evaporated() <= 0) {
+        HeatLedger.Report before = HeatLedger.report(level);
+        var remaining = LiquidPhaseChange.vaporize(level, worldPosition, table, split,
+                Math.max(cell.temperature(), FieldManager.temperatureAt(level, worldPosition)));
+        if (remaining == cell) {
             return false;
         }
-        List<ElementCount> vapor = LiquidPhaseChange.difference(composition.counts(),
-                result.counts());
-        double heatDrop = LatentHeat.drop(table, result.counts(), result.evaporated());
-        double nextTemperature = HeatRules.Holder.get().clamp(
-                cell.temperature() - heatDrop);
-        LiquidProperties next = LiquidProperties.of(table, result.counts(), nextTemperature);
-        String formula = GasSubstance.of(table, result.counts()).formula();
-        setContent(new CompositionData(formula, result.counts()), next);
-        if (!vapor.isEmpty()) {
-            String vaporFormula = GasSubstance.of(table, vapor).formula();
-            FieldManager.injectGas(level, worldPosition.getX() + 0.5,
-                    worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, vaporFormula,
-                    result.evaporated() / Math.max(1, LiquidPhaseChange.atoms(vapor)),
-                    nextTemperature);
+        if (remaining.empty()) {
+            drain(cell.volume());
+        } else {
+            setCell(remaining);
         }
-        HeatLedger.balanceSensible(level, ledgerBefore);
+        HeatLedger.balanceSensible(level, before);
         return true;
     }
 
     public boolean condense(ServerLevel level, ElementTable table) {
-        if (level == null || table == null || composition.empty()) {
+        if (level == null || table == null || cell.empty() || cell.volume() >= LiquidVolume.FULL) {
             return false;
         }
         HeatLedger.Report ledgerBefore = HeatLedger.report(level);
@@ -345,81 +330,49 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         if (moles <= 0.0) {
             return false;
         }
-        double absorbed = FieldManager.absorbGas(level, worldPosition, rule.radius(), formula,
-                moles);
-        if (absorbed <= 0.0) {
-            return false;
-        }
         List<ElementCount> vapor;
         try {
             vapor = GasFormula.parse(table, formula);
         } catch (IllegalArgumentException error) {
             return false;
         }
-        CompositionData speciesData = new CompositionData(formula, vapor);
-        List<ElementCount> merged = materialize(composition.counts(), vapor, speciesData, absorbed);
-        if (merged.equals(composition.counts())) {
+        double concentration = ContentCell.molesPerVolume(table, new CompositionData(formula, vapor));
+        double requested = Math.min(moles, (LiquidVolume.FULL - cell.volume()) * concentration);
+        if (requested <= 0.0) {
             return false;
         }
-        int condensedAtoms = Math.max(1,
-                (int) Math.round(LiquidPhaseChange.atoms(vapor) * absorbed));
-        double nextTemperature = HeatRules.Holder.get().clamp(cell.temperature()
-                + LatentHeat.rise(table, merged, condensedAtoms));
-        LiquidProperties next = LiquidProperties.of(table, merged, nextTemperature);
-        setContent(new CompositionData(GasSubstance.of(table, merged).formula(), merged), next);
+        var collected = FieldManager.state(level).collectGas(worldPosition, rule.radius(), formula, requested);
+        if (collected.isEmpty()) {
+            return false;
+        }
+        double atomMoles = 0.0;
+        double volume = cell.volume();
+        var next = new LinkedHashMap<>(cell.moles());
+        for (var entry : collected.entrySet()) {
+            var counts = entry.getKey().counts();
+            var key = next.keySet().stream().filter(item -> item.counts().equals(counts))
+                    .findFirst().orElseGet(() -> new CompositionData(entry.getKey().formula(), counts));
+            next.merge(key, entry.getValue(), Double::sum);
+            volume += entry.getValue() / concentration;
+            atomMoles += LiquidPhaseChange.atoms(counts) * entry.getValue();
+        }
+        var merged = new ContentCell(volume, next, cell.temperature());
+        setCell(merged.withTemperature(cell.temperature() + LiquidPhaseChange.latentDelta(table, merged, atomMoles)));
         HeatLedger.balanceSensible(level, ledgerBefore);
         return true;
     }
 
-    public double pendingMoles(String formula) {
-        return pendingVapour.getOrDefault(formula, 0.0);
-    }
-
     boolean evaporateUnchecked(ElementTable table) {
-        if (table == null || composition.empty()) {
-            return false;
-        }
-        HeatLedger.Report ledgerBefore = level instanceof ServerLevel server
-                ? HeatLedger.report(server) : null;
-        LiquidPhaseChange.Result result = LiquidPhaseChange.evaporate(table, composition.counts(),
-                FluidRules.get().evaporation().fraction());
-        if (result.evaporated() <= 0) {
-            return false;
-        }
-        List<ElementCount> vapor = LiquidPhaseChange.difference(composition.counts(),
-                result.counts());
-        double heatDrop = LatentHeat.drop(table, result.counts(), result.evaporated());
-        double nextTemperature = HeatRules.Holder.get().clamp(
-                cell.temperature() - heatDrop);
-        LiquidProperties next = LiquidProperties.of(table, result.counts(), nextTemperature);
-        String formula = GasSubstance.of(table, result.counts()).formula();
-        setContent(new CompositionData(formula, result.counts()), next);
-        if (level instanceof ServerLevel server && !vapor.isEmpty()) {
-            String vaporFormula = GasSubstance.of(table, vapor).formula();
-            FieldManager.injectGas(server, worldPosition.getX() + 0.5,
-                    worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, vaporFormula,
-                    result.evaporated() / Math.max(1, LiquidPhaseChange.atoms(vapor)),
-                    nextTemperature);
-        }
-        if (level instanceof ServerLevel server && ledgerBefore != null) {
-            HeatLedger.balanceSensible(server, ledgerBefore);
-        }
-        return true;
+        return level instanceof ServerLevel server && table != null && !cell.empty()
+                && evaporate(server, table, LiquidPhaseChange.split(table, cell,
+                species -> FluidRules.get().evaporation().fraction()));
     }
 
-    private List<ElementCount> materialize(List<ElementCount> liquid, List<ElementCount> vapor,
-                                           CompositionData species, double absorbed) {
-        LiquidPhaseChange.Materialized result = LiquidPhaseChange.absorb(liquid, vapor,
-                pendingVapour.getOrDefault(species.formula(), 0.0), absorbed);
-        pendingVapour.put(species.formula(), result.pending());
-        return result.units() <= 0 ? liquid : result.counts();
-    }
-
-    private PhaseProbe probe(ServerLevel level, ElementTable table) {
+    private PhaseProbe probe(ServerLevel level, ElementTable table, CompositionData species) {
         if (level == null || table == null || composition.empty()) {
             return null;
         }
-        Compound compound = CompoundGenerator.create(table, composition.counts());
+        Compound compound = CompoundGenerator.create(table, species.counts());
         if (compound == null) {
             return null;
         }
@@ -440,9 +393,9 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         return new PhaseProbe(null, phase);
     }
 
-    private double evaporationRate(ServerLevel level, ElementTable table) {
-        PhaseProbe probe = probe(level, table);
-        if (probe == null) {
+    private double evaporationRate(ServerLevel level, ElementTable table, CompositionData species) {
+        PhaseProbe probe = probe(level, table, species);
+        if (probe == null || (probe.phase() != Phase.GAS && probe.phase() != Phase.PLASMA)) {
             return 0.0;
         }
         if (probe.channel() == null) {
@@ -456,7 +409,8 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             composition = CompositionData.EMPTY;
             return;
         }
-        List<ElementCount> mixture = cell.mixture();
+        List<ElementCount> mixture = cell.moles().size() == 1
+                ? cell.moles().keySet().iterator().next().counts() : cell.mixture();
         ElementTable table = ElementTableHolder.get();
         String formula = table == null ? composition.formula()
                 : GasSubstance.of(table, mixture).formula();
@@ -578,9 +532,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         for (String key : pending.getAllKeys()) {
             pendingVapour.put(key, pending.getDouble(key));
         }
-        if (tag.contains(CELL_KEY)) {
-            cell = ContentField.readCell(tag.getCompound(CELL_KEY));
-        }
+        cell = tag.contains(CELL_KEY) ? ContentField.readCell(tag.getCompound(CELL_KEY)) : ContentCell.EMPTY;
     }
 
     private record PhaseProbe(ReactionChannel channel, Phase phase) {

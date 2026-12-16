@@ -410,6 +410,11 @@ public final class GasGrid {
 
     public double absorb(double x, double y, double z, double radius, String formula,
                          double amount) {
+        return absorb(x, y, z, radius, formula, amount, null);
+    }
+
+    public double absorb(double x, double y, double z, double radius, String formula,
+                         double amount, Map<GasSubstance, Double> collected) {
         if (amount <= 0.0 || formula == null || formula.isEmpty()) {
             return 0.0;
         }
@@ -442,9 +447,12 @@ public final class GasGrid {
                 GasParcel parcel = entry.getValue();
                 if (entry.getKey().formula().equals(formula) && remaining > 0.0) {
                     double take = Math.min(parcel.moles(), remaining);
+                    if (collected != null) {
+                        collected.merge(entry.getKey(), take, Double::sum);
+                    }
                     remaining -= take;
                     removed += take;
-                    if (parcel.moles() - take > MIN_AMOUNT) {
+                    if (parcel.moles() > take) {
                         parts.put(entry.getKey(), new GasParcel(parcel.moles() - take,
                                 parcel.volume()));
                     }
@@ -460,7 +468,7 @@ public final class GasGrid {
             for (GasParcel parcel : parts.values()) {
                 total += parcel.moles();
             }
-            if (total <= MIN_AMOUNT) {
+            if (total <= 0.0) {
                 nodes.remove(nodeKey);
                 continue;
             }

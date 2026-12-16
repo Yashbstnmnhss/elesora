@@ -4,6 +4,12 @@ import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.container.FieldManager;
+import com.agsl.elesora.content.ElesoraComponents;
+import com.agsl.elesora.content.ModBlocks;
+import com.agsl.elesora.content.ModFluids;
+import com.agsl.elesora.content.ModItems;
+import com.agsl.elesora.materialize.form.FormKineticsRules;
+import com.agsl.elesora.materialize.form.FormPhysical;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -18,12 +24,16 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.FarmlandWaterManager;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -32,6 +42,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 @GameTestHolder(Elesora.MODID)
 @PrefixGameTestTemplate(false)
@@ -620,9 +631,33 @@ public final class LiquidPlaceBreakGameTests {
         ContentCell filled = LiquidFieldManager.cell(level, pos);
         boolean poured = filled.moles().keySet().stream()
                 .anyMatch(species -> species.counts().equals(lava));
-        if (!poured || !player.getItemInHand(InteractionHand.MAIN_HAND).is(Items.BUCKET)) {
-            helper.fail("lava bucket did not pour its own composition");
+        ContentCell left = player.getMainHandItem().get(ElesoraComponents.CONTENT_CELL.get());
+        ReservoirRules.Entry rule = ReservoirRules.Holder.get().reservoirs().stream()
+                .filter(entry -> entry.composition().equals(ResourceLocation.parse("minecraft:lava_bucket")))
+                .findFirst().orElseThrow();
+        if (!poured || left == null || !player.getMainHandItem().is(Items.LAVA_BUCKET)
+                || Math.abs(filled.temperature() - rule.temperature()) > 1.0e-6
+                || Math.abs(left.volume() + filled.volume() - LiquidVolume.FULL) > 1.0e-9) {
+            helper.fail("hot bucket lost composition, temperature or remaining volume");
             return;
+        }
+        BlockPos solid = pos.above(30);
+        try {
+            level.setBlockAndUpdate(solid, Blocks.BARRIER.defaultBlockState());
+            if (LiquidFieldManager.canHold(level, solid)) {
+                helper.fail("expected a nonporous face");
+                return;
+            }
+            LiquidBucketInteraction.use(level, solid, player, InteractionHand.MAIN_HAND, Direction.UP);
+            if (!player.getMainHandItem().is(Items.BUCKET)
+                    || !LiquidFieldManager.cell(level, solid.above()).equals(left)) {
+                helper.fail("partial bucket expected " + left + " got "
+                        + LiquidFieldManager.cell(level, solid.above()) + " hand=" + player.getMainHandItem());
+                return;
+            }
+        } finally {
+            ContentField.get(level).put(solid.above(), ContentCell.EMPTY);
+            level.setBlockAndUpdate(solid, Blocks.AIR.defaultBlockState());
         }
         LiquidBucketInteraction.use(level, pos, player, InteractionHand.MAIN_HAND);
         if (!LiquidFieldManager.cell(level, pos).empty()
@@ -710,6 +745,224 @@ public final class LiquidPlaceBreakGameTests {
             total += value;
         }
         return total;
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "liquid_finite_fall")
+    public static void fallingCellMovesDownWithoutFloatingNeighbours(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER).above(30);
+        ElementTable table = ElementTableHolder.get();
+        ContentCell cell = new ContentCell(0.5, Map.of(species(table, new ElementCount(0, 2)), 3.0,
+                species(table, new ElementCount(1, 2)), 1.0));
+        ContentField field = ContentField.get(level);
+        field.put(pos, cell);
+        try {
+            LiquidFieldTicker.spread(level, field, pos, cell, new TreeSet<>());
+            if (!field.cell(pos).empty() || !level.getBlockState(pos).isAir()
+                    || !(level.getBlockEntity(pos.below()) instanceof SubstanceLiquidBlockEntity holder)
+                    || !cell.equals(holder.cell())) {
+                helper.fail("fall did not transfer the entire cell to the space below");
+                return;
+            }
+            for (Direction direction : Direction.values()) {
+                if (direction != Direction.DOWN && !level.getBlockState(pos.relative(direction)).isAir()) {
+                    helper.fail("fall left a floating neighbour " + direction);
+                    return;
+                }
+            }
+        } finally {
+            field.put(pos, ContentCell.EMPTY);
+            level.setBlockAndUpdate(pos.below(), Blocks.AIR.defaultBlockState());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "liquid_mixed_diffusion")
+    public static void diffusionConservesEachSpecies(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER).above(30);
+        ElementTable table = ElementTableHolder.get();
+        CompositionData a = species(table, new ElementCount(0, 3));
+        CompositionData b = species(table, new ElementCount(1, 3));
+        BlockState fluid = ModFluids.SUBSTANCE.get().defaultFluidState().createLegacyBlock();
+        level.setBlockAndUpdate(pos, fluid);
+        level.setBlockAndUpdate(pos.east(), fluid);
+        try {
+            SubstanceLiquidBlockEntity first = (SubstanceLiquidBlockEntity) level.getBlockEntity(pos);
+            SubstanceLiquidBlockEntity second = (SubstanceLiquidBlockEntity) level.getBlockEntity(pos.east());
+            first.setCell(new ContentCell(0.6, Map.of(a, 3.0, b, 1.0)));
+            second.setCell(ContentCell.of(b, 2.0, 0.95));
+            first.diffuse(level);
+            if (!second.cell().moles().containsKey(a)) {
+                helper.fail("no diffusion occurred");
+                return;
+            }
+            for (CompositionData species : List.of(a, b)) {
+                double total = first.cell().moles().getOrDefault(species, 0.0)
+                        + second.cell().moles().getOrDefault(species, 0.0);
+                if (Math.abs(total - 3.0) > 1.0e-9) {
+                    helper.fail("diffusion changed species amount to " + total);
+                    return;
+                }
+            }
+            if (Math.abs(first.cell().volume() + second.cell().volume() - 1.55) > 1.0e-9) {
+                helper.fail("diffusion changed total volume");
+                return;
+            }
+        } finally {
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(pos.east(), Blocks.AIR.defaultBlockState());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "liquid_irrigation")
+    public static void irrigationFollowsTheMediumAndEndsWhenRemoved(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER).above(26);
+        ReservoirRules.Entry rule = ReservoirRules.Holder.get().reservoirs().stream()
+                .filter(entry -> entry.irrigationRadius() > 0).findFirst().orElseThrow();
+        ContentField field = ContentField.get(level);
+        BlockPos edge = pos.east(rule.irrigationRadius()).below();
+        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState());
+        level.setBlockAndUpdate(edge, Blocks.FARMLAND.defaultBlockState());
+        try {
+            ContentCell sample = ContentCell.of(ReservoirHeat.compositionOf(rule), 1.0, 0.2, rule.temperature());
+            field.put(pos, sample);
+            field.refreshIrrigation(level);
+            if (!FarmlandWaterManager.hasBlockWaterTicket(level, edge)
+                    || FarmlandWaterManager.hasBlockWaterTicket(level, edge.east())
+                    || FarmlandWaterManager.hasBlockWaterTicket(level, pos.above())
+                    || !sample.equals(field.cell(pos))) {
+                helper.fail("irrigation range or stored amount changed");
+                return;
+            }
+            BlockState farm = level.getBlockState(edge);
+            farm.randomTick(level, edge, level.getRandom());
+            if (level.getBlockState(edge).getValue(BlockStateProperties.MOISTURE) == 0) {
+                helper.fail("farmland ignored the irrigation ticket");
+                return;
+            }
+            field.put(pos, sample.withTemperature(FluidRules.get().phase().hotTemperature()));
+            field.refreshIrrigation(level);
+            if (FarmlandWaterManager.hasBlockWaterTicket(level, edge)) {
+                helper.fail("heated liquid kept irrigating");
+                return;
+            }
+            field.put(pos, sample);
+            field.refreshIrrigation(level);
+            field.put(pos, ContentCell.EMPTY);
+            field.refreshIrrigation(level);
+            if (FarmlandWaterManager.hasBlockWaterTicket(level, edge)) {
+                helper.fail("empty cell retained irrigation");
+                return;
+            }
+        } finally {
+            field.put(pos, ContentCell.EMPTY);
+            field.refreshIrrigation(level);
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(edge, Blocks.AIR.defaultBlockState());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "serial_liquid_formDissolution")
+    public static void formDissolutionConsumesOnlyAcceptedDoses(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ElementTable table = ElementTableHolder.get();
+        BlockPos pos = helper.absolutePos(CENTER).above(30);
+        CompositionData solvent = species(table, new ElementCount(0, 2));
+        CompositionData solute = species(table, new ElementCount(1, 1));
+        ResourceLocation form = ResourceLocation.parse("elesora:ingot");
+        double dose = FormPhysical.volume(form) * FormKineticsRules.Holder.get().reactionMoles();
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setShiftKeyDown(true);
+        ItemStack stack = new ItemStack(ModItems.formItem(form), 2);
+        stack.set(ElesoraComponents.COMPOSITION.get(), solute);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        UseOnContext context = new UseOnContext(player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+        ContentField field = ContentField.get(level);
+        try {
+            level.setBlockAndUpdate(pos, ModBlocks.CONTENT_DISPLAY.get().defaultBlockState());
+            ContentCell full = ContentCell.of(solvent, 10.0, 1.0, 450);
+            field.put(pos, full);
+            stack.getItem().useOn(context);
+            if (stack.getCount() != 2 || !full.equals(field.cell(pos))) {
+                helper.fail("full cell consumed a dose");
+                return;
+            }
+            field.put(pos, ContentCell.of(solvent, 10.0, 0.4, 450));
+            stack.getItem().useOn(context);
+            ContentCell mixed = field.cell(pos);
+            if (dose <= 0.0 || stack.getCount() != 1 || mixed.moles().getOrDefault(solvent, 0.0) != 10.0
+                    || Math.abs(mixed.moles().getOrDefault(solute, 0.0) - dose) > 1.0e-9) {
+                helper.fail("wrong dose " + dose + " stack=" + stack.getCount() + " cell=" + mixed);
+                return;
+            }
+        } finally {
+            field.put(pos, ContentCell.EMPTY);
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "serial_liquid_meltDissolution")
+    public static void meltRetainsAddedSpeciesAtReservoirTemperature(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER).above(30);
+        level.setBlockAndUpdate(pos, Blocks.LAVA.defaultBlockState());
+        ReservoirRules.Entry entry = Reservoir.entryAt(level, pos);
+        ReservoirHeat.State before = ReservoirHeat.state(level, entry, pos);
+        ElementTable table = ElementTableHolder.get();
+        CompositionData solute = species(table, new ElementCount(1, 1));
+        try {
+            double dose = 0.01;
+            if (!LiquidFieldManager.dissolve(level, pos, solute, dose, before.temperature())) {
+                helper.fail("melt rejected dilute addition");
+                return;
+            }
+            var after = ReservoirHeat.state(level, entry, pos);
+            double added = after.volume() * after.species().getOrDefault(solute, 0.0)
+                    - before.volume() * before.species().getOrDefault(solute, 0.0);
+            if (Math.abs(added * ContentCell.molesPerVolume(table, solute) - dose) > 1.0e-8
+                    || Math.abs(after.temperature() - before.temperature()) > 1.0e-6
+                    || after.temperature() < FluidRules.get().phase().hotTemperature()) {
+                helper.fail("melt changed dose or temperature " + after);
+                return;
+            }
+        } finally {
+            ReservoirHeat.set(level, entry, pos, before);
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "serial_liquid_spongeDrainsHolder")
+    public static void spongeDrainsFiniteBlockWithHeat(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER).above(30);
+        BlockPos source = pos.east();
+        ContentField field = ContentField.get(level);
+        try {
+            level.setBlockAndUpdate(pos, Blocks.SPONGE.defaultBlockState());
+            level.setBlockAndUpdate(source, ModFluids.SUBSTANCE.get().defaultFluidState().createLegacyBlock());
+            var holder = (SubstanceLiquidBlockEntity) level.getBlockEntity(source);
+            var species = species(ElementTableHolder.get(), new ElementCount(0, 2));
+            ContentCell sample = ContentCell.of(species, 1.5, 0.25, 345.0);
+            holder.setCell(sample);
+            SpongeContent.absorb(level, pos, AbsorbentSpec.Holder.match(Blocks.SPONGE));
+            if (!field.cell(pos).equals(sample) || !holder.cell().empty()
+                    || !level.getBlockState(pos).is(Blocks.WET_SPONGE)) {
+                helper.fail("sponge or liquid holder has wrong balance " + field.cell(pos));
+                return;
+            }
+        } finally {
+            field.put(pos, ContentCell.EMPTY);
+            level.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        }
+        helper.succeed();
     }
 
     private static CompositionData species(ElementTable table, ElementCount count) {

@@ -117,21 +117,19 @@ public final class LiquidGameTests {
             helper.fail("hot liquid cannot evaporate");
             return;
         }
-        int atomsBefore = holder.composition().counts().stream()
-                .mapToInt(ElementCount::count).sum();
+        double beforeMoles = holder.cell().totalMoles();
         if (!holder.evolve(level, table)) {
             helper.fail("phase change did nothing");
             return;
         }
-        int atomsAfter = holder.composition().counts().stream()
-                .mapToInt(ElementCount::count).sum();
-        if (atomsAfter >= atomsBefore) {
-            helper.fail("phase change kept every atom");
+        double afterMoles = holder.cell().totalMoles();
+        if (afterMoles >= beforeMoles || !holder.composition().counts().equals(counts)) {
+            helper.fail("evaporation must reduce moles without rewriting the molecule");
             return;
         }
         LiquidProperties recomputed = LiquidProperties.of(table,
                 holder.composition().counts(),
-                com.agsl.elesora.container.FieldManager.temperatureAt(level, pos));
+                holder.cell().temperature());
         if (!recomputed.equals(holder.properties())) {
             helper.fail("properties were not recomputed");
             return;
@@ -149,7 +147,7 @@ public final class LiquidGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(CENTER);
         List<ElementCount> counts = List.of(new ElementCount(0, 4));
-        place(level, pos, counts, LiquidProperties.of(table, counts));
+        placePartial(level, pos, counts, LiquidProperties.of(table, counts));
         String vapor = GasSubstance.of(table, List.of(new ElementCount(0, 2))).formula();
         FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                 vapor, 3.0, 300.0);
@@ -159,14 +157,13 @@ public final class LiquidGameTests {
             helper.fail("missing block entity");
             return;
         }
-        int atomsBefore = holder.composition().counts().stream()
-                .mapToInt(ElementCount::count).sum();
+        double beforeMoles = holder.cell().totalMoles();
         boolean changed = holder.condense(level, table);
-        int atomsAfter = holder.composition().counts().stream()
-                .mapToInt(ElementCount::count).sum();
+        double afterMoles = holder.cell().totalMoles();
         double gasAfter = FieldManager.state(level)
                 .gasAmountAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 2.0);
-        if (!changed || gasAfter >= gasBefore || atomsAfter <= atomsBefore) {
+        if (!changed || gasAfter >= gasBefore || afterMoles <= beforeMoles
+                || Math.abs((afterMoles - beforeMoles) - (gasBefore - gasAfter)) > 1.0e-8) {
             helper.fail("condensation did not transfer mass");
             return;
         }
@@ -210,7 +207,7 @@ public final class LiquidGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(CENTER);
         List<ElementCount> counts = List.of(new ElementCount(0, 4));
-        place(level, pos, counts, LiquidProperties.of(table, counts));
+        placePartial(level, pos, counts, LiquidProperties.of(table, counts));
         if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
             helper.fail("missing block entity");
             return;
@@ -248,33 +245,26 @@ public final class LiquidGameTests {
             helper.fail("missing block entity");
             return;
         }
-        int atomsBefore = holder.composition().counts().stream()
-                .mapToInt(ElementCount::count).sum();
+        double beforeMoles = holder.cell().totalMoles();
         if (!holder.evaporateUnchecked(table)) {
             helper.fail("evaporation failed");
             return;
         }
-        int atomsAfterEvaporation = holder.composition().counts().stream()
-                .mapToInt(ElementCount::count).sum();
-        double evaporated = atomsBefore - atomsAfterEvaporation;
-        int perMolecule = LiquidPhaseChange.atoms(
-                LiquidPhaseChange.difference(counts, holder.composition().counts()));
-        double gasMoles = FieldManager.state(level)
-                .gasAmountAt(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 2.0);
-        if (Math.abs(evaporated - gasMoles * Math.max(1, perMolecule)) > 1.0e-6) {
-            helper.fail("evaporated atoms != gas moles");
+        String formula = GasSubstance.of(table, counts).formula();
+        double vapor = FieldManager.gasSpeciesAt(level, pos, 2.0).getOrDefault(formula, 0.0);
+        if (vapor <= 0.0 || Math.abs(beforeMoles - holder.cell().totalMoles() - vapor) > 1.0e-8
+                || !counts.equals(holder.composition().counts())) {
+            helper.fail("evaporation changed formula or lost moles");
             return;
         }
         if (!holder.condense(level, table)) {
             helper.fail("condensation failed");
             return;
         }
-        int atomsAfterCondensation = holder.composition().counts().stream()
-                .mapToInt(ElementCount::count).sum();
-        double gasAfter = FieldManager.state(level)
-                .gasAmountAt(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 2.0);
-        if (atomsAfterCondensation != atomsBefore || gasAfter > 1.0e-6) {
-            helper.fail("cycle not conserved");
+        double gasAfter = FieldManager.gasSpeciesAt(level, pos, 2.0).getOrDefault(formula, 0.0);
+        if (gasAfter >= vapor || Math.abs(beforeMoles - holder.cell().totalMoles() - gasAfter) > 1.0e-8
+                || !counts.equals(holder.composition().counts()) || holder.cell().moles().size() != 1) {
+            helper.fail("cycle did not conserve the original species");
             return;
         }
         helper.succeed();
@@ -290,17 +280,15 @@ public final class LiquidGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(CENTER);
         List<ElementCount> counts = List.of(new ElementCount(0, 4));
-        place(level, pos, counts, LiquidProperties.of(table, counts));
+        placePartial(level, pos, counts, LiquidProperties.of(table, counts));
         if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
             helper.fail("missing block entity");
             return;
         }
         String vapor = GasSubstance.of(table, List.of(new ElementCount(0, 2))).formula();
-        int perMolecule = 2;
         FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                 vapor, 3.0, 300.0);
-        int atomsBefore = holder.composition().counts().stream()
-                .mapToInt(ElementCount::count).sum();
+        double beforeMoles = holder.cell().totalMoles();
         double absorbedTotal = 0.0;
         for (int call = 0; call < 4; call++) {
             double gasBefore = FieldManager.state(level)
@@ -310,12 +298,13 @@ public final class LiquidGameTests {
                     .gasAmountAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 2.0);
             absorbedTotal += gasBefore - gasAfter;
         }
-        int atomsAfter = holder.composition().counts().stream()
-                .mapToInt(ElementCount::count).sum();
-        double pending = holder.pendingMoles(vapor);
-        double accounted = (atomsAfter - atomsBefore) + pending * perMolecule;
-        if (Math.abs(absorbedTotal * perMolecule - accounted) > 1.0e-6) {
-            helper.fail("absorbed moles != atoms + pending");
+        double afterMoles = holder.cell().totalMoles();
+        double condensed = holder.cell().moles().entrySet().stream()
+                .filter(entry -> entry.getKey().formula().equals(vapor))
+                .mapToDouble(Map.Entry::getValue).sum();
+        if (absorbedTotal <= 0.0 || Math.abs(absorbedTotal - condensed) > 1.0e-8
+                || Math.abs(afterMoles - beforeMoles - condensed) > 1.0e-8) {
+            helper.fail("absorbed amount differs from liquid species gain");
             return;
         }
         helper.succeed();
@@ -612,12 +601,14 @@ public final class LiquidGameTests {
         LiquidBucketInteraction.use(level, pos, player,
                 net.minecraft.world.InteractionHand.MAIN_HAND);
         ContentCell filled = LiquidFieldManager.cell(level, pos);
-        if (filled.empty()
-                || !player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND)
-                .is(net.minecraft.world.item.Items.BUCKET)) {
-            helper.fail("water bucket did not fill the ledger");
+        ContentCell left = player.getMainHandItem().get(ElesoraComponents.CONTENT_CELL.get());
+        if (filled.empty() || left == null || Math.abs(left.volume() + filled.volume() - 1.0) > 1.0e-9
+                || !player.getMainHandItem().is(net.minecraft.world.item.Items.WATER_BUCKET)) {
+            helper.fail("water bucket did not retain the part that did not fit");
             return;
         }
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BUCKET));
         LiquidBucketInteraction.use(level, pos, player,
                 net.minecraft.world.InteractionHand.MAIN_HAND);
         ContentCell drained = LiquidFieldManager.cell(level, pos);
@@ -1066,6 +1057,13 @@ public final class LiquidGameTests {
         }
         if (Math.abs(taken.volume() - 0.1) > 1.0e-6) {
             helper.fail("layer take volume mismatch: " + taken.volume());
+            return;
+        }
+        ContentField.get(level).put(pos, cell);
+        ContentCell sample = LiquidFieldManager.takeLayer(level, pos, 0.0, LiquidVolume.FULL);
+        if (!sample.moles().equals(layers.getFirst().amounts())
+                || !ContentField.get(level).cell(pos).moles().equals(layers.getLast().amounts())) {
+            helper.fail("full-size sample crossed the phase boundary");
             return;
         }
         helper.succeed();

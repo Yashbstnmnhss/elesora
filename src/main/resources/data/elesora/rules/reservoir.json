@@ -3,6 +3,7 @@
     {
       "fluid": "#minecraft:water",
       "composition": "minecraft:water_bucket",
+      "irrigation_radius": 4,
       "temperature": 300.0,
       "heat_capacity": 1000.0,
       "base_volume": 1000000.0,

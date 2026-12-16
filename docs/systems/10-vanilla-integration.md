@@ -1,6 +1,6 @@
 # 10 · 原版集成：mixin / 替换 / 事件拦截
 
-> 状态：板块立项（2026-12-16）。§0 的总原则与桥接方向已定（VI11–VI13、VI16–VI21）；§5 其余条目的状态逐行标注；§4 是当前代码快照；§6 为待定问题；§9 为第二套规则审计。
+> 状态：板块立项（2026-12-16）。§0 的总原则与桥接方向已定；规则状态见 §5；§4 是当前代码快照；§6 是问答记录（已答的保留结论，未答的仍待定）；§9 为第二套规则审计；§10 为下一批。
 > 目的：把所有“改原版”的落点集中登记、分类、约束和验收，避免它们散落在事件处理器、子类和 mixin 里变成隐式的第二真相。
 > 相关：`DESIGN.md` §13.5（mixin 冲突防护）、`ARCHITECTURE.md` §1/§3、`AGENTS.md` §1/§8、`docs/ONTOLOGY.md`、`BUGS.md`、`visual_bugs.md`。
 > 这不是“所有用到了原版类的地方”：只登记**改变原版行为或表现**的落点；纯新增注册与只读查询见 §7。
@@ -219,6 +219,13 @@
 | VI23 | **浸没分工**：`FluidType` 管有 `FluidState` 的路径，`LiquidImmersion` 只管账本格；两侧读同一份规则，不各写常数 | 本次讨论 | 已定 |
 | VI24 | **桶/容器**：原版桶交原版；`LiquidBucketInteraction` 只处理原版不处理的容器（数据驱动 `ContainerView`），不为原版桶抢先 cancel | 本次讨论 | 已定 |
 | VI25 | **过渡 mixin 开关**：默认开；桥接完成后删除整个 mixin（VI18） | 本次讨论 | 已定 |
+| VI26 | **mixin priority**：显式 `priority = 1000`（默认），不抢优先级；调整需查 Mixin 文档并记录理由 | 本次讨论 | 已定 |
+| VI27 | **mixin 包位置**：`WaterloggedFluidMixin` 移到 `materialize/liquid/mixin`（公共）；`LiquidBlockRendererMixin` 留在 `presentation/client/mixin` | 本次讨论 | 已定 |
+| VI28 | **Form 方块族粒度**：保留 VI-S4 一条，另以 `@Override` 全表审计代替逐类 12 条 | 本次讨论 | 已定 |
+| VI29 | **R 类归属**：留在 §4.4 同一文档；超过 20 条再拆 `presentation` 文档并保留 ID | 本次讨论 | 已定 |
+| VI30 | **温度是通用属性**：所有物态物质都有当前温度并吸放热；给原版 `ItemStack` 增加温度是 VI16 的一个例外候选，实现方式待定 | 本次讨论 | 已定（概念） |
+| VI31 | **`SubstanceFlowing.tick`**：保留对原版 tick 的覆盖，登记为必要过渡（BE 才是内容真相）；桥接后复核能否并回 | 本次讨论 | 已定 |
+| VI32 | **原版容器 mixin**：默认不做；先用事件/能力；真要做时按 VI2 的开关流程 | 本次讨论 | 已定 |
 
 ---
 
@@ -228,12 +235,12 @@
 |---|---|---|
 | Q1 | `WaterloggedFluidMixin` 的作用域？ | A 全局（现状）；B 仅“有我们 cell 的格”；C 仅 `SubstanceLiquidBlock`；D 仅我们的 cell + 自然含水由渲染层处理。**2026-12-16 已定：桥接完成前保留全局，桥接后删除（VI18）**。 |
 | Q2 | 行为型 mixin 的开关默认值？ | 默认开（保留现有表现）还是默认关（保原版）？**2026-12-16 已定：默认开**（VI25）；桥接完成后整个过渡 mixin 删除。 |
-| Q3 | mixin priority 的数值约定？ | `DESIGN` 只说“低优先级”。需定一个显式数值并在 M 表记录。 |
-| Q4 | `WaterloggedFluidMixin` 的包位置与分发端？ | 现在 `presentation/client/mixin` + 公共 `mixins`。应移到公共包，或确认它只该在客户端。 |
-| Q5 | `SubstanceFlowing.tick` 绕过原版 tick 是否算必须的“替换”？ | 原版 `FlowingFluid.tick` 会删无源流体（W24）；我们只想保留 BE cell。是否可以在不覆盖的情况下用事件/邻居逻辑实现？ |
-| Q6 | Form 方块族的覆盖算 1 条还是逐类 12 条？ | 本文先按 1 条（共享投影）；若要逐类记录，M 表会膨胀 12 倍。 |
-| Q7 | 是否允许 mixin 进原版容器 BlockEntity（熔炉/炼药台）？ | `DESIGN.md` §28 提到冲突风险；VI2 要求开关。目前没有这类 mixin。 |
-| Q8 | `R` 表现挂钩是否与 `M/S/E` 同表？ | 本文先集中；若太杂，可拆 `presentation` 文档，但 ID 仍在本表保留。 |
+| Q3 | mixin priority 的数值约定？ | **2026-12-16 已定：显式 `priority = 1000`（默认），不抢优先级；需要调整时先查 Mixin 文档并把理由记在 M 表（VI26）。** |
+| Q4 | `WaterloggedFluidMixin` 的包位置与分发端？ | **2026-12-16 已定：移到 `com.agsl.elesora.materialize.liquid.mixin`（公共包），`mixins.json` 的 `package` 同步；`LiquidBlockRendererMixin` 留在 `presentation/client/mixin`（VI27）。** |
+| Q5 | `SubstanceFlowing.tick` 绕过原版 tick 是否算必须的“替换”？ | 原版 `FlowingFluid.tick` 会删无源流体（W24）；我们只想保留 BE cell。**2026-12-16 已定：保留覆盖，登记为必要过渡；桥接后复核（VI31）。** |
+| Q6 | Form 方块族的覆盖算 1 条还是逐类 12 条？ | **2026-12-16 已定：保留 1 条（VI-S4），另用 `@Override` 全表审计代替 12 条（VI28）。** |
+| Q7 | 是否允许 mixin 进原版容器 BlockEntity（熔炉/炼药台）？ | **2026-12-16 已定：暂不允许；先走事件/能力；真要做时按 VI2 的开关流程（VI32）。** |
+| Q8 | `R` 表现挂钩是否与 `M/S/E` 同表？ | **2026-12-16 已定：留在 §4.4，不拆；超过 20 条再拆 `presentation` 文档并保留 ID（VI29）。** |
 | Q9 | 渲染层隐藏原版水（VI-M2，含自然含水方块）算不算违反“原版行为硬约束”？ | A 只对我们的账本格隐藏；B 对自然含水也隐藏（现状）；C 不隐藏，靠叠加画法。**2026-12-16 已定：B**——自然含水的原版水也由我们的空腔渲染接管。 |
 | Q10 | `LiquidImmersion` 与 `SubstanceFluidType` 的 `motionScale`/`canSwim`/`canDrownIn`/`getSound` 重复，保留哪一个？ | 原版接口已经表达浸没；`LiquidImmersion` 又用 `EntityTickEvent` 自己算阻力/掉氧/伤害。**2026-12-16 已定：分工并共享同一份规则**（VI23）——`FluidType` 管有 `FluidState` 的路径，`LiquidImmersion` 只管账本格，数值同源。 |
 | Q11 | `LiquidBucketInteraction` + `SubstanceLiquidBlock.pickupBlock` 与 vanilla 桶逻辑重复，如何并入接口？ | 原版 `BucketItem`/`LiquidBlock.pickupBlock` 已处理装/倒；我们用 `RightClickBlock` 拦截并 cancel。**2026-12-16 已定：原版桶交原版，我们只处理非原版容器**（VI24）。 |
@@ -310,3 +317,14 @@ Get-ChildItem src/main/resources/data/minecraft, src/main/resources/assets/minec
 | A10 | `FormBlocks.*` 的属性投影 | 方块硬度/爆炸/摩擦/音效/红石/光照 | 原版方块 getter | 接入 | 保持；逐属性确认没有平行的静态属性表 |
 
 优先处理的四组：**A8（全局覆盖）、A5/A6（与 `FluidType`/桶重复）、A3/A4（表现复制）、A1（waterlogged 所有权）**。这四组正好对应 §6 的 Q1/Q13、Q9、Q10、Q11。
+
+---
+
+## 10. 下一批
+
+| 顺序 | 切片 | 内容 | 验收 |
+|---|---|---|---|
+| 1 | 桥接原版流体（VI17/18） | 把水/岩浆/牛奶等映射进 `ContentCell`/`Bundle`；统一 `FluidState` 视图；桥接完成后删 M1 | 同一场景下水与我们的液体走同一套分层/反应；删 M1 后 waterlogged 行为不变 |
+| 2 | waterlogged owner（VI22） | 容量=空腔；进入时清原版水 | 一格只有一份水；账本与 `FluidState` 对账 |
+| 3 | 浸没/桶分工（VI23/24） | `FluidType` 与 `LiquidImmersion` 同源；原版桶不抢先 | 同一场景两种路径结果相同 |
+| 4 | 物品温度（VI30） | `ItemStack` 温度组件/读取点 | 物品吸放热可追踪，不破坏原版路径 |

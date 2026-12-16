@@ -520,3 +520,9 @@ data/elesora/
 - `value`/`count` 目录承担 number provider（`binding/value`、`binding/count`）；其余 registry 同在 `binding/<type>/` 子目录下，文件不是扁平前缀命名。
 
 验证以当前命令输出为准；旧 smoke 数字（preds/reactions/conversions）仅作历史记录。
+
+液体介质使用 `rules/extraction.json` 的 `medium_fraction` 判定，`distribution_exponent` 只改变溶质亲和力权重，设为 0 时按介质体积平分浓度。未携带液体账本的容器按 `rules/reservoir.json` 的 `composition` 关联初温，已有账本保留实测温度。熔体与常温溶液共用这些规则。
+
+`rules/reservoir.json` 的每个边界可选 `irrigation_radius`（水平格数，省略即不灌溉）。按该条目的绑定组成匹配有限液体，沿用 `medium_fraction` 和 `rules/fluid.json` 的 `phase.hot_temperature`。重载后下一次液体更新会重新评估区域。
+
+手持 Form 投料复用 `rules/form_kinetics.json` 的 `reaction_moles` 和绑定体积。溶液、熔液共享 `rules/reservoir.json` 的 `solubility` 与活度参数。分液时不跨层补满样品瓶。

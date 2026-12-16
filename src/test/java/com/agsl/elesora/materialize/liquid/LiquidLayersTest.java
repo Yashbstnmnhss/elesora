@@ -70,7 +70,7 @@ class LiquidLayersTest {
     }
 
     @Test
-    void transferVolumesFollowTheSameMassSharesAsLayers() {
+    void transferVolumesFollowTheSameSharesAsLayers() {
         ElementTable table = table();
         ContentCell cell = ContentCell.of(species(0, 2), 2.0, 0.4)
                 .add(mixed(0, 1), 3.0, 0.6, 1.0).cell();
@@ -90,7 +90,7 @@ class LiquidLayersTest {
     }
 
     @Test
-    void volumeSharesUseTheMassShareForEverySpecies() {
+    void volumeSharesUseMolarVolumesForEverySpecies() {
         ElementTable table = table();
         ContentCell cell = ContentCell.of(species(0, 2), 2.0, 0.4)
                 .add(mixed(0, 1), 3.0, 0.6, 1.0).cell();

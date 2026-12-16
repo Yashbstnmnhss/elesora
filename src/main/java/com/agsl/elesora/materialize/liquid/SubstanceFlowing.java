@@ -12,9 +12,20 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
+import java.util.Map;
+
 public abstract class SubstanceFlowing extends BaseFlowingFluid {
     private static final ThreadLocal<LiquidProperties> CURRENT = new ThreadLocal<>();
-    private static final ThreadLocal<BlockPos> CURRENT_POS = new ThreadLocal<>();
+    private static final ThreadLocal<Flow> FLOW = new ThreadLocal<>();
+
+    private static final class Flow {
+        private final SubstanceLiquidBlockEntity source;
+        private double horizontal;
+
+        private Flow(SubstanceLiquidBlockEntity source) {
+            this.source = source;
+        }
+    }
 
     protected SubstanceFlowing(Properties properties) {
         super(properties);
@@ -23,7 +34,9 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
     @Override
     public void tick(Level level, BlockPos pos, FluidState state) {
         CURRENT.set(LiquidProbe.properties(level, pos));
-        CURRENT_POS.set(pos);
+        if (level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity source) {
+            FLOW.set(new Flow(source));
+        }
         try {
             if (!state.isSource()
                     && level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
@@ -34,8 +47,18 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
             super.tick(level, pos, state);
         } finally {
             CURRENT.remove();
-            CURRENT_POS.remove();
+            FLOW.remove();
         }
+    }
+
+    @Override
+    protected Map<Direction, FluidState> getSpread(Level level, BlockPos pos, BlockState state) {
+        Map<Direction, FluidState> directions = super.getSpread(level, pos, state);
+        Flow flow = FLOW.get();
+        if (flow != null) {
+            flow.horizontal = flow.source.cell().volume() / (directions.size() + 1);
+        }
+        return directions;
     }
 
     @Override
@@ -45,18 +68,19 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
             super.spreadTo(level, pos, state, direction, fluidState);
             return;
         }
-        BlockPos source = CURRENT_POS.get();
-        if (source == null
-                || !(server.getBlockEntity(source) instanceof SubstanceLiquidBlockEntity from)) {
-            super.spreadTo(level, pos, state, direction, fluidState);
+        Flow flow = FLOW.get();
+        if (flow == null || flow.source.cell().empty() || !ContentField.get(server).cell(pos).empty()
+                || server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity) {
             return;
         }
-        if (from.cell().empty()) {
+        SubstanceLiquidBlockEntity from = flow.source;
+        double wanted = direction == Direction.DOWN ? from.cell().volume()
+                : Math.min(flow.horizontal, fluidState.getAmount() / (double) LiquidVolume.LEVELS);
+        if (wanted <= 0.0) {
             return;
         }
-        double wanted = fluidState.getAmount() / (double) LiquidVolume.LEVELS;
         super.spreadTo(level, pos, state, direction, fluidState);
-        if (wanted <= 0.0
+        if (from.cell().empty()
                 || !(server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity to)
                 || !to.cell().empty()) {
             return;

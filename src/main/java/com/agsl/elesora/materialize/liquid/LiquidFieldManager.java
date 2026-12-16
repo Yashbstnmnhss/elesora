@@ -34,6 +34,43 @@ public final class LiquidFieldManager {
     private LiquidFieldManager() {
     }
 
+    public static boolean dissolve(ServerLevel level, BlockPos pos, CompositionData species,
+                                   double moles, double temperature) {
+        ElementTable table = ElementTableHolder.get();
+        double concentration = ContentCell.molesPerVolume(table, species);
+        if (concentration <= 0.0 || moles <= 0.0) {
+            return false;
+        }
+        double volume = moles / concentration;
+        SubstanceLiquidBlockEntity holder = level.getBlockEntity(pos)
+                instanceof SubstanceLiquidBlockEntity liquid ? liquid : null;
+        ContentField field = ContentField.get(level);
+        ContentCell current = holder == null ? field.cell(pos) : holder.cell();
+        if (current.empty()) {
+            return Reservoir.dissolve(level, pos, species, volume, temperature);
+        }
+        double capacity = holder == null ? capacity(level, pos) : LiquidVolume.FULL;
+        ContentCell.Transfer transfer = current.addAtTemperature(table, species, moles, volume,
+                capacity, temperature);
+        if (transfer.rejectedVolume() > 0.0 || transfer.cell() == current) {
+            return false;
+        }
+        ContentCell mixed = transfer.cell();
+        for (var phase : PhaseDistribution.of(table, mixed).phases()) {
+            if (phase.amounts().containsKey(species)
+                    && !Solubility.accepts(table, phase.amounts(), species, mixed.temperature())) {
+                return false;
+            }
+        }
+        if (holder != null) {
+            holder.setCell(mixed);
+        } else {
+            field.put(pos, mixed);
+            sync(level, pos);
+        }
+        return true;
+    }
+
     public static ContentCell cell(ServerLevel level, BlockPos pos) {
         return ContentField.get(level).cell(pos);
     }
@@ -156,18 +193,14 @@ public final class LiquidFieldManager {
         ContentField field = ContentField.get(level);
         ContentCell current = field.cell(pos);
         ElementTable table = ElementTableHolder.get();
-        double mixed = current.empty() ? temperature
-                : HeatCapacity.mix(current.temperature(), HeatCapacity.of(table, current),
-                temperature, HeatCapacity.of(table, species) * moles);
-        ContentCell.Transfer transfer = current.add(species, moles, volume, capacity(level, pos));
-        ContentCell nextCell = transfer.cell();
-        if (nextCell.volume() > current.volume() + 1.0e-9) {
-            nextCell = nextCell.withTemperature(mixed);
-        }
-        field.put(pos, nextCell);
+        ContentCell.Transfer transfer = current.addAtTemperature(table, species, moles, volume,
+                capacity(level, pos), temperature);
+        field.put(pos, transfer.cell());
         boolean waterloggable = level.getBlockState(pos).hasProperty(
                 BlockStateProperties.WATERLOGGED);
-        clearWaterlogged(level, pos);
+        if (transfer.cell() != current) {
+            clearWaterlogged(level, pos);
+        }
         if (transfer.rejectedVolume() <= 0.0 || budget <= 0) {
             return transfer.rejectedVolume();
         }
@@ -237,48 +270,32 @@ public final class LiquidFieldManager {
     public static ContentCell takeLayer(ServerLevel level, BlockPos pos, double localY,
                                        double volume) {
         ContentField field = ContentField.get(level);
-        ContentCell cell = field.cell(pos);
+        SubstanceLiquidBlockEntity holder = level.getBlockEntity(pos)
+                instanceof SubstanceLiquidBlockEntity liquid ? liquid : null;
+        ContentCell cell = holder == null ? field.cell(pos) : holder.cell();
         if (cell.empty() || volume <= 0.0) {
             return ContentCell.EMPTY;
         }
-        ElementTable table = ElementTableHolder.get();
-        if (table == null) {
-            return remove(level, pos, volume);
-        }
-        List<PhaseDistribution.Phase> phases = PhaseDistribution.of(table, cell).phases();
+        List<PhaseDistribution.Phase> phases = PhaseDistribution.of(ElementTableHolder.get(), cell).phases();
         if (phases.size() <= 1) {
-            return remove(level, pos, volume);
+            return holder == null ? remove(level, pos, volume) : holder.drain(volume);
         }
-        int selected = layerAt(phases, localY);
-        double remaining = Math.min(volume, cell.volume());
-        Map<CompositionData, Double> amounts = new LinkedHashMap<>();
-        double takenVolume = 0.0;
-        for (int index : order(selected, phases.size())) {
-            if (remaining <= 1.0e-9) {
-                break;
-            }
-            PhaseDistribution.Phase phase = phases.get(index);
-            if (phase.volume() <= 1.0e-9) {
-                continue;
-            }
-            double take = Math.min(remaining, phase.volume());
-            double ratio = take / phase.volume();
-            for (Map.Entry<CompositionData, Double> entry : phase.amounts().entrySet()) {
-                amounts.merge(entry.getKey(), entry.getValue() * ratio, Double::sum);
-            }
-            remaining -= take;
-            takenVolume += take;
-        }
-        if (takenVolume <= 1.0e-9) {
+        PhaseDistribution.Phase phase = phases.get(layerAt(phases, localY));
+        double takenVolume = Math.min(volume, phase.volume());
+        if (takenVolume <= 0.0) {
             return ContentCell.EMPTY;
         }
-        field.put(pos, cell.removeFraction(amounts, takenVolume));
-        if (field.cell(pos).empty()) {
-            clearWaterlogged(level, pos);
+        Map<CompositionData, Double> amounts = new LinkedHashMap<>();
+        double ratio = takenVolume / phase.volume();
+        phase.amounts().forEach((species, amount) -> amounts.put(species, amount * ratio));
+        ContentCell remaining = cell.removeFraction(amounts, takenVolume);
+        if (holder == null) {
+            field.put(pos, remaining);
+            sync(level, pos);
+        } else {
+            holder.setCell(remaining);
         }
-        ContentCell taken = new ContentCell(takenVolume, amounts, cell.temperature());
-        sync(level, pos);
-        return taken;
+        return new ContentCell(takenVolume, amounts, cell.temperature());
     }
 
     private static int layerAt(List<PhaseDistribution.Phase> phases, double localY) {
@@ -290,22 +307,6 @@ public final class LiquidFieldManager {
             }
         }
         return phases.size() - 1;
-    }
-
-    private static List<Integer> order(int selected, int size) {
-        List<Integer> order = new ArrayList<>(size);
-        order.add(selected);
-        for (int distance = 1; distance < size; distance++) {
-            int below = selected - distance;
-            if (below >= 0) {
-                order.add(below);
-            }
-            int above = selected + distance;
-            if (above < size) {
-                order.add(above);
-            }
-        }
-        return order;
     }
 
     public static ContentCell remove(ServerLevel level, BlockPos pos, double volume) {
@@ -406,7 +407,7 @@ public final class LiquidFieldManager {
         Map<CompositionData, Double> moles = new LinkedHashMap<>();
         for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
             double amount = entry.getValue() * ratio;
-            if (amount > 1.0e-9) {
+            if (amount > 0.0) {
                 moles.put(entry.getKey(), amount);
             }
         }

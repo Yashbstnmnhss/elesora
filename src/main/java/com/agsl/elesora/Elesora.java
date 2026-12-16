@@ -152,7 +152,7 @@ public class Elesora {
                 }
             }
             var result = com.agsl.elesora.materialize.liquid.LiquidBucketInteraction.use(
-                    event.getLevel(), event.getPos(), event.getEntity(), event.getHand());
+                    event.getLevel(), event.getPos(), event.getEntity(), event.getHand(), event.getFace());
             if (result.consumesAction()) {
                 event.setCanceled(true);
                 event.setCancellationResult(result);

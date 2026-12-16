@@ -1,6 +1,6 @@
 # 子系统专项（brainstorm）
 
-> 状态：`07-materialize.md` 为已实现 v1（含 Form 系统）；`08-text-ponder.md` 文本层与 Ponder 四个演示场景已实现；`10-vanilla-integration.md` 为板块立项（清单是当前代码快照，规则 VI1–VI3、VI11–VI13、VI16、VI18–VI25 已定（VI17 方向已定），其余为提案/待定）；`01`–`06` 仍为设计草案/讨论稿。
+> 状态：`07-materialize.md` 为已实现 v1（含 Form 系统）；`08-text-ponder.md` 文本层与 Ponder 四个演示场景已实现；`10-vanilla-integration.md` 为板块立项（清单是当前代码快照；“原版是 anchor”的总原则与桥接方向已定，规则状态见文档 §5）；`01`–`06` 仍为设计草案/讨论稿。
 > 目的：把 `Mechanics` 导航里剩下的五个大系统拆成可落地的数据/代码边界，避免继续用零散特例补 JSON。
 > 总纲仍是 `docs/BINDINGS.md` 与 `docs/bindings/README.md`：**能生成的不手写、关系与组成分层、守恒可审计、代码不出现具体物品名**。
 

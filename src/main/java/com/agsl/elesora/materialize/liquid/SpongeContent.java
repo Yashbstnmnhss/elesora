@@ -32,7 +32,9 @@ public final class SpongeContent {
         boolean absorbed = false;
         int radius = Math.max(1, spec.radius());
         for (BlockPos source : LiquidFieldManager.reachable(level, pos, radius)) {
-            ContentCell cell = field.cell(source);
+            SubstanceLiquidBlockEntity holder = level.getBlockEntity(source)
+                    instanceof SubstanceLiquidBlockEntity liquid ? liquid : null;
+            ContentCell cell = holder == null ? field.cell(source) : holder.cell();
             if (source.equals(pos) || cell.empty()) {
                 continue;
             }
@@ -44,7 +46,8 @@ public final class SpongeContent {
             if (volume <= 1.0e-9) {
                 continue;
             }
-            ContentCell taken = LiquidFieldManager.remove(level, source, volume);
+            ContentCell taken = holder == null ? LiquidFieldManager.remove(level, source, volume)
+                    : holder.drain(volume);
             if (taken.empty()) {
                 continue;
             }
@@ -53,8 +56,8 @@ public final class SpongeContent {
             for (Map.Entry<CompositionData, Double> species
                     : LiquidLayers.volumeShares(ElementTableHolder.get(), taken).entrySet()) {
                 double moles = taken.moles().getOrDefault(species.getKey(), 0.0);
-                ContentCell.Transfer transfer = sponge.add(species.getKey(), moles,
-                        taken.volume() * species.getValue(), capacity);
+                ContentCell.Transfer transfer = sponge.addAtTemperature(ElementTableHolder.get(),
+                        species.getKey(), moles, taken.volume() * species.getValue(), capacity, taken.temperature());
                 sponge = transfer.cell();
                 rejectedVolume += transfer.rejectedVolume();
                 for (Map.Entry<CompositionData, Double> left : transfer.rejectedMoles().entrySet()) {

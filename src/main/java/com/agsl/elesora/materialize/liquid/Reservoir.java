@@ -14,13 +14,37 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class Reservoir {
     public record Sample(CompositionData composition, double temperature, double capacity) {
     }
 
+    public static boolean inject(ServerLevel level, BlockPos pos, ContentCell cell) {
+        ReservoirRules.Entry entry = entryAt(level, pos);
+        if (entry == null || cell.empty()) {
+            return false;
+        }
+        ElementTable table = ElementTableHolder.get();
+        ReservoirHeat.State next = ReservoirHeat.state(level, entry, pos);
+        for (var species : cell.moles().entrySet()) {
+            double concentration = ContentCell.molesPerVolume(table, species.getKey());
+            if (concentration <= 0.0) {
+                return false;
+            }
+            next = next.inject(species.getKey(), species.getValue() / concentration, cell.temperature());
+        }
+        ReservoirHeat.set(level, entry, pos, next);
+        return true;
+    }
+
     public record Extraction(Sample sample, double volume) {
+        public ContentCell cell() {
+            return ContentCell.fromVolume(ElementTableHolder.get(), sample.composition(), volume,
+                    sample.temperature());
+        }
     }
 
     private Reservoir() {
@@ -72,6 +96,28 @@ public final class Reservoir {
         return true;
     }
 
+    public static boolean dissolve(ServerLevel level, BlockPos pos, CompositionData species,
+                                   double volume, double temperature) {
+        ReservoirRules.Entry entry = entryAt(level, pos);
+        if (entry == null || volume <= 0.0) {
+            return false;
+        }
+        ReservoirHeat.State state = ReservoirHeat.state(level, entry, pos);
+        if (state == null || state.volume() <= 0.0) {
+            return false;
+        }
+        ReservoirHeat.State next = state.inject(species, volume, temperature);
+        ElementTable table = ElementTableHolder.get();
+        Map<CompositionData, Double> amounts = new LinkedHashMap<>();
+        next.species().forEach((key, share) -> amounts.put(key,
+                ContentCell.molesPerVolume(table, key) * share * next.volume()));
+        if (!Solubility.accepts(table, amounts, species, next.temperature())) {
+            return false;
+        }
+        ReservoirHeat.set(level, entry, pos, next);
+        return true;
+    }
+
     public static Extraction extract(ServerLevel level, BlockPos pos, double volume) {
         return extract(level, pos, volume, ReservoirHeat.Selector.DOMINANT);
     }
@@ -100,7 +146,7 @@ public final class Reservoir {
                                      ReservoirHeat.Selector selector,
                                      ReservoirHeat.PhaseFilter phaseFilter) {
         ReservoirRules.Entry entry = entryAt(level, pos);
-        if (entry == null) {
+        if (entry == null || ElementTableHolder.get() == null) {
             return null;
         }
         ReservoirHeat.State state = ReservoirHeat.state(level, entry, pos);
@@ -114,9 +160,12 @@ public final class Reservoir {
         if (extraction.volume() <= 1.0e-9) {
             return null;
         }
+        Sample sample = sample(entry, state, extraction.composition());
+        if (sample == null) {
+            return null;
+        }
         ReservoirHeat.set(level, entry, pos, extraction.state());
-        Sample sample = sample(entry, extraction.state(), extraction.composition());
-        return sample == null ? null : new Extraction(sample, extraction.volume());
+        return new Extraction(sample, extraction.volume());
     }
 
     private static Sample sample(ReservoirRules.Entry entry, ReservoirHeat.State state,

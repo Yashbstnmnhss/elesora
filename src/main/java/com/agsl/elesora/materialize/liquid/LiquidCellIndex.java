@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 
 public final class LiquidCellIndex {
     private static final Map<String, Set<Long>> POSITIONS = new ConcurrentHashMap<>();
@@ -36,14 +37,19 @@ public final class LiquidCellIndex {
     }
 
     public static List<ContentCell> loadedCells(ServerLevel level) {
+        List<ContentCell> cells = new ArrayList<>();
+        forEachLoaded(level, (pos, cell) -> cells.add(cell));
+        return cells;
+    }
+
+    static void forEachLoaded(ServerLevel level, BiConsumer<BlockPos, ContentCell> consumer) {
         if (level == null) {
-            return List.of();
+            return;
         }
         Set<Long> positions = POSITIONS.get(level.dimension().location().toString());
         if (positions == null || positions.isEmpty()) {
-            return List.of();
+            return;
         }
-        List<ContentCell> cells = new ArrayList<>();
         for (Long raw : new TreeSet<>(positions)) {
             BlockPos pos = BlockPos.of(raw);
             LevelChunk chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4,
@@ -53,10 +59,9 @@ public final class LiquidCellIndex {
             }
             if (chunk.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
                     && !holder.cell().empty()) {
-                cells.add(holder.cell());
+                consumer.accept(pos, holder.cell());
             }
         }
-        return cells;
     }
 
     public static void clear() {

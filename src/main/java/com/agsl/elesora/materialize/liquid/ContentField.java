@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -9,6 +10,9 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.common.FarmlandWaterManager;
+import net.neoforged.neoforge.common.ticket.AABBTicket;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -23,6 +27,59 @@ public final class ContentField extends SavedData {
     private static final String CELLS = "cells";
 
     private final Map<BlockPos, ContentCell> cells = new TreeMap<>();
+
+    private final Map<BlockPos, Irrigation> irrigation = new TreeMap<>();
+
+    private record Irrigation(int radius, AABBTicket ticket) {
+    }
+
+    void refreshIrrigation(ServerLevel level) {
+        Map<BlockPos, Integer> active = new TreeMap<>();
+        for (ReservoirRules.Entry rule : ReservoirRules.Holder.get().reservoirs()) {
+            if (rule.irrigationRadius() <= 0) {
+                continue;
+            }
+            List<ElementCount> source = CompositionStore.get(rule.composition());
+            if (source.isEmpty()) {
+                continue;
+            }
+            for (var entry : cells.entrySet()) {
+                if (level.hasChunkAt(entry.getKey()) && irrigates(entry.getValue(), source)) {
+                    active.merge(entry.getKey(), rule.irrigationRadius(), Math::max);
+                }
+            }
+            LiquidCellIndex.forEachLoaded(level, (pos, cell) -> {
+                if (irrigates(cell, source)) {
+                    active.merge(pos, rule.irrigationRadius(), Math::max);
+                }
+            });
+        }
+        irrigation.entrySet().removeIf(entry -> {
+            Irrigation area = entry.getValue();
+            if (area.ticket().isValid() && active.getOrDefault(entry.getKey(), 0) == area.radius()) {
+                return false;
+            }
+            area.ticket().invalidate();
+            return true;
+        });
+        active.forEach((pos, radius) -> irrigation.computeIfAbsent(pos, key -> {
+            AABB bounds = new AABB(key).inflate(radius, 0, radius).expandTowards(0, -1, 0);
+            return new Irrigation(radius, FarmlandWaterManager.addAABBTicket(level, bounds));
+        }));
+    }
+
+    private static boolean irrigates(ContentCell cell, List<ElementCount> source) {
+        if (cell.empty() || cell.temperature() >= FluidRules.get().phase().hotTemperature()) {
+            return false;
+        }
+        double amount = 0.0;
+        for (var entry : cell.moles().entrySet()) {
+            if (source.equals(entry.getKey().counts())) {
+                amount += entry.getValue();
+            }
+        }
+        return amount >= cell.totalMoles() * ExtractionRules.Holder.get().mediumFraction();
+    }
 
     public static ContentField get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
@@ -98,7 +155,9 @@ public final class ContentField extends SavedData {
         }
         cells.put(pos.immutable(), cell);
         setDirty();
-    }    public void putAll(Map<BlockPos, ContentCell> values) {
+    }
+
+    public void putAll(Map<BlockPos, ContentCell> values) {
         if (values == null || values.isEmpty()) {
             return;
         }
@@ -116,6 +175,8 @@ public final class ContentField extends SavedData {
     }
 
     public void clear() {
+        irrigation.values().forEach(area -> area.ticket().invalidate());
+        irrigation.clear();
         cells.clear();
         setDirty();
     }

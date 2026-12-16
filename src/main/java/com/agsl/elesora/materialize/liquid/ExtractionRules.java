@@ -19,7 +19,7 @@ public record ExtractionRules(double mediumFraction, double distributionExponent
 
     public ExtractionRules {
         mediumFraction = Math.max(1.0e-6, Math.min(1.0, mediumFraction));
-        distributionExponent = Math.max(1.0e-6, Math.min(8.0, distributionExponent));
+        distributionExponent = Math.max(0.0, Math.min(8.0, distributionExponent));
         equilibriumRatio = Math.max(0.0, equilibriumRatio);
     }
 

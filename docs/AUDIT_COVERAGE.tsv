@@ -1,0 +1,38 @@
+# scope	file	evidence
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/ContentCell.java	W31 finite transfer and block replacement review
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/ContentField.java	W31 finite transfer and block replacement review
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/LiquidCellIndex.java	W31 finite transfer and block replacement review
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/LiquidFieldManager.java	W31 finite transfer and block replacement review
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/LiquidFieldTicker.java	W31 finite transfer and block replacement review
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/LiquidPlaceBreakGameTests.java	W31 finite transfer and block replacement review
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/LiquidVolume.java	W31 finite transfer and block replacement review
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/SubstanceFlowing.java	W31 finite transfer and block replacement review
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/SubstanceLiquidBlock.java	W31 finite transfer and block replacement review
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/SubstanceLiquidBlockEntity.java	W31 finite transfer and block replacement review
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/ContentCapacity.java	检查分层、取样、部分接收和浸润中的物质转移
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/HeatCapacity.java	检查分层、取样、部分接收和浸润中的物质转移
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/LiquidBucketInteraction.java	检查分层、取样、部分接收和浸润中的物质转移
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/LiquidCarrier.java	检查分层、取样、部分接收和浸润中的物质转移
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/LiquidLayers.java	检查分层、取样、部分接收和浸润中的物质转移
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/Miscibility.java	检查分层、取样、部分接收和浸润中的物质转移
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/PhaseDistribution.java	检查分层、取样、部分接收和浸润中的物质转移
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/Reservoir.java	检查分层、取样、部分接收和浸润中的物质转移
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/ReservoirHeat.java	检查分层、取样、部分接收和浸润中的物质转移
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/Solubility.java	检查分层、取样、部分接收和浸润中的物质转移
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/SpongeContent.java	检查分层、取样、部分接收和浸润中的物质转移
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/Wetting.java	检查分层、取样、部分接收和浸润中的物质转移
+liquid-release	src/main/java/com/agsl/elesora/container/FieldState.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/main/java/com/agsl/elesora/Elesora.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/main/java/com/agsl/elesora/materialize/form/FormItem.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/main/java/com/agsl/elesora/materialize/gas/engine/GasSubstance.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/ExtractionRules.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/LiquidGameTests.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/LiquidReaction.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/main/java/com/agsl/elesora/materialize/liquid/ReservoirRules.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/main/java/com/agsl/elesora/presentation/client/LiquidVisualMatrixProbe.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/main/resources/data/elesora/rules/reservoir.json	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/test/java/com/agsl/elesora/materialize/liquid/ContentCellTest.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/test/java/com/agsl/elesora/materialize/liquid/LiquidArtifactGuardTest.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/test/java/com/agsl/elesora/materialize/liquid/LiquidLayersTest.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/test/java/com/agsl/elesora/materialize/liquid/PhaseDistributionTest.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log
+liquid-release	src/test/java/com/agsl/elesora/materialize/liquid/ReservoirHeatTest.java	docs/BUGS.md section 14, W17 W51-W56, build/liquid-validation.log, build/liquid-reviewed.log

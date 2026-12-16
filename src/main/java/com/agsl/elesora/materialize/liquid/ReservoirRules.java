@@ -118,7 +118,12 @@ public record ReservoirRules(List<Entry> reservoirs, Solubility solubility) {
 
     public record Entry(String fluid, ResourceLocation composition, double temperature,
                         double heatCapacity, double baseVolume, double recharge,
-                        double columnPressure) {
+                        double columnPressure, int irrigationRadius) {
+        public Entry(String fluid, ResourceLocation composition, double temperature,
+                     double heatCapacity, double baseVolume, double recharge, double columnPressure) {
+            this(fluid, composition, temperature, heatCapacity, baseVolume, recharge, columnPressure, 0);
+        }
+
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance ->
                 instance.group(
                         Codec.STRING.fieldOf("fluid").forGetter(Entry::fluid),
@@ -133,7 +138,9 @@ public record ReservoirRules(List<Entry> reservoirs, Solubility solubility) {
                         Codec.DOUBLE.optionalFieldOf("recharge", 0.001)
                                 .forGetter(Entry::recharge),
                         Codec.DOUBLE.optionalFieldOf("column_pressure", 0.1)
-                                .forGetter(Entry::columnPressure)
+                                .forGetter(Entry::columnPressure),
+                        Codec.intRange(0, 16).optionalFieldOf("irrigation_radius", 0)
+                                .forGetter(Entry::irrigationRadius)
                 ).apply(instance, Entry::new));
     }
 

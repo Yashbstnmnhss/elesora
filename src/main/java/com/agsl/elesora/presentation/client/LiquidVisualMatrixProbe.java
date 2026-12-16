@@ -3,6 +3,7 @@ package com.agsl.elesora.presentation.client;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.content.ModBlocks;
+import com.agsl.elesora.content.ModFluids;
 import com.agsl.elesora.materialize.liquid.ContentCapacity;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
@@ -525,7 +526,7 @@ final class LiquidVisualMatrixProbe {
                         "break at " + focus, true);
             }
             case AWAIT_NEIGHBOUR_AIR -> {
-                return await(minecraft, level -> level.getBlockState(neighbour).isAir(),
+                return await(minecraft, level -> !level.getBlockState(neighbour).is(Blocks.OAK_STAIRS),
                         "neighbour break at " + neighbour, true);
             }
             case AWAIT_STAIRS -> {
@@ -673,16 +674,26 @@ final class LiquidVisualMatrixProbe {
 
     private static void performPlace(Minecraft minecraft, BlockPos target,
                                      LiquidVisualMatrixPlan.Sample sample) {
-        int slot = minecraft.player.getInventory().selected;
-        minecraft.player.getInventory().setItem(slot, new ItemStack(placeItem(sample)));
-        BlockPos floor = target.below();
-        BlockHitResult hit = new BlockHitResult(
-                Vec3.atCenterOf(floor).add(0.0, 0.5, 0.0), Direction.UP, floor, false);
-        InteractionResult result = minecraft.gameMode.useItemOn(minecraft.player,
-                InteractionHand.MAIN_HAND, hit);
-        ELog.info("liquid matrix: action place path=gameMode.useItemOn sample={} at={} on={} "
-                        + "face={} result={} player={}", sample.id(), target, floor,
-                Direction.UP, result, minecraft.player.blockPosition());
+        schedule(minecraft, level -> {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(playerId);
+            if (player == null) {
+                return;
+            }
+            BlockPos floor = target.below();
+            BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(floor).add(0.0, 0.5, 0.0),
+                    Direction.UP, floor, false);
+            ItemStack previous = player.getMainHandItem();
+            ItemStack hand = new ItemStack(placeItem(sample));
+            try {
+                player.setItemInHand(InteractionHand.MAIN_HAND, hand);
+                InteractionResult result = player.gameMode.useItemOn(player, level, hand,
+                        InteractionHand.MAIN_HAND, hit);
+                ELog.info("liquid matrix: server place sample={} at={} on={} result={} state={}",
+                        sample.id(), target, floor, result, level.getBlockState(target));
+            } finally {
+                player.setItemInHand(InteractionHand.MAIN_HAND, previous);
+            }
+        });
     }
 
     private static Item placeItem(LiquidVisualMatrixPlan.Sample sample) {
@@ -799,6 +810,12 @@ final class LiquidVisualMatrixProbe {
         }
         clearRegionCells(level);
         buildPlatform(level);
+        if (capture.caseName() == LiquidVisualMatrixPlan.Case.PLACE) {
+            set(level, focus.below(), Blocks.STONE.defaultBlockState());
+        }
+        if (capture.sample() == LiquidVisualMatrixPlan.Sample.D_STAIRS) {
+            set(level, stairs.below(), Blocks.STONE.defaultBlockState());
+        }
         if (capture.variant().control()) {
             putVanillaScene(level, capture);
         } else if (capture.caseName() == LiquidVisualMatrixPlan.Case.PLACE) {
@@ -857,11 +874,12 @@ final class LiquidVisualMatrixProbe {
     }
 
     private static void putPlaceCell(ServerLevel level) {
-        set(level, focus, Blocks.AIR.defaultBlockState());
-        ContentCell cell = new ContentCell(0.5, Map.of(mix.immiscibleA(), 0.5));
-        ContentField field = ContentField.get(level);
-        field.put(focus, cell);
-        LiquidFieldManager.sync(level, focus);
+        ContentCell cell = new ContentCell(1.0, Map.of(mix.immiscibleA(), 1.0));
+        set(level, focus, ModFluids.SUBSTANCE.get().defaultFluidState().createLegacyBlock());
+        if (!(level.getBlockEntity(focus) instanceof SubstanceLiquidBlockEntity holder)) {
+            throw new IllegalStateException("missing liquid holder at " + focus);
+        }
+        holder.setCell(cell);
         ELog.info("liquid matrix: place target setup=server-direct at {} cell={}", focus,
                 describeCell(ElementTableHolder.get(), cell));
     }
@@ -879,6 +897,7 @@ final class LiquidVisualMatrixProbe {
             case STAIRS, SLAB, FENCE, WALL, PANE, TRAPDOOR_CLOSED, TRAPDOOR_OPEN, DOOR_OPEN -> {
                 BlockState state = extremeState(capture.sample());
                 if (capture.sample() == LiquidVisualMatrixPlan.Sample.DOOR_OPEN) {
+                    set(level, focus.below(), Blocks.STONE.defaultBlockState());
                     set(level, focus.above(), state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF,
                             DoubleBlockHalf.UPPER));
                 }
@@ -897,8 +916,10 @@ final class LiquidVisualMatrixProbe {
                 level.getBlockState(focus), level.getBlockState(focus.above()));
     }
 
-    private static void putExtremeCell(ServerLevel level, LiquidVisualMatrixPlan.Sample sample) {        BlockState state = extremeState(sample);
+    private static void putExtremeCell(ServerLevel level, LiquidVisualMatrixPlan.Sample sample) {
+        BlockState state = extremeState(sample);
         if (sample == LiquidVisualMatrixPlan.Sample.DOOR_OPEN) {
+            set(level, focus.below(), Blocks.STONE.defaultBlockState());
             set(level, focus.above(), state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF,
                     DoubleBlockHalf.UPPER));
         }
@@ -932,8 +953,7 @@ final class LiquidVisualMatrixProbe {
                     .setValue(BlockStateProperties.OPEN, true)
                     .setValue(BlockStateProperties.WATERLOGGED, true);
             case DOOR_OPEN -> Blocks.OAK_DOOR.defaultBlockState()
-                    .setValue(BlockStateProperties.OPEN, true)
-                    .setValue(BlockStateProperties.WATERLOGGED, true);
+                    .setValue(BlockStateProperties.OPEN, true);
             case CARPET -> Blocks.WHITE_CARPET.defaultBlockState();
             case AIR -> Blocks.AIR.defaultBlockState();
             case SOLID -> Blocks.STONE.defaultBlockState();

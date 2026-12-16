@@ -47,6 +47,19 @@ public final class FieldState {
         GasSavedData.get(level).applyTo(gas);
     }
 
+    public Map<GasSubstance, Double> collectGas(BlockPos pos, double radius, String formula,
+                                                 double amount) {
+        Map<GasSubstance, Double> collected = new LinkedHashMap<>();
+        gas.absorb(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, radius,
+                formula, amount, collected);
+        return collected;
+    }
+
+    public void inject(GasSubstance species, double x, double y, double z, double amount,
+                       double temperature) {
+        gas.inject(species, x, y, z, amount, temperature);
+    }
+
     private static double shapeVolume(VoxelShape shape) {
         double volume = 0.0;
         for (AABB box : shape.toAabbs()) {

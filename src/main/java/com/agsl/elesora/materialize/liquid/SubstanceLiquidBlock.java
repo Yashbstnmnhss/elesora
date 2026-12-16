@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.liquid;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.content.ModBlockEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -39,7 +40,7 @@ public class SubstanceLiquidBlock extends LiquidBlock implements EntityBlock {
             if (tickLevel.getGameTime() % 20L != Math.floorMod(pos.asLong(), 20L)) {
                 return;
             }
-            if (tickLevel instanceof net.minecraft.server.level.ServerLevel server) {
+            if (tickLevel instanceof ServerLevel server) {
                 holder.diffuse(server);
             }
         };
@@ -48,11 +49,25 @@ public class SubstanceLiquidBlock extends LiquidBlock implements EntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,
                             boolean movedByPiston) {
-        if (level instanceof net.minecraft.server.level.ServerLevel server
-                && !state.is(newState.getBlock())) {
+        ContentCell displaced = ContentCell.EMPTY;
+        if (level instanceof ServerLevel server && !state.is(newState.getBlock())) {
+            if (!newState.isAir() && newState.getFluidState().isEmpty()
+                    && server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder) {
+                displaced = holder.cell();
+            }
             LiquidCellArchive.remove(server, pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+        if (level instanceof ServerLevel server && !displaced.empty()) {
+            double capacity = LiquidFieldManager.capacity(server, pos);
+            var split = SubstanceLiquidBlockEntity.split(displaced, capacity);
+            if (!split.remaining().empty()) {
+                LiquidFieldManager.spill(server, pos, split.remaining());
+            }
+            if (!split.portion().empty()) {
+                LiquidFieldManager.restore(server, pos, split.portion());
+            }
+        }
     }
 
     @Override

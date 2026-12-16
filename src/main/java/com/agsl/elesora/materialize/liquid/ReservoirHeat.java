@@ -55,8 +55,8 @@ public final class ReservoirHeat extends SavedData {
             Map<CompositionData, Double> ordered = new LinkedHashMap<>();
             for (CompositionData entry : sorted.values()) {
                 double fraction = species.get(entry);
-                if (total > 1.0e-9) {
-                    if (fraction > 1.0e-9) {
+                if (total > 0.0) {
+                    if (fraction > 0.0) {
                         ordered.put(entry, fraction / total);
                     }
                 } else {
@@ -157,7 +157,7 @@ public final class ReservoirHeat extends SavedData {
             for (Map.Entry<CompositionData, Double> entry : species.entrySet()) {
                 double amount = entry.getValue() * volume
                         - (entry.getKey().equals(target) ? taken : 0.0);
-                if (amount > 1.0e-9 && newVolume > 1.0e-9) {
+                if (amount > 0.0 && newVolume > 0.0) {
                     remaining.put(entry.getKey(), amount / newVolume);
                 }
             }
@@ -175,7 +175,7 @@ public final class ReservoirHeat extends SavedData {
             Map<CompositionData, Double> merged = new LinkedHashMap<>();
             for (Map.Entry<CompositionData, Double> entry : species.entrySet()) {
                 double amount = entry.getValue() * volume;
-                if (amount > 1.0e-9) {
+                if (amount > 0.0) {
                     merged.merge(entry.getKey(), amount, Double::sum);
                 }
             }
@@ -190,14 +190,31 @@ public final class ReservoirHeat extends SavedData {
         }
 
         public State recharged() {
-            double rate = Math.max(0.0, Math.min(1.0, recharge));
-            double nextVolume = volume + (baseVolume - volume) * rate;
-            double capacity = baseVolume <= 1.0e-9 ? 0.0
-                    : heatCapacity * nextVolume / baseVolume;
-            double target = baseTemperature * capacity;
-            double nextHeat = heat + (target - heat) * rate;
+            return recharged(dominant());
+        }
+
+        State recharged(CompositionData medium) {
+            double rate = Math.clamp(recharge, 0.0, 1.0);
+            if (rate == 0.0 || baseVolume <= 0.0) {
+                return this;
+            }
+            double available = species.getOrDefault(medium, 0.0) * volume;
+            double delta = medium == null ? 0.0 : Math.max(-available, (baseVolume - volume) * rate);
+            double nextVolume = volume + delta;
+            double capacity = heatCapacity * nextVolume / baseVolume;
+            double transported = delta * heatCapacity / baseVolume
+                    * (delta >= 0.0 ? baseTemperature : temperature());
+            double mixed = heat + transported;
+            double nextHeat = mixed + (baseTemperature * capacity - mixed) * rate;
+            if (delta == 0.0) {
+                return new State(nextHeat, volume, baseVolume, baseTemperature, heatCapacity,
+                        recharge, species);
+            }
+            Map<CompositionData, Double> amounts = new LinkedHashMap<>();
+            species.forEach((key, share) -> amounts.put(key, share * volume));
+            amounts.put(medium, available + delta);
             return new State(nextHeat, nextVolume, baseVolume, baseTemperature, heatCapacity,
-                    recharge, species);
+                    recharge, amounts);
         }
 
         private CompositionData select(Selector selector, PhaseFilter phaseFilter,
@@ -389,7 +406,19 @@ public final class ReservoirHeat extends SavedData {
         double exchanged = 0.0;
         for (Map.Entry<String, State> entry : data.states.entrySet()) {
             State previous = entry.getValue();
-            State next = previous.recharged();
+            CompositionData medium = null;
+            if (previous.volume() != previous.baseVolume()) {
+                for (var rule : ReservoirRules.Holder.get().reservoirs()) {
+                    if (entry.getKey().startsWith(rule.fluid() + "|")) {
+                        CompositionData bound = compositionOf(rule);
+                        if (!bound.empty()) {
+                            medium = bound;
+                        }
+                        break;
+                    }
+                }
+            }
+            State next = previous.recharged(medium);
             if (Math.abs(next.heat() - previous.heat()) > 1.0e-9
                     || Math.abs(next.volume() - previous.volume()) > 1.0e-9) {
                 exchanged += next.heat() - previous.heat();

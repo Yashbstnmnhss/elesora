@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.substance.compound.ElementCount;
 import io.netty.buffer.Unpooled;
 import net.minecraft.nbt.CompoundTag;
@@ -30,6 +31,52 @@ class ContentCellTest {
         assertEquals(2, cell.moles().size());
         assertEquals(1.0, cell.moles().get(main), 1.0e-9);
         assertEquals(2.0, cell.moles().get(variant), 1.0e-9);
+    }
+
+    @Test
+    void volumeConversionAndPartialHeatUseOnlyAcceptedMaterial() {
+        var table = table();
+        var a = species(0, 1);
+        var b = species(0, 2);
+        var quarter = ContentCell.fromVolume(table, a, 0.25, 300);
+        var rest = ContentCell.fromVolume(table, b, 0.75, 300);
+        var combined = new ContentCell(1.0, Map.of(a, quarter.totalMoles(), b, rest.totalMoles()));
+        assertEquals(0.25, LiquidLayers.volumeShare(table, combined, a), 1.0e-10);
+        assertEquals(0.75, LiquidLayers.volumeShare(table, combined, b), 1.0e-10);
+        var transfer = ContentCell.of(a, 3.0, 0.75, 300)
+                .addAtTemperature(table, a, 4.0, 1.0, 1.0, 700);
+        assertEquals(3.0, transfer.rejectedMoles().get(a), 1.0e-10);
+        assertEquals(400.0, transfer.cell().temperature(), 1.0e-10);
+    }
+
+    @Test
+    void extentConsumesLimitingReactantAndMayChangeTotalMolecules() {
+        var a = species(0, 1);
+        var b = species(1, 2);
+        var product = new CompositionData("A2B2", List.of(new ElementCount(0, 2), new ElementCount(1, 2)));
+        var start = new ContentCell(0.7, Map.of(a, 3.0, b, 2.0), 450);
+        var coefficients = Map.of(a, -2, b, -1, product, 1);
+        var half = LiquidReaction.advance(start, coefficients, 0.5);
+        assertEquals(Map.of(a, 1.5, b, 1.25, product, 0.75), half.moles());
+        var end = LiquidReaction.advance(half, coefficients, 1.5);
+        assertEquals(Map.of(b, 0.5, product, 1.5), end.moles());
+        assertEquals(2.0, end.totalMoles());
+        assertEquals(450, end.temperature());
+        assertEquals(start, LiquidReaction.advance(start, Map.of(a, -1, b, -1, product, 1), 1.0));
+    }
+
+    @Test
+    void dimerizationAndVariantBalanceAreExact() {
+        var a = species(0, 1);
+        var dimer = species(0, 2);
+        var start = ContentCell.of(a, 3.0, 0.5);
+        var end = LiquidReaction.advance(start, Map.of(a, -2, dimer, 1), 1.0);
+        assertEquals(Map.of(dimer, 1.5), end.moles());
+        var variant = new ElementCount(0, 1, 1);
+        var mixed = GasSubstance.of(table(), List.of(variant, new ElementCount(0, 1)));
+        assertEquals(List.of(new ElementCount(0, 1), variant), mixed.counts());
+        var wrong = new CompositionData(mixed.formula(), mixed.counts());
+        assertEquals(start, LiquidReaction.advance(start, Map.of(a, -2, wrong, 1), 1.0));
     }
 
     @Test

@@ -17,6 +17,20 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ReservoirHeatTest {
+    @Test
+    void rechargeExchangesOnlyBoundMediumEvenWhenItIsNotDominant() {
+        var medium = new CompositionData("A", List.of(new ElementCount(0, 1)));
+        var solute = new CompositionData("B", List.of(new ElementCount(1, 1)));
+        var start = new ReservoirHeat.State(6500.0, 5.0, 10.0, 1300.0, 10.0, 0.5,
+                Map.of(medium, 0.2, solute, 0.8));
+        var refilled = start.recharged(medium);
+        assertEquals(7.5, refilled.volume(), 1.0e-9);
+        assertEquals(4.0, refilled.volume() * refilled.species().get(solute), 1.0e-9);
+        var excess = refilled.inject(solute, 6.0, 1300).recharged(medium);
+        assertEquals(10.0, excess.volume() * excess.species().get(solute), 1.0e-9);
+        assertEquals(1300.0, excess.temperature(), 1.0e-9);
+    }
+
     private static ReservoirRules.Entry entry() {
         return new ReservoirRules.Entry("#minecraft:lava",
                 ResourceLocation.parse("minecraft:lava_bucket"), 1300.0, 3000.0,

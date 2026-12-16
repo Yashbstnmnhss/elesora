@@ -25,6 +25,45 @@ class PhaseDistributionTest {
     }
 
     @Test
+    void immiscibleMediaStayInTheirOwnLayersAndOnlySolutePartitions() {
+        ElementTable table = polarTable();
+        ContentCell cell = cell(table);
+        List<PhaseDistribution.Phase> phases = PhaseDistribution.of(table, cell).phases();
+        List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
+        assertEquals(2, phases.size());
+        assertEquals(phases.size(), layers.size());
+        for (int i = 0; i < phases.size(); i++) {
+            Map<CompositionData, Double> amounts = phases.get(i).amounts();
+            assertFalse(amounts.containsKey(species(0, 2)) && amounts.containsKey(mixed(1, 2)));
+            assertTrue(amounts.containsKey(mixed(0, 1)));
+            assertEquals(amounts, layers.get(i).amounts());
+            assertEquals(phases.get(i).volume(), layers.get(i).volume(), 1.0e-12);
+        }
+    }
+
+    @Test
+    void immiscibleTraceCannotBeForcedIntoTheOnlyMedium() {
+        ElementTable table = polarTable();
+        ContentCell cell = new ContentCell(1.0, Map.of(species(0, 2), 99.0, mixed(1, 2), 1.0));
+        assertEquals(2, PhaseDistribution.of(table, cell).phases().size());
+    }
+
+    @Test
+    void neutralPartitionUsesMediumVolumes() {
+        ElementTable table = polarTable();
+        ExtractionRules.Holder.set(new ExtractionRules(0.2, 0.0, ORIGINAL.equilibriumRatio()));
+        CompositionData a = species(0, 2);
+        CompositionData b = mixed(1, 2);
+        CompositionData solute = mixed(0, 1);
+        ContentCell cell = new ContentCell(1.0, Map.of(a, 6.0, b, 3.0, solute, 1.0));
+        double volumeA = 6.0 / ContentCell.molesPerVolume(table, a);
+        double volumeB = 3.0 / ContentCell.molesPerVolume(table, b);
+        var phase = PhaseDistribution.of(table, cell).phases().stream()
+                .filter(p -> p.amounts().containsKey(a)).findFirst().orElseThrow();
+        assertEquals(volumeA / (volumeA + volumeB), phase.amounts().get(solute), 1.0e-9);
+    }
+
+    @Test
     void fractionSplitClosesMolesAndVolume() {
         ElementTable table = polarTable();
         ContentCell cell = cell(table);

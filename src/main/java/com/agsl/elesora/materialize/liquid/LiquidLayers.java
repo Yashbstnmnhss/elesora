@@ -48,12 +48,14 @@ public final class LiquidLayers {
         if (table == null || cell == null || cell.empty()) {
             return List.of();
         }
-        List<CompositionData> all = new ArrayList<>(cell.moles().keySet());
-        double total = cell.totalMoles();
-        if (total <= 0.0) {
-            return List.of();
-        }
-        List<CompositionData> keys = new ArrayList<>(selectSpecies(cell.moles(), speciesBudget()));
+        return PhaseDistribution.of(table, cell).phases().stream()
+                .map(phase -> new Layer(List.copyOf(phase.amounts().keySet()), phase.amounts(),
+                        phase.moles(), phase.volume(), phase.density()))
+                .toList();
+    }
+
+    static List<List<CompositionData>> groupMedia(ElementTable table, Map<CompositionData, Double> media) {
+        List<CompositionData> keys = new ArrayList<>(selectSpecies(media, speciesBudget()));
         keys.sort(Comparator.comparing(CompositionData::canonicalKey));
         Map<Integer, List<CompositionData>> grouped = new LinkedHashMap<>();
         int nextGroup = 0;
@@ -65,7 +67,7 @@ public final class LiquidLayers {
                 grouped.get(match).add(species);
             }
         }
-        for (CompositionData species : all) {
+        for (CompositionData species : media.keySet()) {
             if (keys.contains(species)) {
                 continue;
             }
@@ -76,38 +78,7 @@ public final class LiquidLayers {
                 grouped.get(nearest).add(species);
             }
         }
-        List<List<CompositionData>> groups = new ArrayList<>(grouped.values());
-        double totalMass = 0.0;
-        for (CompositionData species : all) {
-            totalMass += cell.moles().getOrDefault(species, 0.0) * density(table, species);
-        }
-        List<Layer> layers = new ArrayList<>(groups.size());
-        for (List<CompositionData> group : groups) {
-            double moles = 0.0;
-            double weighted = 0.0;
-            Map<CompositionData, Double> amounts = new LinkedHashMap<>();
-            for (CompositionData species : group) {
-                double amount = cell.moles().getOrDefault(species, 0.0);
-                if (amount <= 1.0e-9) {
-                    continue;
-                }
-                amounts.put(species, amount);
-                moles += amount;
-                weighted += amount * density(table, species);
-            }
-            if (moles <= 0.0) {
-                continue;
-            }
-            double density = weighted / moles;
-            layers.add(new Layer(List.copyOf(amounts.keySet()), amounts, moles,
-                    layerVolume(weighted, totalMass, cell.volume(), moles, total), density));
-        }
-        layers.sort((first, second) -> {
-            int order = Double.compare(second.density(), first.density());
-            return order != 0 ? order : first.species().toString()
-                    .compareTo(second.species().toString());
-        });
-        return List.copyOf(layers);
+        return List.copyOf(grouped.values());
     }
 
     static List<CompositionData> selectSpecies(Map<CompositionData, Double> moles, int budget) {
@@ -124,10 +95,10 @@ public final class LiquidLayers {
         return new ArrayList<>(keys.subList(0, limit));
     }
 
-    static double layerVolume(double layerMass, double totalMass, double cellVolume,
+    static double layerVolume(double layerWeight, double totalWeight, double cellVolume,
                               double layerMoles, double totalMoles) {
-        if (totalMass > 0.0 && layerMass > 0.0) {
-            return cellVolume * layerMass / totalMass;
+        if (totalWeight > 0.0 && layerWeight > 0.0) {
+            return cellVolume * layerWeight / totalWeight;
         }
         if (totalMoles > 0.0) {
             return cellVolume * layerMoles / totalMoles;
@@ -194,35 +165,28 @@ public final class LiquidLayers {
         return LiquidProperties.of(table, species.counts()).density();
     }
 
+    static double volumeWeight(ElementTable table, CompositionData species, double moles) {
+        double concentration = ContentCell.molesPerVolume(table, species);
+        return concentration > 0.0 ? moles / concentration : moles;
+    }
+
     public static Map<CompositionData, Double> volumeShares(ElementTable table, ContentCell cell) {
         Map<CompositionData, Double> shares = new LinkedHashMap<>();
         if (cell == null || cell.empty()) {
             return shares;
         }
-        for (CompositionData species : cell.moles().keySet()) {
-            shares.put(species, volumeShare(table, cell, species));
+        double total = 0.0;
+        for (var entry : cell.moles().entrySet()) {
+            double weight = volumeWeight(table, entry.getKey(), entry.getValue());
+            shares.put(entry.getKey(), weight);
+            total += weight;
         }
+        double sum = total;
+        shares.replaceAll((key, value) -> value / sum);
         return shares;
     }
 
     public static double volumeShare(ElementTable table, ContentCell cell, CompositionData species) {
-        double totalMoles = Math.max(1.0e-9, cell.totalMoles());
-        if (table == null) {
-            return cell.moles().getOrDefault(species, 0.0) / totalMoles;
-        }
-        double totalMass = 0.0;
-        double speciesMass = 0.0;
-        for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
-            double mass = entry.getValue() * density(table, entry.getKey());
-            totalMass += mass;
-            if (entry.getKey().equals(species)) {
-                speciesMass = mass;
-            }
-        }
-        if (totalMass <= 1.0e-12) {
-            return cell.moles().getOrDefault(species, 0.0) / totalMoles;
-        }
-        return speciesMass / totalMass;
+        return volumeShares(table, cell).getOrDefault(species, 0.0);
     }
-
 }

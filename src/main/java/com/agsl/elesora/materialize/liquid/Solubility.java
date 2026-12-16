@@ -11,6 +11,27 @@ public final class Solubility {
     private Solubility() {
     }
 
+    public static boolean accepts(ElementTable table, Map<CompositionData, Double> amounts,
+                                  CompositionData solute, double temperature) {
+        Map<CompositionData, Double> solvent = new LinkedHashMap<>();
+        double total = 0.0;
+        double dissolved = 0.0;
+        for (var entry : amounts.entrySet()) {
+            total += entry.getValue();
+            if (entry.getKey().counts().equals(solute.counts())) {
+                dissolved += entry.getValue();
+            } else {
+                solvent.put(entry.getKey(), entry.getValue());
+            }
+        }
+        if (solvent.isEmpty() || total <= 0.0) {
+            return false;
+        }
+        double limit = of(table, solute, temperature, mixedPolarity(table, solvent));
+        double activity = activityCoefficient(table, amounts, solute, temperature);
+        return dissolved * activity <= total * limit;
+    }
+
     public static double of(ElementTable table, CompositionData species, double temperature,
                             double mediumPolarity) {
         if (table == null || species == null || species.empty()) {

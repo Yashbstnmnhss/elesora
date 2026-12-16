@@ -87,16 +87,16 @@ public record GasSubstance(List<ElementCount> counts, String formula, int color,
     }
 
     public static List<ElementCount> canonical(List<ElementCount> raw) {
-        Map<Integer, Integer> merged = new TreeMap<>();
+        Map<ElementCount, Integer> merged = new TreeMap<>(Comparator
+                .comparingInt(ElementCount::elementIndex).thenComparingInt(ElementCount::variantId));
         for (ElementCount entry : raw) {
             if (entry.count() > 0) {
-                merged.merge(entry.elementIndex(), entry.count(), Integer::sum);
+                merged.merge(entry, entry.count(), Math::addExact);
             }
         }
         List<ElementCount> counts = new ArrayList<>(merged.size());
-        for (Map.Entry<Integer, Integer> entry : merged.entrySet()) {
-            counts.add(new ElementCount(entry.getKey(), entry.getValue()));
-        }
+        merged.forEach((key, value) -> counts.add(new ElementCount(key.elementIndex(),
+                key.variantId(), value)));
         return List.copyOf(counts);
     }
 

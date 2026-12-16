@@ -8,12 +8,10 @@ import com.agsl.elesora.substance.element.ElementTable;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -121,13 +119,16 @@ class LiquidArtifactGuardTest {
         assertFalse(formula.isEmpty(), "cell renders without a formula: " + cell.moles());
         List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
         assertFalse(layers.isEmpty(), "non-empty cell has no layers: " + cell.moles());
-        Set<CompositionData> seen = new HashSet<>();
+        Map<CompositionData, Double> totals = new LinkedHashMap<>();
         double volume = 0.0;
         double moles = 0.0;
         for (LiquidLayers.Layer layer : layers) {
             assertFalse(layer.species().isEmpty(), "layer without species");
             for (CompositionData species : layer.species()) {
-                assertTrue(seen.add(species), "species in more than one layer: " + species);
+                totals.merge(species, layer.amounts().get(species), Double::sum);
+                if (cell.fractions().get(species) >= ExtractionRules.Holder.get().mediumFraction()) {
+                    assertEquals(cell.moles().get(species), layer.amounts().get(species), EPSILON);
+                }
                 assertTrue(layer.amounts().get(species) > 0.0,
                         "layer carries a non-positive amount: " + species);
                 assertTrue(LiquidLayers.volumeShare(table, cell, species) > 0.0,
@@ -140,7 +141,8 @@ class LiquidArtifactGuardTest {
         }
         assertEquals(cell.volume(), volume, EPSILON);
         assertEquals(cell.totalMoles(), moles, EPSILON);
-        assertEquals(cell.moles().keySet(), seen);
+        assertEquals(cell.moles().keySet(), totals.keySet());
+        cell.moles().forEach((species, expected) -> assertEquals(expected, totals.get(species), EPSILON));
     }
 
     private static CompositionData pair(ElementTable table, int first, int second) {

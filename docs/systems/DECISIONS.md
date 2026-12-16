@@ -521,3 +521,10 @@
 | VI23 | 浸没分工：`FluidType` 管有 `FluidState` 的路径，`LiquidImmersion` 只管账本格；两侧读同一份规则，不各写常数 | 已定 |
 | VI24 | 桶/容器：原版桶交原版；`LiquidBucketInteraction` 只处理原版不处理的容器（数据驱动 `ContainerView`），不为原版桶抢先 cancel | 已定 |
 | VI25 | 过渡 mixin 开关默认开；桥接完成后删除整个 mixin（VI18） | 已定 |
+| VI26 | mixin priority 显式 `1000`（默认），不抢优先级；调整需查 Mixin 文档并记录理由 | 已定 |
+| VI27 | `WaterloggedFluidMixin` 移到 `materialize/liquid/mixin`（公共）；`LiquidBlockRendererMixin` 留在 `presentation/client/mixin` | 已定 |
+| VI28 | Form 方块族保留 VI-S4 一条，另以 `@Override` 全表审计代替逐类 12 条 | 已定 |
+| VI29 | R 类挂钩留在 §4.4 同一文档；超过 20 条再拆 `presentation` 文档并保留 ID | 已定 |
+| VI30 | 温度是所有物态物质的通用属性（都有当前温度并吸放热）；给原版 `ItemStack` 增加温度是 VI16 的一个例外候选，实现方式待定 | 已定（概念） |
+| VI31 | `SubstanceFlowing.tick` 保留对原版 tick 的覆盖，登记为必要过渡；桥接后复核能否并回 | 已定 |
+| VI32 | 原版容器 mixin 默认不做；先用事件/能力；真要做时按 VI2 的开关流程 | 已定 |

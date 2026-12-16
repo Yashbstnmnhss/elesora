@@ -1,7 +1,9 @@
 package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.substance.compound.CompoundMetrics;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.FriendlyByteBuf;
@@ -69,6 +71,24 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
             return EMPTY;
         }
         return new ContentCell(volume, Map.of(species, amount), temperature);
+    }
+
+    static ContentCell fromVolume(ElementTable table, CompositionData species, double volume,
+                                  double temperature) {
+        if (table == null || species == null || species.empty() || volume <= 0.0) {
+            return EMPTY;
+        }
+        double concentration = molesPerVolume(table, species);
+        double measured = LiquidVolume.clamp(volume);
+        return of(species, concentration * measured, measured, temperature);
+    }
+
+    public static double molesPerVolume(ElementTable table, CompositionData species) {
+        if (table == null || species == null || species.empty()) {
+            return 0.0;
+        }
+        double molarMass = CompoundMetrics.of(table, species.counts()).mass();
+        return molarMass > 0.0 ? LiquidLayers.density(table, species) / molarMass : 0.0;
     }
 
     public static ContentCell fromEntries(double volume, List<Entry> entries, double temperature) {
@@ -149,6 +169,19 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
                 rejectedVolume, rejected);
     }
 
+    Transfer addAtTemperature(ElementTable table, CompositionData species, double amount,
+                              double volume, double capacity, double incomingTemperature) {
+        Transfer transfer = add(species, amount, volume, capacity);
+        if (transfer.cell() == this) {
+            return transfer;
+        }
+        double accepted = amount - transfer.rejectedMoles().getOrDefault(species, 0.0);
+        double mixed = empty() ? incomingTemperature : HeatCapacity.mix(temperature,
+                HeatCapacity.of(table, this), incomingTemperature, HeatCapacity.of(table, species) * accepted);
+        return new Transfer(transfer.cell().withTemperature(mixed), transfer.rejectedVolume(),
+                transfer.rejectedMoles());
+    }
+
     public ContentCell remove(double volume) {
         double taken = Math.min(Math.max(0.0, volume), this.volume);
         if (taken <= 0.0 || this.volume <= 0.0) {
@@ -158,7 +191,7 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
         Map<CompositionData, Double> remaining = new LinkedHashMap<>();
         for (Map.Entry<CompositionData, Double> entry : moles.entrySet()) {
             double amount = entry.getValue() * keep;
-            if (amount > 1.0e-9) {
+            if (amount > 0.0) {
                 remaining.put(entry.getKey(), amount);
             }
         }
@@ -205,7 +238,7 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
                 continue;
             }
             double left = current - Math.max(0.0, entry.getValue());
-            if (left <= 1.0e-9) {
+            if (left <= 0.0) {
                 remaining.remove(entry.getKey());
             } else {
                 remaining.put(entry.getKey(), left);

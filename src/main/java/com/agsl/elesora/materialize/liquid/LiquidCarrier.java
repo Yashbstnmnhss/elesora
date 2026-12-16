@@ -29,8 +29,7 @@ public final class LiquidCarrier {
             }
             stack.set(ElesoraComponents.COMPOSITION.get(), extraction.sample().composition());
             stack.set(ElesoraComponents.CONTENT_CELL.get(),
-                    ContentCell.of(extraction.sample().composition(), 1.0,
-                            extraction.volume(), extraction.sample().temperature()));
+                    extraction.cell());
             level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS,
                     1.0F, 1.0F);
             return InteractionResult.CONSUME;
@@ -49,18 +48,15 @@ public final class LiquidCarrier {
         ContentCell cell = stack.get(ElesoraComponents.CONTENT_CELL.get());
         CompositionData stored = stack.get(ElesoraComponents.COMPOSITION.get());
         if ((cell == null || cell.empty()) && stored != null && !stored.empty()) {
-            double atoms = 0.0;
-            for (ElementCount count : stored.counts()) {
-                atoms += count.count();
-            }
-            cell = ContentCell.of(stored, atoms, LiquidVolume.FULL,
+            cell = ContentCell.fromVolume(ElementTableHolder.get(), stored, LiquidVolume.FULL,
                     LiquidFieldManager.ambient(level, pos));
         }
         if (cell == null || cell.empty()) {
             return InteractionResult.PASS;
         }
-        if (LiquidFieldManager.canHold(level, pos)) {
-            ContentCell left = LiquidFieldManager.insert(level, pos, cell);
+        boolean injected = Reservoir.inject(level, pos, cell);
+        if (injected || LiquidFieldManager.canHold(level, pos)) {
+            ContentCell left = injected ? ContentCell.EMPTY : LiquidFieldManager.insert(level, pos, cell);
             if (left.empty()) {
                 stack.remove(ElesoraComponents.COMPOSITION.get());
                 stack.remove(ElesoraComponents.CONTENT_CELL.get());
@@ -68,13 +64,6 @@ public final class LiquidCarrier {
                 stack.set(ElesoraComponents.CONTENT_CELL.get(), left);
                 stack.set(ElesoraComponents.COMPOSITION.get(), sampleOf(left));
             }
-            level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
-            return InteractionResult.CONSUME;
-        }
-        CompositionData sample = sampleOf(cell);
-        if (Reservoir.inject(level, pos, sample, cell.volume(), cell.temperature())) {
-            stack.remove(ElesoraComponents.COMPOSITION.get());
-            stack.remove(ElesoraComponents.CONTENT_CELL.get());
             level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
             return InteractionResult.CONSUME;
         }

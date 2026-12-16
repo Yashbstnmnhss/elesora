@@ -28,7 +28,7 @@ public final class LiquidReaction {
 
     public static ContentCell react(ServerLevel level, BlockPos pos, ContentCell cell,
                                    ElementTable table) {
-        if (table == null || cell.moles().size() < 2) {
+        if (table == null || cell.empty()) {
             return cell;
         }
         List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
@@ -115,10 +115,7 @@ public final class LiquidReaction {
             if (moles <= 1.0e-9) {
                 continue;
             }
-            if (level != null) {
-                inject(level, pos, table, found.getKey(), moles, cell.temperature());
-            }
-            return cell.remove(found.getKey(), moles);
+            return vaporize(level, pos, table, cell, found, moles);
         }
         return cell;
     }
@@ -141,24 +138,19 @@ public final class LiquidReaction {
             if (anchor.retain()) {
                 CompositionData product = product(table, left, right);
                 double load = cell.moles().getOrDefault(product, 0.0)
-                        / Math.max(1.0e-9, first.getValue() + second.getValue());
+                        / Math.max(1.0e-9, first.getValue()
+                                + (first.getKey().equals(second.getKey()) ? 0.0 : second.getValue()));
                 double equilibrium = ExtractionRules.Holder.get().equilibriumRatio();
                 fraction *= equilibrium <= 0.0 ? 1.0 : Math.max(0.0, 1.0 - load / equilibrium);
-                double limit = Math.min(first.getValue(), second.getValue());
-                double moles = limit * fraction;
-                if (moles <= 1.0e-9) {
-                    continue;
+                Map<CompositionData, Integer> coefficients = new LinkedHashMap<>();
+                coefficients.put(first.getKey(), -1);
+                coefficients.merge(second.getKey(), -1, Integer::sum);
+                coefficients.merge(product, 1, Integer::sum);
+                ContentCell reacted = advance(cell, coefficients, fraction);
+                if (reacted != cell) {
+                    return reacted;
                 }
-                Map<CompositionData, Double> next = new LinkedHashMap<>(cell.moles());
-                double leftLeft = next.getOrDefault(first.getKey(), 0.0) - moles;
-                double rightLeft = next.getOrDefault(second.getKey(), 0.0) - moles;
-                if (leftLeft <= 1.0e-9 || rightLeft <= 1.0e-9) {
-                    continue;
-                }
-                next.put(first.getKey(), leftLeft);
-                next.put(second.getKey(), rightLeft);
-                next.merge(product, moles, Double::sum);
-                return new ContentCell(cell.volume(), next, cell.temperature());
+                continue;
             }
             boolean vaporizeFirst = !"b".equalsIgnoreCase(anchor.vapor());
             Map.Entry<CompositionData, Double> vapor = vaporizeFirst ? first : second;
@@ -167,18 +159,48 @@ public final class LiquidReaction {
             if (moles <= 1.0e-9) {
                 continue;
             }
-            if (level != null) {
-                inject(level, pos, table, vapor.getKey(), moles, cell.temperature());
-            }
-            return cell.remove(vapor.getKey(), moles);
+            return vaporize(level, pos, table, cell, vapor, moles);
         }
         return cell;
+    }
+
+    static ContentCell advance(ContentCell cell, Map<CompositionData, Integer> coefficients,
+                               double fraction) {
+        if (!Double.isFinite(fraction) || fraction <= 0.0) {
+            return cell;
+        }
+        Map<ElementCount, Long> balance = new LinkedHashMap<>();
+        double limit = Double.POSITIVE_INFINITY;
+        for (var entry : coefficients.entrySet()) {
+            CompositionData species = entry.getKey();
+            int coefficient = entry.getValue();
+            if (species.empty()) {
+                return cell;
+            }
+            if (coefficient < 0) {
+                double available = cell.moles().getOrDefault(species, 0.0);
+                limit = Math.min(limit, available / -(double) coefficient);
+            }
+            for (ElementCount atom : species.counts()) {
+                ElementCount key = new ElementCount(atom.elementIndex(), atom.variantId(), 1);
+                balance.merge(key, (long) atom.count() * coefficient, Math::addExact);
+            }
+        }
+        if (!Double.isFinite(limit) || limit <= 0.0
+                || balance.values().stream().anyMatch(amount -> amount != 0L)) {
+            return cell;
+        }
+        double extent = limit * Math.min(1.0, fraction);
+        Map<CompositionData, Double> next = new LinkedHashMap<>(cell.moles());
+        coefficients.forEach((species, coefficient) -> next.merge(species,
+                coefficient * extent, Double::sum));
+        return new ContentCell(cell.volume(), next, cell.temperature());
     }
 
     private static double fraction(FluidRules.ReactionAnchor anchor, double temperature) {
         double rate = FreeEnergy.rate(anchor.activationEnergy(), Math.max(1.0, temperature),
                 ThermoHolder.get());
-        return Math.min(anchor.maxFraction(), Math.max(0.0, rate * anchor.rateScale()));
+        return Math.clamp(rate * anchor.rateScale(), 0.0, Math.clamp(anchor.maxFraction(), 0.0, 1.0));
     }
 
     private static boolean same(CompositionData first, CompositionData second) {
@@ -193,12 +215,16 @@ public final class LiquidReaction {
         return new CompositionData(substance.formula(), substance.counts());
     }
 
-    private static void inject(ServerLevel level, BlockPos pos, ElementTable table,
-                               CompositionData species, double moles, double temperature) {
-        List<ElementCount> counts = species.counts();
-        String formula = GasSubstance.of(table, counts).formula();
-        FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
-                formula, moles, temperature);
+    private static ContentCell vaporize(ServerLevel level, BlockPos pos, ElementTable table,
+                                        ContentCell cell, Map.Entry<CompositionData, Double> species,
+                                        double moles) {
+        if (level != null) {
+            GasSubstance gas = GasSubstance.of(table, species.getKey().counts());
+            FieldManager.state(level).inject(gas, pos.getX() + 0.5, pos.getY() + 1.0,
+                    pos.getZ() + 0.5, moles, cell.temperature());
+        }
+        double volume = cell.volume() * LiquidLayers.volumeShare(table, cell, species.getKey());
+        return cell.removeFraction(Map.of(species.getKey(), moles), volume * (moles / species.getValue()));
     }
 
     private static final Set<String> MISSING_WARNED = new HashSet<>();
