@@ -22,7 +22,7 @@ class LiquidVisualMatrixPlanTest {
         assertTrue(first.size() <= LiquidVisualMatrixPlan.MAX_CAPTURES,
                 "captures must stay within the bound: " + first.size());
         assertTrue(LiquidVisualMatrixPlan.bounded());
-        assertEquals(195, first.size());
+        assertEquals(377, first.size());
     }
 
     @Test
@@ -55,21 +55,52 @@ class LiquidVisualMatrixPlanTest {
             assertEquals(LiquidVisualMatrixPlan.Angle.OBLIQUE, capture.angle());
             assertTrue(capture.tickOffset() >= 0 && capture.tickOffset() <= lastOffset);
         }
+        int paired = 2 * (lastOffset + 1);
         for (LiquidVisualMatrixPlan.Sample sample : LiquidVisualMatrixPlan.EXTREMES) {
-            assertEquals(lastOffset + 1, count(captures, sample,
+            assertEquals(paired, count(captures, sample,
                     LiquidVisualMatrixPlan.Case.BREAK));
         }
         for (LiquidVisualMatrixPlan.Sample sample : LiquidVisualMatrixPlan.EXTREME_SETTLED) {
-            assertEquals(lastOffset + 1, count(captures, sample,
+            assertEquals(paired, count(captures, sample,
                     LiquidVisualMatrixPlan.Case.SETTLED));
         }
         for (LiquidVisualMatrixPlan.Sample sample : LiquidVisualMatrixPlan.LAYERED) {
-            assertEquals(lastOffset + 1, count(captures, sample,
+            assertEquals(paired, count(captures, sample,
                     LiquidVisualMatrixPlan.Case.SETTLED));
         }
         for (LiquidVisualMatrixPlan.Sample sample : LiquidVisualMatrixPlan.EXTREME_PLACE) {
-            assertEquals(lastOffset + 1, count(captures, sample,
+            assertEquals(paired, count(captures, sample,
                     LiquidVisualMatrixPlan.Case.PLACE));
+        }
+        for (LiquidVisualMatrixPlan.Sample sample : LiquidVisualMatrixPlan.EXTREMES) {
+            assertEquals(lastOffset + 1, count(captures, sample,
+                    LiquidVisualMatrixPlan.Case.BREAK, LiquidVisualMatrixPlan.Variant.VANILLA));
+        }
+    }
+
+    @Test
+    void controlCapturesPairEverySequenceWithVanillaWater() {
+        List<LiquidVisualMatrixPlan.Capture> captures = LiquidVisualMatrixPlan.captures();
+        for (LiquidVisualMatrixPlan.Capture capture : captures) {
+            if (!capture.sequence()) {
+                continue;
+            }
+            LiquidVisualMatrixPlan.Variant paired = capture.variant()
+                    == LiquidVisualMatrixPlan.Variant.ELESORA
+                    ? LiquidVisualMatrixPlan.Variant.VANILLA
+                    : LiquidVisualMatrixPlan.Variant.ELESORA;
+            assertTrue(captures.stream().anyMatch(other ->
+                            other.sequence()
+                                    && other.sample() == capture.sample()
+                                    && other.caseName() == capture.caseName()
+                                    && other.angle() == capture.angle()
+                                    && other.variant() == paired
+                                    && other.tickOffset() == capture.tickOffset()),
+                    "unpaired capture " + capture.file());
+            if (capture.variant() == LiquidVisualMatrixPlan.Variant.VANILLA) {
+                assertTrue(capture.file().endsWith("_water.png"),
+                        "control file must be marked: " + capture.file());
+            }
         }
     }
 
@@ -79,6 +110,18 @@ class LiquidVisualMatrixPlanTest {
         return captures.stream()
                 .filter(capture -> capture.sample() == sample)
                 .filter(capture -> capture.caseName() == caseName)
+                .filter(LiquidVisualMatrixPlan.Capture::sequence)
+                .count();
+    }
+
+    private static long count(List<LiquidVisualMatrixPlan.Capture> captures,
+                              LiquidVisualMatrixPlan.Sample sample,
+                              LiquidVisualMatrixPlan.Case caseName,
+                              LiquidVisualMatrixPlan.Variant variant) {
+        return captures.stream()
+                .filter(capture -> capture.sample() == sample)
+                .filter(capture -> capture.caseName() == caseName)
+                .filter(capture -> capture.variant() == variant)
                 .filter(LiquidVisualMatrixPlan.Capture::sequence)
                 .count();
     }
@@ -100,9 +143,11 @@ class LiquidVisualMatrixPlanTest {
     @Test
     void manifestJsonIsDeterministicAndEscapesText() {
         LiquidVisualMatrixPlan.Entry entry = new LiquidVisualMatrixPlan.Entry(
-                "vis_stairs_break_oblique_t1.png", "stairs", "break", "oblique", 1,
+                "vis_stairs_break_oblique_t1.png", "stairs", "break", "oblique", "elesora", 1,
                 1.5, 64.0, -3.25, 45.0F, 135.0F, 1234L, 77L,
-                "minecraft:oak_stairs[waterlogged=true]", "content_field", "block_entity",
+                "minecraft:oak_stairs[waterlogged=true]",
+                "Block{elesora:substance}[level=7]",
+                "content_field", "block_entity", "elesora:substance[amount=7]", 7,
                 new LiquidVisualMatrixPlan.CellState("H\"2O", 1.0, 300.0),
                 new LiquidVisualMatrixPlan.CellState("H\"2O", 0.5, 301.0),
                 new LiquidVisualMatrixPlan.Delta(0.25, 0.5, 1),
@@ -130,6 +175,10 @@ class LiquidVisualMatrixPlanTest {
         assertTrue(first.contains("\"player\": {\"x\": 1.5, \"y\": 64, \"z\": -3.25, "
                 + "\"xRot\": 45, \"yRot\": 135}"));
         assertTrue(first.contains("\"blockBefore\": \"minecraft:oak_stairs[waterlogged=true]\""));
+        assertTrue(first.contains("\"variant\": \"elesora\""));
+        assertTrue(first.contains("\"blockAfter\": \"Block{elesora:substance}[level=7]\""));
+        assertTrue(first.contains("\"fluidAfter\": \"elesora:substance[amount=7]\""));
+        assertTrue(first.contains("\"fluidAmount\": 7"));
         assertTrue(first.contains("\"holderBefore\": \"content_field\""));
         assertTrue(first.contains("\"holderAfter\": \"block_entity\""));
         assertTrue(first.contains("\"cellBefore\": {\"formula\": \"H\\\"2O\", \"volume\": 1, "

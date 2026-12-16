@@ -34,6 +34,31 @@ final class LiquidVisualMatrixPlan {
         }
     }
 
+    enum Variant {
+        ELESORA("elesora", ""),
+        VANILLA("water", "_water");
+
+        private final String id;
+        private final String suffix;
+
+        Variant(String id, String suffix) {
+            this.id = id;
+            this.suffix = suffix;
+        }
+
+        String id() {
+            return id;
+        }
+
+        String suffix() {
+            return suffix;
+        }
+
+        boolean control() {
+            return this == VANILLA;
+        }
+    }
+
     enum Sample {
         A_IMMISCIBLE("a", false),
         B_CHAIN("b", false),
@@ -87,10 +112,15 @@ final class LiquidVisualMatrixPlan {
         }
     }
 
-    record Capture(Sample sample, Case caseName, Angle angle, int tickOffset,
-                   boolean sequence) {
+    record Capture(Sample sample, Case caseName, Angle angle, Variant variant,
+                   int tickOffset, boolean sequence) {
         Capture(Sample sample, Case caseName, Angle angle) {
-            this(sample, caseName, angle, 0, false);
+            this(sample, caseName, angle, Variant.ELESORA, 0, false);
+        }
+
+        Capture(Sample sample, Case caseName, Angle angle, int tickOffset,
+                boolean sequence) {
+            this(sample, caseName, angle, Variant.ELESORA, tickOffset, sequence);
         }
 
         String file() {
@@ -98,7 +128,7 @@ final class LiquidVisualMatrixPlan {
             if (sequence) {
                 base += "_t" + tickOffset;
             }
-            return base + ".png";
+            return base + variant.suffix() + ".png";
         }
     }
 
@@ -124,10 +154,12 @@ final class LiquidVisualMatrixPlan {
         static final Delta ZERO = new Delta(0.0, 0.0, 0);
     }
 
-    record Entry(String file, String sample, String caseName, String angle, int tickOffset,
+    record Entry(String file, String sample, String caseName, String angle,
+                 String variant, int tickOffset,
                  double x, double y, double z, float xRot, float yRot,
-                 long tick, long clientTick, String blockBefore, String holderBefore,
-                 String holderAfter, CellState cellBefore, CellState cellAfter, Delta delta,
+                 long tick, long clientTick, String blockBefore, String blockAfter,
+                 String holderBefore, String holderAfter, String fluidAfter,
+                 int fluidAmount, CellState cellBefore, CellState cellAfter, Delta delta,
                  List<Assertion> assertions, String anomaly, List<CellView> cells) {
     }
 
@@ -158,7 +190,7 @@ final class LiquidVisualMatrixPlan {
             Sample.STAIRS, Sample.SLAB, Sample.FENCE, Sample.WALL,
             Sample.PANE, Sample.TRAPDOOR_CLOSED);
 
-    static final int MAX_CAPTURES = 200;
+    static final int MAX_CAPTURES = 400;
     static final int FULL_BREAK_TICKS = 8;
     static final int BOUNDED_BREAK_TICKS = 6;
 
@@ -211,8 +243,11 @@ final class LiquidVisualMatrixPlan {
     private static void sequences(List<Capture> captures, List<Sample> samples, Case caseName,
                                   int ticks) {
         for (Sample sample : samples) {
-            for (int offset = 0; offset <= ticks; offset++) {
-                captures.add(new Capture(sample, caseName, Angle.OBLIQUE, offset, true));
+            for (Variant variant : Variant.values()) {
+                for (int offset = 0; offset <= ticks; offset++) {
+                    captures.add(new Capture(sample, caseName, Angle.OBLIQUE, variant, offset,
+                            true));
+                }
             }
         }
     }
@@ -278,6 +313,8 @@ final class LiquidVisualMatrixPlan {
         json.append(field).append("\"sample\": \"").append(escape(entry.sample())).append("\",\n");
         json.append(field).append("\"case\": \"").append(escape(entry.caseName())).append("\",\n");
         json.append(field).append("\"angle\": \"").append(escape(entry.angle())).append("\",\n");
+        json.append(field).append("\"variant\": \"").append(escape(entry.variant()))
+                .append("\",\n");
         json.append(field).append("\"tickOffset\": ").append(entry.tickOffset()).append(",\n");
         json.append(field).append("\"player\": {\"x\": ").append(number(entry.x()))
                 .append(", \"y\": ").append(number(entry.y()))
@@ -288,10 +325,15 @@ final class LiquidVisualMatrixPlan {
         json.append(field).append("\"clientTick\": ").append(entry.clientTick()).append(",\n");
         json.append(field).append("\"blockBefore\": \"").append(escape(entry.blockBefore()))
                 .append("\",\n");
+        json.append(field).append("\"blockAfter\": \"").append(escape(entry.blockAfter()))
+                .append("\",\n");
         json.append(field).append("\"holderBefore\": \"").append(escape(entry.holderBefore()))
                 .append("\",\n");
         json.append(field).append("\"holderAfter\": \"").append(escape(entry.holderAfter()))
                 .append("\",\n");
+        json.append(field).append("\"fluidAfter\": \"").append(escape(entry.fluidAfter()))
+                .append("\",\n");
+        json.append(field).append("\"fluidAmount\": ").append(entry.fluidAmount()).append(",\n");
         json.append(field).append("\"cellBefore\": ").append(cellStateJson(entry.cellBefore()))
                 .append(",\n");
         json.append(field).append("\"cellAfter\": ").append(cellStateJson(entry.cellAfter()))
