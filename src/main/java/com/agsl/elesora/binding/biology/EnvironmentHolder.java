@@ -4,6 +4,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 public final class EnvironmentHolder {
     private static volatile List<EnvironmentSpec> specs = List.of();
@@ -40,6 +41,11 @@ public final class EnvironmentHolder {
 
     public static EnvironmentSpec derive(String category, ResourceLocation dimension,
                                          ResourceLocation defaultId) {
+        return derive(category, dimension, Set.of(), defaultId);
+    }
+
+    public static EnvironmentSpec derive(String category, ResourceLocation dimension,
+                                         Set<String> traits, ResourceLocation defaultId) {
         for (EnvironmentSpec spec : specs) {
             if (!spec.dimensions().isEmpty() && spec.matchesDimension(dimension)) {
                 return spec;
@@ -48,6 +54,18 @@ public final class EnvironmentHolder {
         for (EnvironmentSpec spec : specs) {
             if (!spec.categories().isEmpty() && spec.matchesCategory(category)) {
                 return spec;
+            }
+        }
+        if (traits != null && !traits.isEmpty()) {
+            for (EnvironmentSpec spec : specs) {
+                if (traits.contains(spec.id().getPath())) {
+                    return spec;
+                }
+                for (String trait : traits) {
+                    if (spec.matchesCategory(trait)) {
+                        return spec;
+                    }
+                }
             }
         }
         return defaultId == null ? null : byId(defaultId);

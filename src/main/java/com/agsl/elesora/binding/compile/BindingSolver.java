@@ -2,6 +2,7 @@ package com.agsl.elesora.binding.compile;
 
 import com.agsl.elesora.Config;
 import com.agsl.elesora.binding.*;
+import com.agsl.elesora.binding.biology.Biomass;
 import com.agsl.elesora.binding.domain.food.FoodSystem;
 import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.query.CompositionStore;
@@ -80,11 +81,16 @@ public final class BindingSolver {
 
     private static Optional<Binding> directStage(ResourceLocation target) {
         ItemBindingSpec direct = BindingRulesHolder.get().items().get(target);
-        if (direct == null) {
-            return Optional.empty();
+        if (direct != null) {
+            String family = direct.family().isBlank() ? target.toString() : direct.family();
+            return Optional.of(compose(target, family, direct.profile(), List.of(), observedPhase(target)));
         }
-        String family = direct.family().isBlank() ? target.toString() : direct.family();
-        return Optional.of(compose(target, family, direct.profile(), List.of(), observedPhase(target)));
+        Biomass.Composition generated = Biomass.generated(target);
+        if (generated != null && generated.resolved()) {
+            return Optional.of(compose(target, target.toString(), Map.of(),
+                    List.of("elesora:biomass"), observedPhase(target), generated.counts()));
+        }
+        return Optional.empty();
     }
 
     private static Optional<Binding> tagStage(ResourceLocation target) {

@@ -14,7 +14,42 @@ import java.util.Set;
 import java.util.TreeMap;
 
 public final class Biomass {
+    private static volatile boolean generatedEnabled;
+    private static volatile Map<ResourceLocation, Composition> generated = Map.of();
+
     private Biomass() {
+    }
+
+    public static void setGeneratedEnabled(boolean value) {
+        generatedEnabled = value;
+        if (!value) {
+            generated = Map.of();
+        }
+    }
+
+    public static boolean generatedEnabled() {
+        return generatedEnabled;
+    }
+
+    public static void setGenerated(Map<ResourceLocation, Composition> value) {
+        generated = value == null ? Map.of() : Map.copyOf(value);
+    }
+
+    public static Composition generated(ResourceLocation item) {
+        return item == null ? null : generated.get(item);
+    }
+
+    public static Map<ResourceLocation, Composition> generated() {
+        return generated;
+    }
+
+    public static int generatedCount() {
+        return generated.size();
+    }
+
+    public static void clearGenerated() {
+        generatedEnabled = false;
+        generated = Map.of();
     }
 
     public enum Size {
@@ -53,10 +88,16 @@ public final class Biomass {
     public static Composition of(ElementTable table, ResourceLocation item, Set<String> itemTags,
                                  String category, ResourceLocation dimension, double bulk,
                                  BiologyRules rules) {
+        return of(table, item, itemTags, category, dimension, Set.of(), bulk, rules);
+    }
+
+    public static Composition of(ElementTable table, ResourceLocation item, Set<String> itemTags,
+                                 String category, ResourceLocation dimension, Set<String> traits,
+                                 double bulk, BiologyRules rules) {
         List<OrganSpec> matches = OrganHolder.matches(item, itemTags);
         OrganSpec organ = matches.isEmpty() ? null : matches.getFirst();
         Size size = sizeOf(bulk, rules);
-        EnvironmentSpec environment = EnvironmentHolder.derive(category, dimension,
+        EnvironmentSpec environment = EnvironmentHolder.derive(category, dimension, traits,
                 rules.defaultEnvironment());
         if (organ == null) {
             return new Composition(null, null, size, 0, List.of());

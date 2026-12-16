@@ -7,18 +7,41 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 public final class LootSourceHolder {
     private static volatile Set<ResourceLocation> entityDrops = Set.of();
     private static volatile Set<ResourceLocation> worldItems = Set.of();
+    private static volatile Map<ResourceLocation, Set<ResourceLocation>> sourceEntities = Map.of();
 
     private LootSourceHolder() {
     }
 
     public static void set(Set<ResourceLocation> entityDrops, Set<ResourceLocation> worldItems) {
+        set(entityDrops, worldItems, Map.of());
+    }
+
+    public static void set(Set<ResourceLocation> entityDrops, Set<ResourceLocation> worldItems,
+                           Map<ResourceLocation, Set<ResourceLocation>> sourceEntities) {
         LootSourceHolder.entityDrops = entityDrops == null ? Set.of() : entityDrops;
         LootSourceHolder.worldItems = worldItems == null ? Set.of() : worldItems;
+        Map<ResourceLocation, Set<ResourceLocation>> resolved = new TreeMap<>();
+        if (sourceEntities != null) {
+            for (Map.Entry<ResourceLocation, Set<ResourceLocation>> entry : sourceEntities.entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null || entry.getValue().isEmpty()) {
+                    continue;
+                }
+                resolved.put(entry.getKey(), Set.copyOf(new TreeSet<>(entry.getValue())));
+            }
+        }
+        LootSourceHolder.sourceEntities = Map.copyOf(resolved);
+    }
+
+    public static Set<ResourceLocation> sourceEntitiesOf(ResourceLocation item) {
+        return item == null ? Set.of() : sourceEntities.getOrDefault(item, Set.of());
     }
 
     public static boolean isEntityDrop(ResourceLocation id) {

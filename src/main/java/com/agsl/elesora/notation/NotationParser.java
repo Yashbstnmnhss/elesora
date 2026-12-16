@@ -13,6 +13,7 @@ public final class NotationParser {
     public static final int MAX_TOKENS = 64;
     public static final int MAX_RING_DEPTH = 4;
     public static final int MAX_EXPAND_DEPTH = 8;
+    public static final int MAX_TEMPERATURE = 2000;
 
     private NotationParser() {
     }
@@ -359,7 +360,7 @@ public final class NotationParser {
             if (!NotationRegistry.CONDITION_ORDER.contains(key)) {
                 throw new Rejected(NotationError.E_CONDITION_RANGE);
             }
-            if (key.equals("T") && (value < 0 || value > 2000)) {
+            if (key.equals("T") && (value < 0 || value > MAX_TEMPERATURE)) {
                 throw new Rejected(NotationError.E_CONDITION_RANGE);
             }
             flushAtom();

@@ -3,6 +3,7 @@ package com.agsl.elesora.rules;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.*;
 import com.agsl.elesora.binding.biology.BiologyAudit;
+import com.agsl.elesora.binding.biology.Biomass;
 import com.agsl.elesora.binding.biology.EnvironmentHolder;
 import com.agsl.elesora.binding.biology.EnvironmentSpec;
 import com.agsl.elesora.binding.biology.OrganHolder;
@@ -14,7 +15,10 @@ import com.agsl.elesora.binding.domain.AssetIndex;
 import com.agsl.elesora.binding.domain.ColorRules;
 import com.agsl.elesora.binding.domain.DomainHolder;
 import com.agsl.elesora.binding.domain.DomainSpec;
+import com.agsl.elesora.binding.domain.food.FoodAudit;
 import com.agsl.elesora.binding.domain.food.FoodObservable;
+import com.agsl.elesora.binding.domain.food.FoodOverrideSpec;
+import com.agsl.elesora.binding.domain.food.FoodOverrides;
 import com.agsl.elesora.binding.domain.food.FoodSystem;
 import com.agsl.elesora.binding.firework.FireworkRules;
 import com.agsl.elesora.binding.firework.FireworkRulesHolder;
@@ -58,7 +62,11 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -465,6 +473,57 @@ public final class RulesReloadListener implements PreparableReloadListener {
         return Map.copyOf(result);
     }
 
+    private static List<FoodOverrideSpec> loadFoodOverrides(ResourceManager manager) {
+        Map<ResourceLocation, List<Resource>> files =
+                new TreeMap<>(Comparator.comparing(ResourceLocation::toString));
+        files.putAll(manager.listResourceStacks("binding/food/overrides",
+                id -> id.getPath().endsWith(".json")));
+        Map<ResourceLocation, FoodOverrideSpec> result =
+                new TreeMap<>(Comparator.comparing(ResourceLocation::toString));
+        for (Map.Entry<ResourceLocation, List<Resource>> entry : files.entrySet()) {
+            List<Resource> stack = entry.getValue();
+            if (stack == null || stack.isEmpty()) {
+                continue;
+            }
+            ResourceLocation pathId = foodOverrideIdOf(entry.getKey());
+            try (InputStream stream = stack.getLast().open()) {
+                JsonElement json = JsonParser.parseReader(
+                        new InputStreamReader(stream, StandardCharsets.UTF_8));
+                FoodOverrideSpec.decode(json, pathId).result().ifPresentOrElse(spec -> {
+                    if (BuiltInRegistries.ITEM.containsKey(spec.id())) {
+                        Item item = BuiltInRegistries.ITEM.get(spec.id());
+                        if (Block.byItem(item) != Blocks.AIR) {
+                            Elesora.LOGGER.warn("food override {} targets a block item", spec.id());
+                            return;
+                        }
+                    }
+                    if (result.put(spec.id(), spec) != null) {
+                        Elesora.LOGGER.warn("duplicate food override {}", spec.id());
+                    }
+                }, () -> Elesora.LOGGER.warn("Failed to parse {}", entry.getKey()));
+            } catch (Exception error) {
+                Elesora.LOGGER.warn("Failed to load food override {}: {}",
+                        entry.getKey(), error.getMessage());
+            }
+        }
+        return List.copyOf(result.values());
+    }
+
+    private static ResourceLocation foodOverrideIdOf(ResourceLocation file) {
+        String path = file.getPath();
+        String prefix = "binding/food/overrides/";
+        if (!path.startsWith(prefix) || !path.endsWith(".json")) {
+            return null;
+        }
+        String tail = path.substring(prefix.length(), path.length() - ".json".length());
+        int slash = tail.indexOf('/');
+        if (slash > 0 && slash < tail.length() - 1) {
+            return ResourceLocation.tryParse(
+                    tail.substring(0, slash) + ":" + tail.substring(slash + 1));
+        }
+        return ResourceLocation.tryParse(tail);
+    }
+
     private static void loadRecipeJson(ResourceManager manager, Set<ResourceLocation> outputs,
                                        Set<ResourceLocation> inputs,
                                        List<RecipeJsonHolder.JsonRecipe> recipes) {
@@ -548,27 +607,48 @@ public final class RulesReloadListener implements PreparableReloadListener {
         }
     }
 
-    private static Set<ResourceLocation> loadLootItems(ResourceManager manager, Set<ResourceLocation> entityDrops) {
+    private static Set<ResourceLocation> loadLootItems(ResourceManager manager, Set<ResourceLocation> entityDrops,
+                                                       Map<ResourceLocation, Set<ResourceLocation>> entitySources) {
         Set<ResourceLocation> result = new HashSet<>();
         manager.listResourceStacks("loot_table", id -> id.getPath().endsWith(".json"))
                 .forEach((id, stack) -> {
                     if (stack.isEmpty()) {
                         return;
                     }
+                    boolean entityTable = id.getPath().startsWith("loot_table/entities/");
+                    ResourceLocation entityId = entityTable ? entityFromLootTable(id) : null;
                     Set<ResourceLocation> found = new HashSet<>();
                     try (InputStream stream = stack.getLast().open()) {
                         JsonElement json = GsonHelper.parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
-                        collectNames(json, found, id.getPath().startsWith("loot_table/entities/"));
+                        collectNames(json, found, entityTable);
                     } catch (Exception e) {
                         Elesora.LOGGER.warn("Failed to load loot {}: {}", id, e.getMessage());
                         return;
                     }
                     result.addAll(found);
-                    if (id.getPath().startsWith("loot_table/entities/")) {
+                    if (entityTable) {
                         entityDrops.addAll(found);
+                        if (entityId != null) {
+                            for (ResourceLocation item : found) {
+                                entitySources.computeIfAbsent(item, key -> new TreeSet<>()).add(entityId);
+                            }
+                        }
                     }
                 });
         return Set.copyOf(result);
+    }
+
+    private static ResourceLocation entityFromLootTable(ResourceLocation file) {
+        String path = file.getPath();
+        String prefix = "loot_table/entities/";
+        if (!path.startsWith(prefix) || !path.endsWith(".json")) {
+            return null;
+        }
+        String tail = path.substring(prefix.length(), path.length() - ".json".length());
+        if (tail.isEmpty()) {
+            return null;
+        }
+        return ResourceLocation.tryParse(file.getNamespace() + ":" + tail);
     }
 
     private static void collectNames(JsonElement element, Set<ResourceLocation> out, boolean entityTable) {
@@ -787,8 +867,12 @@ public final class RulesReloadListener implements PreparableReloadListener {
             Map<ResourceLocation, NumberProvider> baseValues = loadProviders(manager, "binding/value", "values");
             Map<ResourceLocation, NumberProvider> values = new HashMap<>(baseValues);
             Map<ResourceLocation, NumberProvider> counts = loadProviders(manager, "binding/count", "counts");
-            Map<ResourceLocation, FoodObservable> foods = GeneratedSources.foods(generated);
+            List<FoodOverrideSpec> foodOverrides = loadFoodOverrides(manager);
+            Map<ResourceLocation, FoodOverrideSpec> overrideMap = FoodOverrides.index(foodOverrides);
+            Map<ResourceLocation, FoodObservable> foods = FoodOverrides.apply(
+                    GeneratedSources.foods(generated), overrideMap);
             FoodSystem.setObservables(foods);
+            FoodSystem.setOverrides(overrideMap);
             values.putAll(GeneratedSources.foodValues(foods, baseValues));
             AmbientProfile ambient = load(manager, "rules/ambient.json", AmbientProfile.CODEC, AmbientProfile.EMPTY);
             GasRules gas = load(manager, "rules/gas.json", GasRules.CODEC, GasRules.DEFAULT);
@@ -828,7 +912,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             MineralRules minerals = loadMineralRules(manager);
             List<AtmosphereSpec> atmospheres = decodeAll(tree, "atmosphere", AtmosphereSpec::decode);
             Set<ResourceLocation> lootEntityDrops = new HashSet<>();
-            Set<ResourceLocation> lootItems = loadLootItems(manager, lootEntityDrops);
+            Map<ResourceLocation, Set<ResourceLocation>> lootEntitySources = new TreeMap<>();
+            Set<ResourceLocation> lootItems = loadLootItems(manager, lootEntityDrops, lootEntitySources);
             Set<ResourceLocation> recipeOutputsJson = new HashSet<>();
             Set<ResourceLocation> recipeInputsJson = new HashSet<>();
             List<RecipeJsonHolder.JsonRecipe> jsonRecipes = new ArrayList<>();
@@ -844,7 +929,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
                     lootItems, lootEntityDrops, Map.copyOf(values), counts, predicates, materialClasses, forms,
                     alloys, storage, geoEnvironments, equipmentRules, Map.copyOf(equipment), views,
-                    organs, environments, enchant, naming);
+                    organs, environments, enchant, naming, GeneratedSources.biomassEnabled(generated),
+                    lootEntitySources);
         }, prepareExecutor);
 
         CompletableFuture<?> waited = barrier.wait(prepared);
@@ -867,6 +953,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             BiologyRulesHolder.set(snapshot.biology());
             OrganHolder.set(snapshot.organs());
             EnvironmentHolder.set(snapshot.environments());
+            Biomass.setGeneratedEnabled(snapshot.biomassGenerated());
             ObjectRulesHolder.set(snapshot.objects());
             ContinuityHolder.set(snapshot.continuity());
             AxisMapHolder.set(snapshot.axes());
@@ -881,7 +968,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             Elesora.LOGGER.info("equipment alloy: {} alloys, {} storage, {} geo environments, {} equipment specs",
                     snapshot.alloys().size(), snapshot.storage().size(),
                     snapshot.geoEnvironments().size(), snapshot.equipment().size());
-            LootSourceHolder.set(snapshot.entityDrops(), snapshot.lootItems());
+            LootSourceHolder.set(snapshot.entityDrops(), snapshot.lootItems(), snapshot.entitySources());
             PredicateSpecs.set(snapshot.predicates());
             MaterialClassesHolder.set(snapshot.materialClasses());
             Elesora.LOGGER.info("material classes: {} item tools, {} block tools, {} item groups, {} block groups",
@@ -947,7 +1034,13 @@ public final class RulesReloadListener implements PreparableReloadListener {
             }
             Elesora.LOGGER.info("number providers loaded: {} values, {} counts",
                     snapshot.values().size(), snapshot.counts().size());
-            Elesora.LOGGER.info("generated food: {} edible items", FoodSystem.observableCount());
+            Elesora.LOGGER.info("generated food: {} edible items, {} overrides",
+                    FoodSystem.observableCount(), FoodSystem.overrideCount());
+            FoodAudit.Report foodAudit = FoodAudit.audit(FoodSystem.observables(),
+                    FoodSystem.overrides(), GeneratedSources.edibleItems());
+            for (ResourceLocation missing : foodAudit.missing()) {
+                Elesora.LOGGER.warn("food coverage: {} has no generated or override", missing);
+            }
             Elesora.LOGGER.info("binding stages: {} | container views: {}",
                     com.agsl.elesora.binding.compile.SolverStages.order(),
                     com.agsl.elesora.binding.view.ContainerViewSpec.Holder.all().size());
@@ -1051,6 +1144,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                                  List<OrganSpec> organs,
                                  List<EnvironmentSpec> environments,
                                  EnchantRules enchantRules,
-                                 NamingRules namingRules) {
+                                 NamingRules namingRules,
+                                 boolean biomassGenerated,
+                                 Map<ResourceLocation, Set<ResourceLocation>> entitySources) {
     }
 }
