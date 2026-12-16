@@ -479,3 +479,13 @@
 | FM19 | 相变潜热平台与 R4：`FormBlockEntity` 持久化 `phaseChangeProgress/target`，相变期间温度钉在 `T_m/T_b` 并按显热差累积潜热；密封 enclosure 中气相分压达到 `LiquidVapour.saturationPressure` 时禁止固→气相变并保持热账 | 已实现 |
 | FM20 | 能力红石接线：爆炸型 Form 受 `neighborChanged` 红石信号触发 `FormExplosive.detonate`；导电型 Form 通过 `isSignalSource/getSignal` 以 `FormElectrical.transmit` 逐格衰减发射 | 已实现 |
 | FM21 | Form 物理投影统一：`FormPhysical` 用 `VolumeModel`（含 `binding/volume/form_*.json` 精确 ID）+ `FormConversion.units` + `CompoundMetrics.mass` 计算 `volume/mass/density/volumeOfUnits`；22 个 Form 满足 `volume = units / 2073600` | 已实现 |
+
+## 守恒政策奠基（2026-12-16）
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| CV1 | 三层分离：**不变量**（代码，不可关：支撑⊆输入、计数不增、Σn 闭合、能量账）/ **守恒政策**（datapack：亏空分摊、容差、违规处理）/ **玩法旋钮**（config：预算、速率、渲染）。守恒参数一律不进 config（`AGENTS.md` §7）。 | 提案 |
+| CV2 | 新增 `rules/conservation.json` 作为守恒政策唯一 owner：`mode: strict\|compensating\|free`；`open_system: { atmosphere_intake, vent_fraction(α), energy_equivalent(κ) }`；`tolerances: { mass, element, moles }`；`on_violation: flag\|reject\|tag`（默认 flag，`OT6`）；`per_recipe_type` 覆盖。`MassRules.alpha/kappa`、`mass_audit_*`、液体环境账容差全部并入，不再各自为政。 | 提案 |
+| CV3 | 单一读取点 `ConservationPolicy.Holder`；求解器、液体、气体、审计只读它，不写各自的 `if`。唯一汇 = 环境账（`ContentLedger`/`HeatLedger.environment`），禁止静默丢量。 | 提案 |
+| CV4 | 审计即验收：每批输出 `field + BE + gas + items + environment = 常数`；不守恒条目带原因（vent / latent / nonSynthesis / 数学误差）。 | 提案 |
+| CV5 | 政策进快照版本哈希，规则变更不回溯旧世界（`AGENTS.md` §11.2）。 | 提案 |

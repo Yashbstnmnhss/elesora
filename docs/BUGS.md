@@ -219,7 +219,7 @@ ConservationTest 扩展        端到端三律：支撑⊆输入 / 计数不增 
 
 | W41 **[新]** | `ReservoirHeat.State.composition()` 与 W40 同型的绝对四舍五入：trace-only reservoir 可投影出 `CompositionData.EMPTY`（空式）。由 `cell-mixture-fix` 复核发现，属独立机制，尚未修。 | `ReservoirHeat.State.composition()`；`docs/work/cell-mixture-fix.md` |
 
-| W42 **[新]** | **破坏不完整含水方块后液体不流出、只留残片，且原版水仍在渲染**：矩阵 `stairs/break` 序列 t0 cell `Ho2Sh2:v0.2`（content_field），t1 起 after 恒为 `v0.009331` 的残片，t5 又出现 `dV=-0.08` 的突降；画面上是几片绿色薄片 + 下方原版水。预期：破坏 waterlogged 方块时整份 cell 一次性流出（或转成流动相），焦点格清零，原版水视图同步清除。需同时排查探针是否在每个 capture 前重新 setup（`blockBefore` 每 tick 都是 waterlogged stairs，疑似把"破坏"重置了）。验收：与纯水（原版 waterlogged）破坏对照，流动量与消失时序应一致。 | `run/elesora/visual-matrix/manifest.json`（stairs/break t0–t6）；`Elesora.java:166-232`（NeighborNotify / canHold / spill / setCell / sync）；`docs/work/visual-matrix.md` |
+| W42 **[新]**（**已修复 2026-12-16**：根因是破坏后原版水 source 仍在、`canHold()` 对水为真而提前返回，cell 滞留并被 `spread` 每方向只搬 40%，剩 `0.009331` 残片。修复：`Elesora` 破坏处理器识别 `plainFluid` 时先清焦点 cell、移除原版流体，把**整份** cell 转成 `SubstanceLiquidBlock` 并由 BE 接收真实 cell，最后 sync 一次；不可替换时改为 spill。水对照矩阵已加：每个序列同时跑 `elesora` 与 `water` 两遍。commit `931f09f`/`61956ae`；单测 487/0、GameTest 148/148） | **破坏不完整含水方块后液体不流出、只留残片，且原版水仍在渲染**：矩阵 `stairs/break` 序列 t0 cell `Ho2Sh2:v0.2`（content_field），t1 起 after 恒为 `v0.009331` 的残片，t5 又出现 `dV=-0.08` 的突降；画面上是几片绿色薄片 + 下方原版水。预期：破坏 waterlogged 方块时整份 cell 一次性流出（或转成流动相），焦点格清零，原版水视图同步清除。`blockBefore` 每 tick 相同是设计（沿用 t0 值），探针并不重新 setup；`blockAfter` 已改为实时状态。验收：与纯水（原版 waterlogged）破坏对照，流动量与消失时序应一致。 | `run/elesora/visual-matrix/manifest.json`（stairs/break t0–t6）；`Elesora.java:166-232`（NeighborNotify / canHold / spill / setCell / sync）；`docs/work/visual-matrix.md` |
 
 ### 11.2 既有条目的证据扩展（[扩]，不重复计数）
 
