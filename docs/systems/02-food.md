@@ -2,7 +2,7 @@
 
 > 状态：设计草案。
 > 一句话：**食物数值从 `DataComponents.FOOD` 生成；组成仍由配方 + 容器关系决定。**
-> 实现状态（2026-12-15）：`FoodSystem` 组成派生已实现（`binding/domain/food/FoodSystem.java`）；`generated/item/food.json` 生成源、`food/overrides/`、效果映射**未实现**（`GeneratedSources` 目前只生成 `block/light`、`block/acoustic`、`block/electrical`）。容器食物见 `binding/container_view/`（桶/药水已有，碗类未验证）。
+> 实现状态（2026-12-16）：`FoodSystem` 组成派生已实现；`generated/item/food.json` 生成源（`item/food`）、`values/food_nutrition` / `values/food_saturation`、效果概率权重、CONTENT 返还容器、烹饪走 `RecipeGraph` 判 `STATE`、toxic/antidote 拮抗、方块食物排除已实现（`FoodObservable`、`GeneratedSources.foods/foodValues`、`Primitive`，JUnit `FoodSystemTest`）；`food/overrides/`、F4/F6 仍未实现/待定。容器食物另见 `binding/container_view/`（桶/药水已有）。
 
 ---
 

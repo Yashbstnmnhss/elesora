@@ -2,6 +2,7 @@ package com.agsl.elesora.binding.view;
 
 import com.agsl.elesora.binding.PotionContentRules;
 import com.agsl.elesora.binding.Predicates;
+import com.agsl.elesora.binding.domain.food.FoodSystem;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -41,6 +42,10 @@ public final class ContainerView {
                 return NONE;
             }
             return new Content("shell", spec.shell(), content);
+        }
+        FoodSystem.Content food = FoodSystem.content(id);
+        if (food != null) {
+            return new Content("shell", food.shell(), food.content());
         }
         return NONE;
     }

@@ -1,9 +1,14 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.binding.domain.food.FoodObservable;
 import com.google.gson.JsonPrimitive;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,6 +33,64 @@ public final class GeneratedSources {
                     state.canOcclude() ? 1.0 : 0.0,
                     state.getSoundType().getVolume(),
                     state.getSoundType().getPitch()));
+        }
+        return Map.copyOf(result);
+    }
+
+    public static Map<ResourceLocation, FoodObservable> foods(List<GeneratedSpec> generated) {
+        boolean enabled = false;
+        for (GeneratedSpec spec : generated) {
+            if ("item/food".equals(spec.source()) && "elesora:food".equals(spec.type())) {
+                enabled = true;
+            }
+        }
+        if (!enabled) {
+            return Map.of();
+        }
+        Map<ResourceLocation, FoodObservable> result = new TreeMap<>();
+        for (ResourceLocation id : BuiltInRegistries.ITEM.keySet().stream().sorted().toList()) {
+            Item item = BuiltInRegistries.ITEM.get(id);
+            FoodProperties food = item.getDefaultInstance().get(DataComponents.FOOD);
+            if (food == null) {
+                continue;
+            }
+            List<String> effectIds = new ArrayList<>();
+            List<Float> weights = new ArrayList<>();
+            for (FoodProperties.PossibleEffect possible : food.effects()) {
+                ResourceLocation effect = possible.effect().getEffect().unwrapKey()
+                        .map(key -> key.location()).orElse(null);
+                if (effect == null) {
+                    continue;
+                }
+                effectIds.add(effect.toString());
+                weights.add(possible.probability());
+            }
+            ResourceLocation container = food.usingConvertsTo()
+                    .filter(remainder -> !remainder.isEmpty())
+                    .map(remainder -> BuiltInRegistries.ITEM.getKey(remainder.getItem()))
+                    .orElse(null);
+            boolean blockItem = Block.byItem(item) != Blocks.AIR;
+            FoodObservable.of(food.nutrition(), food.saturation(), effectIds, weights, container, blockItem)
+                    .ifPresent(observable -> result.put(id, observable));
+        }
+        return Map.copyOf(result);
+    }
+
+    public static Map<ResourceLocation, NumberProvider> foodValues(
+            Map<ResourceLocation, FoodObservable> foods, Map<ResourceLocation, NumberProvider> json) {
+        Map<ResourceLocation, NumberProvider> result = new TreeMap<>();
+        for (Map.Entry<ResourceLocation, FoodObservable> entry : foods.entrySet()) {
+            String path = entry.getKey().getNamespace() + "/" + entry.getKey().getPath();
+            ResourceLocation nutrition = ResourceLocation.fromNamespaceAndPath("elesora",
+                    "values/food_nutrition/" + path);
+            ResourceLocation saturation = ResourceLocation.fromNamespaceAndPath("elesora",
+                    "values/food_saturation/" + path);
+            if (!json.containsKey(nutrition)) {
+                result.put(nutrition, NumberProvider.of(new JsonPrimitive(entry.getValue().nutrition())));
+            }
+            if (!json.containsKey(saturation)) {
+                result.put(saturation, NumberProvider.of(new JsonPrimitive(entry.getValue().saturation())));
+            }
         }
         return Map.copyOf(result);
     }

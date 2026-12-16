@@ -1,5 +1,6 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.binding.domain.food.FoodSystem;
 import com.agsl.elesora.binding.source.SourceHolder;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -18,6 +19,12 @@ public final class Primitive {
         if (override != null) {
             Kind overrideKind = Kind.valueOf(override.kind());
             return new Choice(overrideKind, null, overrideKind == Kind.ANCHOR ? 2 : baseCap);
+        }
+        if (FoodSystem.observable(id) != null) {
+            FoodSystem.Cooking cooking = FoodSystem.cooking(RecipeGraph.edgesOf(id));
+            if (cooking != null) {
+                return new Choice(cooking.kind(), cooking.base(), baseCap);
+            }
         }
         ResourceLocation physical = SubstanceGroups.physicalSource(id);
         if (physical != null) {

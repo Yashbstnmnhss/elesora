@@ -14,6 +14,8 @@ import com.agsl.elesora.binding.domain.AssetIndex;
 import com.agsl.elesora.binding.domain.ColorRules;
 import com.agsl.elesora.binding.domain.DomainHolder;
 import com.agsl.elesora.binding.domain.DomainSpec;
+import com.agsl.elesora.binding.domain.food.FoodObservable;
+import com.agsl.elesora.binding.domain.food.FoodSystem;
 import com.agsl.elesora.binding.form.FormRules;
 import com.agsl.elesora.binding.form.FormRulesHolder;
 import com.agsl.elesora.binding.isotope.IsotopeRules;
@@ -754,8 +756,12 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<SourceSpec> sources = decodeAll(tree, "source", SourceSpec::decode);
             BindingRules binding = new BindingRules(observables, projections, anchors, List.copyOf(contributions),
                     loadItems(manager), decodeAll(tree, "variant", VariantSpec::decode));
-            Map<ResourceLocation, NumberProvider> values = loadProviders(manager, "binding/value", "values");
+            Map<ResourceLocation, NumberProvider> baseValues = loadProviders(manager, "binding/value", "values");
+            Map<ResourceLocation, NumberProvider> values = new HashMap<>(baseValues);
             Map<ResourceLocation, NumberProvider> counts = loadProviders(manager, "binding/count", "counts");
+            Map<ResourceLocation, FoodObservable> foods = GeneratedSources.foods(generated);
+            FoodSystem.setObservables(foods);
+            values.putAll(GeneratedSources.foodValues(foods, baseValues));
             AmbientProfile ambient = load(manager, "rules/ambient.json", AmbientProfile.CODEC, AmbientProfile.EMPTY);
             GasRules gas = load(manager, "rules/gas.json", GasRules.CODEC, GasRules.DEFAULT);
             FluidRules liquid = load(manager, "rules/fluid.json",
@@ -803,7 +809,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     formConversions, formCapabilities, contentHash);
             return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
                     ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
-                    lootItems, lootEntityDrops, values, counts, predicates, materialClasses, forms, views,
+                    lootItems, lootEntityDrops, Map.copyOf(values), counts, predicates, materialClasses, forms, views,
                     organs, environments);
         }, prepareExecutor);
 
@@ -887,6 +893,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             }
             Elesora.LOGGER.info("number providers loaded: {} values, {} counts",
                     snapshot.values().size(), snapshot.counts().size());
+            Elesora.LOGGER.info("generated food: {} edible items", FoodSystem.observableCount());
             Elesora.LOGGER.info("binding stages: {} | container views: {}",
                     com.agsl.elesora.binding.compile.SolverStages.order(),
                     com.agsl.elesora.binding.view.ContainerViewSpec.Holder.all().size());
