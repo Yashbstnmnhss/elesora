@@ -20,6 +20,17 @@ public final class Motifs {
         return (graph, index) -> graph.bondsOf(index).size() == degree;
     }
 
+    public static AtomTest minDegree(int min) {
+        return (graph, index) -> graph.bondsOf(index).size() >= min;
+    }
+
+    public static AtomTest degreeBetween(int min, int max) {
+        return (graph, index) -> {
+            int degree = graph.bondsOf(index).size();
+            return degree >= min && degree <= max;
+        };
+    }
+
     public static AtomTest orderSum(int sum) {
         return (graph, index) -> {
             double total = 0.0;

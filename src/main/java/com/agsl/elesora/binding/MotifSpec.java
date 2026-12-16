@@ -1,5 +1,11 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.substance.compound.motif.AtomTest;
+import com.agsl.elesora.substance.compound.motif.BondTest;
+import com.agsl.elesora.substance.compound.motif.Motif;
+import com.agsl.elesora.substance.compound.motif.MotifAtom;
+import com.agsl.elesora.substance.compound.motif.MotifBond;
+import com.agsl.elesora.substance.compound.motif.Motifs;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -53,6 +59,56 @@ public record MotifSpec(String id, String kind, boolean induced, Double order,
         } catch (RuntimeException failure) {
             return DataResult.error(() -> "bad motif: " + failure.getMessage());
         }
+    }
+
+    public Motif toMotif() {
+        return switch (kind) {
+            case "bond_pair" -> Motifs.bondPair(Motifs.any(), Motifs.any(), bondTest(order()));
+            case "angle" -> new Motif(
+                    List.of(
+                            new MotifAtom(0, Motifs.any()),
+                            new MotifAtom(1, centerMinDegree() > 0
+                                    ? Motifs.minDegree(centerMinDegree()) : Motifs.any()),
+                            new MotifAtom(2, Motifs.any())),
+                    List.of(
+                            new MotifBond(0, 1, bondTest(order())),
+                            new MotifBond(1, 2, bondTest(order()))),
+                    induced());
+            case "ring4" -> Motifs.composite(
+                    List.of(
+                            new MotifAtom(0, Motifs.any()),
+                            new MotifAtom(1, Motifs.any()),
+                            new MotifAtom(2, Motifs.any()),
+                            new MotifAtom(3, Motifs.any())),
+                    List.of(
+                            new MotifBond(0, 1, bondTest(order())),
+                            new MotifBond(1, 2, bondTest(order())),
+                            new MotifBond(2, 3, bondTest(order())),
+                            new MotifBond(3, 0, bondTest(order()))),
+                    induced());
+            case "composite" -> {
+                List<MotifAtom> patternAtoms = new ArrayList<>();
+                for (Atom atom : atoms()) {
+                    Integer min = atom.minDegree();
+                    Integer max = atom.maxDegree();
+                    AtomTest test = min == null && max == null ? Motifs.any()
+                            : Motifs.degreeBetween(
+                                    min == null ? Integer.MIN_VALUE : min,
+                                    max == null ? Integer.MAX_VALUE : max);
+                    patternAtoms.add(new MotifAtom(atom.id(), test));
+                }
+                List<MotifBond> patternBonds = new ArrayList<>();
+                for (Bond bond : bonds()) {
+                    patternBonds.add(new MotifBond(bond.a(), bond.b(), bondTest(bond.order())));
+                }
+                yield Motifs.composite(patternAtoms, patternBonds, induced());
+            }
+            default -> throw new IllegalStateException("unknown motif kind: " + kind);
+        };
+    }
+
+    private static BondTest bondTest(Double order) {
+        return order == null ? Motifs.anyOrder() : Motifs.order(order);
     }
 
     private static <T> DataResult<T> error(String message) {
