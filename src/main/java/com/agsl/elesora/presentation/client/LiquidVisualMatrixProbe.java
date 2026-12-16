@@ -66,7 +66,7 @@ final class LiquidVisualMatrixProbe {
     private static final int REGION_RADIUS = 7;
     private static final int REGION_DOWN = 3;
     private static final int REGION_UP = 6;
-    private static final int DEADLINE_TICKS = 6000;
+    private static final int DEADLINE_TICKS = 12000;
     private static final int AWAIT_TIMEOUT = 200;
     private static final int SNAPSHOT_RADIUS = 3;
 
@@ -203,6 +203,9 @@ final class LiquidVisualMatrixProbe {
     private static LiquidVisualMatrixPlan.CellState snapshotCell =
             LiquidVisualMatrixPlan.CellState.EMPTY;
     private static String snapshotHolder = "none";
+    private static String snapshotBlock = "unknown";
+    private static String snapshotFluid = "empty";
+    private static int snapshotFluidAmount;
     private static String sceneBlockBefore = "unknown";
     private static LiquidVisualMatrixPlan.CellState sequenceCellBefore =
             LiquidVisualMatrixPlan.CellState.EMPTY;
@@ -362,6 +365,7 @@ final class LiquidVisualMatrixProbe {
                     if (!next.sequence()
                             || next.caseName() != capture.caseName()
                             || next.sample() != capture.sample()
+                            || next.variant() != capture.variant()
                             || next.angle() != capture.angle()) {
                         break;
                     }
@@ -795,7 +799,9 @@ final class LiquidVisualMatrixProbe {
         }
         clearRegionCells(level);
         buildPlatform(level);
-        if (capture.caseName() == LiquidVisualMatrixPlan.Case.PLACE) {
+        if (capture.variant().control()) {
+            putVanillaScene(level, capture);
+        } else if (capture.caseName() == LiquidVisualMatrixPlan.Case.PLACE) {
             putPlaceCell(level);
         } else {
             switch (capture.sample()) {
@@ -813,12 +819,12 @@ final class LiquidVisualMatrixProbe {
         }
         sceneBlockBefore = level.getBlockState(focus).toString();
         ContentCell cell = ContentField.get(level).cell(focus);
-        ELog.info("liquid matrix: scene {} setup=server-direct sample={} case={} angle={} "
-                        + "focus={} cell={} block={} stairsBlock={} neighbourBlock={}",
-                capture.file(), capture.sample().id(), capture.caseName().id(),
-                capture.angle().id(), focus, describeCell(serverTable, cell),
-                level.getBlockState(focus), level.getBlockState(stairs),
-                level.getBlockState(neighbour));
+        ELog.info("liquid matrix: scene {} setup=server-direct variant={} sample={} case={} "
+                        + "angle={} focus={} cell={} block={} stairsBlock={} neighbourBlock={}",
+                capture.file(), capture.variant().id(), capture.sample().id(),
+                capture.caseName().id(), capture.angle().id(), focus,
+                describeCell(serverTable, cell), level.getBlockState(focus),
+                level.getBlockState(stairs), level.getBlockState(neighbour));
     }
 
     private static void clearRegionCells(ServerLevel level) {
@@ -858,6 +864,37 @@ final class LiquidVisualMatrixProbe {
         LiquidFieldManager.sync(level, focus);
         ELog.info("liquid matrix: place target setup=server-direct at {} cell={}", focus,
                 describeCell(ElementTableHolder.get(), cell));
+    }
+
+    private static void putVanillaScene(ServerLevel level,
+                                        LiquidVisualMatrixPlan.Capture capture) {
+        if (capture.caseName() == LiquidVisualMatrixPlan.Case.PLACE
+                || capture.sample() == LiquidVisualMatrixPlan.Sample.AIR) {
+            set(level, focus, Blocks.WATER.defaultBlockState());
+            return;
+        }
+        switch (capture.sample()) {
+            case A_IMMISCIBLE, B_CHAIN, C_LOW_VOLUME, D_STAIRS, E_MIXED ->
+                    set(level, focus, Blocks.WATER.defaultBlockState());
+            case STAIRS, SLAB, FENCE, WALL, PANE, TRAPDOOR_CLOSED, TRAPDOOR_OPEN, DOOR_OPEN -> {
+                BlockState state = extremeState(capture.sample());
+                if (capture.sample() == LiquidVisualMatrixPlan.Sample.DOOR_OPEN) {
+                    set(level, focus.above(), state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF,
+                            DoubleBlockHalf.UPPER));
+                }
+                set(level, focus, state);
+            }
+            case CARPET -> {
+                set(level, focus, Blocks.WHITE_CARPET.defaultBlockState());
+                set(level, focus.above(), Blocks.WATER.defaultBlockState());
+            }
+            case SOLID -> {
+                set(level, focus, Blocks.STONE.defaultBlockState());
+                set(level, focus.above(), Blocks.WATER.defaultBlockState());
+            }
+        }
+        ELog.info("liquid matrix: vanilla control at {} block={} above={}", focus,
+                level.getBlockState(focus), level.getBlockState(focus.above()));
     }
 
     private static void putExtremeCell(ServerLevel level, LiquidVisualMatrixPlan.Sample sample) {        BlockState state = extremeState(sample);
@@ -994,14 +1031,23 @@ final class LiquidVisualMatrixProbe {
         }
         snapshotCell = cellState(focusCell);
         snapshotHolder = holder;
+        BlockState focusState = level.getBlockState(focus);
+        net.minecraft.world.level.material.FluidState focusFluid = focusState.getFluidState();
+        snapshotBlock = focusState.toString();
+        snapshotFluid = focusFluid.isEmpty() ? "empty"
+                : net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(
+                focusFluid.getType()) + "[amount=" + focusFluid.getAmount() + "]";
+        snapshotFluidAmount = focusFluid.isEmpty() ? 0 : focusFluid.getAmount();
         if (checksSequence == null || !capture.sequence() || capture.tickOffset() == 0) {
             checksSequence = new LiquidVisualMatrixChecks.Sequence(ElementTableHolder.get(),
                     capture.sample(), capture.caseName(), mix.chainA(), mix.chainC());
         }
         pendingCheck = checksSequence.next(new LiquidVisualMatrixChecks.Snapshot(
                 capture.tickOffset(), focusCell, List.copyOf(views)));
-        ELog.info("liquid matrix: snapshot {} tick={} cells={} focus={} holder={}",
-                capture.file(), snapshotTick, views.size(), describeState(snapshotCell), holder);
+        ELog.info("liquid matrix: snapshot {} tick={} cells={} focus={} holder={} "
+                        + "block={} fluid={}",
+                capture.file(), snapshotTick, views.size(), describeState(snapshotCell), holder,
+                snapshotBlock, snapshotFluid);
     }
 
     private static LiquidVisualMatrixPlan.CellState cellState(ContentCell cell) {
@@ -1099,11 +1145,12 @@ final class LiquidVisualMatrixProbe {
         }
         LiquidVisualMatrixPlan.Entry entry = new LiquidVisualMatrixPlan.Entry(
                 capture.file(), capture.sample().id(), capture.caseName().id(),
-                capture.angle().id(), capture.tickOffset(),
+                capture.angle().id(), capture.variant().id(), capture.tickOffset(),
                 minecraft.player.getX(), minecraft.player.getY(),
                 minecraft.player.getZ(), minecraft.player.getXRot(),
                 minecraft.player.getYRot(), snapshotTick, clientTicks,
-                blockBefore, holderBefore, snapshotHolder, before, snapshotCell,
+                blockBefore, snapshotBlock, holderBefore, snapshotHolder, snapshotFluid,
+                snapshotFluidAmount, before, snapshotCell,
                 result.delta(), result.assertions(), result.anomaly(), snapshot);
         entries.add(entry);
         recordSummary(capture, result);
@@ -1150,7 +1197,8 @@ final class LiquidVisualMatrixProbe {
 
     private static void recordSummary(LiquidVisualMatrixPlan.Capture capture,
                                       LiquidVisualMatrixChecks.Result result) {
-        String key = capture.sample().id() + "/" + capture.caseName().id();
+        String key = capture.sample().id() + "/" + capture.caseName().id()
+                + (capture.variant().control() ? "/water" : "");
         Summary summary = summaries.computeIfAbsent(key, ignored -> new Summary());
         summary.ticks++;
         for (LiquidVisualMatrixPlan.Assertion assertion : result.assertions()) {

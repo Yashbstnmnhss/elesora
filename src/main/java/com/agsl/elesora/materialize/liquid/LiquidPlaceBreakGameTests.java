@@ -248,6 +248,67 @@ public final class LiquidPlaceBreakGameTests {
         });
     }
 
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void breakingWaterloggedBlockReleasesTheWholeCell(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("no element table");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER);
+        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(BlockStateProperties.WATERLOGGED, true));
+        double cap = ContentCapacity.of(level, pos);
+        LiquidFieldManager.add(level, pos, species(table, new ElementCount(0, 2)), 2.0,
+                cap * 0.5);
+        if (LiquidFieldManager.cell(level, pos).empty()) {
+            helper.fail("liquid never entered the void");
+            return;
+        }
+        double before = localMoles(level, pos, 5);
+        level.destroyBlock(pos, false);
+        helper.runAfterDelay(5, () -> {
+            BlockState state = level.getBlockState(pos);
+            if (!state.getFluidState().isEmpty()
+                    && !(state.getBlock() instanceof SubstanceLiquidBlock)) {
+                helper.fail("vanilla fluid left at the broken focus: " + state);
+                return;
+            }
+            ContentCell focus = LiquidFieldManager.cell(level, pos);
+            if (!focus.empty()) {
+                helper.fail("focus content cell was not cleared: " + focus);
+                return;
+            }
+            for (BlockPos nearby : BlockPos.betweenClosed(pos.offset(-1, -1, -1),
+                    pos.offset(1, 1, 1))) {
+                if (level.getFluidState(nearby).getType()
+                        == net.minecraft.world.level.material.Fluids.WATER) {
+                    helper.fail("vanilla water left at " + nearby + ": "
+                            + level.getBlockState(nearby));
+                    return;
+                }
+            }
+            double after = localMoles(level, pos, 5);
+            if (after > before + 1.0e-6) {
+                helper.fail("break created moles: " + before + " -> " + after);
+                return;
+            }
+            if (after < before - 1.0e-6) {
+                helper.fail("break lost moles untraceably: " + before + " -> " + after);
+                return;
+            }
+            helper.runAfterDelay(20, () -> {
+                if (level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
+                        && !holder.cell().empty()) {
+                    helper.fail("focus kept a leftover sliver: " + holder.cell());
+                    return;
+                }
+                helper.succeed();
+            });
+        });
+    }
+
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void placingWaterloggableBlockKeepsTheCell(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
@@ -603,6 +664,29 @@ public final class LiquidPlaceBreakGameTests {
                 helper.succeed();
             });
         });
+    }
+
+    private static double localMoles(ServerLevel level, BlockPos center, int radius) {
+        double total = 0.0;
+        for (Map.Entry<BlockPos, ContentCell> entry : ContentField.get(level).snapshot()
+                .entrySet()) {
+            if (within(entry.getKey(), center, radius)) {
+                total += entry.getValue().totalMoles();
+            }
+        }
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-radius, -radius, -radius),
+                center.offset(radius, radius, radius))) {
+            if (level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder) {
+                total += holder.cell().totalMoles();
+            }
+        }
+        return total;
+    }
+
+    private static boolean within(BlockPos pos, BlockPos center, int radius) {
+        return Math.abs(pos.getX() - center.getX()) <= radius
+                && Math.abs(pos.getY() - center.getY()) <= radius
+                && Math.abs(pos.getZ() - center.getZ()) <= radius;
     }
 
     private static double speciesMoles(ServerLevel level, CompositionData species) {

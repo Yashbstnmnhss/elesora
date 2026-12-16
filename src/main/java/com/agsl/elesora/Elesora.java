@@ -175,14 +175,32 @@ public class Elesora {
                         return;
                     }
                     BlockPos pos = event.getPos();
-                    com.agsl.elesora.materialize.liquid.ContentCell cell =
-                            com.agsl.elesora.materialize.liquid.ContentField.get(level).cell(pos);
+                    com.agsl.elesora.materialize.liquid.ContentField field =
+                            com.agsl.elesora.materialize.liquid.ContentField.get(level);
+                    com.agsl.elesora.materialize.liquid.ContentCell cell = field.cell(pos);
                     if (cell.empty()) {
                         return;
                     }
-                    if (level.getBlockState(pos).isAir()) {
-                        com.agsl.elesora.materialize.liquid.ContentField.get(level)
-                                .put(pos, com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
+                    net.minecraft.world.level.block.state.BlockState state =
+                            level.getBlockState(pos);
+                    if (state.getBlock()
+                            instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock) {
+                        return;
+                    }
+                    boolean plainFluid = !state.getFluidState().isEmpty()
+                            && !com.agsl.elesora.materialize.liquid.LiquidFieldManager
+                            .waterlogged(state);
+                    if (!state.isAir() && !plainFluid
+                            && com.agsl.elesora.materialize.liquid.LiquidFieldManager.canHold(level, pos)) {
+                        return;
+                    }
+                    field.put(pos, com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
+                    if (plainFluid) {
+                        level.setBlock(pos,
+                                net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                        state = level.getBlockState(pos);
+                    }
+                    if (state.isAir()) {
                         net.minecraft.world.level.block.state.BlockState fluid =
                                 com.agsl.elesora.content.ModFluids.SUBSTANCE.get()
                                         .defaultFluidState().createLegacyBlock();
@@ -194,16 +212,12 @@ public class Elesora {
                                 instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity holder) {
                             holder.setCell(cell);
                         } else {
-                            com.agsl.elesora.materialize.liquid.ContentField.get(level)
-                                    .put(pos, cell);
+                            field.put(pos, cell);
                         }
-                        com.agsl.elesora.materialize.liquid.LiquidFieldManager.sync(level, pos);
-                        return;
+                    } else {
+                        com.agsl.elesora.materialize.liquid.LiquidFieldManager.spill(level, pos, cell);
                     }
-                    if (com.agsl.elesora.materialize.liquid.LiquidFieldManager.canHold(level, pos)) {
-                        return;
-                    }
-                    com.agsl.elesora.materialize.liquid.LiquidFieldManager.spill(level, pos, cell);
+                    com.agsl.elesora.materialize.liquid.LiquidFieldManager.sync(level, pos);
                 });
 
         NeoForge.EVENT_BUS.addListener(

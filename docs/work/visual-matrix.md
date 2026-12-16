@@ -16,9 +16,16 @@ manifest entry per capture is written to
 `run/elesora/visual-matrix/manifest.json` (rewritten after every capture, so a crash keeps
 the finished entries). The manifest also carries a per-case summary and series.
 
-## Capture plan (195 captures, bounded)
+## Capture plan (377 captures, bounded)
 
-The 13 curated captures:
+Every sequence capture is paired: the same scene runs once with the Elesora cell
+(`variant=elesora`) and once with vanilla water at the same position and no content cell
+(`variant=water`). Control files get a `_water` suffix (`vis_stairs_break_oblique_t1_water.png`).
+The paired manifest entries are the control group: the diff between the two columns is the
+behavior under test.
+
+The 13 curated captures (no control; the content-display carrier has no vanilla-water
+counterpart):
 
 | # | file | sample | case | angle |
 |---|---|---|---|---|
@@ -40,18 +47,27 @@ The 11 extreme samples (`stairs`, `slab`, `fence`, `wall`, `pane`, `trapdoor_clo
 `trapdoor_open`, `door_open`, `carpet`, `air`, `solid`) add per-tick sequences at the
 fixed oblique angle, always starting at t0:
 
-| group | samples | ticks after t0 | captures |
+| group | samples | ticks after t0 | captures (pair) |
 |---|---|---|---|
-| BREAK | all 11 extremes | 6 | 77 |
-| SETTLED | stairs, slab, fence, pane, trapdoor_open, carpet | 6 | 42 |
-| SETTLED | layered a, b, e | 6 | 21 |
-| PLACE | stairs, slab, fence, wall, pane, trapdoor_closed | 6 | 42 |
+| BREAK | all 11 extremes | 6 | 154 |
+| SETTLED | stairs, slab, fence, pane, trapdoor_open, carpet | 6 | 84 |
+| SETTLED | layered a, b, e | 6 | 42 |
+| PLACE | stairs, slab, fence, wall, pane, trapdoor_closed | 6 | 84 |
 
-Total = 13 + 77 + 42 + 21 + 42 = 195. With 8 post-action ticks the plan would be 247, over
-the cap of 200, so it is bounded to 6 ticks (this also drops the top-down t0 shots and
+Total = 13 + 154 + 84 + 42 + 84 = 377. With 8 post-action ticks the plan would be 481,
+over the cap of 400, so it is bounded to 6 ticks (this also drops the top-down t0 shots and
 keeps only the oblique angle). The manifest header records `"bounded": true` and
-`"plannedCaptures": 195`; `LiquidVisualMatrixPlanTest` asserts the exact count and the
-group sizes.
+`"plannedCaptures": 377`; `LiquidVisualMatrixPlanTest` asserts the exact count, the
+pairing and the group sizes.
+
+Control definitions (`putVanillaScene`):
+
+| sample scene | vanilla control |
+|---|---|
+| waterloggable extreme (`stairs`, `slab`, `fence`, `wall`, `pane`, both trapdoors, `door_open`) | same block with `waterlogged=true`, no content cell |
+| `air`, `place` target | `minecraft:water` source block at the focus |
+| `carpet`, `solid` | the sample block stays, water source above it |
+| layered `a/b/c/d/e` | `minecraft:water` source block at the focus |
 
 Extreme samples and their blocks:
 
@@ -135,7 +151,7 @@ offline script can re-check continuity without parsing the PNGs.
   "worldSeed": 0,
   "elementSeed": 0,
   "bounded": true,
-  "plannedCaptures": 195,
+  "plannedCaptures": 377,
   "capturedEntries": 1,
   "summary": [
     {"case": "stairs/break", "ticks": 2, "passed": 8, "failed": 0, "skipped": 1,
@@ -148,13 +164,17 @@ offline script can re-check continuity without parsing the PNGs.
       "sample": "stairs",
       "case": "break",
       "angle": "oblique",
+      "variant": "elesora",
       "tickOffset": 1,
       "player": {"x": 0, "y": 0, "z": 0, "xRot": 45, "yRot": 135},
       "tick": 0,
       "clientTick": 0,
       "blockBefore": "minecraft:oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=true]",
+      "blockAfter": "Block{elesora:substance}[level=6]",
       "holderBefore": "content_field",
       "holderAfter": "block_entity",
+      "fluidAfter": "elesora:flowing_substance[amount=2]",
+      "fluidAmount": 2,
       "cellBefore": {"formula": "X2", "volume": 0.2, "temperature": 300},
       "cellAfter": {"formula": "X2", "volume": 0.2, "temperature": 300},
       "delta": {"volume": 0, "moles": 0, "layers": 0},
@@ -177,11 +197,32 @@ offline script can re-check continuity without parsing the PNGs.
 `tick` is the server game time read on the server thread just before the capture;
 `clientTick` is the probe's client tick counter. `tickOffset` is the number of ticks after
 the action (`0` = before it). `blockBefore`, `holderBefore` and `cellBefore` are captured at
-t0 of a sequence and reused for its later ticks; `holderAfter` and `cellAfter` are captured
-at this tick. `holder` is `content_field`, `block_entity` or `none`. `cells` lists every
-non-empty cell (and substance liquid block entity cell) within 3 blocks of the focus, with
-block state, volume, temperature, species and derived layers, so consecutive frames can be
-diffed offline by `sample`/`case`/`angle`/`tickOffset`.
+t0 of a sequence and reused for its later ticks (they are the "before" column, not a
+re-setup: `blockAfter` is read fresh at every tick); `blockAfter`, `holderAfter`,
+`fluidAfter`, `fluidAmount` and `cellAfter` are captured at this tick. `fluidAfter` is
+`<fluid id>[amount=<n>]` (vanilla water reports `amount=8` for a source) or `empty`.
+`holder` is `content_field`, `block_entity` or `none`. `cells` lists every non-empty cell
+(and substance liquid block entity cell) within 3 blocks of the focus, with block state,
+volume, temperature, species and derived layers, so consecutive frames can be diffed
+offline by `sample`/`case`/`angle`/`tickOffset`.
+
+## Comparison table
+
+`tools/visual-compare.ps1` pairs each Elesora entry with the vanilla-water entry of the
+same file base and prints a Markdown table plus a CSV:
+
+| column | meaning |
+|---|---|
+| `ours block`, `holder`, `cell`, `vol`, `moles` | the Elesora variant at the focus |
+| `water block`, `water fluid`, `amount` | the vanilla control at the focus |
+| `flags` | `missing-elesora`, `missing-water`, `block-differs`, `volume-differs`, `water-fluid` |
+
+```powershell
+.\tools\visual-compare.ps1 -Manifest run\elesora\visual-matrix\manifest.json
+```
+
+`tools/visual-diff.ps1` groups by `variant/case/angle`, so the paired screenshots are
+diffed within their own variant instead of being interleaved.
 
 ## Environment variables
 
@@ -206,7 +247,10 @@ $env:ELESORA_QUICKPLAY='<world name>'
 .\gradlew.bat runClient
 ```
 
-Then inspect `run/screenshots/vis_*.png` and `run/elesora/visual-matrix/manifest.json`.
+A fresh run directory must already contain an `options.txt` with
+`onboardAccessibility:false`; otherwise the first-launch onboarding screen blocks quick play
+and the matrix never starts. Then inspect `run/screenshots/vis_*.png` and
+`run/elesora/visual-matrix/manifest.json`.
 Log lines start with `liquid matrix:` and include scene contents, command ticks, camera
 rotations, requested shots, written sizes, per-case summaries and the cleanup summary.
 
@@ -219,7 +263,7 @@ rotations, requested shots, written sizes, per-case summaries and the cleanup su
 - Every capture is preceded by a server snapshot; sequence ticks are exactly one
   `/tick step 1` each, with a 4 client-tick wait for the command round-trip.
 - Awaits are bounded (200 ticks) and drive `/tick step 1` on retries; the overall deadline
-  is 6000 client ticks.
+  is 12000 client ticks (the paired run is 377 captures).
 - Scene order, species selection, assertions and manifest entries are ordered lists; the
   case list, manifest serialization, species selection and check engine are unit tested
   (`LiquidVisualMatrixPlanTest`, `LiquidVisualMatrixSpeciesTest`,
