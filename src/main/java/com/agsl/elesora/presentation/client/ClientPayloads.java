@@ -15,6 +15,6 @@ public final class ClientPayloads {
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
         ClientPayloadBridge.bind(GasFog::accept, GasVolumeState::accept, BindingTooltip::accept,
-                ElementTableState::accept, LiquidFieldState::accept);
+                ElementTableState::accept, LiquidFieldState::accept, FireworkView::accept);
     }
 }

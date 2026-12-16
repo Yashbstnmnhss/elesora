@@ -2,7 +2,7 @@
 
 > 状态：设计草案；决策见 `DECISIONS.md`（FW1–FW7）。
 > 一句话：**组成决定参数，参数程序化生成花型；颜色是 tint，不是元素。**
-> 实现状态（2026-12-15）：**未实现**。`src/main` 中无 firework 相关类，`binding/` 下无烟花数据；本文的 JSON 与生成器均为设计目标。
+> 实现状态（2026-12-16）：**v1 已实现（服务端计算 + 只读客户端视图，无渲染）**。`binding/firework/` 声明 5 预设 + 4 生成器与星/火箭组成规则；seed = 组成哈希，参数为 symmetry/energy/cohesion/colors，trail/twinkle 由 tag 派生，flight 由 `values/` 映射；预算走 config（rays×layers≤64、layers≤3、colors≤8）；服务端算 `(shape, params, seed)` 经 payload 同步。FW1–FW4、FW6 提案暂缓。
 
 ---
 

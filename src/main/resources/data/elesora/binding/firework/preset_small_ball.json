@@ -1,0 +1,11 @@
+{
+  "id": "elesora:preset/small_ball",
+  "kind": "shape",
+  "generator": "small_ball",
+  "preset": true,
+  "when": {
+    "energy": { "min": 0.0, "max": 0.25 }
+  },
+  "rays": { "from": "symmetry", "scale": 1.0, "min": 4, "max": 8 },
+  "layers": { "from": "layer_count", "min": 1, "max": 2 }
+}

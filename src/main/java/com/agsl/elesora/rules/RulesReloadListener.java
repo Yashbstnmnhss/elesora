@@ -16,6 +16,9 @@ import com.agsl.elesora.binding.domain.DomainHolder;
 import com.agsl.elesora.binding.domain.DomainSpec;
 import com.agsl.elesora.binding.domain.food.FoodObservable;
 import com.agsl.elesora.binding.domain.food.FoodSystem;
+import com.agsl.elesora.binding.firework.FireworkRules;
+import com.agsl.elesora.binding.firework.FireworkRulesHolder;
+import com.agsl.elesora.binding.firework.FireworkSpec;
 import com.agsl.elesora.binding.form.FormRules;
 import com.agsl.elesora.binding.form.FormRulesHolder;
 import com.agsl.elesora.binding.isotope.IsotopeRules;
@@ -754,6 +757,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     FormConversionRules.CODEC, FormConversionRules.DEFAULT);
             FormCapabilitiesRules formCapabilities = load(manager, "rules/form_capabilities.json",
                     FormCapabilitiesRules.CODEC, FormCapabilitiesRules.DEFAULT);
+            FireworkRules fireworkRules = FireworkRules.load(decodeAll(tree, "firework", FireworkSpec::decode),
+                    Elesora.LOGGER::warn);
             List<SourceSpec> sources = decodeAll(tree, "source", SourceSpec::decode);
             List<AlloySpec> alloys = decodeAll(tree, "alloy", AlloySpec::decode);
             List<StorageSpec> storage = decodeAll(tree, "storage", StorageSpec::decode);
@@ -825,7 +830,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     structureSpecs, classSpecs, absorbents, motifs, sources, atmospheres, recipeOutputsJson,
                     recipeInputsJson, jsonRecipes, isotopes, potionContents, potions, solverStages, gas, liquid,
                     heat, porosity, reservoir, debugScene, formProperties, formKinetics,
-                    formConversions, formCapabilities, contentHash);
+                    formConversions, formCapabilities, fireworkRules, contentHash);
             return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
                     ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
                     lootItems, lootEntityDrops, Map.copyOf(values), counts, predicates, materialClasses, forms,
@@ -912,6 +917,10 @@ public final class RulesReloadListener implements PreparableReloadListener {
             FormKineticsRules.Holder.set(views.formKinetics());
             FormConversionRules.Holder.set(views.formConversions());
             FormCapabilitiesRules.Holder.set(views.formCapabilities());
+            FireworkRulesHolder.set(views.fireworkRules());
+            Elesora.LOGGER.info("firework rules: {} shapes, {} trail tags, {} twinkle tags",
+                    views.fireworkRules().shapes().size(), views.fireworkRules().trailTags().size(),
+                    views.fireworkRules().twinkleTags().size());
             Elesora.LOGGER.info("forms: {} entries", snapshot.forms().size());
             Elesora.LOGGER.info("form properties: {} form profiles", views.formProperties().forms().size());
             Elesora.LOGGER.info("form conversions: {} units, {} rules",
@@ -1000,6 +1009,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             FormKineticsRules formKinetics,
             FormConversionRules formConversions,
             FormCapabilitiesRules formCapabilities,
+            FireworkRules fireworkRules,
             long contentHash
     ) {
     }

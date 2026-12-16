@@ -1,0 +1,11 @@
+{
+  "id": "elesora:preset/creeper",
+  "kind": "shape",
+  "generator": "creeper",
+  "preset": true,
+  "when": {
+    "colors": { "min": 0.0, "max": 2.0 }
+  },
+  "rays": { "from": "colors", "scale": 2.0, "min": 4, "max": 8 },
+  "layers": { "from": "layer_count", "min": 1, "max": 2 }
+}

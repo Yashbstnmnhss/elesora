@@ -62,6 +62,18 @@ public final class Config {
                     "trimming drops the least abundant elements so complex assemblies read shorter.")
             .defineInRange("formulaElementCap", 3, 0, 16);
 
+    public static final ModConfigSpec.IntValue FIREWORK_RAY_LAYER_BUDGET = BUILDER
+            .comment("Maximum rays times layers for a procedural firework shape")
+            .defineInRange("fireworkRayLayerBudget", 64, 1, 4096);
+
+    public static final ModConfigSpec.IntValue FIREWORK_MAX_LAYERS = BUILDER
+            .comment("Maximum layers of a procedural firework shape")
+            .defineInRange("fireworkMaxLayers", 3, 1, 8);
+
+    public static final ModConfigSpec.IntValue FIREWORK_MAX_COLORS = BUILDER
+            .comment("Maximum distinct tint colors of a firework")
+            .defineInRange("fireworkMaxColors", 8, 1, 16);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config() {

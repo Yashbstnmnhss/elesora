@@ -1,0 +1,7 @@
+{
+  "id": "elesora:firework/rocket",
+  "kind": "rocket",
+  "trail_tag": "#elesora:firework/trail",
+  "twinkle_tag": "#elesora:firework/twinkle",
+  "gunpowder_tag": "#elesora:firework/gunpowder"
+}

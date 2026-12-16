@@ -1,0 +1,12 @@
+{
+  "id": "elesora:shape/ring",
+  "kind": "shape",
+  "generator": "ring",
+  "preset": false,
+  "when": {
+    "cohesion": { "min": 0.6, "max": 1.0 },
+    "symmetry": { "min": 0.6, "max": 1.0 }
+  },
+  "rays": { "from": "symmetry", "scale": 2.0, "min": 6, "max": 16 },
+  "layers": { "from": "layer_count", "min": 1, "max": 3 }
+}

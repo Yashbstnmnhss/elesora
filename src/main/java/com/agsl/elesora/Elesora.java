@@ -21,6 +21,7 @@ import com.agsl.elesora.materialize.form.FormItemHeat;
 import com.agsl.elesora.materialize.form.FormThermal;
 import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
+import com.agsl.elesora.platform.firework.FireworkServer;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.platform.network.ElementTablePayload;
 import com.agsl.elesora.platform.network.ModNetworking;
@@ -1214,6 +1215,7 @@ public class Elesora {
 
     private static void syncBindingSnapshot(OnDatapackSyncEvent event) {
         MinecraftServer server = event.getPlayerList().getServer();
+        FireworkServer.sync(server, event.getPlayer());
         ElementTable table = ElementTableHolder.get();
         if (Config.TOOLTIP_ENABLED.get()) {
             BindingSnapshotPayload payload = BindingSnapshotPayload.snapshot(server);
