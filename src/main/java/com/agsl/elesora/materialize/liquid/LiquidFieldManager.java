@@ -249,25 +249,25 @@ public final class LiquidFieldManager {
         if (table == null) {
             return remove(level, pos, volume);
         }
-        List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
-        if (layers.size() <= 1) {
+        List<PhaseDistribution.Phase> phases = PhaseDistribution.of(table, cell).phases();
+        if (phases.size() <= 1) {
             return remove(level, pos, volume);
         }
-        int selected = layerAt(layers, localY);
+        int selected = layerAt(phases, localY);
         double remaining = Math.min(volume, cell.volume());
         Map<CompositionData, Double> amounts = new LinkedHashMap<>();
         double takenVolume = 0.0;
-        for (int index : order(selected, layers.size())) {
+        for (int index : order(selected, phases.size())) {
             if (remaining <= 1.0e-9) {
                 break;
             }
-            LiquidLayers.Layer layer = layers.get(index);
-            if (layer.volume() <= 1.0e-9) {
+            PhaseDistribution.Phase phase = phases.get(index);
+            if (phase.volume() <= 1.0e-9) {
                 continue;
             }
-            double take = Math.min(remaining, layer.volume());
-            double ratio = take / layer.volume();
-            for (Map.Entry<CompositionData, Double> entry : layer.amounts().entrySet()) {
+            double take = Math.min(remaining, phase.volume());
+            double ratio = take / phase.volume();
+            for (Map.Entry<CompositionData, Double> entry : phase.amounts().entrySet()) {
                 amounts.merge(entry.getKey(), entry.getValue() * ratio, Double::sum);
             }
             remaining -= take;
@@ -276,7 +276,7 @@ public final class LiquidFieldManager {
         if (takenVolume <= 1.0e-9) {
             return ContentCell.EMPTY;
         }
-        field.put(pos, cell.remove(amounts));
+        field.put(pos, cell.removeFraction(amounts, takenVolume));
         if (field.cell(pos).empty()) {
             clearWaterlogged(level, pos);
         }
@@ -285,15 +285,15 @@ public final class LiquidFieldManager {
         return taken;
     }
 
-    private static int layerAt(List<LiquidLayers.Layer> layers, double localY) {
+    private static int layerAt(List<PhaseDistribution.Phase> phases, double localY) {
         double bottom = 0.0;
-        for (int index = 0; index < layers.size(); index++) {
-            bottom += layers.get(index).volume();
+        for (int index = 0; index < phases.size(); index++) {
+            bottom += phases.get(index).volume();
             if (localY <= bottom) {
                 return index;
             }
         }
-        return layers.size() - 1;
+        return phases.size() - 1;
     }
 
     private static List<Integer> order(int selected, int size) {

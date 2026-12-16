@@ -40,6 +40,7 @@ import com.agsl.elesora.materialize.gas.engine.GasRules;
 import com.agsl.elesora.materialize.gas.engine.GasRulesHolder;
 import com.agsl.elesora.materialize.liquid.AbsorbentSpec;
 import com.agsl.elesora.materialize.liquid.DebugSceneRules;
+import com.agsl.elesora.materialize.liquid.ExtractionRules;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.HeatRules;
 import com.agsl.elesora.materialize.liquid.ReservoirRules;
@@ -790,6 +791,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             GasRules gas = load(manager, "rules/gas.json", GasRules.CODEC, GasRules.DEFAULT);
             FluidRules liquid = load(manager, "rules/fluid.json",
                     FluidRules.CODEC, FluidRules.DEFAULT);
+            ExtractionRules extraction = load(manager, "rules/extraction.json",
+                    ExtractionRules.CODEC, ExtractionRules.DEFAULT);
             HeatRules heat = load(manager, "rules/heat.json", HeatRules.CODEC, HeatRules.DEFAULT);
             PorosityRules porosity = load(manager, "rules/porosity.json",
                     PorosityRules.CODEC, PorosityRules.DEFAULT);
@@ -800,6 +803,9 @@ public final class RulesReloadListener implements PreparableReloadListener {
             }
             Elesora.LOGGER.info("gas rules: ambient={} diffusion={} turbulence={} vent={}",
                     gas.ambientPressure(), gas.diffusion(), gas.turbulence(), gas.boundaryVent());
+            Elesora.LOGGER.info("extraction rules: medium_fraction={} exponent={} equilibrium={}",
+                    extraction.mediumFraction(), extraction.distributionExponent(),
+                    extraction.equilibriumRatio());
             ContainerRules containers = loadContainers(manager);
             MaterialClasses materialClasses = load(manager, "rules/material_classes.json",
                     MaterialClasses.CODEC, MaterialClasses.EMPTY);
@@ -829,7 +835,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     palette, assets, containerViews, containerContents, primitiveSpecs, fieldSpecs,
                     structureSpecs, classSpecs, absorbents, motifs, sources, atmospheres, recipeOutputsJson,
                     recipeInputsJson, jsonRecipes, isotopes, potionContents, potions, solverStages, gas, liquid,
-                    heat, porosity, reservoir, debugScene, formProperties, formKinetics,
+                    extraction, heat, porosity, reservoir, debugScene, formProperties, formKinetics,
                     formConversions, formCapabilities, fireworkRules, contentHash);
             return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
                     ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
@@ -907,6 +913,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             SolverStages.set(views.solverStages());
             GasRulesHolder.set(views.gas());
             FluidRules.set(views.fluid());
+            ExtractionRules.Holder.set(views.extraction());
             HeatRules.Holder.set(views.heat());
             PorosityRules.Holder.set(views.porosity());
             Porosity.clear();
@@ -1001,6 +1008,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<String> solverStages,
             GasRules gas,
             FluidRules fluid,
+            ExtractionRules extraction,
             HeatRules heat,
             PorosityRules porosity,
             ReservoirRules reservoir,

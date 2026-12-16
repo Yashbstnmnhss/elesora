@@ -234,7 +234,7 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
     }
 
     public record ReactionAnchor(String a, String b, String mode, double activationEnergy,
-                                 double rateScale, double maxFraction, String vapor) {
+                                 double rateScale, double maxFraction, String vapor, boolean retain) {
         public static final Codec<ReactionAnchor> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.fieldOf("a").forGetter(ReactionAnchor::a),
                 Codec.STRING.fieldOf("b").forGetter(ReactionAnchor::b),
@@ -242,8 +242,14 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
                 Codec.DOUBLE.fieldOf("ea").forGetter(ReactionAnchor::activationEnergy),
                 Codec.DOUBLE.fieldOf("rate_scale").forGetter(ReactionAnchor::rateScale),
                 Codec.DOUBLE.fieldOf("max_fraction").forGetter(ReactionAnchor::maxFraction),
-                Codec.STRING.fieldOf("vapor").forGetter(ReactionAnchor::vapor)
+                Codec.STRING.fieldOf("vapor").forGetter(ReactionAnchor::vapor),
+                Codec.BOOL.optionalFieldOf("retain", false).forGetter(ReactionAnchor::retain)
         ).apply(instance, ReactionAnchor::new));
+
+        public ReactionAnchor(String a, String b, String mode, double activationEnergy,
+                              double rateScale, double maxFraction, String vapor) {
+            this(a, b, mode, activationEnergy, rateScale, maxFraction, vapor, false);
+        }
     }
 
     public record Anchor(String fluid, String item, int density, int viscosity, int light,
