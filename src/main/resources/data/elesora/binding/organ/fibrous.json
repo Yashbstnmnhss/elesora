@@ -4,7 +4,14 @@
   "ids": [
     "minecraft:string",
     "minecraft:feather",
-    "minecraft:wool"
+    "minecraft:wool",
+    "minecraft:phantom_membrane",
+    "minecraft:elytra"
+  ],
+  "tags": [
+    "#minecraft:wool",
+    "#c:strings",
+    "#c:feathers"
   ],
   "modifiers": [
     "membrane"

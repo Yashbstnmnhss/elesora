@@ -6,8 +6,25 @@
     "minecraft:porkchop",
     "minecraft:chicken",
     "minecraft:mutton",
+    "minecraft:rabbit",
     "minecraft:cod",
-    "minecraft:salmon"
+    "minecraft:salmon",
+    "minecraft:pufferfish",
+    "minecraft:tropical_fish",
+    "minecraft:spider_eye",
+    "minecraft:slime_ball",
+    "minecraft:ink_sac",
+    "minecraft:glow_ink_sac",
+    "minecraft:rabbit_foot"
+  ],
+  "tags": [
+    "#minecraft:meat",
+    "#minecraft:fishes",
+    "#c:foods/raw_meat",
+    "#c:foods/cooked_meat",
+    "#c:foods/raw_fish",
+    "#c:foods/cooked_fish",
+    "#c:slime_balls"
   ],
   "modifiers": [
     "toxic",
