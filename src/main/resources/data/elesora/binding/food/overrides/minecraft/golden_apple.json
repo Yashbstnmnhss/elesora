@@ -1,0 +1,6 @@
+{
+  "id": "minecraft:golden_apple",
+  "nutrition": 4,
+  "saturation": 1.2,
+  "effects": ["absorption", "regeneration"]
+}

@@ -2,7 +2,7 @@
 
 > 状态：设计草案。
 > 一句话：**食物数值从 `DataComponents.FOOD` 生成；组成仍由配方 + 容器关系决定。**
-> 实现状态（2026-12-16）：`FoodSystem` 组成派生已实现；`generated/item/food.json` 生成源（`item/food`）、`values/food_nutrition` / `values/food_saturation`、效果概率权重、CONTENT 返还容器、烹饪走 `RecipeGraph` 判 `STATE`、toxic/antidote 拮抗、方块食物排除已实现（`FoodObservable`、`GeneratedSources.foods/foodValues`、`Primitive`，JUnit `FoodSystemTest`）；`food/overrides/`、F4/F6 仍未实现/待定。容器食物另见 `binding/container_view/`（桶/药水已有）。
+> 实现状态（2026-12-16）：`FoodSystem` 组成派生已实现；`generated/item/food.json` 生成源（`item/food`）、`values/food_nutrition` / `values/food_saturation`、效果概率权重、CONTENT 返还容器、烹饪走 `RecipeGraph` 判 `STATE`、toxic/antidote 拮抗、方块食物排除已实现（`FoodObservable`、`GeneratedSources.foods/foodValues`、`Primitive`，JUnit `FoodSystemTest`）；`binding/food/overrides/` 数据驱动覆盖（`FoodOverrideSpec`/`FoodOverrides`/`FoodAudit`，营养/饱和度/效果覆盖、`N overrides` 审计与 generated∨override 覆盖检查）已实现；F4/F6 仍待定。容器食物另见 `binding/container_view/`（桶/药水已有）。
 
 ---
 

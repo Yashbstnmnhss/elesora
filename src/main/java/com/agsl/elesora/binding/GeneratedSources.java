@@ -37,6 +37,22 @@ public final class GeneratedSources {
         return Map.copyOf(result);
     }
 
+    public static List<ResourceLocation> edibleItems() {
+        List<ResourceLocation> result = new ArrayList<>();
+        for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
+            Item item = BuiltInRegistries.ITEM.get(id);
+            if (item.getDefaultInstance().get(DataComponents.FOOD) == null) {
+                continue;
+            }
+            if (Block.byItem(item) != Blocks.AIR) {
+                continue;
+            }
+            result.add(id);
+        }
+        result.sort(Comparator.comparing(ResourceLocation::toString));
+        return List.copyOf(result);
+    }
+
     public static Map<ResourceLocation, FoodObservable> foods(List<GeneratedSpec> generated) {
         boolean enabled = false;
         for (GeneratedSpec spec : generated) {

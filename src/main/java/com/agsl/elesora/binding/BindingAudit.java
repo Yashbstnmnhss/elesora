@@ -6,6 +6,8 @@ import com.agsl.elesora.binding.compile.MassAudit;
 import com.agsl.elesora.binding.compile.MassLedger;
 import com.agsl.elesora.binding.conversion.ConversionHolder;
 import com.agsl.elesora.binding.conversion.ConversionSpec;
+import com.agsl.elesora.binding.domain.food.FoodAudit;
+import com.agsl.elesora.binding.domain.food.FoodSystem;
 import com.agsl.elesora.binding.form.FormProjection;
 import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.query.CompositionStore;
@@ -32,6 +34,12 @@ public final class BindingAudit {
     }
 
     public static Report run(Path root) {
+        FoodAudit.Report food = FoodAudit.audit(FoodSystem.observables(),
+                FoodSystem.overrides(), GeneratedSources.edibleItems());
+        Elesora.LOGGER.info(food.line());
+        for (ResourceLocation missing : food.missing()) {
+            Elesora.LOGGER.warn("food coverage: {} has no generated or override", missing);
+        }
         BlockPropertiesHolder.Summary properties = BlockPropertiesHolder.summary();
         Elesora.LOGGER.info("binding properties: {} blocks (gravity={}, waterloggable={}, lowFriction={})",
                 properties.blocks(), properties.gravity(), properties.waterloggable(), properties.lowFriction());

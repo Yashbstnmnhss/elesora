@@ -13,23 +13,43 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 
 public final class FoodSystem {
     private static final int MAX_ATOMS = 8;
     private static volatile Map<ResourceLocation, FoodObservable> observables = Map.of();
+    private static volatile Map<ResourceLocation, FoodOverrideSpec> overrides = Map.of();
 
     private FoodSystem() {
     }
 
     public static void setObservables(Map<ResourceLocation, FoodObservable> value) {
         observables = value == null ? Map.of() : Map.copyOf(value);
+    }
+
+    public static void setOverrides(Map<ResourceLocation, FoodOverrideSpec> value) {
+        Map<ResourceLocation, FoodOverrideSpec> copy =
+                new TreeMap<>(Comparator.comparing(ResourceLocation::toString));
+        if (value != null) {
+            copy.putAll(value);
+        }
+        overrides = Collections.unmodifiableMap(copy);
+    }
+
+    public static Map<ResourceLocation, FoodOverrideSpec> overrides() {
+        return overrides;
+    }
+
+    public static int overrideCount() {
+        return overrides.size();
     }
 
     public static Map<ResourceLocation, FoodObservable> observables() {
@@ -46,6 +66,7 @@ public final class FoodSystem {
 
     public static void clear() {
         observables = Map.of();
+        overrides = Map.of();
     }
 
     private static ResourceLocation valueId(String name, ResourceLocation id) {
