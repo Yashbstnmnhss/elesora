@@ -1,10 +1,16 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.binding.biology.Biomass;
+import com.agsl.elesora.binding.biology.OrganHolder;
+import com.agsl.elesora.binding.biology.OrganSpec;
 import com.agsl.elesora.binding.domain.food.FoodObservable;
+import com.agsl.elesora.binding.source.SourceHolder;
+import com.agsl.elesora.substance.element.ElementTable;
 import com.google.gson.JsonPrimitive;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -109,6 +115,103 @@ public final class GeneratedSources {
             }
         }
         return Map.copyOf(result);
+    }
+
+    public record SourceEntity(String category, ResourceLocation dimension, Set<String> traits) {
+        public SourceEntity {
+            traits = traits == null ? Set.of() : Set.copyOf(traits);
+        }
+    }
+
+    public record BiomassInput(ResourceLocation item, Set<String> tags, SourceEntity entity, double bulk) {
+        public BiomassInput {
+            tags = tags == null ? Set.of() : Set.copyOf(tags);
+        }
+    }
+
+    public static boolean biomassEnabled(List<GeneratedSpec> generated) {
+        if (generated == null) {
+            return false;
+        }
+        for (GeneratedSpec spec : generated) {
+            if ("item/biomass".equals(spec.source()) && "elesora:source".equals(spec.type())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static Map<ResourceLocation, Biomass.Composition> biomass(List<GeneratedSpec> generated,
+                                                                     ElementTable table,
+                                                                     BiologyRules rules,
+                                                                     List<BiomassInput> inputs) {
+        if (!biomassEnabled(generated)) {
+            return Map.of();
+        }
+        return biomassCompositions(table, rules, inputs);
+    }
+
+    public static Map<ResourceLocation, Biomass.Composition> biomass(ElementTable table,
+                                                                     BiologyRules rules) {
+        if (!Biomass.generatedEnabled()) {
+            return Map.of();
+        }
+        List<BiomassInput> inputs = new ArrayList<>();
+        for (ResourceLocation id : BuiltInRegistries.ITEM.keySet().stream().sorted().toList()) {
+            Item item = BuiltInRegistries.ITEM.get(id);
+            TreeSet<String> tags = new TreeSet<>();
+            item.builtInRegistryHolder().tags().forEach(tag -> tags.add(tag.location().toString()));
+            double bulk;
+            try {
+                bulk = VolumeModel.volumeOf(id);
+            } catch (RuntimeException | LinkageError error) {
+                bulk = VolumeHolder.get().fallback();
+            }
+            inputs.add(new BiomassInput(id, Set.copyOf(tags), sourceEntity(id), bulk));
+        }
+        return biomassCompositions(table, rules, inputs);
+    }
+
+    private static Map<ResourceLocation, Biomass.Composition> biomassCompositions(
+            ElementTable table, BiologyRules rules, List<BiomassInput> inputs) {
+        if (table == null || rules == null || inputs == null || inputs.isEmpty()) {
+            return Map.of();
+        }
+        List<BiomassInput> ordered = new ArrayList<>(inputs);
+        ordered.sort(Comparator.comparing(input -> input.item() == null ? "" : input.item().toString()));
+        Map<ResourceLocation, Biomass.Composition> result = new TreeMap<>();
+        for (BiomassInput input : ordered) {
+            if (input == null || input.item() == null) {
+                continue;
+            }
+            List<OrganSpec> matches = OrganHolder.matches(input.item(), input.tags());
+            if (matches.size() != 1) {
+                continue;
+            }
+            String origin = SourceHolder.originOf(input.item());
+            SourceEntity entity = input.entity();
+            String category = entity == null ? origin : entity.category();
+            ResourceLocation dimension = entity == null ? null : entity.dimension();
+            Set<String> traits = entity != null && !entity.traits().isEmpty()
+                    ? entity.traits() : origin == null ? Set.of() : Set.of(origin);
+            Biomass.Composition composition = Biomass.of(table, input.item(), input.tags(),
+                    category, dimension, traits, input.bulk(), rules);
+            if (composition.resolved()) {
+                result.put(input.item(), composition);
+            }
+        }
+        return Map.copyOf(result);
+    }
+
+    private static SourceEntity sourceEntity(ResourceLocation item) {
+        for (ResourceLocation entityId : LootSourceHolder.sourceEntitiesOf(item)) {
+            if (!BuiltInRegistries.ENTITY_TYPE.containsKey(entityId)) {
+                continue;
+            }
+            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(entityId);
+            return new SourceEntity(type.getCategory().getName(), null, Set.of());
+        }
+        return null;
     }
 
     public static List<ContributionSpec> contributions(List<GeneratedSpec> generated,

@@ -42,6 +42,10 @@ final class DropBiologySource {
         } catch (RuntimeException | LinkageError error) {
             bulk = VolumeHolder.get().fallback();
         }
+        Biomass.Composition generated = Biomass.generated(target);
+        if (generated != null && generated.resolved()) {
+            return generated.counts();
+        }
         Biomass.Composition value = Biomass.of(table, target, tags, null, null, bulk, rules);
         if (value.resolved()) {
             return value.counts();

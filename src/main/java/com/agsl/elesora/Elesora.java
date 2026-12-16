@@ -1,6 +1,7 @@
 package com.agsl.elesora;
 
 import com.agsl.elesora.binding.*;
+import com.agsl.elesora.binding.biology.Biomass;
 import com.agsl.elesora.binding.compile.BindingCompile;
 import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.compile.Conservation;
@@ -279,6 +280,7 @@ public class Elesora {
                 FormBlockIndex.clear();
                 com.agsl.elesora.binding.Predicates.setLevel(level);
                 LootSourceHolder.expandTags();
+                refreshBiomass(table);
                 SourceBlocks.build(event.getServer());
                 SourceBlocks.setDimension(level.dimension().location());
                 updatePhaseEnvelope(event.getServer());
@@ -581,6 +583,10 @@ public class Elesora {
         }
     }
 
+    private static void refreshBiomass(ElementTable table) {
+        Biomass.setGenerated(GeneratedSources.biomass(table, BiologyRulesHolder.get()));
+    }
+
     public static void markBindingsDirty() {
         BINDINGS_DIRTY = true;
     }
@@ -611,6 +617,7 @@ public class Elesora {
         Predicates.clear();
         Predicates.setLevel(level);
         LootSourceHolder.expandTags();
+        refreshBiomass(table);
         SourceBlocks.build(server);
         SourceBlocks.setDimension(level.dimension().location());
         updatePhaseEnvelope(server);
