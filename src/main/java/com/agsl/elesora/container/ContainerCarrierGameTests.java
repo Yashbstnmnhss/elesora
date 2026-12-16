@@ -39,10 +39,10 @@ public final class ContainerCarrierGameTests {
         return Math.abs(actual - expected) < 1.0e-6;
     }
 
-    private static void reset(ServerLevel level) {
-        ContainerStateSavedData.clear(level);
+    private static void reset(ServerLevel level, BlockPos pos) {
+        ContainerStateSavedData.get(level).remove(ContainerSpace.of(pos));
         ContainerStateHolder.clear();
-        ContentField.get(level).clear();
+        ContentField.get(level).put(pos, ContentCell.EMPTY);
     }
 
     private static ContainerStateBlockEntity place(GameTestHelper helper, BlockPos pos) {
@@ -79,7 +79,7 @@ public final class ContainerCarrierGameTests {
     public static void depositMovesWholeCellIntoAuthorityAndMirrorsToField(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
-        reset(level);
+        reset(level, pos);
         ContainerStateBlockEntity container = place(helper, pos);
         if (container == null) {
             return;
@@ -109,7 +109,7 @@ public final class ContainerCarrierGameTests {
             helper.fail("deposit did not mirror the cell for rendering");
             return;
         }
-        reset(level);
+        reset(level, pos);
         helper.succeed();
     }
 
@@ -117,7 +117,7 @@ public final class ContainerCarrierGameTests {
     public static void withdrawMovesWholeCellBackAndClearsAuthorityAndField(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
-        reset(level);
+        reset(level, pos);
         ContainerStateBlockEntity container = place(helper, pos);
         if (container == null) {
             return;
@@ -150,7 +150,7 @@ public final class ContainerCarrierGameTests {
             helper.fail("withdraw did not clear the read-only view");
             return;
         }
-        reset(level);
+        reset(level, pos);
         helper.succeed();
     }
 
@@ -159,7 +159,7 @@ public final class ContainerCarrierGameTests {
             GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
-        reset(level);
+        reset(level, pos);
         ContainerStateBlockEntity container = place(helper, pos);
         if (container == null) {
             return;
@@ -201,7 +201,7 @@ public final class ContainerCarrierGameTests {
             helper.fail("withdraw broke mole or volume conservation");
             return;
         }
-        reset(level);
+        reset(level, pos);
         helper.succeed();
     }
 
@@ -209,7 +209,7 @@ public final class ContainerCarrierGameTests {
     public static void breakAndReplaceKeepsSavedCellAndRestoresVisibleField(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(5, 2, 5));
-        reset(level);
+        reset(level, pos);
         ContainerStateBlockEntity container = place(helper, pos);
         if (container == null) {
             return;
@@ -237,7 +237,7 @@ public final class ContainerCarrierGameTests {
             helper.fail("reconnect did not restore the cell into the visible field");
             return;
         }
-        reset(level);
+        reset(level, pos);
         helper.succeed();
     }
 
@@ -245,7 +245,7 @@ public final class ContainerCarrierGameTests {
     public static void clientViewCannotWriteCarrierCell(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(6, 2, 6));
-        reset(level);
+        reset(level, pos);
         ContainerStateBlockEntity container = place(helper, pos);
         if (container == null) {
             return;
@@ -268,7 +268,7 @@ public final class ContainerCarrierGameTests {
             helper.fail("client write changed the authoritative cell");
             return;
         }
-        reset(level);
+        reset(level, pos);
         helper.succeed();
     }
 }
