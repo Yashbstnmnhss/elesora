@@ -698,6 +698,7 @@ public class Elesora {
 
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("elesora")
+                .then(com.agsl.elesora.platform.command.mvp.MvpCommandEntries.command())
                 .then(Commands.literal("audit")
                         .executes(context -> {
                             Path file;
