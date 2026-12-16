@@ -2,6 +2,11 @@ package com.agsl.elesora.rules;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.*;
+import com.agsl.elesora.binding.biology.BiologyAudit;
+import com.agsl.elesora.binding.biology.EnvironmentHolder;
+import com.agsl.elesora.binding.biology.EnvironmentSpec;
+import com.agsl.elesora.binding.biology.OrganHolder;
+import com.agsl.elesora.binding.biology.OrganSpec;
 import com.agsl.elesora.binding.compile.SolverStages;
 import com.agsl.elesora.binding.conversion.ConversionHolder;
 import com.agsl.elesora.binding.conversion.ConversionSpec;
@@ -725,6 +730,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<FieldSpec> fieldSpecs = decodeAll(tree, "field", FieldSpec::decode);
             List<StructureSpec> structureSpecs = decodeAll(tree, "structure", StructureSpec::decode);
             List<ClassSpec> classSpecs = decodeAll(tree, "class", ClassSpec::decode);
+            List<OrganSpec> organs = decodeAll(tree, "organ", OrganSpec::decode);
+            List<EnvironmentSpec> environments = decodeAll(tree, "environment", EnvironmentSpec::decode);
             List<AbsorbentSpec> absorbents = decodeAll(tree, "absorbent", AbsorbentSpec::decode);
             List<MotifSpec> motifs = decodeAll(tree, "motif", MotifSpec::decode);
             IsotopeRules isotopes = load(manager, "rules/isotopes.json",
@@ -796,7 +803,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     formConversions, formCapabilities, contentHash);
             return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
                     ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
-                    lootItems, lootEntityDrops, values, counts, predicates, materialClasses, forms, views);
+                    lootItems, lootEntityDrops, values, counts, predicates, materialClasses, forms, views,
+                    organs, environments);
         }, prepareExecutor);
 
         CompletableFuture<?> waited = barrier.wait(prepared);
@@ -815,6 +823,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             MassRulesHolder.set(snapshot.mass());
             PropertyRulesHolder.set(snapshot.properties());
             BiologyRulesHolder.set(snapshot.biology());
+            OrganHolder.set(snapshot.organs());
+            EnvironmentHolder.set(snapshot.environments());
             ObjectRulesHolder.set(snapshot.objects());
             ContinuityHolder.set(snapshot.continuity());
             AxisMapHolder.set(snapshot.axes());
@@ -888,6 +898,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             Elesora.LOGGER.info("block properties: {} blocks", BlockPropertiesHolder.size());
             Elesora.LOGGER.info("reactions: {} entries", ReactionHolder.size());
             Elesora.LOGGER.info("roles: {} entries", RoleHolder.size());
+            Elesora.LOGGER.info("biology: {} organs, {} environments",
+                    OrganHolder.size(), EnvironmentHolder.size());
             Elesora.LOGGER.info("media: {} entries", MediumHolder.size());
             Elesora.LOGGER.info("conversions: {} entries", ConversionHolder.size());
             Elesora.LOGGER.info("motifs: {} entries", MotifSpec.Holder.size());
@@ -902,6 +914,9 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     snapshot.containers().containers().size());
             for (String error : snapshot.binding().validate()) {
                 Elesora.LOGGER.warn("binding rules: {}", error);
+            }
+            for (String error : BiologyAudit.audit(snapshot.biology())) {
+                Elesora.LOGGER.warn("biology audit: {}", error);
             }
             Predicates.clear();
             CompositionSolver.stampRules(contentHash);
@@ -963,6 +978,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                                  Map<ResourceLocation, JsonElement> predicates,
                                  MaterialClasses materialClasses,
                                  FormRules forms,
-                                 ViewSpecs views) {
+                                 ViewSpecs views,
+                                  List<OrganSpec> organs,
+                                  List<EnvironmentSpec> environments) {
     }
 }

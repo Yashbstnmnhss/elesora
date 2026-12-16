@@ -1,0 +1,12 @@
+{
+  "id": "elesora:arid",
+  "role": "elesora:inert",
+  "count": 1,
+  "categories": [
+    "MONSTER",
+    "CREATURE",
+    "AMBIENT",
+    "MISC"
+  ],
+  "dimensions": []
+}

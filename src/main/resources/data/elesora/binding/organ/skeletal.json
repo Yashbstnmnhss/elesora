@@ -1,0 +1,9 @@
+{
+  "id": "elesora:skeletal",
+  "element_tag": "skeletal",
+  "ids": [
+    "minecraft:bone",
+    "minecraft:bone_block"
+  ],
+  "modifiers": []
+}

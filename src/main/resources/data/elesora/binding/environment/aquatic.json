@@ -1,0 +1,12 @@
+{
+  "id": "elesora:aquatic",
+  "role": "elesora:solvent",
+  "count": 1,
+  "categories": [
+    "AXOLOTLS",
+    "UNDERGROUND_WATER_CREATURE",
+    "WATER_BREATHING",
+    "WATER_CREATURE"
+  ],
+  "dimensions": []
+}

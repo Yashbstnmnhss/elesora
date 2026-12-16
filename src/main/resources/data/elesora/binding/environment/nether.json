@@ -1,0 +1,9 @@
+{
+  "id": "elesora:nether",
+  "role": "elesora:thermal",
+  "count": 1,
+  "categories": [],
+  "dimensions": [
+    "minecraft:the_nether"
+  ]
+}
