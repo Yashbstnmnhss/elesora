@@ -1,11 +1,18 @@
 package com.agsl.elesora.materialize.liquid;
 
+import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.substance.compound.ElementCount;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -80,5 +87,31 @@ class ReservoirHeatTest {
         assertTrue(value.baseVolume() > 0.0);
         assertTrue(value.recharge() > 0.0);
         assertEquals(2, ReservoirRules.DEFAULT.reservoirs().size());
+    }
+
+    @Test
+    void traceOnlyReservoirKeepsItsFormulaAndAtoms() {
+        CompositionData trace = new CompositionData("X", List.of(new ElementCount(0, 1)));
+        ReservoirHeat.State state = new ReservoirHeat.State(0.0, 1.0, 1.0, 300.0, 1.0, 0.0,
+                Map.of(trace, 1.0e-10));
+        CompositionData projected = state.composition();
+        assertFalse(projected.empty());
+        assertEquals("X", projected.formula());
+        assertEquals(1, projected.counts().size());
+        assertEquals(1, projected.counts().getFirst().count());
+    }
+
+    @Test
+    void compositionKeepsEveryNonZeroElement() {
+        CompositionData first = new CompositionData("A", List.of(new ElementCount(0, 1)));
+        CompositionData second = new CompositionData("B", List.of(new ElementCount(1, 1)));
+        Map<CompositionData, Double> species = new LinkedHashMap<>();
+        species.put(first, 0.4);
+        species.put(second, 0.6);
+        ReservoirHeat.State state = new ReservoirHeat.State(0.0, 1.0, 1.0, 300.0, 1.0, 0.0,
+                species);
+        Set<Integer> elements = state.composition().counts().stream()
+                .map(ElementCount::elementIndex).collect(Collectors.toSet());
+        assertEquals(Set.of(0, 1), elements);
     }
 }

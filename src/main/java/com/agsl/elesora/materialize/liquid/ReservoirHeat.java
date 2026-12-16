@@ -86,27 +86,18 @@ public final class ReservoirHeat extends SavedData {
         }
 
         public CompositionData composition() {
-            Map<Integer, Double> totals = new TreeMap<>();
+            List<ElementCount> counts = ContentCell.mixture(species);
+            if (counts.isEmpty()) {
+                return CompositionData.EMPTY;
+            }
             String formula = "";
-            for (Map.Entry<CompositionData, Double> entry : species.entrySet()) {
-                CompositionData data = entry.getKey();
-                if (formula.isEmpty() && !data.formula().isEmpty()) {
+            for (CompositionData data : species.keySet()) {
+                if (!data.formula().isEmpty()) {
                     formula = data.formula();
-                }
-                for (ElementCount count : data.counts()) {
-                    totals.merge(count.elementIndex(),
-                            count.count() * entry.getValue(), Double::sum);
+                    break;
                 }
             }
-            List<ElementCount> counts = new ArrayList<>(totals.size());
-            for (Map.Entry<Integer, Double> entry : totals.entrySet()) {
-                int amount = (int) Math.round(entry.getValue());
-                if (amount > 0) {
-                    counts.add(new ElementCount(entry.getKey(), amount));
-                }
-            }
-            return counts.isEmpty() ? CompositionData.EMPTY
-                    : new CompositionData(formula, List.copyOf(counts));
+            return new CompositionData(formula, counts);
         }
 
         public State exchangeHeat(double deltaHeat) {

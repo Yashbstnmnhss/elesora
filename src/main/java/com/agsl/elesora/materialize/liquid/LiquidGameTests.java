@@ -631,6 +631,120 @@ public final class LiquidGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
+    public static void bucketFillDebitsOnlyTheMatchingSpecies(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+        List<ElementCount> water = CompositionStore.get(
+                ResourceLocation.parse("minecraft:water_bucket"));
+        List<ElementCount> lava = CompositionStore.get(
+                ResourceLocation.parse("minecraft:lava_bucket"));
+        if (water.isEmpty() || lava.isEmpty()) {
+            helper.fail("bucket anchor compositions missing");
+            return;
+        }
+        CompositionData waterSpecies = new CompositionData("X", water);
+        CompositionData lavaSpecies = new CompositionData("Y", lava);
+        ContentCell before = new ContentCell(1.0,
+                Map.of(waterSpecies, 0.5, lavaSpecies, 0.5), 300.0);
+        ContentField.get(level).put(pos, before);
+
+        net.minecraft.world.entity.player.Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BUCKET));
+        LiquidBucketInteraction.use(level, pos, player,
+                net.minecraft.world.InteractionHand.MAIN_HAND);
+        net.minecraft.world.item.ItemStack held = player.getItemInHand(
+                net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (!held.is(net.minecraft.world.item.Items.WATER_BUCKET)) {
+            helper.fail("fill did not produce the matching fluid bucket");
+            return;
+        }
+        ContentCell after = LiquidFieldManager.cell(level, pos);
+        if (after.moles().containsKey(waterSpecies)) {
+            helper.fail("matching species was not fully debited");
+            return;
+        }
+        if (!after.moles().containsKey(lavaSpecies)
+                || Math.abs(after.moles().get(lavaSpecies) - 0.5) > 1.0e-9) {
+            helper.fail("unrelated species was debited");
+            return;
+        }
+        ContentCell recorded = held.get(ElesoraComponents.CONTENT_CELL.get());
+        if (recorded == null || recorded.empty()
+                || !recorded.moles().containsKey(waterSpecies)) {
+            helper.fail("bucket did not record exactly the debited species");
+            return;
+        }
+        if (Math.abs(before.totalMoles() - after.totalMoles() - recorded.totalMoles())
+                > 1.0e-9) {
+            helper.fail("fill did not conserve moles");
+            return;
+        }
+        LiquidBucketInteraction.use(level, pos, player,
+                net.minecraft.world.InteractionHand.MAIN_HAND);
+        ContentCell restored = LiquidFieldManager.cell(level, pos);
+        if (!restored.moles().containsKey(waterSpecies)
+                || !restored.moles().containsKey(lavaSpecies)
+                || Math.abs(restored.totalMoles() - before.totalMoles()) > 1.0e-9) {
+            helper.fail("pouring the recorded bucket did not close the ledger");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void bucketFillFromPartialCellRecordsPartialVolume(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER);
+        level.setBlock(pos, Blocks.OAK_STAIRS.defaultBlockState(), 3);
+        List<ElementCount> water = CompositionStore.get(
+                ResourceLocation.parse("minecraft:water_bucket"));
+        if (water.isEmpty()) {
+            helper.fail("water bucket anchor composition missing");
+            return;
+        }
+        CompositionData waterSpecies = new CompositionData("X", water);
+        ContentCell before = new ContentCell(0.25, Map.of(waterSpecies, 0.25), 300.0);
+        ContentField.get(level).put(pos, before);
+
+        net.minecraft.world.entity.player.Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BUCKET));
+        LiquidBucketInteraction.use(level, pos, player,
+                net.minecraft.world.InteractionHand.MAIN_HAND);
+        net.minecraft.world.item.ItemStack held = player.getItemInHand(
+                net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (!held.is(net.minecraft.world.item.Items.WATER_BUCKET)) {
+            helper.fail("partial fill did not produce the fluid bucket");
+            return;
+        }
+        ContentCell recorded = held.get(ElesoraComponents.CONTENT_CELL.get());
+        if (recorded == null || recorded.empty()) {
+            helper.fail("partial fill did not record its content");
+            return;
+        }
+        if (Math.abs(recorded.volume() - 0.25) > 1.0e-9
+                || Math.abs(recorded.totalMoles() - 0.25) > 1.0e-9) {
+            helper.fail("partial fill conjured a full bucket");
+            return;
+        }
+        if (!LiquidFieldManager.cell(level, pos).empty()) {
+            helper.fail("partial fill left a residual cell");
+            return;
+        }
+        LiquidBucketInteraction.use(level, pos, player,
+                net.minecraft.world.InteractionHand.MAIN_HAND);
+        ContentCell restored = LiquidFieldManager.cell(level, pos);
+        if (Math.abs(restored.volume() - before.volume()) > 1.0e-9
+                || Math.abs(restored.totalMoles() - before.totalMoles()) > 1.0e-9) {
+            helper.fail("partial fill did not close the ledger");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
     public static void ledgerSpreadsToNeighbour(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {

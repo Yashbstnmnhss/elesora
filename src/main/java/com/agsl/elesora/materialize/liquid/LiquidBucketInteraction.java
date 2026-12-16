@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.liquid;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.view.ContainerView;
+import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.substance.compound.ElementCount;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -60,6 +61,14 @@ public final class LiquidBucketInteraction {
             return InteractionResult.PASS;
         }
         ItemStack held = player.getItemInHand(hand);
+        ContentCell stored = held.get(ElesoraComponents.CONTENT_CELL.get());
+        if (stored != null && !stored.empty()) {
+            LiquidFieldManager.insert(level, pos, stored);
+            player.setItemInHand(hand,
+                    ItemUtils.createFilledResult(held, player, new ItemStack(shell)));
+            playSound(level, pos, "bucket_empty");
+            return InteractionResult.CONSUME;
+        }
         List<ElementCount> counts = CompositionStore.get(heldId);
         if (counts.isEmpty()) {
             return InteractionResult.PASS;
@@ -97,9 +106,7 @@ public final class LiquidBucketInteraction {
                         extraction.volume(), extraction.sample().temperature());
                 return InteractionResult.PASS;
             }
-            player.setItemInHand(hand, ItemUtils.createFilledResult(player.getItemInHand(hand),
-                    player, new ItemStack(filled)));
-            playSound(level, pos, "bucket_fill");
+            record(level, pos, hand, player, filled, reservoirSample(extraction));
             return InteractionResult.CONSUME;
         }
         for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
@@ -109,13 +116,34 @@ public final class LiquidBucketInteraction {
             if (filled == null) {
                 continue;
             }
-            LiquidFieldManager.remove(level, pos, LiquidVolume.FULL);
-            player.setItemInHand(hand, ItemUtils.createFilledResult(player.getItemInHand(hand),
-                    player, new ItemStack(filled)));
-            playSound(level, pos, "bucket_fill");
+            ContentCell removed = LiquidFieldManager.takeSpecies(level, pos, entry.getKey(),
+                    LiquidVolume.FULL);
+            if (removed.empty()) {
+                continue;
+            }
+            record(level, pos, hand, player, filled, removed);
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;
+    }
+
+    private static ContentCell reservoirSample(Reservoir.Extraction extraction) {
+        List<ElementCount> counts = extraction.sample().composition().counts();
+        double moles = 0.0;
+        for (ElementCount count : counts) {
+            moles += count.count();
+        }
+        return ContentCell.of(extraction.sample().composition(), moles, extraction.volume(),
+                extraction.sample().temperature());
+    }
+
+    private static void record(ServerLevel level, BlockPos pos, InteractionHand hand,
+                               Player player, Item filled, ContentCell content) {
+        ItemStack result = ItemUtils.createFilledResult(player.getItemInHand(hand), player,
+                new ItemStack(filled));
+        result.set(ElesoraComponents.CONTENT_CELL.get(), content);
+        player.setItemInHand(hand, result);
+        playSound(level, pos, "bucket_fill");
     }
 
     private static ResourceLocation matchingItem(List<ResourceLocation> candidates,

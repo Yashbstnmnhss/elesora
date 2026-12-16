@@ -326,6 +326,32 @@ public final class LiquidFieldManager {
         return removed;
     }
 
+    public static ContentCell takeSpecies(ServerLevel level, BlockPos pos,
+                                          CompositionData species, double volume) {
+        ContentField field = ContentField.get(level);
+        ContentCell current = field.cell(pos);
+        Double owned = current.moles().get(species);
+        if (current.empty() || species == null || owned == null || owned <= 0.0
+                || volume <= 0.0) {
+            return ContentCell.EMPTY;
+        }
+        ElementTable table = ElementTableHolder.get();
+        double available = current.volume()
+                * LiquidLayers.volumeShare(table, current, species);
+        double taken = Math.min(volume, available);
+        if (taken <= 1.0e-9) {
+            return ContentCell.EMPTY;
+        }
+        double moles = owned * (taken / available);
+        ContentCell remaining = current.removeFraction(Map.of(species, moles), taken);
+        field.put(pos, remaining);
+        if (remaining.empty()) {
+            clearWaterlogged(level, pos);
+        }
+        sync(level, pos);
+        return ContentCell.of(species, moles, taken, current.temperature());
+    }
+
     public static void restore(ServerLevel level, BlockPos pos, ContentCell cell) {
         if (cell == null || cell.empty()) {
             return;
