@@ -6,7 +6,7 @@ import java.util.List;
 
 public record Token(Kind kind, String text, String value, int number) {
     public enum Kind {
-        VALENCE, POLARITY, TAG, UNKNOWN, ANY, ATTACH, BOND, RING,
+        VALENCE, POLARITY, TAG, UNKNOWN, ANY, VARIABLE, ATTACH, BOND, RING,
         DOT, ARROW, CONDITION, SHORTCUT, TILDE, BRACE_OPEN, BRACE_CLOSE
     }
 
@@ -32,6 +32,10 @@ public record Token(Kind kind, String text, String value, int number) {
 
     public static Token any() {
         return new Token(Kind.ANY, "*", "", 0);
+    }
+
+    public static Token variable(int number) {
+        return new Token(Kind.VARIABLE, "$" + number, "$" + number, number);
     }
 
     public static Token attach() {
@@ -89,8 +93,8 @@ public record Token(Kind kind, String text, String value, int number) {
     }
 
     public static boolean atomLike(Kind kind) {
-        return classLike(kind) || kind == Kind.UNKNOWN || kind == Kind.ANY || kind == Kind.RING
-                || kind == Kind.BRACE_OPEN || kind == Kind.BRACE_CLOSE;
+        return classLike(kind) || kind == Kind.UNKNOWN || kind == Kind.ANY || kind == Kind.VARIABLE
+                || kind == Kind.RING || kind == Kind.BRACE_OPEN || kind == Kind.BRACE_CLOSE;
     }
 
     public static List<Token> sortedAtom(List<Token> classes) {
@@ -104,6 +108,7 @@ public record Token(Kind kind, String text, String value, int number) {
             case VALENCE -> 0;
             case POLARITY -> 1;
             case TAG -> 2;
+            case VARIABLE -> 3;
             default -> 3;
         };
     }

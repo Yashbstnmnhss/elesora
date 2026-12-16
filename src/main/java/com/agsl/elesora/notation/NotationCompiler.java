@@ -29,6 +29,14 @@ public final class NotationCompiler {
         JsonObject result = new JsonObject();
         result.addProperty("condition", "minecraft:all_of");
         result.add("terms", terms);
+        List<NotationBinding.Group> groups = NotationBinding.compile(tokens);
+        if (!groups.isEmpty()) {
+            JsonArray bindings = new JsonArray();
+            for (NotationBinding.Group group : groups) {
+                bindings.add(group.spec());
+            }
+            result.add("bindings", bindings);
+        }
         return result;
     }
 

@@ -12,7 +12,10 @@ public enum NotationError {
     E_TOO_MANY_TOKENS,
     E_CONDITION_RANGE,
     E_ARROW_SIDE_EMPTY,
-    E_RING_TOO_DEEP;
+    E_RING_TOO_DEEP,
+    E_INVALID_VARIABLE,
+    E_DUPLICATE_VARIABLE,
+    E_INVALID_BINDING;
 
     public String code() {
         return name();
