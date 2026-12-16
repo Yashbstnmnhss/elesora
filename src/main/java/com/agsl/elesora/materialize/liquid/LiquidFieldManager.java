@@ -165,13 +165,9 @@ public final class LiquidFieldManager {
             nextCell = nextCell.withTemperature(mixed);
         }
         field.put(pos, nextCell);
-        BlockState state = level.getBlockState(pos);
-        boolean waterloggable = state.hasProperty(BlockStateProperties.WATERLOGGED);
-        boolean grew = nextCell.volume() > current.volume() + 1.0e-9;
-        if (waterloggable && grew && !state.getValue(BlockStateProperties.WATERLOGGED)) {
-            state = state.setValue(BlockStateProperties.WATERLOGGED, true);
-            level.setBlock(pos, state, 2);
-        }
+        boolean waterloggable = level.getBlockState(pos).hasProperty(
+                BlockStateProperties.WATERLOGGED);
+        clearWaterlogged(level, pos);
         if (transfer.rejectedVolume() <= 0.0 || budget <= 0) {
             return transfer.rejectedVolume();
         }

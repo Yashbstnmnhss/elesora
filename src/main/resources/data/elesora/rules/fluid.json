@@ -95,6 +95,15 @@
       "rate_scale": 0.05,
       "max_fraction": 0.5,
       "vapor": "a"
+    },
+    {
+      "a": "minecraft:water_bucket",
+      "b": "minecraft:lava_bucket",
+      "mode": "hard",
+      "ea": 24.0,
+      "rate_scale": 0.05,
+      "max_fraction": 0.5,
+      "vapor": "b"
     }
   ],
   "phase": {

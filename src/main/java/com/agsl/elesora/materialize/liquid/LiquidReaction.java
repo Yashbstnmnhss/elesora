@@ -7,7 +7,10 @@ import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.thermo.FreeEnergy;
+import com.agsl.elesora.thermo.ThermoHolder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 
@@ -61,6 +64,65 @@ public final class LiquidReaction {
         return false;
     }
 
+    public static ContentCell reactWithReservoir(ServerLevel level, BlockPos pos, ContentCell cell,
+                                                 ElementTable table) {
+        if (table == null || cell.empty()) {
+            return cell;
+        }
+        for (Direction direction : Direction.values()) {
+            ReservoirRules.Entry entry = Reservoir.entryAt(level, pos.relative(direction));
+            if (entry == null) {
+                continue;
+            }
+            CompositionData boundary = speciesOf(entry.composition().toString());
+            if (boundary == null) {
+                continue;
+            }
+            ContentCell reacted = reactWithBoundary(level, pos, cell, table, boundary);
+            if (reacted != cell) {
+                return reacted;
+            }
+        }
+        return cell;
+    }
+
+    private static ContentCell reactWithBoundary(ServerLevel level, BlockPos pos, ContentCell cell,
+                                                 ElementTable table, CompositionData boundary) {
+        for (FluidRules.ReactionAnchor anchor : FluidRules.get().reactions()) {
+            CompositionData left = speciesOf(anchor.a());
+            CompositionData right = speciesOf(anchor.b());
+            if (left == null || right == null) {
+                continue;
+            }
+            boolean boundaryIsLeft = same(boundary, left);
+            boolean boundaryIsRight = same(boundary, right);
+            if (boundaryIsLeft == boundaryIsRight) {
+                continue;
+            }
+            boolean vaporizesCell = boundaryIsLeft
+                    ? "b".equalsIgnoreCase(anchor.vapor())
+                    : "a".equalsIgnoreCase(anchor.vapor());
+            if (!vaporizesCell) {
+                continue;
+            }
+            CompositionData cellSpecies = boundaryIsLeft ? right : left;
+            Map.Entry<CompositionData, Double> found =
+                    find(cell, cellSpecies, cell.moles().keySet());
+            if (found == null) {
+                continue;
+            }
+            double moles = found.getValue() * fraction(anchor, cell.temperature());
+            if (moles <= 1.0e-9) {
+                continue;
+            }
+            if (level != null) {
+                inject(level, pos, table, found.getKey(), moles, cell.temperature());
+            }
+            return cell.remove(found.getKey(), moles);
+        }
+        return cell;
+    }
+
     private static ContentCell reactPair(ServerLevel level, BlockPos pos, ContentCell cell,
                                         ElementTable table,
                                         Collection<CompositionData> allowed) {
@@ -75,11 +137,7 @@ public final class LiquidReaction {
             if (first == null || second == null) {
                 continue;
             }
-            double rate = com.agsl.elesora.thermo.FreeEnergy.rate(anchor.activationEnergy(),
-                    Math.max(1.0, cell.temperature()),
-                    com.agsl.elesora.thermo.ThermoHolder.get());
-            double fraction = Math.min(anchor.maxFraction(),
-                    Math.max(0.0, rate * anchor.rateScale()));
+            double fraction = fraction(anchor, cell.temperature());
             if (anchor.retain()) {
                 CompositionData product = product(table, left, right);
                 double load = cell.moles().getOrDefault(product, 0.0)
@@ -115,6 +173,16 @@ public final class LiquidReaction {
             return cell.remove(vapor.getKey(), moles);
         }
         return cell;
+    }
+
+    private static double fraction(FluidRules.ReactionAnchor anchor, double temperature) {
+        double rate = FreeEnergy.rate(anchor.activationEnergy(), Math.max(1.0, temperature),
+                ThermoHolder.get());
+        return Math.min(anchor.maxFraction(), Math.max(0.0, rate * anchor.rateScale()));
+    }
+
+    private static boolean same(CompositionData first, CompositionData second) {
+        return first != null && second != null && first.counts().equals(second.counts());
     }
 
     private static CompositionData product(ElementTable table, CompositionData first,

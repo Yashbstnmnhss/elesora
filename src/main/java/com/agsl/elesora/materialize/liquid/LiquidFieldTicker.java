@@ -54,11 +54,16 @@ public final class LiquidFieldTicker {
             TreeSet<BlockPos> changed = new TreeSet<>();
             for (Map.Entry<BlockPos, ContentCell> entry : field.snapshot().entrySet()) {
                 ContentCell cell = entry.getValue();
-                if (cell.moles().size() < 2) {
+                if (cell.empty()) {
                     continue;
                 }
-                ContentCell reacted = LiquidReaction.react(level, entry.getKey(), cell,
-                        reactionTable);
+                ContentCell reacted = cell.moles().size() >= 2
+                        ? LiquidReaction.react(level, entry.getKey(), cell, reactionTable)
+                        : cell;
+                if (reacted == cell) {
+                    reacted = LiquidReaction.reactWithReservoir(level, entry.getKey(), cell,
+                            reactionTable);
+                }
                 if (reacted != cell) {
                     field.put(entry.getKey(), reacted);
                     changed.add(entry.getKey());
