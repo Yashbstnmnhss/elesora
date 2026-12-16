@@ -1,5 +1,8 @@
 {
     "itemGroup.elesora": "Elesora",
+    "elesora.container.refuse": "内容转移被拒绝：%s",
+    "elesora.container.deposited": "内容已存入容器",
+    "elesora.container.withdrawn": "内容已从容器取出",
     "elesora.gauge.pressure": "压力",
     "elesora.gauge.temperature": "温度",
     "elesora.gauge.value": "%s",
