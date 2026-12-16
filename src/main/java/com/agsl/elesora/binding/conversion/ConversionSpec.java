@@ -10,7 +10,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public record ConversionSpec(ResourceLocation id, List<Selector> from, List<Selector> to,
-                             String method, String kind) {
+                             String method, String kind, GrowthFields growth) {
+    public ConversionSpec(ResourceLocation id, List<Selector> from, List<Selector> to,
+                          String method, String kind) {
+        this(id, from, to, method, kind, GrowthFields.EMPTY);
+    }
+
     public static DataResult<ConversionSpec> decode(JsonElement element) {
         if (element == null || !element.isJsonObject()) {
             return DataResult.error(() -> "conversion must be a json object");
@@ -46,8 +51,16 @@ public record ConversionSpec(ResourceLocation id, List<Selector> from, List<Sele
         }
         String method = object.has("method") ? object.get("method").getAsString() : "unknown";
         String kind = object.has("kind") ? object.get("kind").getAsString() : "conversion";
+        GrowthFields growth = GrowthFields.EMPTY;
+        if (object.has("growth")) {
+            DataResult<GrowthFields> decodedGrowth = GrowthFields.decode(object.get("growth"));
+            if (decodedGrowth.error().isPresent()) {
+                return DataResult.error(() -> decodedGrowth.error().get().message());
+            }
+            growth = decodedGrowth.result().orElseThrow();
+        }
         return DataResult.success(new ConversionSpec(id, List.copyOf(sources), List.copyOf(targets),
-                method, kind));
+                method, kind, growth));
     }
 
     private static DataResult<List<Selector>> selectors(JsonElement element) {

@@ -1,0 +1,12 @@
+{
+  "id": "elesora:compost_bone_meal",
+  "from": ["#elesora:compostable"],
+  "to": ["minecraft:bone_meal"],
+  "method": "decompose",
+  "kind": "decompose",
+  "growth": {
+    "medium": ["elesora:mineral"],
+    "layers": 7,
+    "yield": "elesora:values/compost_layer_chance"
+  }
+}

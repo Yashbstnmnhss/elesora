@@ -1,0 +1,13 @@
+{
+  "id": "elesora:grow_oak",
+  "from": ["minecraft:oak_sapling"],
+  "to": ["minecraft:oak_log"],
+  "method": "soil",
+  "kind": "growth",
+  "growth": {
+    "soil": ["minecraft:dirt"],
+    "medium": ["elesora:air", "elesora:water", "elesora:nutrient"],
+    "byproduct": ["minecraft:oak_leaves", "minecraft:apple"],
+    "yield": "elesora:values/growth_yield_tree"
+  }
+}

@@ -14,5 +14,8 @@
   ],
   "backbone_role": "elesora:backbone",
   "trace_role": "elesora:trace",
-  "default_environment": "elesora:arid"
+  "default_environment": "elesora:arid",
+  "plant_organs": ["root", "stem", "wood", "leaf", "fruit", "seed", "flower"],
+  "plant_environments": ["aquatic", "arid", "cold", "temperate", "nether", "end"],
+  "kingdoms": ["plant", "fungus"]
 }

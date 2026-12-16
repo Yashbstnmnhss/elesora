@@ -2,7 +2,7 @@
 
 > 状态：设计草案；决策见 `DECISIONS.md`（B7–B9、C1–C5）。
 > 一句话：植物复用生物物质的三因子，只是器官轴不同；作物是一条**生长关系**，不是一组物品。
-> 实现状态（2026-12-15）：`binding/conversion/growth_bone_meal.json`（`method=bone_meal`、`kind=growth`）与 `binding/container/composter.json` 已存在；`growth/`、`decompose/`、催熟逻辑与堆肥配方**未实现**。
+> 实现状态（2026-12-16，v1/A 层纯描述）：`rules/biology.json` 声明器官轴/环境/王国；`binding/conversion/` 下 `growth_wheat.json`、`growth_oak.json`（树共用生长关系）、`growth_bone_meal.json`（`catalyst`+`consumed`，组成不变）、`decompose_bone_meal.json`（`layers=7`+`mineral` 介质）已数据化，生长/堆肥概率走 `binding/value/`；`binding.growth.PlantRelations` 提供确定性支撑/守恒与堆肥成员合并求值，`PlantForm` 是器官/环境/王国的只读视图。`binding/container/composter.json` 保留为原版反应容器描述；C9（改原版堆肥桶行为）押后，未加 mixin/事件。`growth/`、`decompose/` 顶层目录未新增。证据：`PlantRelationsTest`、`PlantDataShapeTest`。
 
 ---
 
