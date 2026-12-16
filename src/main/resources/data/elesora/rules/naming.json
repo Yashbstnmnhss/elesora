@@ -1,0 +1,13 @@
+{
+  "unknown": "?",
+  "unknown_symbol": "?",
+  "forbidden": [],
+  "labels": {
+    "class:bond_pair": "bond pair",
+    "class:angle": "angle",
+    "class:ring4": "four ring",
+    "motif:m1_bond_pair": "bond pair motif",
+    "motif:m2_angle": "angle motif",
+    "motif:m3_ring4": "four ring motif"
+  }
+}

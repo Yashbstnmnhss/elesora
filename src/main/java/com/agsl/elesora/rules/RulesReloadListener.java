@@ -46,6 +46,7 @@ import com.agsl.elesora.materialize.liquid.HeatRules;
 import com.agsl.elesora.materialize.liquid.ReservoirRules;
 import com.agsl.elesora.presentation.lang.LanguageRules;
 import com.agsl.elesora.presentation.lang.LocalizedNames;
+import com.agsl.elesora.presentation.lang.NamingRules;
 import com.agsl.elesora.reaction.KineticsHolder;
 import com.agsl.elesora.reaction.KineticsRules;
 import com.agsl.elesora.substance.element.*;
@@ -686,6 +687,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             MarkovNames names = load(manager, "rules/markov_en.json", MarkovNames.CODEC, MarkovNames.DEFAULT);
             TagRules tags = load(manager, "rules/tags.json", TagRules.CODEC, TagRules.DEFAULT);
             LanguageRules languages = load(manager, "rules/languages.json", LanguageRules.CODEC, LanguageRules.DEFAULT);
+            EnchantRules enchant = loadRequired(manager, "rules/enchant.json", EnchantRules.CODEC);
+            NamingRules naming = loadRequired(manager, "rules/naming.json", NamingRules.CODEC);
             Map<String, Map<String, String>> localized = new HashMap<>();
             for (String code : languages.codes()) {
                 localized.put(code, load(manager, "lang/" + code + ".json",
@@ -841,7 +844,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
                     lootItems, lootEntityDrops, Map.copyOf(values), counts, predicates, materialClasses, forms,
                     alloys, storage, geoEnvironments, equipmentRules, Map.copyOf(equipment), views,
-                    organs, environments);
+                    organs, environments, enchant, naming);
         }, prepareExecutor);
 
         CompletableFuture<?> waited = barrier.wait(prepared);
@@ -851,6 +854,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             ElesoraRules.set(snapshot.law(), snapshot.names());
             TagRegistry.set(snapshot.tags());
             LocalizedNames.set(snapshot.localized());
+            EnchantRules.Holder.set(snapshot.enchantRules());
+            NamingRules.Holder.set(snapshot.namingRules());
             ThermoHolder.set(snapshot.thermo());
             KineticsHolder.set(snapshot.kinetics());
             BindingRulesHolder.set(snapshot.binding());
@@ -1044,6 +1049,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                                  Map<ResourceLocation, EquipmentSpec> equipment,
                                  ViewSpecs views,
                                  List<OrganSpec> organs,
-                                 List<EnvironmentSpec> environments) {
+                                 List<EnvironmentSpec> environments,
+                                 EnchantRules enchantRules,
+                                 NamingRules namingRules) {
     }
 }

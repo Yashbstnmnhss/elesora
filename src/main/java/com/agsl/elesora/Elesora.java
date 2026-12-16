@@ -25,6 +25,8 @@ import com.agsl.elesora.platform.firework.FireworkServer;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.platform.network.ElementTablePayload;
 import com.agsl.elesora.platform.network.ModNetworking;
+import com.agsl.elesora.presentation.lang.NameOverrideSavedData;
+import com.agsl.elesora.presentation.lang.NamingRules;
 import com.agsl.elesora.presentation.text.FormulaText;
 import com.agsl.elesora.container.ReactionEnvironment;
 import com.agsl.elesora.reaction.ReactionContext;
@@ -955,6 +957,76 @@ public class Elesora {
                                     false);
                             return 1;
                         }))
+                .then(Commands.literal("enchant")
+                        .executes(context -> {
+                            var player = context.getSource().getPlayer();
+                            if (player == null) {
+                                context.getSource().sendFailure(Component.literal("no player"));
+                                return 0;
+                            }
+                            ItemStack stack = player.getMainHandItem();
+                            if (stack.isEmpty()) {
+                                context.getSource().sendFailure(Component.literal("empty hand"));
+                                return 0;
+                            }
+                            EnchantRules rules = EnchantRules.Holder.current();
+                            if (rules == null) {
+                                context.getSource().sendFailure(Component.literal("enchant rules not loaded"));
+                                return 0;
+                            }
+                            ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+                            EnchantView.Projection projection = EnchantView.of(stack, ElementTableHolder.get(),
+                                    rules, StructureSpec.Holder.match(id));
+                            context.getSource().sendSuccess(() -> Component.literal(
+                                            "enchant target=" + projection.bindingTarget()
+                                                    + " levels=" + projection.levels()
+                                                    + " fatigue=" + projection.fatigue()
+                                                    + " capacity=" + Math.round(projection.capacity() * 100) / 100.0
+                                                    + " attributes=" + projection.attributes()),
+                                    false);
+                            return 1;
+                        }))
+                .then(Commands.literal("name")
+                        .then(Commands.literal("set")
+                                .then(Commands.argument("key", StringArgumentType.word())
+                                        .then(Commands.argument("name", StringArgumentType.greedyString())
+                                                .executes(context -> {
+                                                    String key = StringArgumentType.getString(context, "key");
+                                                    String name = StringArgumentType.getString(context, "name");
+                                                    NameOverrideSavedData data = NameOverrideSavedData.getOrCreate(
+                                                            context.getSource().getLevel(),
+                                                            RulesReloadListener.contentHash());
+                                                    data.set(key, name);
+                                                    context.getSource().sendSuccess(() -> Component.literal(
+                                                            "name " + key + "=" + name), false);
+                                                    return 1;
+                                                }))))
+                        .then(Commands.literal("clear")
+                                .then(Commands.argument("key", StringArgumentType.word())
+                                        .executes(context -> {
+                                            String key = StringArgumentType.getString(context, "key");
+                                            NameOverrideSavedData data = NameOverrideSavedData.getOrCreate(
+                                                    context.getSource().getLevel(),
+                                                    RulesReloadListener.contentHash());
+                                            data.clear(key);
+                                            context.getSource().sendSuccess(() -> Component.literal(
+                                                    "name " + key + " cleared"), false);
+                                            return 1;
+                                        })))
+                        .then(Commands.literal("get")
+                                .then(Commands.argument("key", StringArgumentType.word())
+                                        .executes(context -> {
+                                            String key = StringArgumentType.getString(context, "key");
+                                            NamingRules naming = NamingRules.Holder.current();
+                                            String value = NameOverrideSavedData.getOrCreate(
+                                                    context.getSource().getLevel(),
+                                                    RulesReloadListener.contentHash()).name(key);
+                                            String shown = value == null
+                                                    ? (naming == null ? key : naming.unknown()) : value;
+                                            context.getSource().sendSuccess(() -> Component.literal(
+                                                    "name " + key + "=" + shown), false);
+                                            return 1;
+                                        }))))
                 .then(Commands.literal("binding")
                         .then(Commands.literal("stats")
                                 .executes(context -> {
