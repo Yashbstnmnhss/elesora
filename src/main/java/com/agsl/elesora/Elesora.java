@@ -738,6 +738,37 @@ public class Elesora {
                                                                 "pos"),
                                                 StringArgumentType.getString(context,
                                                         "formula"))))))
+                .then(Commands.literal("container")
+                        .then(Commands.literal("get")
+                                .executes(context -> containerGet(context.getSource(),
+                                        containerTarget(context.getSource())))
+                                .then(Commands.argument("pos",
+                                                net.minecraft.commands.arguments.coordinates
+                                                        .BlockPosArgument.blockPos())
+                                        .executes(context -> containerGet(context.getSource(),
+                                                net.minecraft.commands.arguments.coordinates
+                                                        .BlockPosArgument.getBlockPos(context,
+                                                                "pos")))))
+                        .then(Commands.literal("set")
+                                .executes(context -> containerSet(context.getSource(),
+                                        containerTarget(context.getSource())))
+                                .then(Commands.argument("pos",
+                                                net.minecraft.commands.arguments.coordinates
+                                                        .BlockPosArgument.blockPos())
+                                        .executes(context -> containerSet(context.getSource(),
+                                                net.minecraft.commands.arguments.coordinates
+                                                        .BlockPosArgument.getBlockPos(context,
+                                                                "pos")))))
+                        .then(Commands.literal("clear")
+                                .executes(context -> containerClear(context.getSource(),
+                                        containerTarget(context.getSource())))
+                                .then(Commands.argument("pos",
+                                                net.minecraft.commands.arguments.coordinates
+                                                        .BlockPosArgument.blockPos())
+                                        .executes(context -> containerClear(context.getSource(),
+                                                net.minecraft.commands.arguments.coordinates
+                                                        .BlockPosArgument.getBlockPos(context,
+                                                                "pos"))))))
                 .then(Commands.literal("debugscene")
                         .executes(context -> debugScene(context.getSource(),
                                 BlockPos.containing(context.getSource().getPosition()), 6, false))
@@ -1342,6 +1373,83 @@ public class Elesora {
             case "blue" -> 0.90;
             default -> 0.50;
         };
+    }
+
+    private static BlockPos containerTarget(CommandSourceStack source) {
+        var player = source.getPlayer();
+        if (player != null) {
+            net.minecraft.world.phys.HitResult hit = player.pick(6.0, 1.0F, false);
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+                return ((net.minecraft.world.phys.BlockHitResult) hit).getBlockPos();
+            }
+        }
+        return BlockPos.containing(source.getPosition());
+    }
+
+    private static int containerGet(CommandSourceStack source, BlockPos pos) {
+        ServerLevel level = source.getLevel();
+        if (!WorkstationContainer.supports(level, pos)) {
+            source.sendFailure(Component.literal("block is not a resolved workstation at "
+                    + pos.toShortString()));
+            return 0;
+        }
+        String id = WorkstationContainer.spaceId(pos);
+        com.agsl.elesora.materialize.liquid.ContentCell cell = WorkstationContainer.get(level, pos);
+        ContainerKind kind = WorkstationContainer.kind(level, pos).orElse(ContainerKind.BARREL);
+        Ambient ambient = AmbientSampler.sample(level, pos);
+        ThermoSystem system = WorkstationContainer.system(level, pos, ambient, cell);
+        double total = cell.totalMoles();
+        source.sendSuccess(() -> Component.literal("container space=" + id
+                + " kind=" + kind
+                + " volume=" + Math.round(cell.volume() * 1000.0) / 1000.0
+                + " moles=" + Math.round(total * 1000.0) / 1000.0
+                + " species=" + cell.moles().size()
+                + " temperature=" + Math.round(cell.temperature() * 100.0) / 100.0
+                + " boundary=" + system.boundary()
+                + " thermal=" + system.thermal()
+                + " systemTemperature=" + Math.round(system.temperature() * 100.0) / 100.0
+                + " systemPressure=" + Math.round(system.pressure() * 100.0) / 100.0
+                + " systemVolume=" + system.volume()), false);
+        return 1;
+    }
+
+    private static int containerSet(CommandSourceStack source, BlockPos pos) {
+        var player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("no player"));
+            return 0;
+        }
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty()) {
+            source.sendFailure(Component.literal("empty hand"));
+            return 0;
+        }
+        com.agsl.elesora.materialize.liquid.ContentCell cell =
+                stack.get(ElesoraComponents.CONTENT_CELL.get());
+        if (cell == null || cell.empty()) {
+            source.sendFailure(Component.literal("held item has no content_cell component"));
+            return 0;
+        }
+        if (!WorkstationContainer.set(source.getLevel(), pos, cell)) {
+            source.sendFailure(Component.literal("block is not a resolved workstation at "
+                    + pos.toShortString()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("container set "
+                + WorkstationContainer.spaceId(pos)
+                + " volume=" + Math.round(cell.volume() * 1000.0) / 1000.0
+                + " moles=" + Math.round(cell.totalMoles() * 1000.0) / 1000.0), false);
+        return 1;
+    }
+
+    private static int containerClear(CommandSourceStack source, BlockPos pos) {
+        if (!WorkstationContainer.clear(source.getLevel(), pos)) {
+            source.sendFailure(Component.literal("no container at " + pos.toShortString()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("container cleared "
+                + WorkstationContainer.spaceId(pos)), false);
+        return 1;
     }
 
     private static int fillContentCell(CommandSourceStack source, String formula) {

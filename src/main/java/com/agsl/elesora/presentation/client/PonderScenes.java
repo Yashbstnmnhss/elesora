@@ -17,6 +17,8 @@ public final class PonderScenes {
             ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "content_display");
     private static final ResourceLocation COMPOUND_SAMPLE =
             ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "compound_sample");
+    private static final ResourceLocation CONTAINER =
+            ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "container");
     private static final ResourceLocation FLUIDS_TAG =
             ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "fluids");
 
@@ -32,6 +34,7 @@ public final class PonderScenes {
                 .register();
         helper.addTagToComponent(CONTENT_DISPLAY, FLUIDS_TAG);
         helper.addTagToComponent(COMPOUND_SAMPLE, FLUIDS_TAG);
+        helper.addTagToComponent(CONTAINER, FLUIDS_TAG);
     }
 
     public static void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> helper) {
@@ -45,6 +48,7 @@ public final class PonderScenes {
         StoryBoardEntry roundTrip = helper.addStoryBoard(COMPOUND_SAMPLE, "layered_liquids",
                 PonderScenes::sampleRoundTrip, FLUIDS_TAG);
         roundTrip.orderAfter(Elesora.MODID, "sample_carrier");
+        helper.addStoryBoard(CONTAINER, "layered_liquids", PonderScenes::containerState, FLUIDS_TAG);
     }
 
     private static void layeredLiquids(SceneBuilder scene, SceneBuildingUtil util) {
@@ -159,6 +163,38 @@ public final class PonderScenes {
                 .text("Density grouping then reconstructs the same layer order.")
                 .independent(0);
         scene.idle(90);
+        scene.markAsFinished();
+    }
+
+    private static void containerState(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("container_state", "Container State");
+        scene.getScene().setPointOfInterest(new Vec3(4.5, 2.0, 4.5));
+        scene.addInstruction(ponderScene -> ponderScene.setPointOfInterest(new Vec3(4.5, 2.0, 4.5)));
+        scene.configureBasePlate(0, 0, 9);
+        scene.showBasePlate();
+        scene.world().showSection(util.select().fromTo(2, 1, 2, 6, 4, 6), Direction.UP);
+        scene.scaleSceneView(0.8F);
+        scene.idle(20);
+
+        scene.overlay().showText(80)
+                .text("One block is the workstation; its internal space is identified by cell:<pos>.")
+                .independent(0);
+        scene.idle(90);
+
+        scene.overlay().showText(80)
+                .text("That space holds one ContentCell: volume, species moles and temperature.")
+                .independent(0);
+        scene.idle(90);
+
+        scene.overlay().showText(80)
+                .text("Replace the block at the same position: the id is unchanged, so state reconnects.")
+                .independent(0);
+        scene.idle(90);
+
+        scene.overlay().showText(70)
+                .text("Layers and pressure are derived views; this scene only explains, never writes back.")
+                .independent(0);
+        scene.idle(80);
         scene.markAsFinished();
     }
 }
