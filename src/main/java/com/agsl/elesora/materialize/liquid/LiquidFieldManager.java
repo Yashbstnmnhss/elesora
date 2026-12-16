@@ -555,25 +555,11 @@ public final class LiquidFieldManager {
             return;
         }
         double movedVolume = source.volume() * Math.min(1.0, fraction);
-        ElementTable table = ElementTableHolder.get();
-        ContentCell reduced = source.remove(movedVolume);
-        field.put(from, reduced);
-        double accepted = 0.0;
-        for (Map.Entry<CompositionData, Double> entry : source.moles().entrySet()) {
-            double share = LiquidLayers.volumeShare(table, source, entry.getKey());
-            double speciesVolume = movedVolume * share;
-            double rejected = addBatch(level, to, entry.getKey(),
-                    entry.getValue() * (movedVolume / source.volume()), speciesVolume,
-                    source.temperature());
-            accepted += Math.max(0.0, speciesVolume - rejected);
+        ContentCell moving = remove(level, from, movedVolume);
+        ContentCell left = insert(level, to, moving);
+        if (!left.empty()) {
+            restore(level, from, left);
         }
-        if (accepted < movedVolume - 1.0e-9) {
-            double refundVolume = movedVolume - accepted;
-            ContentCell refund = new ContentCell(refundVolume,
-                    scaled(source, refundVolume / source.volume()), source.temperature());
-            restore(level, from, refund);
-        }
-        sync(level, to);
     }
 
 }
