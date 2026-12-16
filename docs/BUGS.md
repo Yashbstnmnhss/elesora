@@ -269,3 +269,14 @@ ConservationTest 扩展        端到端三律：支撑⊆输入 / 计数不增 
 | V10 | **（原 V4）组成条只有彩色药丸+符号/计数，看不出原子分数、对比弱**：`ClientSegmentBar` BAR 由 8 加到 11，条内显示百分比，窄段与长标签增加图例行（`SegmentLabels.needsLegend/legend` 总是带 `symbol percent%`），文字对比改为 `SegmentLabels.contrastText` 按亮度选深色/白色，段间分隔与顶缘暗线增强边界。颜色仍取 segment tint，无具体元素名 | `SegmentLabelsTest.legendAlwaysShowsTheAtomicFraction/narrowKnownSegmentsRequestALegend/legendTextKeepsContrastOnLightAndDarkSegments`；`gradlew test` 654/0 |
 | V11 | **（原 V5）未知元素与已知元素并排显示成 `I?2`（问号内嵌计数）**：`ElementShare.display()` 对未知份额只返回 `?`，`CompositionBar.segments()` 用它作段标签；`SubstanceText.plain()` 对未知份额不再追加 count（剪贴板不再出现 `?2`）；未知段保持灰色整段 + `?`，条内不再附加百分比。修复不依赖具体元素名 | `CompositionBarTest.unknownSegmentIsOnlyAQuestionMark`、`SubstanceTextTest.unknownSharesNeverEmbedTheirCountInTheSymbol`（既有 GameTest `TextComponentGameTests.partiallyKnownCompositionShowsUnknownAsOneGreyQuestionMark` 仍覆盖整条渲染路径）；`gradlew test` 654/0 |
 
+---
+
+## 十三、绑定缺陷 worktree 修复登记（X26–X27）
+
+| # | 问题 | 证据 |
+|---|---|---|
+| X26 **[已修复 2026-12-16]**（X24） | `preds/` 条件词汇与 `AGENTS.md` §10 不一致。MCP 核对 1.21.1（`LootItemConditionType(MapCodec)`、`RegistryCodecs.homogeneousList`、`LootItemCondition.DIRECT_CODEC`）后收敛为「原版语义 + 5 个已注册扩展叶子」：`BindingPrimitives.PREDICATE_EXTENSIONS` 为唯一扩展清单（item_id/target_tag/lacks_tag/block_item/match_block），`CONSTRAINT_TYPES` 删除无 loot condition 的 `has_tag/ratio/range/phase_is`、补 `block_item`；`Predicates.flatten` 对清单外 `elesora:` 词汇打 WARN 并拒绝（不再静默解析失败）。删除越界的 `is_container`/`is_anchor` loot condition，`binding/exception/{anchor,container_view}.json` 改用 `minecraft:any_of` + `elesora:item_id` 枚举同一物品集（数据驱动，无新选择器语言）。`preds/water_not_flammable.json` 把流体 tag `#minecraft:water` 改为 `elesora:item_id minecraft:water_bucket`，锚点首次真实命中。测试：`PredicateVocabularyTest`、`PredicateDataShapeTest`、`PredicateGameTests.documentedConditionTypesAreRegistered/unsupportedConditionVocabularyIsRejected/waterNotFlammableAnchorHitsItsItem`；单测 653/0、GameTest 164/164 | `BindingPrimitives.java`；`PredicateConditions.java`；`Predicates.flatten`；`preds/water_not_flammable.json`；`binding/exception/{anchor,container_view}.json` |
+| X27 **[已修复 2026-12-16]**（X12） | `Porosity` 缓存 key 只有 `Block`，但结果依赖可变的组合/元素表/结构规则/孔隙规则。为 `CompositionStore`、`ElementTableHolder`、`StructureSpec.Holder`、`PorosityRules.Holder` 各加单调 `REVISION`（在 `put`/`clear`/`set` 递增），key 改为 `block + 四个 revision`；仍是 L3 内部查询（`CompositionStore` 未换成 materialize 依赖），无 L3→L4 反向依赖。测试：`PorosityCacheGameTests.porosityCachePartitionsByInputRevisions`（命中/分区/清空）、`CompositionStoreRevisionTest`（组合变更推进 revision）；单测 653/0、GameTest 164/164 | `binding/query/Porosity.java`；`binding/query/CompositionStore.java`；`substance/element/ElementTableHolder.java`；`binding/StructureSpec.java`；`binding/PorosityRules.java` |
+
+> 遗留设计决策：exception 的容器/锚点集合改为物品 id 枚举（快照），新增 `binding/container_view` 或 `binding/anchor` 条目时需同步这两个 exception 文件；或日后由 §10 裁决引入「binding 事实叶子」以消除该快照。
+

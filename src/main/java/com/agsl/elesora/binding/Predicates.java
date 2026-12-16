@@ -93,6 +93,11 @@ public final class Predicates {
         }
         JsonObject object = element.getAsJsonObject();
         String condition = string(object, "condition");
+        if (!BindingPrimitives.isSupportedCondition(condition)) {
+            Elesora.LOGGER.warn("unsupported predicate condition '{}': {}",
+                    condition, object);
+            return null;
+        }
         if (condition.endsWith(":reference")) {
             String name = string(object, "name");
             JsonElement referenced = name.isEmpty() ? null : PredicateSpecs.get(name);

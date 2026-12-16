@@ -2,8 +2,8 @@
   "condition": "minecraft:all_of",
   "terms": [
     {
-      "condition": "elesora:target_tag",
-      "tag": "#minecraft:water"
+      "condition": "elesora:item_id",
+      "id": "minecraft:water_bucket"
     },
     {
       "condition": "elesora:lacks_tag",

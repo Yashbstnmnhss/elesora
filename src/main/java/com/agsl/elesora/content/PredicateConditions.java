@@ -1,8 +1,6 @@
 package com.agsl.elesora.content;
 
 import com.agsl.elesora.Elesora;
-import com.agsl.elesora.binding.Anchors;
-import com.agsl.elesora.binding.view.ContainerView;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.HolderSet;
@@ -33,12 +31,6 @@ public final class PredicateConditions {
 
     public static final DeferredHolder<LootItemConditionType, LootItemConditionType> MATCH_BLOCK =
             TYPES.register("match_block", () -> new LootItemConditionType(MatchBlockCondition.CODEC));
-
-    public static final DeferredHolder<LootItemConditionType, LootItemConditionType> IS_CONTAINER =
-            TYPES.register("is_container", () -> new LootItemConditionType(ContainerCondition.CODEC));
-
-    public static final DeferredHolder<LootItemConditionType, LootItemConditionType> IS_ANCHOR =
-            TYPES.register("is_anchor", () -> new LootItemConditionType(AnchorCondition.CODEC));
 
     public static final DeferredHolder<LootItemConditionType, LootItemConditionType> TARGET_TAG =
             TYPES.register("target_tag", () -> new LootItemConditionType(TargetTagCondition.CODEC));
@@ -85,44 +77,6 @@ public final class PredicateConditions {
             return stack != null && !stack.isEmpty()
                     && stack.getItem() instanceof BlockItem blockItem
                     && blocks.contains(blockItem.getBlock().builtInRegistryHolder());
-        }
-    }
-
-    public record ContainerCondition() implements LootItemCondition {
-        public static final MapCodec<ContainerCondition> CODEC =
-                MapCodec.unit(ContainerCondition::new);
-
-        @Override
-        public LootItemConditionType getType() {
-            return IS_CONTAINER.get();
-        }
-
-        @Override
-        public boolean test(LootContext context) {
-            ItemStack stack = context.getParamOrNull(LootContextParams.TOOL);
-            if (stack == null || stack.isEmpty()) {
-                return false;
-            }
-            return ContainerView.of(BuiltInRegistries.ITEM.getKey(stack.getItem())).present();
-        }
-    }
-
-    public record AnchorCondition() implements LootItemCondition {
-        public static final MapCodec<AnchorCondition> CODEC =
-                MapCodec.unit(AnchorCondition::new);
-
-        @Override
-        public LootItemConditionType getType() {
-            return IS_ANCHOR.get();
-        }
-
-        @Override
-        public boolean test(LootContext context) {
-            ItemStack stack = context.getParamOrNull(LootContextParams.TOOL);
-            if (stack == null || stack.isEmpty()) {
-                return false;
-            }
-            return Anchors.anchored(BuiltInRegistries.ITEM.getKey(stack.getItem()));
         }
     }
 

@@ -13,18 +13,45 @@ public final class BindingPrimitives {
             "elesora:world_fact"
     );
 
+    public static final Set<String> PREDICATE_EXTENSIONS = Set.of(
+            "elesora:item_id",
+            "elesora:target_tag",
+            "elesora:lacks_tag",
+            "elesora:block_item",
+            "elesora:match_block"
+    );
+
+    public static final Set<String> PREDICATE_COMPOSITION = Set.of(
+            "minecraft:all_of",
+            "minecraft:any_of",
+            "minecraft:inverted",
+            "minecraft:reference",
+            "elesora:all_of",
+            "elesora:any_of",
+            "elesora:not",
+            "elesora:inverted",
+            "elesora:reference",
+            "all_of",
+            "any_of",
+            "not",
+            "inverted"
+    );
+
+    public static final Set<String> NON_LOOT_CONDITION_TYPES = Set.of(
+            "elesora:material_property"
+    );
+
     public static final Set<String> CONSTRAINT_TYPES = Set.of(
             "elesora:lacks_tag",
-            "elesora:ratio",
-            "elesora:range",
-            "elesora:phase_is",
             "elesora:target_tag",
             "elesora:item_id",
+            "elesora:block_item",
             "elesora:match_block",
             "elesora:all_of",
             "elesora:any_of",
             "elesora:not",
             "elesora:inverted",
+            "elesora:reference",
             "minecraft:all_of",
             "minecraft:any_of",
             "minecraft:inverted",
@@ -45,6 +72,15 @@ public final class BindingPrimitives {
     );
 
     private BindingPrimitives() {
+    }
+
+    public static boolean isSupportedCondition(String condition) {
+        if (condition == null || condition.isBlank() || condition.startsWith("minecraft:")) {
+            return true;
+        }
+        return PREDICATE_EXTENSIONS.contains(condition)
+                || PREDICATE_COMPOSITION.contains(condition)
+                || NON_LOOT_CONDITION_TYPES.contains(condition);
     }
 
     public static Set<String> all() {

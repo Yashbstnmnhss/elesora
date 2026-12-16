@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicLong;
 
 public record StructureSpec(ResourceLocation id, JsonElement when, StructureKind structure) {
     public static DataResult<StructureSpec> decode(JsonElement element) {
@@ -22,12 +23,18 @@ public record StructureSpec(ResourceLocation id, JsonElement when, StructureKind
 
     public static final class Holder {
         private static volatile List<StructureSpec> specs = List.of();
+        private static final AtomicLong REVISION = new AtomicLong();
 
         private Holder() {
         }
 
         public static void set(List<StructureSpec> value) {
             specs = value == null ? List.of() : List.copyOf(value);
+            REVISION.incrementAndGet();
+        }
+
+        public static long revision() {
+            return REVISION.get();
         }
 
         public static StructureKind match(ResourceLocation target) {

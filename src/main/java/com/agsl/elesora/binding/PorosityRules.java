@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 public record PorosityRules(Map<String, Double> base, double ring, double branch,
                             double packing, double min, double max, double opaque,
@@ -30,6 +31,7 @@ public record PorosityRules(Map<String, Double> base, double ring, double branch
 
     public static final class Holder {
         private static volatile PorosityRules rules = DEFAULT;
+        private static final AtomicLong REVISION = new AtomicLong();
 
         private Holder() {
         }
@@ -40,6 +42,11 @@ public record PorosityRules(Map<String, Double> base, double ring, double branch
 
         public static void set(PorosityRules value) {
             rules = value == null ? DEFAULT : value;
+            REVISION.incrementAndGet();
+        }
+
+        public static long revision() {
+            return REVISION.get();
         }
     }
 }
