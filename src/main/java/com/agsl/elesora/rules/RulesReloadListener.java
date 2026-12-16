@@ -726,6 +726,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<StructureSpec> structureSpecs = decodeAll(tree, "structure", StructureSpec::decode);
             List<ClassSpec> classSpecs = decodeAll(tree, "class", ClassSpec::decode);
             List<AbsorbentSpec> absorbents = decodeAll(tree, "absorbent", AbsorbentSpec::decode);
+            List<MotifSpec> motifs = decodeAll(tree, "motif", MotifSpec::decode);
             IsotopeRules isotopes = load(manager, "rules/isotopes.json",
                     IsotopeRules.CODEC, IsotopeRules.DEFAULT);
             PotionContentRules potionContents = load(manager, "rules/potion_content.json",
@@ -789,7 +790,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             Map<ResourceLocation, JsonElement> predicates = loadPredicates(manager);
             ViewSpecs views = new ViewSpecs(blockProperties, reactions, roles, media, conversions, domains,
                     palette, assets, containerViews, containerContents, primitiveSpecs, fieldSpecs,
-                    structureSpecs, classSpecs, absorbents, sources, atmospheres, recipeOutputsJson,
+                    structureSpecs, classSpecs, absorbents, motifs, sources, atmospheres, recipeOutputsJson,
                     recipeInputsJson, jsonRecipes, isotopes, potionContents, solverStages, gas, liquid,
                     heat, porosity, reservoir, debugScene, formProperties, formKinetics,
                     formConversions, formCapabilities, contentHash);
@@ -843,6 +844,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             StructureSpec.Holder.set(views.structureSpecs());
             ClassSpec.Holder.set(views.classSpecs());
             AbsorbentSpec.Holder.set(views.absorbents());
+            MotifSpec.Holder.set(views.motifs());
             SourceHolder.set(views.sources());
             AtmosphereHolder.set(views.atmospheres());
             RecipeJsonHolder.set(views.recipeOutputs(), views.recipeInputs(), views.jsonRecipes());
@@ -888,6 +890,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             Elesora.LOGGER.info("roles: {} entries", RoleHolder.size());
             Elesora.LOGGER.info("media: {} entries", MediumHolder.size());
             Elesora.LOGGER.info("conversions: {} entries", ConversionHolder.size());
+            Elesora.LOGGER.info("motifs: {} entries", MotifSpec.Holder.size());
             Elesora.LOGGER.info("sources: {} items", SourceHolder.size());
             Elesora.LOGGER.info("atmospheres: {} dimensions", AtmosphereHolder.size());
             Elesora.LOGGER.info("binding rules loaded: {} projections, {} anchors, {} contributions, {} observables, {} variants, {} containers",
@@ -922,6 +925,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<StructureSpec> structureSpecs,
             List<ClassSpec> classSpecs,
             List<AbsorbentSpec> absorbents,
+            List<MotifSpec> motifs,
             List<SourceSpec> sources,
             List<AtmosphereSpec> atmospheres,
             Set<ResourceLocation> recipeOutputs,
