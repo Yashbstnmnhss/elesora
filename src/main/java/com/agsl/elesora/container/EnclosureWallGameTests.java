@@ -19,7 +19,7 @@ public final class EnclosureWallGameTests {
     private EnclosureWallGameTests() {
     }
 
-    @GameTest(template = "empty", timeoutTicks = 60)
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "serial_enclos_wallStatePersistsAndReloadsByGeometry")
     public static void wallStatePersistsAndReloadsByGeometry(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos interior = helper.absolutePos(new BlockPos(2, 2, 2));

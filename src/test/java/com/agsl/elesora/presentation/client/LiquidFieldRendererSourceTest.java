@@ -22,8 +22,16 @@ class LiquidFieldRendererSourceTest {
                 "liquid surface must be lifted off block faces");
         assertTrue(text.contains("double offset = Math.min(SURFACE_OFFSET, height * 0.25);"),
                 "thin layers must not get a full-height surface offset");
-        assertTrue(text.contains("double top = Math.min(ceiling - 1.0e-4, bottom + height + offset);"),
-                "box top must stay below the container ceiling");
+        assertTrue(text.contains("double top = Math.min(ceiling + FILM, bottom + height + offset);"),
+                "box top must be lifted above the carrier face to be visible from above");
+        assertTrue(text.contains("double fill = Math.max(0.0, Math.min(1.0, cell.volume() / capacity));"),
+                "rendered height must follow the cell volume over its capacity");
+        assertTrue(text.contains("double from = consumed / cellVolume * fill;"),
+                "free layers must use the same fill fraction as contained layers");
+        assertTrue(text.contains("double to = (consumed + layer.height()) / cellVolume * fill;"),
+                "free layer tops must scale with the fill fraction");
+        assertFalse(text.contains("double from = consumed / cellVolume;"),
+                "free layers must not fill the whole shape regardless of volume");
     }
 
     @Test

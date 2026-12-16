@@ -48,6 +48,10 @@ public final class SubstanceText {
     public static String plain(List<ElementShare> shares) {
         StringBuilder builder = new StringBuilder();
         for (ElementShare share : shares) {
+            if (!share.known()) {
+                builder.append('?');
+                continue;
+            }
             builder.append(share.symbol());
             if (share.count() > 1) {
                 builder.append(share.count());

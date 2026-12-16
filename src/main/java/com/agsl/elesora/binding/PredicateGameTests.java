@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -140,6 +141,58 @@ public final class PredicateGameTests {
             }
         } finally {
             PredicateSpecs.set(saved);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void documentedConditionTypesAreRegistered(GameTestHelper helper) {
+        for (String id : new String[]{
+                "elesora:item_id", "elesora:target_tag", "elesora:lacks_tag",
+                "elesora:block_item", "elesora:match_block"}) {
+            if (!BuiltInRegistries.LOOT_CONDITION_TYPE.containsKey(ResourceLocation.parse(id))) {
+                helper.fail("documented condition type not registered: " + id);
+                return;
+            }
+        }
+        for (String id : new String[]{
+                "elesora:has_tag", "elesora:is_container", "elesora:is_anchor"}) {
+            if (BuiltInRegistries.LOOT_CONDITION_TYPE.containsKey(ResourceLocation.parse(id))) {
+                helper.fail("out-of-list condition type registered: " + id);
+                return;
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void unsupportedConditionVocabularyIsRejected(GameTestHelper helper) {
+        for (String condition : new String[]{
+                "elesora:has_tag", "elesora:ratio", "elesora:is_container"}) {
+            JsonElement element = JsonParser.parseString(
+                    "{\"condition\":\"" + condition + "\",\"tag\":\"x\"}");
+            if (Predicates.test(element, STONE)) {
+                helper.fail("unsupported condition matched: " + condition);
+                return;
+            }
+            if (Predicates.cachedParsed(element)) {
+                helper.fail("unsupported condition was cached: " + condition);
+                return;
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void waterNotFlammableAnchorHitsItsItem(GameTestHelper helper) {
+        ResourceLocation water = ResourceLocation.parse("minecraft:water_bucket");
+        if (!Anchors.anchored(water)) {
+            helper.fail("water_not_flammable anchor never hits its item");
+            return;
+        }
+        if (Anchors.anchored(STONE)) {
+            helper.fail("water_not_flammable anchor matched an unrelated item");
+            return;
         }
         helper.succeed();
     }

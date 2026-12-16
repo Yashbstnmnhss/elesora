@@ -5,6 +5,9 @@
     "minecraft:leather",
     "minecraft:rabbit_hide"
   ],
+  "tags": [
+    "#c:leathers"
+  ],
   "modifiers": [
     "gel"
   ]

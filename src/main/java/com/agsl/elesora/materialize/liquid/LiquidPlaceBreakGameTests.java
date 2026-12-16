@@ -41,7 +41,7 @@ public final class LiquidPlaceBreakGameTests {
     private LiquidPlaceBreakGameTests() {
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_breakingAWetBlockKeepsItsVolumeAsALevel")
     public static void breakingAWetBlockKeepsItsVolumeAsALevel(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -92,7 +92,7 @@ public final class LiquidPlaceBreakGameTests {
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_aTwoSpeciesCellSurvivesTheBreakUnchanged")
     public static void aTwoSpeciesCellSurvivesTheBreakUnchanged(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 2) {
@@ -197,7 +197,7 @@ public final class LiquidPlaceBreakGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_convertedFluidBlockKeepsItsBlockEntityAndMoles")
     public static void convertedFluidBlockKeepsItsBlockEntityAndMoles(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -206,6 +206,9 @@ public final class LiquidPlaceBreakGameTests {
         }
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(CENTER);
+        for (Direction direction : Direction.values()) {
+            level.setBlockAndUpdate(pos.relative(direction), Blocks.BARRIER.defaultBlockState());
+        }
         level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
                 .setValue(BlockStateProperties.WATERLOGGED, true));
         double cap = ContentCapacity.of(level, pos);
@@ -248,7 +251,7 @@ public final class LiquidPlaceBreakGameTests {
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_breakingWaterloggedBlockReleasesTheWholeCell")
     public static void breakingWaterloggedBlockReleasesTheWholeCell(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -630,7 +633,7 @@ public final class LiquidPlaceBreakGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120, required = false)
+    @GameTest(template = "empty", timeoutTicks = 120, required = false, batch = "serial_liquid_diagnosticCellInWaterloggedSpaceLifetime")
     public static void diagnosticCellInWaterloggedSpaceLifetime(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {

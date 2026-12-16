@@ -2,9 +2,12 @@ package com.agsl.elesora.presentation.text;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.function.ToIntFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SegmentLabelsTest {
     private static final ToIntFunction<String> SIX = text -> text.length() * 6;
@@ -25,15 +28,36 @@ class SegmentLabelsTest {
     }
 
     @Test
-    void belowLabelOnlyAppearsWhenTheBarLabelIsLost() {
-        assertEquals("", SegmentLabels.below("Ab", "67%", 60, SIX));
-        assertEquals("Ab", SegmentLabels.below("Ab", "67%", 30, SIX));
-        assertEquals("2 species 50%", SegmentLabels.below("2 species", "50%", 80, SIX));
-    }
-
-    @Test
     void unknownSymbolStaysASingleQuestionMark() {
         assertEquals("? 33%", SegmentLabels.inBar("?", "33%", 60, SIX));
         assertEquals("?", SegmentLabels.inBar("?", "33%", 20, SIX));
+    }
+
+    @Test
+    void legendAlwaysShowsTheAtomicFraction() {
+        assertEquals("Ab 67%", SegmentLabels.legend("Ab", "67%"));
+        assertEquals("67%", SegmentLabels.legend("", "67%"));
+        assertEquals("Ab", SegmentLabels.legend("Ab", ""));
+        assertEquals("?", SegmentLabels.legend("?", ""));
+    }
+
+    @Test
+    void narrowKnownSegmentsRequestALegend() {
+        List<SegmentBar.Segment> wide = List.of(
+                new SegmentBar.Segment(0x112233, 0.5, "Ab", true),
+                new SegmentBar.Segment(0x445566, 0.5, "Cd", true));
+        List<SegmentBar.Segment> narrow = List.of(
+                new SegmentBar.Segment(0x112233, 0.2, "Ab", true),
+                new SegmentBar.Segment(0x445566, 0.8, "Cd", true));
+        assertFalse(SegmentLabels.needsLegend(wide, 132));
+        assertTrue(SegmentLabels.needsLegend(narrow, 132));
+        assertFalse(SegmentLabels.needsLegend(List.of(
+                new SegmentBar.Segment(0x5C5C5C, 1.0, "?", false)), 132));
+    }
+
+    @Test
+    void legendTextKeepsContrastOnLightAndDarkSegments() {
+        assertEquals(0xFF101010, SegmentLabels.contrastText(0x66B0AF));
+        assertEquals(0xFFFFFFFF, SegmentLabels.contrastText(0x9D5357));
     }
 }

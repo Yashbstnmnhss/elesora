@@ -16,7 +16,7 @@ public record CompositionBar(List<ElementShare> shares) implements SegmentBar {
     @Override
     public List<Segment> segments() {
         return shares.stream()
-                .map(share -> new Segment(share.color(), share.fraction(), share.symbol(),
+                .map(share -> new Segment(share.color(), share.fraction(), share.display(),
                         share.known()))
                 .toList();
     }

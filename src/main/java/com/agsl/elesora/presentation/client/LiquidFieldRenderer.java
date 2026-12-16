@@ -99,12 +99,11 @@ public final class LiquidFieldRenderer {
             boolean contained = (state.hasProperty(BlockStateProperties.WATERLOGGED)
                     && state.getValue(BlockStateProperties.WATERLOGGED)) || partial;
             boolean absorbent = AbsorbentSpec.Holder.match(state.getBlock()) != null;
+            double capacity = Math.max(1.0e-9, ContentCapacity.of(level, pos));
+            double fill = Math.max(0.0, Math.min(1.0, cell.volume() / capacity));
             if (contained || absorbent) {
                 if (contained) {
                     List<AABB> voids = voidBoxes(state, shape);
-                    double capacity = Math.max(1.0e-9,
-                            ContentCapacity.of(level, pos));
-                    double fill = Math.max(0.0, Math.min(1.0, cell.volume() / capacity));
                     List<LiquidFieldPayload.Layer> stacked = cell.layers();
                     if (stacked.isEmpty()) {
                         stacked = List.of(new LiquidFieldPayload.Layer(cell.volume(), tint));
@@ -148,7 +147,6 @@ public final class LiquidFieldRenderer {
                         }
                     }
                 }
-                double capacity = Math.max(0.0, ContentCapacity.of(state, level, pos));
                 double wet = Math.max(Wetting.of(state, capacity, cell.volume()),
                         contained ? 0.6 : 0.0);
                 if (wet > 0.0) {
@@ -171,8 +169,8 @@ public final class LiquidFieldRenderer {
                 float red = ((color >> 16) & 0xFF) / 255.0F;
                 float green = ((color >> 8) & 0xFF) / 255.0F;
                 float blue = (color & 0xFF) / 255.0F;
-                double from = consumed / cellVolume;
-                double to = (consumed + layer.height()) / cellVolume;
+                double from = consumed / cellVolume * fill;
+                double to = (consumed + layer.height()) / cellVolume * fill;
                 for (AABB box : shape.toAabbs()) {
                     double range = box.maxY - box.minY;
                     double localBottom = box.minY + Math.min(1.0, from) * range;
@@ -454,7 +452,7 @@ public final class LiquidFieldRenderer {
             return;
         }
         double offset = Math.min(SURFACE_OFFSET, height * 0.25);
-        double top = Math.min(ceiling - 1.0e-4, bottom + height + offset);
+        double top = Math.min(ceiling + FILM, bottom + height + offset);
         if (top - bottom <= 1.0e-4) {
             return;
         }

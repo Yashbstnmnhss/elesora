@@ -141,18 +141,24 @@ public final class BindingSolver {
         if (!LootSourceHolder.isEntityDrop(target)) {
             return Optional.empty();
         }
-        return Optional.of(compose(target, target.toString(),
-                ProfileHolder.profileOf(target.toString()),
-                List.of("elesora:entity_drop"), observedPhase(target)));
+        return Optional.of(lootBinding(target, "elesora:entity_drop"));
     }
 
     private static Optional<Binding> worldStage(ResourceLocation target) {
         if (!LootSourceHolder.isWorldObtainable(target)) {
             return Optional.empty();
         }
-        return Optional.of(compose(target, target.toString(),
-                ProfileHolder.profileOf(target.toString()),
-                List.of("elesora:world_loot"), observedPhase(target)));
+        return Optional.of(lootBinding(target, "elesora:world_loot"));
+    }
+
+    static Binding lootBinding(ResourceLocation target, String source) {
+        List<ElementCount> derived = DropBiologySource.composition(target);
+        if (derived == null) {
+            return compose(target, target.toString(), ProfileHolder.profileOf(target.toString()),
+                    List.of(source), observedPhase(target));
+        }
+        return compose(target, target.toString(), Map.of(), List.of(source),
+                observedPhase(target), derived);
     }
 
     private static Optional<Binding> containerStage(ResourceLocation target) {
@@ -466,6 +472,11 @@ public final class BindingSolver {
 
     private static Binding compose(ResourceLocation target, String family, Map<String, Double> targets,
                                    List<String> matched, Phase phase) {
+        return compose(target, family, targets, matched, phase, null);
+    }
+
+    private static Binding compose(ResourceLocation target, String family, Map<String, Double> targets,
+                                   List<String> matched, Phase phase, List<ElementCount> derived) {
         ElementTable table = ElementTableHolder.get();
         Bundle bundle = BundleHolder.bundleOf(target);
         String label = family;
@@ -493,14 +504,16 @@ public final class BindingSolver {
         Phase substancePhase = SubstancePhase.get(matrixName);
         Phase solvePhase = substancePhase != null ? substancePhase : phase;
         List<ElementCount> allocated = null;
-        if (forced == null) {
+        if (forced == null && (derived == null || derived.isEmpty())) {
             allocated = foodComposition(table, target, solvePhase)
                     .or(() -> FeatureAllocator.allocate(table, FeatureStore.get(matrixName))
                             .filter(composition -> solvePhase == null
                                     || CompositionSolver.phaseOf(table, composition) == solvePhase))
                     .orElse(null);
         }
-        if (forced != null) {
+        if (derived != null && !derived.isEmpty()) {
+            matrix = Optional.of(List.copyOf(derived));
+        } else if (forced != null) {
             matrix = Optional.of(forced);
         } else if (allocated != null) {
             matrix = Optional.of(allocated);

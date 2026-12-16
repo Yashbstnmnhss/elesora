@@ -29,8 +29,6 @@ class PredicateDataShapeTest {
             "elesora:target_tag",
             "elesora:lacks_tag",
             "elesora:block_item",
-            "elesora:is_container",
-            "elesora:is_anchor",
             "elesora:material_property"
     );
 

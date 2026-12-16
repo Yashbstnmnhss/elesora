@@ -165,13 +165,9 @@ public final class LiquidFieldManager {
             nextCell = nextCell.withTemperature(mixed);
         }
         field.put(pos, nextCell);
-        BlockState state = level.getBlockState(pos);
-        boolean waterloggable = state.hasProperty(BlockStateProperties.WATERLOGGED);
-        boolean grew = nextCell.volume() > current.volume() + 1.0e-9;
-        if (waterloggable && grew && !state.getValue(BlockStateProperties.WATERLOGGED)) {
-            state = state.setValue(BlockStateProperties.WATERLOGGED, true);
-            level.setBlock(pos, state, 2);
-        }
+        boolean waterloggable = level.getBlockState(pos).hasProperty(
+                BlockStateProperties.WATERLOGGED);
+        clearWaterlogged(level, pos);
         if (transfer.rejectedVolume() <= 0.0 || budget <= 0) {
             return transfer.rejectedVolume();
         }
@@ -328,6 +324,32 @@ public final class LiquidFieldManager {
         }
         sync(level, pos);
         return removed;
+    }
+
+    public static ContentCell takeSpecies(ServerLevel level, BlockPos pos,
+                                          CompositionData species, double volume) {
+        ContentField field = ContentField.get(level);
+        ContentCell current = field.cell(pos);
+        Double owned = current.moles().get(species);
+        if (current.empty() || species == null || owned == null || owned <= 0.0
+                || volume <= 0.0) {
+            return ContentCell.EMPTY;
+        }
+        ElementTable table = ElementTableHolder.get();
+        double available = current.volume()
+                * LiquidLayers.volumeShare(table, current, species);
+        double taken = Math.min(volume, available);
+        if (taken <= 1.0e-9) {
+            return ContentCell.EMPTY;
+        }
+        double moles = owned * (taken / available);
+        ContentCell remaining = current.removeFraction(Map.of(species, moles), taken);
+        field.put(pos, remaining);
+        if (remaining.empty()) {
+            clearWaterlogged(level, pos);
+        }
+        sync(level, pos);
+        return ContentCell.of(species, moles, taken, current.temperature());
     }
 
     public static void restore(ServerLevel level, BlockPos pos, ContentCell cell) {
@@ -555,25 +577,11 @@ public final class LiquidFieldManager {
             return;
         }
         double movedVolume = source.volume() * Math.min(1.0, fraction);
-        ElementTable table = ElementTableHolder.get();
-        ContentCell reduced = source.remove(movedVolume);
-        field.put(from, reduced);
-        double accepted = 0.0;
-        for (Map.Entry<CompositionData, Double> entry : source.moles().entrySet()) {
-            double share = LiquidLayers.volumeShare(table, source, entry.getKey());
-            double speciesVolume = movedVolume * share;
-            double rejected = addBatch(level, to, entry.getKey(),
-                    entry.getValue() * (movedVolume / source.volume()), speciesVolume,
-                    source.temperature());
-            accepted += Math.max(0.0, speciesVolume - rejected);
+        ContentCell moving = remove(level, from, movedVolume);
+        ContentCell left = insert(level, to, moving);
+        if (!left.empty()) {
+            restore(level, from, left);
         }
-        if (accepted < movedVolume - 1.0e-9) {
-            double refundVolume = movedVolume - accepted;
-            ContentCell refund = new ContentCell(refundVolume,
-                    scaled(source, refundVolume / source.volume()), source.temperature());
-            restore(level, from, refund);
-        }
-        sync(level, to);
     }
 
 }

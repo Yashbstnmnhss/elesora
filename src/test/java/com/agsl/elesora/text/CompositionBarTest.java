@@ -30,4 +30,15 @@ class CompositionBarTest {
         assertTrue(new CompositionBar(List.of(
                 new ElementShare("?", 1, 0xFFFFFF, 1.0, false))).unknown());
     }
+
+    @Test
+    void unknownSegmentIsOnlyAQuestionMark() {
+        CompositionBar bar = new CompositionBar(List.of(
+                new ElementShare("Xx", 1, 0x112233, 0.5, true),
+                new ElementShare("?", 2, 0xAAAAAA, 0.5, false)));
+        assertEquals("Xx", bar.segments().get(0).label());
+        assertEquals("?", bar.segments().get(1).label());
+        assertFalse(bar.segments().get(1).known());
+        assertEquals("?", new ElementShare("Is", 2, 0xAAAAAA, 1.0, false).display());
+    }
 }

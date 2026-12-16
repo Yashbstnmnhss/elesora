@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class Porosity {
-    private static final Map<Block, Double> CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, Double> CACHE = new ConcurrentHashMap<>();
 
     private Porosity() {
     }
@@ -33,11 +33,21 @@ public final class Porosity {
         if (state == null || state.isAir()) {
             return 0.0;
         }
-        return CACHE.computeIfAbsent(state.getBlock(), Porosity::compute);
+        Block block = state.getBlock();
+        String key = BuiltInRegistries.BLOCK.getKey(block)
+                + ":composition=" + CompositionStore.revision()
+                + ":elements=" + ElementTableHolder.revision()
+                + ":structure=" + StructureSpec.Holder.revision()
+                + ":rules=" + PorosityRules.Holder.revision();
+        return CACHE.computeIfAbsent(key, ignored -> compute(block));
     }
 
     public static void clear() {
         CACHE.clear();
+    }
+
+    static int cachedEntries() {
+        return CACHE.size();
     }
 
     private static double compute(Block block) {

@@ -31,7 +31,7 @@ public final class ContainerStateGameTests {
         return Math.abs(actual - expected) < 1.0e-6;
     }
 
-    @GameTest(template = "empty", timeoutTicks = 60)
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "serial_contai_stateReconnectsAfterBlockIsReplacedAtSameSpace")
     public static void stateReconnectsAfterBlockIsReplacedAtSameSpace(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
@@ -89,7 +89,7 @@ public final class ContainerStateGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 60)
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "serial_contai_failedRescanDiscardsStateAndWarns")
     public static void failedRescanDiscardsStateAndWarns(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
@@ -123,7 +123,7 @@ public final class ContainerStateGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 60)
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "serial_contai_clientViewIsReadOnlyAndPreservesAmount")
     public static void clientViewIsReadOnlyAndPreservesAmount(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));

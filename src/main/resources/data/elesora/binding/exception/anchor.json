@@ -1,7 +1,14 @@
 {
   "id": "elesora:anchor",
   "when": {
-    "condition": "elesora:is_anchor"
+    "condition": "minecraft:any_of",
+    "terms": [
+      { "condition": "elesora:item_id", "id": "minecraft:armadillo_scute" },
+      { "condition": "elesora:item_id", "id": "minecraft:filled_map" },
+      { "condition": "elesora:item_id", "id": "minecraft:nether_star" },
+      { "condition": "elesora:item_id", "id": "minecraft:turtle_scute" },
+      { "condition": "elesora:item_id", "id": "minecraft:water_bucket" }
+    ]
   },
   "kind": "ANCHOR",
   "priority": 50

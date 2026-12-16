@@ -3,7 +3,14 @@
   "element_tag": "skeletal",
   "ids": [
     "minecraft:bone",
-    "minecraft:bone_block"
+    "minecraft:bone_block",
+    "minecraft:bone_meal",
+    "minecraft:shulker_shell",
+    "minecraft:turtle_scute"
+  ],
+  "tags": [
+    "#c:bones",
+    "#minecraft:skulls"
   ],
   "modifiers": []
 }

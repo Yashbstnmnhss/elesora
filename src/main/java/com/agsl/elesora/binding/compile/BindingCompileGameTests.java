@@ -23,7 +23,7 @@ public final class BindingCompileGameTests {
     private BindingCompileGameTests() {
     }
 
-    @GameTest(template = "empty", timeoutTicks = 60)
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "serial_bindin_queryDoesNotPublishComposition")
     public static void queryDoesNotPublishComposition(GameTestHelper helper) {
         Map<ResourceLocation, List<ElementCount>> saved = CompositionStore.all();
         CompositionStore.clear();
@@ -40,7 +40,7 @@ public final class BindingCompileGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 60)
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "serial_bindin_compilePublishesComposition")
     public static void compilePublishesComposition(GameTestHelper helper) {        Map<ResourceLocation, List<ElementCount>> saved = CompositionStore.all();
         CompositionStore.clear();
         try {
@@ -79,7 +79,7 @@ public final class BindingCompileGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 400)
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "serial_bindin_rebuildCommandRepublishes")
     public static void rebuildCommandRepublishes(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         Map<ResourceLocation, List<ElementCount>> saved = CompositionStore.all();
