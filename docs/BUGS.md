@@ -5,6 +5,7 @@
 > 清理：2026-12-14 删除已修复的 `content_display`、B4、B5、B6、B7、B8、B9、B10、B12、B13、B15、B16、B18、B20、B21、B22、A1、A2、A3、A4、A5、A6、D1、D3、D4、D5、D6、L1、L2、L4、L5、L6、L7、L9、L11、L12、L13、T1、T2、T3、T4、T5、T6、T7 条目（含 X2/X3/X8/X9/X10/X20/X21/X-MP3 重复项）；更新 X4/X19/X22 的当前行号与状态。
 > 说明：只记录已用 `file:line` 或运行日志确认的问题；未提交的推测不写入。已修复条目已从本清单删除。
 > 当前已验证：见各条目的运行记录；测试计数随并行改动会过时，执行前重跑 `gradlew test` / `runGameTestServer`。`java.*` 全限定名 3 行（见 X19）。
+> 占号（2026-12-16）：W43–W50 保留给液体缺陷 worktree；V8–V12 保留给视觉缺陷 worktree；X26–X30 保留给绑定缺陷 worktree。MVP worktree 不占缺陷号。
 
 ---
 
