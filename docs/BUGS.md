@@ -85,6 +85,10 @@ ConservationTest 扩展        端到端三律：支撑⊆输入 / 计数不增 
 
 **测试隔离缺陷（2026-12-15 发现）**：GameTest 位于 `src/main/java` 且共享同一个 `ServerLevel` 的 SavedData/静态 Store；`LiquidGameTests` 中有 14 处 `ContentField.get(level).clear()`（如 `LiquidGameTests.java:597,652,868,…`），`SampleCarrierGameTests.java:106,142` 同样清理全局字段。并行批次里一个测试的 `clear()` 会把其他测试的 `ContentField` 整表清空（实测 `size0=2 → size1=0`，`LiquidPlaceBreakGameTests.diagnosticCellInWaterloggedSpaceLifetime` 日志），导致跨测试的"液体消失/数量异常"假象。当前两条 required 断言（破坏转 level、双物种保持）在多次运行中稳定通过；涉及跨 tick 计数的断言不可靠，需按测试隔离（独立 SavedData key 或串行 batch）后再写。**`CompositionStore` 同样存在并行清空干涉**：`BindingCompileGameTests` 的 `queryDoesNotPublishComposition`/`compilePublishesComposition`/`rebuildCommandRepublishes` 会 `CompositionStore.clear()` 后快照恢复或 `binding reset` 重建，而 `LiquidGameTests.openLiquidsReactAfterMixing` 读取 `minecraft:water_bucket`/`lava_bucket` 锚点组成时可能在空窗期读到空表 → 报 `anchor compositions missing`（2026-12-15 复现一次、重跑通过；根因是全局静态 Store 在 GameTest 间共享，未彻底隔离，暂以 `openLiquidsReactAfterMixing` 最多 80 tick 重试缓解，其余依赖锚点组成的测试按同样风险对待，后续应把 GameTest 改为串行 batch 或独立 Store key）。另一处时序型不稳定：`LiquidGameTests.spreadHandoffConservesLedger` 显式调用 `LiquidFieldTicker.tick`，当测试恰好落在 `gameTime % 20 == 0` 时会触发 `evaporate`（620K 物种）吃掉 2%，与是否通过取决于批次时序（2026-12-15 观察到一次 4.0 → 3.92 失败、重跑通过）。
 
+| # | 问题 | 证据 |
+|---|---|---|
+| W50 | **GameTest 共享状态隔离（2026-12-16 修复）**：`docs/BUGS.md §七` 记录的缺陷——GameTest 位于 `src/main/java` 且共享同一 `ServerLevel` 的 SavedData/静态 Store，并行批次（每批 50 个）中一个测试的 `ContentField.clear()`/`CompositionStore.clear()` 会清空其他测试的账本，产生 `convertedFluidBlockKeepsItsBlockEntityAndMoles` 的 `moles 2.0 → 0.0` 假失败。修复：对 54 个跨 tick 或触碰共享 Store 的 GameTest 各赋独立 `serial_*` batch，使其单独成批、串行运行，`clear()` 不再与其他测试并发；并为 `convertedFluidBlockKeepsItsBlockEntityAndMoles` 的自身 cell 加邻位屏障，杜绝跨 tick 扩散造成的重复计数。断言未删未削弱、生产液体行为未改。`runGameTestServer` 连续三次 160/160 required 通过 | `docs/BUGS.md §七`；`LiquidGameTests.java`、`LiquidPlaceBreakGameTests.java`、`SampleCarrierGameTests.java`、`FormMaterializationGameTests.java`、`BindingCompileGameTests.java`、`WaterloggedWettingGameTests.java`、`ContainerStateGameTests.java`、`EnclosureWallGameTests.java` |
+
 ---
 
 ## 八、已验证正确的部分（不要重做）

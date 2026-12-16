@@ -27,7 +27,7 @@ import java.util.TreeSet;
 @GameTestHolder(Elesora.MODID)
 @PrefixGameTestTemplate(false)
 public final class SampleCarrierGameTests {
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_sample_sampleComponentCarriesLayersAndPoursBack")
     public static void sampleComponentCarriesLayersAndPoursBack(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 2) {
@@ -84,7 +84,7 @@ public final class SampleCarrierGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_sample_pourIntoSealedFullTargetKeepsTheRemainderOnce")
     public static void pourIntoSealedFullTargetKeepsTheRemainderOnce(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 2) {
@@ -132,7 +132,7 @@ public final class SampleCarrierGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_sample_pourIntoFullTargetSpillsWithoutKeepingASecondCopy")
     public static void pourIntoFullTargetSpillsWithoutKeepingASecondCopy(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -176,7 +176,7 @@ public final class SampleCarrierGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_sample_legacyCompositionStackMigratesOnPour")
     public static void legacyCompositionStackMigratesOnPour(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {

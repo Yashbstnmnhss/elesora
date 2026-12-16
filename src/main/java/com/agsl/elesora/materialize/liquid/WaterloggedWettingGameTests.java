@@ -441,7 +441,7 @@ public final class WaterloggedWettingGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_waterl_waterloggedChestDoesNotSpreadItsWater")
     public static void waterloggedChestDoesNotSpreadItsWater(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(CENTER);
@@ -457,7 +457,7 @@ public final class WaterloggedWettingGameTests {
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 200)
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "serial_waterl_waterloggedSceneSequenceDoesNotFlood")
     public static void waterloggedSceneSequenceDoesNotFlood(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -492,7 +492,7 @@ public final class WaterloggedWettingGameTests {
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 200)
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "serial_waterl_waterloggedStairsAloneDoNotSpread")
     public static void waterloggedStairsAloneDoNotSpread(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(CENTER);
@@ -509,7 +509,7 @@ public final class WaterloggedWettingGameTests {
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 200)
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "serial_waterl_waterloggedStairsWithCellDoNotSpread")
     public static void waterloggedStairsWithCellDoNotSpread(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -535,7 +535,7 @@ public final class WaterloggedWettingGameTests {
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 200)
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "serial_waterl_waterloggedChestNextToStairsDoNotSpread")
     public static void waterloggedChestNextToStairsDoNotSpread(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(CENTER);
@@ -615,7 +615,7 @@ public final class WaterloggedWettingGameTests {
                 || !level.getFluidState(pos.south()).isEmpty();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 200)
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "serial_waterl_fieldCellAloneDoesNotFlood")
     public static void fieldCellAloneDoesNotFlood(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {

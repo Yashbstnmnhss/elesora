@@ -250,7 +250,7 @@ public final class FormMaterializationGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_formma_formHeatTransitionsToLiquidAndConservesLedger")
     public static void formHeatTransitionsToLiquidAndConservesLedger(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -934,7 +934,7 @@ public final class FormMaterializationGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_formma_sealedContainerBlocksSaturatedVaporTransition")
     public static void sealedContainerBlocksSaturatedVaporTransition(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -1052,7 +1052,7 @@ public final class FormMaterializationGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_formma_latentHeatPinsTemperatureUntilTransitionCompletes")
     public static void latentHeatPinsTemperatureUntilTransitionCompletes(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {

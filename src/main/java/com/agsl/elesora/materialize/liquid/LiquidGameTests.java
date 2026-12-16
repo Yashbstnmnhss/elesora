@@ -38,7 +38,7 @@ public final class LiquidGameTests {
     private LiquidGameTests() {
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_placesCarrierWithComposition")
     public static void placesCarrierWithComposition(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -65,7 +65,7 @@ public final class LiquidGameTests {
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 200)
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "serial_liquid_sourceSpreadsToNeighbour")
     public static void sourceSpreadsToNeighbour(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -547,7 +547,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 200)
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "serial_liquid_openLiquidsReactAfterMixing")
     public static void openLiquidsReactAfterMixing(GameTestHelper helper) {
         openLiquidsReactAfterMixing(helper, 0);
     }
@@ -744,7 +744,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_ledgerSpreadsToNeighbour")
     public static void ledgerSpreadsToNeighbour(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -781,7 +781,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_immiscibleLiquidsFormLayers")
     public static void immiscibleLiquidsFormLayers(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 2) {
@@ -1007,7 +1007,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_layerTakeUsesClickedHeight")
     public static void layerTakeUsesClickedHeight(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 2) {
@@ -1132,7 +1132,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_reservoirSelectionFollowsSolubility")
     public static void reservoirSelectionFollowsSolubility(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 3) {
@@ -1194,7 +1194,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 240)
+    @GameTest(template = "empty", timeoutTicks = 240, batch = "serial_liquid_bodyIndexIsReusedWithinStaleTicks")
     public static void bodyIndexIsReusedWithinStaleTicks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos anchor = helper.absolutePos(CENTER).offset(0, 220, 0);
@@ -1241,7 +1241,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_reservoirMediumFollowsDominantSolvent")
     public static void reservoirMediumFollowsDominantSolvent(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 4) {
@@ -1321,7 +1321,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_spreadHandoffConservesLedger")
     public static void spreadHandoffConservesLedger(GameTestHelper helper) {
         if (helper.getLevel().getGameTime() % 20L == 0L) {
             helper.runAfterDelay(1, () -> spreadHandoffConservesLedger(helper));
@@ -1380,7 +1380,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 900)
+    @GameTest(template = "empty", timeoutTicks = 900, batch = "serial_liquid_bodyIndexHasNoPartitionCap")
     public static void bodyIndexHasNoPartitionCap(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos base = helper.absolutePos(CENTER).offset(0, 140, 0);
@@ -1419,7 +1419,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 600)
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "serial_liquid_oversizedBodySpansManyPartitions")
     public static void oversizedBodySpansManyPartitions(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos base = helper.absolutePos(CENTER).offset(0, 120, 0);
@@ -1468,7 +1468,7 @@ public final class LiquidGameTests {
         return Math.abs(before - after) <= scale * 1.0e-9;
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_staleArchiveEntryIsReconciled")
     public static void staleArchiveEntryIsReconciled(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -1515,7 +1515,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_unloadedChunkSummaryKeepsLedger")
     public static void unloadedChunkSummaryKeepsLedger(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -1557,7 +1557,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_legacySaveIsPrunedWithoutAccess")
     public static void legacySaveIsPrunedWithoutAccess(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(CENTER);
@@ -1596,7 +1596,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_representativesSurviveReload")
     public static void representativesSurviveReload(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(CENTER);
@@ -1631,7 +1631,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_vanishedReservoirStateIsReclaimed")
     public static void vanishedReservoirStateIsReclaimed(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(CENTER);
@@ -1677,7 +1677,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_blockEntityRelaxConservesLedger")
     public static void blockEntityRelaxConservesLedger(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -1716,7 +1716,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_ambientRelaxConservesLedger")
     public static void ambientRelaxConservesLedger(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -1758,7 +1758,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_heatLedgerConservesCellAndReservoir")
     public static void heatLedgerConservesCellAndReservoir(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -1810,7 +1810,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 240)
+    @GameTest(template = "empty", timeoutTicks = 240, batch = "serial_liquid_oversizedBodyUsesStablePartitionKey")
     public static void oversizedBodyUsesStablePartitionKey(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -1879,7 +1879,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_sameBodyUsesAveragePressure")
     public static void sameBodyUsesAveragePressure(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -1928,7 +1928,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_localPressureChangesPhaseFilter")
     public static void localPressureChangesPhaseFilter(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -2006,7 +2006,7 @@ public final class LiquidGameTests {
         };
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_phaseFilteredExtractionOnlyTouchesPhase")
     public static void phaseFilteredExtractionOnlyTouchesPhase(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 2) {
@@ -2097,7 +2097,7 @@ public final class LiquidGameTests {
                 com.agsl.elesora.thermo.ThermoHolder.get()).name();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_reservoirCompositionIsBodyLocal")
     public static void reservoirCompositionIsBodyLocal(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos first = helper.absolutePos(CENTER);
@@ -2142,7 +2142,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_reservoirBodiesAreIsolated")
     public static void reservoirBodiesAreIsolated(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos first = helper.absolutePos(CENTER);
@@ -2205,7 +2205,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_liquidReservoirConductionMovesHeat")
     public static void liquidReservoirConductionMovesHeat(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -2235,7 +2235,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_liquidConductionConservesHeat")
     public static void liquidConductionConservesHeat(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 2) {
@@ -2297,7 +2297,7 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_mixtureTemperatureUsesHeatCapacity")
     public static void mixtureTemperatureUsesHeatCapacity(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 2) {
