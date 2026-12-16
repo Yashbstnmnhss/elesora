@@ -5,5 +5,16 @@
     "minecraft:regeneration": "potion_medicinal",
     "minecraft:fire_resistance": "potion_insulating",
     "minecraft:speed": "potion_stimulant"
-  }
+  },
+  "tag_effects": {
+    "toxic": "minecraft:poison",
+    "antidote": "minecraft:regeneration",
+    "insulating": "minecraft:fire_resistance",
+    "energy": "minecraft:speed"
+  },
+  "concentration_roles": [
+    "elesora:functional",
+    "elesora:concentrator"
+  ],
+  "arrow_duration_scale": 20.0
 }

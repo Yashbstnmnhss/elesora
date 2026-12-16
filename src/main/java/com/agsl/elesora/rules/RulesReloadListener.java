@@ -740,6 +740,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     IsotopeRules.CODEC, IsotopeRules.DEFAULT);
             PotionContentRules potionContents = load(manager, "rules/potion_content.json",
                     PotionContentRules.CODEC, PotionContentRules.DEFAULT);
+            List<PotionSpec> potions = decodeAll(tree, "potion", PotionSpec::decode);
             List<String> solverStages = load(manager, "rules/solver.json",
                     SolverStages.CODEC, SolverStages.DEFAULT);
             DebugSceneRules debugScene = load(manager, "rules/debug_scene.json",
@@ -804,7 +805,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             ViewSpecs views = new ViewSpecs(blockProperties, reactions, roles, media, conversions, domains,
                     palette, assets, containerViews, containerContents, primitiveSpecs, fieldSpecs,
                     structureSpecs, classSpecs, absorbents, motifs, sources, atmospheres, recipeOutputsJson,
-                    recipeInputsJson, jsonRecipes, isotopes, potionContents, solverStages, gas, liquid,
+                    recipeInputsJson, jsonRecipes, isotopes, potionContents, potions, solverStages, gas, liquid,
                     heat, porosity, reservoir, debugScene, formProperties, formKinetics,
                     formConversions, formCapabilities, contentHash);
             return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
@@ -866,6 +867,11 @@ public final class RulesReloadListener implements PreparableReloadListener {
             RecipeJsonHolder.set(views.recipeOutputs(), views.recipeInputs(), views.jsonRecipes());
             IsotopeRules.set(views.isotopes());
             PotionContentRules.set(views.potionContents());
+            PotionBinding.Holder.set(views.potions());
+            Elesora.LOGGER.info("binding potions: {} mixtures", views.potions().size());
+            for (String warning : PotionBinding.consistencyWarnings(PotionBinding.vanillaEffects())) {
+                Elesora.LOGGER.warn("potion consistency: {}", warning);
+            }
             SolverStages.set(views.solverStages());
             GasRulesHolder.set(views.gas());
             FluidRules.set(views.fluid());
@@ -955,6 +961,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<RecipeJsonHolder.JsonRecipe> jsonRecipes,
             IsotopeRules isotopes,
             PotionContentRules potionContents,
+            List<PotionSpec> potions,
             List<String> solverStages,
             GasRules gas,
             FluidRules fluid,
