@@ -256,6 +256,9 @@ class PlantRelationsTest {
     @Test
     void sameOrganAndEnvironmentShareFormulaAndSpeciesIsAView() {
         BiologyRulesHolder.set(new BiologyRules(2.0, 6.0, 3.0,
+                0.6, 1.2, 1, 2, 3,
+                List.of("toxic", "gel", "membrane"), "elesora:backbone", "elesora:trace",
+                ResourceLocation.parse("elesora:arid"),
                 List.of("root", "stem", "wood", "leaf", "fruit", "seed", "flower"),
                 List.of("aquatic", "arid", "cold", "temperate", "nether", "end"),
                 List.of("plant", "fungus")));
