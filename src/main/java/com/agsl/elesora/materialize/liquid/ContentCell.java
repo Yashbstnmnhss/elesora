@@ -194,6 +194,27 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
         return new ContentCell(this.volume * (1.0 - removed / total), remaining, temperature);
     }
 
+    public ContentCell removeFraction(Map<CompositionData, Double> taken, double takenVolume) {
+        if (taken == null || taken.isEmpty() || takenVolume <= 0.0) {
+            return this;
+        }
+        Map<CompositionData, Double> remaining = new LinkedHashMap<>(moles);
+        for (Map.Entry<CompositionData, Double> entry : taken.entrySet()) {
+            Double current = remaining.get(entry.getKey());
+            if (current == null) {
+                continue;
+            }
+            double left = current - Math.max(0.0, entry.getValue());
+            if (left <= 1.0e-9) {
+                remaining.remove(entry.getKey());
+            } else {
+                remaining.put(entry.getKey(), left);
+            }
+        }
+        double volume = this.volume - Math.min(Math.max(0.0, takenVolume), this.volume);
+        return new ContentCell(volume, remaining, temperature);
+    }
+
     public ContentCell remove(CompositionData species, double amount) {
         Double current = moles.get(species);
         if (current == null || amount <= 0.0) {

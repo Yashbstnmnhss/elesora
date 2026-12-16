@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,7 +25,7 @@ public final class LiquidReaction {
 
     public static ContentCell react(ServerLevel level, BlockPos pos, ContentCell cell,
                                    ElementTable table) {
-        if (level == null || table == null || cell.moles().size() < 2) {
+        if (table == null || cell.moles().size() < 2) {
             return cell;
         }
         List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
@@ -79,6 +80,28 @@ public final class LiquidReaction {
                     com.agsl.elesora.thermo.ThermoHolder.get());
             double fraction = Math.min(anchor.maxFraction(),
                     Math.max(0.0, rate * anchor.rateScale()));
+            if (anchor.retain()) {
+                CompositionData product = product(table, left, right);
+                double load = cell.moles().getOrDefault(product, 0.0)
+                        / Math.max(1.0e-9, first.getValue() + second.getValue());
+                double equilibrium = ExtractionRules.Holder.get().equilibriumRatio();
+                fraction *= equilibrium <= 0.0 ? 1.0 : Math.max(0.0, 1.0 - load / equilibrium);
+                double limit = Math.min(first.getValue(), second.getValue());
+                double moles = limit * fraction;
+                if (moles <= 1.0e-9) {
+                    continue;
+                }
+                Map<CompositionData, Double> next = new LinkedHashMap<>(cell.moles());
+                double leftLeft = next.getOrDefault(first.getKey(), 0.0) - moles;
+                double rightLeft = next.getOrDefault(second.getKey(), 0.0) - moles;
+                if (leftLeft <= 1.0e-9 || rightLeft <= 1.0e-9) {
+                    continue;
+                }
+                next.put(first.getKey(), leftLeft);
+                next.put(second.getKey(), rightLeft);
+                next.merge(product, moles, Double::sum);
+                return new ContentCell(cell.volume(), next, cell.temperature());
+            }
             boolean vaporizeFirst = !"b".equalsIgnoreCase(anchor.vapor());
             Map.Entry<CompositionData, Double> vapor = vaporizeFirst ? first : second;
             Map.Entry<CompositionData, Double> contact = vaporizeFirst ? second : first;
@@ -86,10 +109,20 @@ public final class LiquidReaction {
             if (moles <= 1.0e-9) {
                 continue;
             }
-            inject(level, pos, table, vapor.getKey(), moles, cell.temperature());
+            if (level != null) {
+                inject(level, pos, table, vapor.getKey(), moles, cell.temperature());
+            }
             return cell.remove(vapor.getKey(), moles);
         }
         return cell;
+    }
+
+    private static CompositionData product(ElementTable table, CompositionData first,
+                                           CompositionData second) {
+        List<ElementCount> counts = new ArrayList<>(first.counts());
+        counts.addAll(second.counts());
+        GasSubstance substance = GasSubstance.of(table, counts);
+        return new CompositionData(substance.formula(), substance.counts());
     }
 
     private static void inject(ServerLevel level, BlockPos pos, ElementTable table,

@@ -3,7 +3,7 @@
 > 状态：设计草案 v1（2026-12-14）。决策见 `DECISIONS.md` NT1–NT10；`DV2` 已收口。
 > 一句话：**A 是真相（token 列表，可判决、可存档），B 是视图（Component 渲染，永不序列化）。**
 > 参照：真实化学记法的调研见 `REFERENCES.md`；谓词语义见 `AGENTS.md` §10。
-> 落地状态（2026-12-16）：v1 已实现词法/规范文本/谓词编译/行内与二维渲染；`notation.*` palette 键已在 `rules/palette.json`，标签与缩写由 `rules/notation.json` 提供；编辑器 hint 与跨 term 变量绑定（v2）未实现。
+> 落地状态（2026-12-16）：v1 已实现词法/规范文本/谓词编译/行内与二维渲染；`notation.*` palette 键已在 `rules/palette.json`，标签与缩写由 `rules/notation.json` 提供；跨 term 变量绑定（v2，`$n` → Motif + MotifMatcher）已实现；编辑器 hint 未实现。
 
 ---
 

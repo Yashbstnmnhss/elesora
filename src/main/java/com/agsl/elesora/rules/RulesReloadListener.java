@@ -40,11 +40,13 @@ import com.agsl.elesora.materialize.gas.engine.GasRules;
 import com.agsl.elesora.materialize.gas.engine.GasRulesHolder;
 import com.agsl.elesora.materialize.liquid.AbsorbentSpec;
 import com.agsl.elesora.materialize.liquid.DebugSceneRules;
+import com.agsl.elesora.materialize.liquid.ExtractionRules;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.HeatRules;
 import com.agsl.elesora.materialize.liquid.ReservoirRules;
 import com.agsl.elesora.presentation.lang.LanguageRules;
 import com.agsl.elesora.presentation.lang.LocalizedNames;
+import com.agsl.elesora.presentation.lang.NamingRules;
 import com.agsl.elesora.reaction.KineticsHolder;
 import com.agsl.elesora.reaction.KineticsRules;
 import com.agsl.elesora.substance.element.*;
@@ -685,6 +687,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             MarkovNames names = load(manager, "rules/markov_en.json", MarkovNames.CODEC, MarkovNames.DEFAULT);
             TagRules tags = load(manager, "rules/tags.json", TagRules.CODEC, TagRules.DEFAULT);
             LanguageRules languages = load(manager, "rules/languages.json", LanguageRules.CODEC, LanguageRules.DEFAULT);
+            EnchantRules enchant = loadRequired(manager, "rules/enchant.json", EnchantRules.CODEC);
+            NamingRules naming = loadRequired(manager, "rules/naming.json", NamingRules.CODEC);
             Map<String, Map<String, String>> localized = new HashMap<>();
             for (String code : languages.codes()) {
                 localized.put(code, load(manager, "lang/" + code + ".json",
@@ -790,6 +794,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             GasRules gas = load(manager, "rules/gas.json", GasRules.CODEC, GasRules.DEFAULT);
             FluidRules liquid = load(manager, "rules/fluid.json",
                     FluidRules.CODEC, FluidRules.DEFAULT);
+            ExtractionRules extraction = load(manager, "rules/extraction.json",
+                    ExtractionRules.CODEC, ExtractionRules.DEFAULT);
             HeatRules heat = load(manager, "rules/heat.json", HeatRules.CODEC, HeatRules.DEFAULT);
             PorosityRules porosity = load(manager, "rules/porosity.json",
                     PorosityRules.CODEC, PorosityRules.DEFAULT);
@@ -800,6 +806,9 @@ public final class RulesReloadListener implements PreparableReloadListener {
             }
             Elesora.LOGGER.info("gas rules: ambient={} diffusion={} turbulence={} vent={}",
                     gas.ambientPressure(), gas.diffusion(), gas.turbulence(), gas.boundaryVent());
+            Elesora.LOGGER.info("extraction rules: medium_fraction={} exponent={} equilibrium={}",
+                    extraction.mediumFraction(), extraction.distributionExponent(),
+                    extraction.equilibriumRatio());
             ContainerRules containers = loadContainers(manager);
             MaterialClasses materialClasses = load(manager, "rules/material_classes.json",
                     MaterialClasses.CODEC, MaterialClasses.EMPTY);
@@ -829,13 +838,13 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     palette, assets, containerViews, containerContents, primitiveSpecs, fieldSpecs,
                     structureSpecs, classSpecs, absorbents, motifs, sources, atmospheres, recipeOutputsJson,
                     recipeInputsJson, jsonRecipes, isotopes, potionContents, potions, solverStages, gas, liquid,
-                    heat, porosity, reservoir, debugScene, formProperties, formKinetics,
+                    extraction, heat, porosity, reservoir, debugScene, formProperties, formKinetics,
                     formConversions, formCapabilities, fireworkRules, contentHash);
             return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
                     ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
                     lootItems, lootEntityDrops, Map.copyOf(values), counts, predicates, materialClasses, forms,
                     alloys, storage, geoEnvironments, equipmentRules, Map.copyOf(equipment), views,
-                    organs, environments);
+                    organs, environments, enchant, naming);
         }, prepareExecutor);
 
         CompletableFuture<?> waited = barrier.wait(prepared);
@@ -845,6 +854,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             ElesoraRules.set(snapshot.law(), snapshot.names());
             TagRegistry.set(snapshot.tags());
             LocalizedNames.set(snapshot.localized());
+            EnchantRules.Holder.set(snapshot.enchantRules());
+            NamingRules.Holder.set(snapshot.namingRules());
             ThermoHolder.set(snapshot.thermo());
             KineticsHolder.set(snapshot.kinetics());
             BindingRulesHolder.set(snapshot.binding());
@@ -907,6 +918,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             SolverStages.set(views.solverStages());
             GasRulesHolder.set(views.gas());
             FluidRules.set(views.fluid());
+            ExtractionRules.Holder.set(views.extraction());
             HeatRules.Holder.set(views.heat());
             PorosityRules.Holder.set(views.porosity());
             Porosity.clear();
@@ -1001,6 +1013,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<String> solverStages,
             GasRules gas,
             FluidRules fluid,
+            ExtractionRules extraction,
             HeatRules heat,
             PorosityRules porosity,
             ReservoirRules reservoir,
@@ -1036,6 +1049,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                                  Map<ResourceLocation, EquipmentSpec> equipment,
                                  ViewSpecs views,
                                  List<OrganSpec> organs,
-                                 List<EnvironmentSpec> environments) {
+                                 List<EnvironmentSpec> environments,
+                                 EnchantRules enchantRules,
+                                 NamingRules namingRules) {
     }
 }

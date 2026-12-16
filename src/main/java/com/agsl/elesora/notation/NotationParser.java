@@ -30,7 +30,15 @@ public final class NotationParser {
             return fail(NotationError.E_EMPTY, -1, text);
         }
         try {
-            return new Scanner(text, registry, expanding).scan();
+            ParseResult result = new Scanner(text, registry, expanding).scan();
+            if (result.ok()) {
+                NotationError binding = NotationBinding.validate(result.tokens());
+                if (binding != null) {
+                    Elesora.LOGGER.warn("notation rejected {}: {}", binding.code(), text);
+                    return new ParseResult(List.of(), binding);
+                }
+            }
+            return result;
         } catch (Rejected rejection) {
             Elesora.LOGGER.warn("notation rejected {}: {}", rejection.error.code(), text);
             return new ParseResult(List.of(), rejection.error);
@@ -170,6 +178,10 @@ public final class NotationParser {
                     index++;
                     continue;
                 }
+                if (c == '$') {
+                    variable();
+                    continue;
+                }
                 if (c == 'v') {
                     valence();
                     continue;
@@ -252,6 +264,36 @@ public final class NotationParser {
             }
             addClass(Token.valence(number));
             index += 2;
+        }
+
+        private void variable() {
+            int cursor = index + 1;
+            while (cursor < source.length() && Character.isDigit(source.charAt(cursor))) {
+                cursor++;
+            }
+            if (cursor == index + 1) {
+                throw new Rejected(NotationError.E_INVALID_VARIABLE);
+            }
+            int number;
+            try {
+                number = Integer.parseInt(source.substring(index + 1, cursor));
+            } catch (NumberFormatException error) {
+                throw new Rejected(NotationError.E_INVALID_VARIABLE);
+            }
+            if (number < 1 || number > NotationBinding.MAX_VARIABLE) {
+                throw new Rejected(NotationError.E_INVALID_VARIABLE);
+            }
+            for (Token existing : atom) {
+                if (existing.kind() == Kind.VARIABLE) {
+                    throw new Rejected(NotationError.E_DUPLICATE_VARIABLE);
+                }
+            }
+            if (atom.isEmpty()) {
+                atoms++;
+            }
+            atom.add(Token.variable(number));
+            tildePending = false;
+            index = cursor;
         }
 
         private void tag() {

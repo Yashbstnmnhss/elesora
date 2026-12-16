@@ -1,6 +1,7 @@
 package com.agsl.elesora.content;
 
 import com.agsl.elesora.Elesora;
+import com.agsl.elesora.container.ContainerBlock;
 import com.agsl.elesora.materialize.device.GaugeBlockItem;
 import com.agsl.elesora.materialize.device.PressureGaugeBlock;
 import com.agsl.elesora.materialize.device.ThermometerBlock;
@@ -65,6 +66,13 @@ public final class ModBlocks {
                             .isSuffocating((state, level, pos) -> false)));
     public static final DeferredItem<BlockItem> CONTENT_DISPLAY_ITEM = ITEMS.register("content_display",
             () -> new BlockItem(CONTENT_DISPLAY.get(), new Item.Properties()));
+    public static final DeferredBlock<ContainerBlock> CONTAINER = BLOCKS.register("container",
+            () -> new ContainerBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(2.0F)
+                    .sound(SoundType.METAL)));
+    public static final DeferredItem<BlockItem> CONTAINER_ITEM = ITEMS.register("container",
+            () -> new BlockItem(CONTAINER.get(), new Item.Properties()));
 
     static {
         registerForm("block", FormBlocks.Cube::new, formProperties("block"));

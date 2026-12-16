@@ -1,6 +1,6 @@
 # 07 · Materialize · 气体 / 液体 / Form
 
-> 状态：**已实现 v1**（气体物理、液体账本与分层、reservoir、Form 系统）。
+> 状态：**已实现 v1**（气体物理、液体账本与分层、两相分数分配/萃取、reservoir、Form 系统）。
 > 代码：`com.agsl.elesora.materialize`（`gas/engine`、`liquid`、Form 相关类）。
 
 ---

@@ -78,6 +78,11 @@ public record ContainerRules(Map<ResourceLocation, ContainerSpec> containers,
         return spec == null ? 0.0 : Math.max(0.0, spec.conductance());
     }
 
+    public double capacityOf(ResourceLocation id) {
+        ContainerSpec spec = specOf(id).orElse(null);
+        return spec == null ? 0.0 : Math.max(0.0, spec.capacity());
+    }
+
     public List<String> validate() {
         List<String> errors = new ArrayList<>();
         for (Map.Entry<ResourceLocation, ContainerSpec> entry : containers.entrySet()) {

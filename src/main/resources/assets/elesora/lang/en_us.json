@@ -1,5 +1,7 @@
 {
     "itemGroup.elesora": "Elesora",
+    "block.elesora.container": "Container",
+    "item.elesora.container": "Container",
     "item.elesora.elebook": "Elesora Book",
     "elebook.hint": "ESC close",
     "elebook.board.compound": "Compounds",

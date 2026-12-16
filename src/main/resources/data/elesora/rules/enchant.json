@@ -1,0 +1,25 @@
+{
+  "capacity_weights": {
+    "crystallinity": 0.4,
+    "purity": 0.3,
+    "lattice_order": 0.3
+  },
+  "structures": {
+    "SINGLE_CRYSTAL": 1.0,
+    "POLYCRYSTAL": 0.66,
+    "GRANULAR": 0.33,
+    "FIBROUS": 0.33,
+    "AMORPHOUS": 0.0
+  },
+  "vanilla_scale": 22.0,
+  "tolerance": 0.25,
+  "unknown": "?",
+  "effects": {
+    "minecraft:sharpness": "edge",
+    "minecraft:efficiency": "hardness_brittleness",
+    "minecraft:unbreaking": "toughness",
+    "minecraft:protection": "areal_density",
+    "minecraft:fortune": "yield",
+    "minecraft:silk_touch": "integrity"
+  }
+}
