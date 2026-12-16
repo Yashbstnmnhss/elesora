@@ -1,6 +1,6 @@
 # 08 · 文本展示与 Ponder（v1）
 
-> 状态：文本层 v1 已实现；Ponder 软依赖与四个固定演示场景已实现，章节/封面受 Ponder 1.0.69 API 限制暂缓。
+> 状态：文本层 v1 已实现；Ponder 软依赖与五个固定演示场景（含 `container_state`）已实现，章节/封面受 Ponder 1.0.69 API 限制暂缓。
 > 代码：`presentation/text`（服务端可用的拼装）、`presentation/client`（渲染与状态）、`platform/network`（同步）。
 > 决策来源：`docs/systems/DECISIONS.md` PD1–PD24（本文覆盖与文本/Ponder 相关的部分）。
 
