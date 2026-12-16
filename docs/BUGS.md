@@ -252,3 +252,16 @@ ConservationTest 扩展        端到端三律：支撑⊆输入 / 计数不增 
 | W48 **[新]**（**已修复 2026-12-16**：`LiquidFieldManager.takeSpecies` 按质量体积份额只扣除匹配物种（上限 1 桶，volume<1 记部分量），桶用 `ElesoraComponents.CONTENT_CELL` 记录被扣内容，`pour` 优先按记录回注；单测 652/0、GameTest 162/162） | W27：从混合 cell 用桶取液时给的物种与账本扣除不一致（P2）。修复前 `fill` 选第一个匹配容器 id 的物种却 `remove(FULL)` 按比例扣掉**所有**物种，玩家拿单物种满桶、账本全量扣；cell 体积 <1 或含多物种时组成/数量不符 | `LiquidBucketInteraction.fill/pour/record/reservoirSample`；`LiquidFieldManager.takeSpecies`；GameTest `LiquidGameTests.bucketFillDebitsOnlyTheMatchingSpecies`、`bucketFillFromPartialCellRecordsPartialVolume` |
 | W49 **[新]**（**已修复 2026-12-16**：`ReservoirHeat.State.composition()` 复用 `ContentCell.mixture` 单一实现（每个非零元素至少 1 原子、丢弃空物种），不再独立绝对四舍五入；单测 652/0、GameTest 162/162） | W41：`ReservoirHeat.State.composition()` 与 W40 同型的绝对四舍五入，trace-only reservoir 可投影出 `CompositionData.EMPTY`（空式），派生视图成为伪身份 | `ReservoirHeat.State.composition()`；`ContentCell.mixture(Map)`（W40 单一 owner）；单测 `ReservoirHeatTest.traceOnlyReservoirKeepsItsFormulaAndAtoms`、`compositionKeepsEveryNonZeroElement` |
 
+---
+
+## 十二、视觉缺陷修复登记（V8–V11，2026-12-16，仅追加）
+
+> 对应 §六 的 V1/V3/V4/V5：占号见文件头预留说明；本节只追加修复记录，不改动原条目。
+
+| # | 问题与修复 | 证据 |
+|---|---|---|
+| V8 | **（原 V1）俯视只见灰色载体面与一圈彩色边框，分层色不可辨**：`LiquidFieldRenderer.box()` 把顶面钳在 `ceiling - 1e-4`，低于载体面，`ring()` 只抬高 0.0005。修复：顶面改为 `Math.min(ceiling + FILM, bottom + height + offset)`，顶面绘制在载体面之上；层间环由 `LiquidSurfaceColors` 从层 tint 派生并画在该顶面上，俯视即可区分层次；几何只抬面，不写回账本（R6） | `LiquidFieldRendererSourceTest.quadsAreEmittedOnceWithOffsetSurface`（断言新顶面公式）；`gradlew test` 654/0 |
+| V9 | **（原 V3）低液量自由 cell 被画成满高方盒**：非 contained 分支用 `consumed / cellVolume` 归一层高，忽略 `cell.volume()/capacity`。修复：在 `onRender` 统一计算 `fill = clamp(cell.volume()/capacity)`，contained 与自由分支共用；自由层 `from/to` 乘 `fill`，0.25 m³ 空气 cell 只画 0.25 高度。容量仍来自 `ContentCapacity`，无写回 | `LiquidFieldRendererSourceTest.quadsAreEmittedOnceWithOffsetSurface`（断言 `from/to` 乘 `fill` 且旧归一式不存在）；`gradlew test` 654/0 |
+| V10 | **（原 V4）组成条只有彩色药丸+符号/计数，看不出原子分数、对比弱**：`ClientSegmentBar` BAR 由 8 加到 11，条内显示百分比，窄段与长标签增加图例行（`SegmentLabels.needsLegend/legend` 总是带 `symbol percent%`），文字对比改为 `SegmentLabels.contrastText` 按亮度选深色/白色，段间分隔与顶缘暗线增强边界。颜色仍取 segment tint，无具体元素名 | `SegmentLabelsTest.legendAlwaysShowsTheAtomicFraction/narrowKnownSegmentsRequestALegend/legendTextKeepsContrastOnLightAndDarkSegments`；`gradlew test` 654/0 |
+| V11 | **（原 V5）未知元素与已知元素并排显示成 `I?2`（问号内嵌计数）**：`ElementShare.display()` 对未知份额只返回 `?`，`CompositionBar.segments()` 用它作段标签；`SubstanceText.plain()` 对未知份额不再追加 count（剪贴板不再出现 `?2`）；未知段保持灰色整段 + `?`，条内不再附加百分比。修复不依赖具体元素名 | `CompositionBarTest.unknownSegmentIsOnlyAQuestionMark`、`SubstanceTextTest.unknownSharesNeverEmbedTheirCountInTheSymbol`（既有 GameTest `TextComponentGameTests.partiallyKnownCompositionShowsUnknownAsOneGreyQuestionMark` 仍覆盖整条渲染路径）；`gradlew test` 654/0 |
+

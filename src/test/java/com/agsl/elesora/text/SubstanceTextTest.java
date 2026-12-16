@@ -36,6 +36,15 @@ class SubstanceTextTest {
     }
 
     @Test
+    void unknownSharesNeverEmbedTheirCountInTheSymbol() {
+        List<ElementShare> shares = List.of(
+                new ElementShare("Ab", 1, 0x112233, 1.0 / 3.0, true),
+                new ElementShare("Cd", 2, 0xAAAAAA, 2.0 / 3.0, false));
+
+        assertEquals("Ab?", SubstanceText.plain(shares));
+    }
+
+    @Test
     void percentIsBoundToFraction() {
         assertEquals(46, new ElementShare("Xx", 1, 0xFFFFFF, 0.456, true).percent());
         assertEquals(0, new ElementShare("Yy", 1, 0xFFFFFF, -1.0, true).percent());
