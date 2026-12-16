@@ -14,5 +14,11 @@
   "brown": "#724728",
   "green": "#546D1B",
   "red": "#A12722",
-  "black": "#141519"
+  "black": "#141519",
+  "notation.atom": "#3AAFD9",
+  "notation.bond": "#E9ECEC",
+  "notation.ring": "#BD44B3",
+  "notation.condition": "#F8C627",
+  "notation.arrow": "#F07613",
+  "notation.dim": "#8E8E86"
 }

@@ -4,6 +4,7 @@ import com.agsl.elesora.Elesora;
 import com.agsl.elesora.presentation.text.CompositionBar;
 import com.agsl.elesora.presentation.text.DetailsHint;
 import com.agsl.elesora.presentation.text.LiquidLayerChips;
+import com.agsl.elesora.presentation.text.NotationBoard;
 import com.agsl.elesora.presentation.text.PartsBar;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -22,6 +23,7 @@ public final class TooltipComponents {
         event.register(LiquidLayerChips.class, layers -> new ClientSegmentBar(layers));
         event.register(PartsBar.class, parts -> new ClientSegmentBar(parts));
         event.register(DetailsHint.class, ignored -> new ClientDetailsHint());
+        event.register(NotationBoard.class, board -> new ClientNotationBoard(board));
     }
 
     @SubscribeEvent

@@ -108,6 +108,7 @@ public class Elesora {
         modEventBus.addListener(ModNetworking::register);
         NeoForge.EVENT_BUS.addListener(CraftingComposition::onCrafted);
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RulesReloadListener.INSTANCE));
+        NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(com.agsl.elesora.notation.NotationRulesReloadListener.INSTANCE));
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> registerCommands(event.getDispatcher()));
         NeoForge.EVENT_BUS.addListener(Elesora::syncBindingSnapshot);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
