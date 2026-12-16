@@ -489,3 +489,35 @@
 | CV3 | 单一读取点 `ConservationPolicy.Holder`；求解器、液体、气体、审计只读它，不写各自的 `if`。唯一汇 = 环境账（`ContentLedger`/`HeatLedger.environment`），禁止静默丢量。 | 提案 |
 | CV4 | 审计即验收：每批输出 `field + BE + gas + items + environment = 常数`；不守恒条目带原因（vent / latent / nonSynthesis / 数学误差）。 | 提案 |
 | CV5 | 政策进快照版本哈希，规则变更不回溯旧世界（`AGENTS.md` §11.2）。 | 提案 |
+
+## 原版集成（mixin / 替换 / 事件拦截，2026-12-16）
+
+> 详细清单与记录契约见 `docs/systems/10-vanilla-integration.md`。这里只放决策本身。
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| VI1 | 能用 NeoForge 事件/数据扩展解决，就不写 mixin；mixin 是最后手段 | 已定（`DESIGN.md` §13.5） |
+| VI2 | 必须 mixin 的原版容器（熔炉、炼药台等）要有独立 config 开关；关闭后退化为只读，核心循环仍可用炼药锅/铁砧跑通 | 已定（`DESIGN.md` §13.5） |
+| VI3 | mixin 使用低优先级、避让常见方法名 | 已定（`DESIGN.md` §13.5） |
+| VI4 | 所有注入在 `10-vanilla-integration.md` 登记；`elesora.mixins.json` 条目集合 = M 表；删条目保留 ID | 提案 |
+| VI5 | 禁止 `@Overwrite`；`@Redirect`/`@ModifyArg` 只改参数、不改返回值/控制流；核心不变量方法只允许 `@Inject(HEAD/RETURN, cancellable)` 并写回退 | 提案 |
+| VI6 | 客户端 mixin 只进 `client` 列表；公共 mixin 不得 import 客户端类，也不放 `presentation/client` 包 | 提案 |
+| VI7 | 行为型 mixin 读 config；关闭时 handler 不 `cancel`（或恢复原版渲染） | 提案 |
+| VI8 | mixin 默认只作用于我们的 cell/方块；影响原版方块（自然含水等）需在 DECISIONS 明确批准，并有 vanilla parity 测试 | 提案 |
+| VI9 | 覆盖 `minecraft` 命名空间数据必须在 D 表登记；不允许静默覆盖 | 提案 |
+| VI10 | 每个 S/E 条目必须有 `file:line` 与测试证据；客户端视觉用视觉矩阵截图，服务端用 GameTest/smoke | 提案 |
+| VI11 | **总原则**：原版行为是硬约束；涌现的新物质按自身属性接入，并反过来影响原版系统；目标是交互结果自然一致，不是把原版规则机械复制成第二套 | 已定（2026-12-16 讨论） |
+| VI12 | 接入面优先用原版/NeoForge 接口（`FluidType`/`FluidState`/`BlockState` 属性/tag/`DataComponent`/capability/事件）；同一规则不得在旁路重写 | 已定 |
+| VI13 | 反馈由派生属性（组成/温度/压力/相态/密度/粘度/极性…）驱动，禁止“看到 X 就判 Y”的特判 | 已定（`AGENTS.md` §11.3） |
+| VI14 | 标为“覆盖”的条目必须有 DECISIONS 批准与 vanilla parity 测试；标为“复制”的条目必须修掉，或证明原版接口不足并先扩展接口 | 提案 |
+| VI15 | ~~硬约束清单按系统逐项确认~~ 被 VI16 取代：没有“一律不可改”的原版清单 | 已改 |
+| VI16 | 原版是 anchor：默认遵从原版物质机制；当原版与我们的公理矛盾/冲突时允许适当更改（如给物品加固相温度这样的 mix），但必须登记、给出公理依据、说明作用域并留回退 | 已定（2026-12-16 讨论） |
+| VI17 | 原版流体并入新系统：原版水、岩浆（溶液即熔液）、牛奶等最终按我们推导出的液体系统（溶解/互溶/分层/反应）适配，原版流体不是永久外部边界；桥接范围见 VI18 | 已定（方向） |
+| VI18 | 桥接范围：全部并入（水/岩浆/牛奶等）；桥接完成前保留全局 `WaterloggedFluidMixin`，桥接完成后删除 | 已定 |
+| VI19 | `FluidState` 暴露：`ContentCell`/BE 为唯一真相；`FluidState` 只带 `LEVEL` 与流体类型；组成/温度/压力走 capability/组件，不写进 blockstate | 已定 |
+| VI20 | 不给 `elesora:substance` 打 `#minecraft:water`（会把所有组成标成水）；JEI 用插件/物品层，水语义用数据映射（如 `elesora:water_like`） | 已定 |
+| VI21 | 改原版行为的例外流程：登记（§4 + DECISIONS）+ 公理依据 + vanilla parity 测试或说明 + config 开关/回退 | 已定 |
+| VI22 | waterlogged owner：我们 cell 是唯一 owner；容量=空腔；进入时清掉原版水；渲染层隐藏原版水（Q9=B） | 已定 |
+| VI23 | 浸没分工：`FluidType` 管有 `FluidState` 的路径，`LiquidImmersion` 只管账本格；两侧读同一份规则，不各写常数 | 已定 |
+| VI24 | 桶/容器：原版桶交原版；`LiquidBucketInteraction` 只处理原版不处理的容器（数据驱动 `ContainerView`），不为原版桶抢先 cancel | 已定 |
+| VI25 | 过渡 mixin 开关默认开；桥接完成后删除整个 mixin（VI18） | 已定 |

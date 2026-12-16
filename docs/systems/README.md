@@ -1,6 +1,6 @@
 # 子系统专项（brainstorm）
 
-> 状态：`07-materialize.md` 为已实现 v1（含 Form 系统）；`08-text-ponder.md` 文本层与 Ponder 四个演示场景已实现；`01`–`06` 仍为设计草案/讨论稿。
+> 状态：`07-materialize.md` 为已实现 v1（含 Form 系统）；`08-text-ponder.md` 文本层与 Ponder 四个演示场景已实现；`10-vanilla-integration.md` 为板块立项（清单是当前代码快照，规则 VI1–VI3、VI11–VI13、VI16、VI18–VI25 已定（VI17 方向已定），其余为提案/待定）；`01`–`06` 仍为设计草案/讨论稿。
 > 目的：把 `Mechanics` 导航里剩下的五个大系统拆成可落地的数据/代码边界，避免继续用零散特例补 JSON。
 > 总纲仍是 `docs/BINDINGS.md` 与 `docs/bindings/README.md`：**能生成的不手写、关系与组成分层、守恒可审计、代码不出现具体物品名**。
 
@@ -19,6 +19,7 @@
 | `07-materialize.md` | 物质体现 · 气液/Form | 气体节点/气团、液体 ContentCell/分层、孔隙与海绵、温度与 Reservoir、Form 系统（v1） |
 | `08-text-ponder.md` | 文本展示与 Ponder | 元素表同步、组成条、tooltip 富文本、Ponder 软依赖与四个演示场景（v1） |
 | `09-notation.md` | 符记记法 | A 输入语言（token→谓词）、B 渲染语言（Component/二维预览）、编辑器 hint（草案 v1） |
+| `10-vanilla-integration.md` | 原版集成 | 所有改原版逻辑的落点（mixin / 子类替换 / 事件拦截 / 渲染挂钩 / 数据覆盖）如何登记与验收 |
 | `DECISIONS.md` | 决策记录 | 已定/提案/待定，讨论结论只记这里 |
 
 ---
