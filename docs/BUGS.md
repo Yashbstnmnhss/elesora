@@ -219,6 +219,8 @@ ConservationTest 扩展        端到端三律：支撑⊆输入 / 计数不增 
 
 | W41 **[新]** | `ReservoirHeat.State.composition()` 与 W40 同型的绝对四舍五入：trace-only reservoir 可投影出 `CompositionData.EMPTY`（空式）。由 `cell-mixture-fix` 复核发现，属独立机制，尚未修。 | `ReservoirHeat.State.composition()`；`docs/work/cell-mixture-fix.md` |
 
+| W42 **[新]** | **破坏不完整含水方块后液体不流出、只留残片，且原版水仍在渲染**：矩阵 `stairs/break` 序列 t0 cell `Ho2Sh2:v0.2`（content_field），t1 起 after 恒为 `v0.009331` 的残片，t5 又出现 `dV=-0.08` 的突降；画面上是几片绿色薄片 + 下方原版水。预期：破坏 waterlogged 方块时整份 cell 一次性流出（或转成流动相），焦点格清零，原版水视图同步清除。需同时排查探针是否在每个 capture 前重新 setup（`blockBefore` 每 tick 都是 waterlogged stairs，疑似把"破坏"重置了）。验收：与纯水（原版 waterlogged）破坏对照，流动量与消失时序应一致。 | `run/elesora/visual-matrix/manifest.json`（stairs/break t0–t6）；`Elesora.java:166-232`（NeighborNotify / canHold / spill / setCell / sync）；`docs/work/visual-matrix.md` |
+
 ### 11.2 既有条目的证据扩展（[扩]，不重复计数）
 
 | 目标 | 追加证据 |

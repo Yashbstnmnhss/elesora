@@ -78,8 +78,9 @@ if ($Manifest) {
         $file = Get-Prop $entry 'file' $null
         $case = [string](Get-Prop $entry 'case' 'unknown')
         $angle = [string](Get-Prop $entry 'angle' 'unknown')
+        $sample = [string](Get-Prop $entry 'sample' '')
         $tick = Get-Prop $entry 'tick' (Get-Prop $entry 'clientTick' 0)
-        $group = "$case/$angle"
+        $group = if ($sample) { "$sample/$case/$angle" } else { "$case/$angle" }
         if (-not $groups.ContainsKey($group)) { $groups[$group] = New-Object System.Collections.ArrayList }
         [void]$groups[$group].Add([pscustomobject]@{
             Group = $group
