@@ -1,21 +1,129 @@
 package com.agsl.elesora.binding.domain.food;
 
+import com.agsl.elesora.binding.NumberProviders;
+import com.agsl.elesora.binding.Primitive;
+import com.agsl.elesora.binding.RecipeGraph;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.TagDefinition;
+import com.agsl.elesora.substance.element.TagRegistry;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 
 public final class FoodSystem {
     private static final int MAX_ATOMS = 8;
+    private static volatile Map<ResourceLocation, FoodObservable> observables = Map.of();
 
     private FoodSystem() {
+    }
+
+    public static void setObservables(Map<ResourceLocation, FoodObservable> value) {
+        observables = value == null ? Map.of() : Map.copyOf(value);
+    }
+
+    public static Map<ResourceLocation, FoodObservable> observables() {
+        return observables;
+    }
+
+    public static FoodObservable observable(ResourceLocation id) {
+        return observables.get(id);
+    }
+
+    public static int observableCount() {
+        return observables.size();
+    }
+
+    public static void clear() {
+        observables = Map.of();
+    }
+
+    private static ResourceLocation valueId(String name, ResourceLocation id) {
+        return ResourceLocation.fromNamespaceAndPath("elesora",
+                "values/" + name + "/" + id.getNamespace() + "/" + id.getPath());
+    }
+
+    public static int nutrition(ResourceLocation id) {
+        return (int) Math.round(NumberProviders.value(valueId("food_nutrition", id), id, "food"));
+    }
+
+    public static double saturation(ResourceLocation id) {
+        return NumberProviders.value(valueId("food_saturation", id), id, "food");
+    }
+
+    public static Map<String, Double> responses(ResourceLocation id) {
+        return responses(observables.get(id));
+    }
+
+    public static Map<String, Double> responses(FoodObservable observable) {
+        if (observable == null) {
+            return Map.of();
+        }
+        Set<String> tags = new LinkedHashSet<>();
+        for (FoodObservable.Effect effect : observable.effects()) {
+            String effectId = effect.effect().getPath();
+            for (TagDefinition definition : TagRegistry.get().tags()) {
+                if (definition.effects().containsKey(effectId)) {
+                    tags.add(definition.id());
+                }
+            }
+        }
+        return TagRegistry.resolveEffects(tags);
+    }
+
+    public record Content(Primitive.Kind kind, ResourceLocation shell, String content) {
+    }
+
+    public static Content content(ResourceLocation id) {
+        return content(observables.get(id), id);
+    }
+
+    public static Content content(FoodObservable observable, ResourceLocation id) {
+        if (observable == null || observable.returnedContainer() == null || id == null) {
+            return null;
+        }
+        return new Content(Primitive.Kind.CONTENT, observable.returnedContainer(), id.getPath());
+    }
+
+    public static boolean containerInSupport(List<RecipeGraph.Edge> edges, ResourceLocation container) {
+        for (RecipeGraph.Edge edge : edges) {
+            if (edge.selfReferential()) {
+                continue;
+            }
+            for (RecipeGraph.Slot slot : edge.slots()) {
+                if (slot.candidates().contains(container)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public record Cooking(Primitive.Kind kind, ResourceLocation base) {
+    }
+
+    public static Cooking cooking(List<RecipeGraph.Edge> edges) {
+        for (RecipeGraph.Edge edge : edges) {
+            if (edge.selfReferential() || edge.type() == null || !edge.type().contains("smelting")) {
+                continue;
+            }
+            for (RecipeGraph.Slot slot : edge.slots()) {
+                if (!slot.candidates().isEmpty()) {
+                    return new Cooking(Primitive.Kind.STATE, slot.candidates().getFirst());
+                }
+            }
+        }
+        return null;
     }
 
     public static Nutrients nutrients(ItemStack stack) {

@@ -506,7 +506,7 @@ data/elesora/
   binding/<type>/<id>.json   # absorbent, anchor, atmosphere, axis, block_property,
                              # class, container, container_content, container_view,
                              # contribution, conversion, count, domain, exception, field,
-                             # generated, item, medium, niche, observable, ore, projection,
+                             # generated, item, medium, motif, niche, observable, ore, projection,
                              # reaction, role, source, structure, value, variant, volume
   tags/ lang/ loot_table/ structure/   # 原版 registry / 资源
 ```

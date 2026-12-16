@@ -1,0 +1,10 @@
+{
+  "id": "minecraft:netherite_armor",
+  "kind": "armor",
+  "durability": 407,
+  "toughness": 3.0,
+  "knockback_resistance": 0.1,
+  "enchantability": 15,
+  "defense": { "helmet": 3, "chestplate": 6, "leggings": 5, "boots": 3 },
+  "trim_materials": ["minecraft:gold_ingot"]
+}

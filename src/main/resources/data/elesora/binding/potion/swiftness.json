@@ -1,0 +1,16 @@
+{
+  "id": "minecraft:swiftness",
+  "container": "minecraft:glass_bottle",
+  "components": [
+    { "role": "elesora:solvent", "parts": 1, "ingredient": "minecraft:water" },
+    { "role": "elesora:primer", "parts": 1, "ingredient": "minecraft:nether_wart" },
+    { "role": "elesora:functional", "parts": 1, "tag": "energy", "ingredient": "minecraft:sugar" }
+  ],
+  "relation": {
+    "kind": "brew",
+    "base": "minecraft:awkward",
+    "ingredient": "minecraft:sugar",
+    "result": "minecraft:swiftness"
+  },
+  "arrow_count": 8
+}

@@ -27,5 +27,8 @@ public final class ModNetworking {
         registrar.playToClient(LiquidFieldPayload.TYPE, LiquidFieldPayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> ClientPayloadBridge.acceptLiquidField(payload)));
+        registrar.playToClient(FireworkPayload.TYPE, FireworkPayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> ClientPayloadBridge.acceptFireworks(payload)));
     }
 }

@@ -1,0 +1,18 @@
+{
+  "id": "elesora:m4_composite",
+  "kind": "composite",
+  "atoms": [
+    { "id": 0, "min_degree": 3, "max_degree": 3 },
+    { "id": 1, "min_degree": 2 },
+    { "id": 2, "min_degree": 2 },
+    { "id": 3, "min_degree": 2 },
+    { "id": 4, "max_degree": 1 }
+  ],
+  "bonds": [
+    { "a": 0, "b": 1, "order": 1.0 },
+    { "a": 1, "b": 2, "order": 1.0 },
+    { "a": 2, "b": 3, "order": 1.0 },
+    { "a": 0, "b": 3, "order": 1.0 },
+    { "a": 0, "b": 4, "order": 1.0 }
+  ]
+}

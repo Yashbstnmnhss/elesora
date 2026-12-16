@@ -1,0 +1,11 @@
+{
+  "id": "elesora:hide",
+  "element_tag": "hard",
+  "ids": [
+    "minecraft:leather",
+    "minecraft:rabbit_hide"
+  ],
+  "modifiers": [
+    "gel"
+  ]
+}

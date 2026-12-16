@@ -1,0 +1,8 @@
+{
+  "id": "minecraft:netherite",
+  "kind": "tier",
+  "durability": 2031,
+  "speed": 9.0,
+  "attack_bonus": 1.0,
+  "enchantability": 15
+}

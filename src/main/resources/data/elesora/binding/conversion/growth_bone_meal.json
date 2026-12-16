@@ -13,5 +13,9 @@
     "minecraft:big_dripleaf"
   ],
   "method": "bone_meal",
-  "kind": "growth"
+  "kind": "growth",
+  "growth": {
+    "catalyst": true,
+    "consumed": true
+  }
 }

@@ -1,0 +1,12 @@
+{
+  "id": "elesora:fibrous",
+  "element_tag": "insulating",
+  "ids": [
+    "minecraft:string",
+    "minecraft:feather",
+    "minecraft:wool"
+  ],
+  "modifiers": [
+    "membrane"
+  ]
+}

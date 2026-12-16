@@ -21,6 +21,7 @@ import com.agsl.elesora.materialize.form.FormItemHeat;
 import com.agsl.elesora.materialize.form.FormThermal;
 import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
+import com.agsl.elesora.platform.firework.FireworkServer;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.platform.network.ElementTablePayload;
 import com.agsl.elesora.platform.network.ModNetworking;
@@ -107,6 +108,7 @@ public class Elesora {
         modEventBus.addListener(ModNetworking::register);
         NeoForge.EVENT_BUS.addListener(CraftingComposition::onCrafted);
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RulesReloadListener.INSTANCE));
+        NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(com.agsl.elesora.notation.NotationRulesReloadListener.INSTANCE));
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> registerCommands(event.getDispatcher()));
         NeoForge.EVENT_BUS.addListener(Elesora::syncBindingSnapshot);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
@@ -1214,6 +1216,7 @@ public class Elesora {
 
     private static void syncBindingSnapshot(OnDatapackSyncEvent event) {
         MinecraftServer server = event.getPlayerList().getServer();
+        FireworkServer.sync(server, event.getPlayer());
         ElementTable table = ElementTableHolder.get();
         if (Config.TOOLTIP_ENABLED.get()) {
             BindingSnapshotPayload payload = BindingSnapshotPayload.snapshot(server);

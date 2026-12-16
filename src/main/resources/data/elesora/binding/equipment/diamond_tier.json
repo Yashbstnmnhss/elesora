@@ -1,0 +1,8 @@
+{
+  "id": "minecraft:diamond",
+  "kind": "tier",
+  "durability": 1561,
+  "speed": 8.0,
+  "attack_bonus": 1.0,
+  "enchantability": 10
+}

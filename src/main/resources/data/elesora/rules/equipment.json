@@ -1,0 +1,45 @@
+{
+  "durability_base": 200.0,
+  "speed_base": 8.0,
+  "defense_base": 0.91,
+  "toughness_base": 0.161,
+  "reference_density": 1.0,
+  "tolerance": 0.25,
+  "trim_weight": 0.05,
+  "repair_bonus": "elesora:values/repair_bonus",
+  "densities": {
+    "minecraft:netherite_scrap": 18.0,
+    "minecraft:gold_ingot": 19.3,
+    "minecraft:netherite_ingot": 18.65,
+    "minecraft:netherite_block": 167.85,
+    "minecraft:diamond": 3.5
+  },
+  "component_roles": {
+    "minecraft:netherite_scrap": "reinforcing",
+    "minecraft:gold_ingot": "soft",
+    "minecraft:netherite_ingot": "reinforcing",
+    "minecraft:diamond": "gem_hard"
+  },
+  "role_durability": {
+    "reinforcing": 1.0,
+    "soft": 0.008,
+    "gem_hard": 2.23
+  },
+  "role_speed": {
+    "reinforcing": 0.75,
+    "soft": 1.5,
+    "gem_hard": 1.0
+  },
+  "constraints": {
+    "minecraft:gold": { "durability_max": 100.0, "speed_min": 8.0 },
+    "minecraft:netherite": { "durability_min": 1500.0, "speed_min": 8.0 },
+    "minecraft:diamond": { "durability_min": 1000.0, "speed_min": 4.0, "speed_max": 10.0 },
+    "minecraft:netherite_armor": { "defense_min": 15.0 }
+  },
+  "views": {
+    "trim_color": "tint",
+    "trim": "defect",
+    "wear": "defect",
+    "enchantment": "excluded"
+  }
+}

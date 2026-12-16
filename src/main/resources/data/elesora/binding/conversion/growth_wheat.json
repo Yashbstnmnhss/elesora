@@ -1,0 +1,13 @@
+{
+  "id": "elesora:grow_wheat",
+  "from": ["minecraft:wheat_seeds"],
+  "to": ["minecraft:wheat"],
+  "method": "soil",
+  "kind": "growth",
+  "growth": {
+    "soil": ["minecraft:dirt"],
+    "medium": ["elesora:air", "elesora:water", "elesora:nutrient"],
+    "byproduct": ["minecraft:wheat_seeds"],
+    "yield": "elesora:values/growth_yield_wheat"
+  }
+}

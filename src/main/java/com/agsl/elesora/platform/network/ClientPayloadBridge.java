@@ -17,6 +17,8 @@ public final class ClientPayloadBridge {
     };
     private static volatile Consumer<LiquidFieldPayload> liquid = payload -> {
     };
+    private static volatile Consumer<FireworkPayload> fireworks = payload -> {
+    };
 
     private ClientPayloadBridge() {
     }
@@ -25,12 +27,14 @@ public final class ClientPayloadBridge {
                             Consumer<GasRenderPayload> gasVolumeHandler,
                             Consumer<BindingSnapshotPayload> bindingHandler,
                             Consumer<ElementTablePayload> elementTableHandler,
-                            Consumer<LiquidFieldPayload> liquidHandler) {
+                            Consumer<LiquidFieldPayload> liquidHandler,
+                            Consumer<FireworkPayload> fireworkHandler) {
         haze = orNoop(hazeHandler);
         gasVolume = orNoop(gasVolumeHandler);
         bindings = orNoop(bindingHandler);
         elementTable = orNoop(elementTableHandler);
         liquid = orNoop(liquidHandler);
+        fireworks = orNoop(fireworkHandler);
     }
 
     public static void acceptHaze(GasHazePayload payload) {
@@ -51,6 +55,10 @@ public final class ClientPayloadBridge {
 
     public static void acceptLiquidField(LiquidFieldPayload payload) {
         liquid.accept(payload);
+    }
+
+    public static void acceptFireworks(FireworkPayload payload) {
+        fireworks.accept(payload);
     }
 
     private static <T> Consumer<T> orNoop(Consumer<T> handler) {

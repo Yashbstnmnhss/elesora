@@ -2,6 +2,11 @@ package com.agsl.elesora.rules;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.*;
+import com.agsl.elesora.binding.biology.BiologyAudit;
+import com.agsl.elesora.binding.biology.EnvironmentHolder;
+import com.agsl.elesora.binding.biology.EnvironmentSpec;
+import com.agsl.elesora.binding.biology.OrganHolder;
+import com.agsl.elesora.binding.biology.OrganSpec;
 import com.agsl.elesora.binding.compile.SolverStages;
 import com.agsl.elesora.binding.conversion.ConversionHolder;
 import com.agsl.elesora.binding.conversion.ConversionSpec;
@@ -9,6 +14,11 @@ import com.agsl.elesora.binding.domain.AssetIndex;
 import com.agsl.elesora.binding.domain.ColorRules;
 import com.agsl.elesora.binding.domain.DomainHolder;
 import com.agsl.elesora.binding.domain.DomainSpec;
+import com.agsl.elesora.binding.domain.food.FoodObservable;
+import com.agsl.elesora.binding.domain.food.FoodSystem;
+import com.agsl.elesora.binding.firework.FireworkRules;
+import com.agsl.elesora.binding.firework.FireworkRulesHolder;
+import com.agsl.elesora.binding.firework.FireworkSpec;
 import com.agsl.elesora.binding.form.FormRules;
 import com.agsl.elesora.binding.form.FormRulesHolder;
 import com.agsl.elesora.binding.isotope.IsotopeRules;
@@ -725,11 +735,15 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<FieldSpec> fieldSpecs = decodeAll(tree, "field", FieldSpec::decode);
             List<StructureSpec> structureSpecs = decodeAll(tree, "structure", StructureSpec::decode);
             List<ClassSpec> classSpecs = decodeAll(tree, "class", ClassSpec::decode);
+            List<OrganSpec> organs = decodeAll(tree, "organ", OrganSpec::decode);
+            List<EnvironmentSpec> environments = decodeAll(tree, "environment", EnvironmentSpec::decode);
             List<AbsorbentSpec> absorbents = decodeAll(tree, "absorbent", AbsorbentSpec::decode);
+            List<MotifSpec> motifs = decodeAll(tree, "motif", MotifSpec::decode);
             IsotopeRules isotopes = load(manager, "rules/isotopes.json",
                     IsotopeRules.CODEC, IsotopeRules.DEFAULT);
             PotionContentRules potionContents = load(manager, "rules/potion_content.json",
                     PotionContentRules.CODEC, PotionContentRules.DEFAULT);
+            List<PotionSpec> potions = decodeAll(tree, "potion", PotionSpec::decode);
             List<String> solverStages = load(manager, "rules/solver.json",
                     SolverStages.CODEC, SolverStages.DEFAULT);
             DebugSceneRules debugScene = load(manager, "rules/debug_scene.json",
@@ -743,11 +757,35 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     FormConversionRules.CODEC, FormConversionRules.DEFAULT);
             FormCapabilitiesRules formCapabilities = load(manager, "rules/form_capabilities.json",
                     FormCapabilitiesRules.CODEC, FormCapabilitiesRules.DEFAULT);
+            FireworkRules fireworkRules = FireworkRules.load(decodeAll(tree, "firework", FireworkSpec::decode),
+                    Elesora.LOGGER::warn);
             List<SourceSpec> sources = decodeAll(tree, "source", SourceSpec::decode);
+            List<AlloySpec> alloys = decodeAll(tree, "alloy", AlloySpec::decode);
+            List<StorageSpec> storage = decodeAll(tree, "storage", StorageSpec::decode);
+            for (String error : StorageRelations.validate(storage)) {
+                Elesora.LOGGER.warn("storage rules: {}", error);
+            }
+            List<GeoEnvironmentSpec> geoEnvironments = decodeAll(tree, "geo_environment", GeoEnvironmentSpec::decode);
+            EquipmentRules equipmentRules = load(manager, "rules/equipment.json",
+                    EquipmentRules.CODEC, EquipmentRules.DEFAULT);
+            Map<ResourceLocation, EquipmentSpec> equipment = new LinkedHashMap<>();
+            for (EquipmentSpec spec : EquipmentSources.tier(generated)) {
+                equipment.put(spec.id(), spec);
+            }
+            for (EquipmentSpec spec : EquipmentSources.armor(generated)) {
+                equipment.put(spec.id(), spec);
+            }
+            for (EquipmentSpec spec : decodeAll(tree, "equipment", EquipmentSpec::decode)) {
+                equipment.put(spec.id(), spec);
+            }
             BindingRules binding = new BindingRules(observables, projections, anchors, List.copyOf(contributions),
                     loadItems(manager), decodeAll(tree, "variant", VariantSpec::decode));
-            Map<ResourceLocation, NumberProvider> values = loadProviders(manager, "binding/value", "values");
+            Map<ResourceLocation, NumberProvider> baseValues = loadProviders(manager, "binding/value", "values");
+            Map<ResourceLocation, NumberProvider> values = new HashMap<>(baseValues);
             Map<ResourceLocation, NumberProvider> counts = loadProviders(manager, "binding/count", "counts");
+            Map<ResourceLocation, FoodObservable> foods = GeneratedSources.foods(generated);
+            FoodSystem.setObservables(foods);
+            values.putAll(GeneratedSources.foodValues(foods, baseValues));
             AmbientProfile ambient = load(manager, "rules/ambient.json", AmbientProfile.CODEC, AmbientProfile.EMPTY);
             GasRules gas = load(manager, "rules/gas.json", GasRules.CODEC, GasRules.DEFAULT);
             FluidRules liquid = load(manager, "rules/fluid.json",
@@ -789,13 +827,15 @@ public final class RulesReloadListener implements PreparableReloadListener {
             Map<ResourceLocation, JsonElement> predicates = loadPredicates(manager);
             ViewSpecs views = new ViewSpecs(blockProperties, reactions, roles, media, conversions, domains,
                     palette, assets, containerViews, containerContents, primitiveSpecs, fieldSpecs,
-                    structureSpecs, classSpecs, absorbents, sources, atmospheres, recipeOutputsJson,
-                    recipeInputsJson, jsonRecipes, isotopes, potionContents, solverStages, gas, liquid,
+                    structureSpecs, classSpecs, absorbents, motifs, sources, atmospheres, recipeOutputsJson,
+                    recipeInputsJson, jsonRecipes, isotopes, potionContents, potions, solverStages, gas, liquid,
                     heat, porosity, reservoir, debugScene, formProperties, formKinetics,
-                    formConversions, formCapabilities, contentHash);
+                    formConversions, formCapabilities, fireworkRules, contentHash);
             return new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
                     ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
-                    lootItems, lootEntityDrops, values, counts, predicates, materialClasses, forms, views);
+                    lootItems, lootEntityDrops, Map.copyOf(values), counts, predicates, materialClasses, forms,
+                    alloys, storage, geoEnvironments, equipmentRules, Map.copyOf(equipment), views,
+                    organs, environments);
         }, prepareExecutor);
 
         CompletableFuture<?> waited = barrier.wait(prepared);
@@ -814,12 +854,22 @@ public final class RulesReloadListener implements PreparableReloadListener {
             MassRulesHolder.set(snapshot.mass());
             PropertyRulesHolder.set(snapshot.properties());
             BiologyRulesHolder.set(snapshot.biology());
+            OrganHolder.set(snapshot.organs());
+            EnvironmentHolder.set(snapshot.environments());
             ObjectRulesHolder.set(snapshot.objects());
             ContinuityHolder.set(snapshot.continuity());
             AxisMapHolder.set(snapshot.axes());
             NicheHolder.set(snapshot.niches());
             VolumeHolder.set(snapshot.volumes());
             MineralHolder.set(snapshot.minerals());
+            AlloyHolder.set(snapshot.alloys());
+            StorageHolder.set(snapshot.storage());
+            GeoEnvironmentHolder.set(snapshot.geoEnvironments());
+            EquipmentRulesHolder.set(snapshot.equipmentRules());
+            EquipmentHolder.set(List.copyOf(snapshot.equipment().values()));
+            Elesora.LOGGER.info("equipment alloy: {} alloys, {} storage, {} geo environments, {} equipment specs",
+                    snapshot.alloys().size(), snapshot.storage().size(),
+                    snapshot.geoEnvironments().size(), snapshot.equipment().size());
             LootSourceHolder.set(snapshot.entityDrops(), snapshot.lootItems());
             PredicateSpecs.set(snapshot.predicates());
             MaterialClassesHolder.set(snapshot.materialClasses());
@@ -843,11 +893,17 @@ public final class RulesReloadListener implements PreparableReloadListener {
             StructureSpec.Holder.set(views.structureSpecs());
             ClassSpec.Holder.set(views.classSpecs());
             AbsorbentSpec.Holder.set(views.absorbents());
+            MotifSpec.Holder.set(views.motifs());
             SourceHolder.set(views.sources());
             AtmosphereHolder.set(views.atmospheres());
             RecipeJsonHolder.set(views.recipeOutputs(), views.recipeInputs(), views.jsonRecipes());
             IsotopeRules.set(views.isotopes());
             PotionContentRules.set(views.potionContents());
+            PotionBinding.Holder.set(views.potions());
+            Elesora.LOGGER.info("binding potions: {} mixtures", views.potions().size());
+            for (String warning : PotionBinding.consistencyWarnings(PotionBinding.vanillaEffects())) {
+                Elesora.LOGGER.warn("potion consistency: {}", warning);
+            }
             SolverStages.set(views.solverStages());
             GasRulesHolder.set(views.gas());
             FluidRules.set(views.fluid());
@@ -861,6 +917,10 @@ public final class RulesReloadListener implements PreparableReloadListener {
             FormKineticsRules.Holder.set(views.formKinetics());
             FormConversionRules.Holder.set(views.formConversions());
             FormCapabilitiesRules.Holder.set(views.formCapabilities());
+            FireworkRulesHolder.set(views.fireworkRules());
+            Elesora.LOGGER.info("firework rules: {} shapes, {} trail tags, {} twinkle tags",
+                    views.fireworkRules().shapes().size(), views.fireworkRules().trailTags().size(),
+                    views.fireworkRules().twinkleTags().size());
             Elesora.LOGGER.info("forms: {} entries", snapshot.forms().size());
             Elesora.LOGGER.info("form properties: {} form profiles", views.formProperties().forms().size());
             Elesora.LOGGER.info("form conversions: {} units, {} rules",
@@ -875,6 +935,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             }
             Elesora.LOGGER.info("number providers loaded: {} values, {} counts",
                     snapshot.values().size(), snapshot.counts().size());
+            Elesora.LOGGER.info("generated food: {} edible items", FoodSystem.observableCount());
             Elesora.LOGGER.info("binding stages: {} | container views: {}",
                     com.agsl.elesora.binding.compile.SolverStages.order(),
                     com.agsl.elesora.binding.view.ContainerViewSpec.Holder.all().size());
@@ -886,8 +947,11 @@ public final class RulesReloadListener implements PreparableReloadListener {
             Elesora.LOGGER.info("block properties: {} blocks", BlockPropertiesHolder.size());
             Elesora.LOGGER.info("reactions: {} entries", ReactionHolder.size());
             Elesora.LOGGER.info("roles: {} entries", RoleHolder.size());
+            Elesora.LOGGER.info("biology: {} organs, {} environments",
+                    OrganHolder.size(), EnvironmentHolder.size());
             Elesora.LOGGER.info("media: {} entries", MediumHolder.size());
             Elesora.LOGGER.info("conversions: {} entries", ConversionHolder.size());
+            Elesora.LOGGER.info("motifs: {} entries", MotifSpec.Holder.size());
             Elesora.LOGGER.info("sources: {} items", SourceHolder.size());
             Elesora.LOGGER.info("atmospheres: {} dimensions", AtmosphereHolder.size());
             Elesora.LOGGER.info("binding rules loaded: {} projections, {} anchors, {} contributions, {} observables, {} variants, {} containers",
@@ -899,6 +963,9 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     snapshot.containers().containers().size());
             for (String error : snapshot.binding().validate()) {
                 Elesora.LOGGER.warn("binding rules: {}", error);
+            }
+            for (String error : BiologyAudit.audit(snapshot.biology())) {
+                Elesora.LOGGER.warn("biology audit: {}", error);
             }
             Predicates.clear();
             CompositionSolver.stampRules(contentHash);
@@ -922,6 +989,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<StructureSpec> structureSpecs,
             List<ClassSpec> classSpecs,
             List<AbsorbentSpec> absorbents,
+            List<MotifSpec> motifs,
             List<SourceSpec> sources,
             List<AtmosphereSpec> atmospheres,
             Set<ResourceLocation> recipeOutputs,
@@ -929,6 +997,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<RecipeJsonHolder.JsonRecipe> jsonRecipes,
             IsotopeRules isotopes,
             PotionContentRules potionContents,
+            List<PotionSpec> potions,
             List<String> solverStages,
             GasRules gas,
             FluidRules fluid,
@@ -940,6 +1009,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             FormKineticsRules formKinetics,
             FormConversionRules formConversions,
             FormCapabilitiesRules formCapabilities,
+            FireworkRules fireworkRules,
             long contentHash
     ) {
     }
@@ -959,6 +1029,13 @@ public final class RulesReloadListener implements PreparableReloadListener {
                                  Map<ResourceLocation, JsonElement> predicates,
                                  MaterialClasses materialClasses,
                                  FormRules forms,
-                                 ViewSpecs views) {
+                                 List<AlloySpec> alloys,
+                                 List<StorageSpec> storage,
+                                 List<GeoEnvironmentSpec> geoEnvironments,
+                                 EquipmentRules equipmentRules,
+                                 Map<ResourceLocation, EquipmentSpec> equipment,
+                                 ViewSpecs views,
+                                 List<OrganSpec> organs,
+                                 List<EnvironmentSpec> environments) {
     }
 }

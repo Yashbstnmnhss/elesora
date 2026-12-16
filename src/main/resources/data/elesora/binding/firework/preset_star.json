@@ -1,0 +1,11 @@
+{
+  "id": "elesora:preset/star",
+  "kind": "shape",
+  "generator": "star",
+  "preset": true,
+  "when": {
+    "symmetry": { "min": 0.0, "max": 0.4 }
+  },
+  "rays": { "from": "symmetry", "scale": 1.0, "min": 4, "max": 8 },
+  "layers": { "from": "layer_count", "min": 1, "max": 2 }
+}

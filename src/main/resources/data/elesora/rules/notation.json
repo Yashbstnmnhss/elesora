@@ -1,0 +1,7 @@
+{
+  "tags": ["hard", "toxic", "reactive", "inert", "volatile", "conductive"],
+  "shortcuts": {
+    "carbonyl": "v1=v3",
+    "pair": "v1-v3"
+  }
+}

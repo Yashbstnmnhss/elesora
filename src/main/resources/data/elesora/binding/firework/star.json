@@ -1,0 +1,8 @@
+{
+  "id": "elesora:firework/star",
+  "kind": "star",
+  "trail_tag": "#elesora:firework/trail",
+  "twinkle_tag": "#elesora:firework/twinkle",
+  "dye_tag": "#elesora:firework/dye",
+  "gunpowder_tag": "#elesora:firework/gunpowder"
+}
