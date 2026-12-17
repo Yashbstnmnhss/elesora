@@ -34,7 +34,6 @@ import com.agsl.elesora.reaction.ReactionContext;
 import com.agsl.elesora.reaction.ReactionEngine;
 import com.agsl.elesora.reaction.StoichEntry;
 import com.agsl.elesora.content.ElesoraComponents;
-import com.agsl.elesora.content.GasParticles;
 import com.agsl.elesora.content.ModBlockEntities;
 import com.agsl.elesora.content.ModBlocks;
 import com.agsl.elesora.content.ModFluids;
@@ -56,6 +55,9 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import com.agsl.elesora.platform.command.CommandMenu;
+import com.agsl.elesora.platform.command.mvp.MvpCommandEntries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -452,10 +454,14 @@ public class Elesora {
                             bindings.compositions(), bindings.parts(), table.seed(), fingerprint);
                 }
                 BindingCompile.end();
+                MassLedger.solve();
                 MassAudit.Report audit = MassAudit.classify();
                 LOGGER.info("binding masses: {} ledgers, mass audit conserved={} loss={} nonSynthesis={} tagged={} e.g. {}",
                         MassLedger.size(), audit.conserved(), audit.loss(), audit.gain(),
                         audit.unstable(), audit.samples());
+                if (!audit.gains().isEmpty()) {
+                    LOGGER.warn("binding mass gains: {}", audit.gains());
+                }
                 LOGGER.info("  non-synthesis file: {}",
                         MassAudit.write(event.getServer().getServerDirectory()));
                 MassAudit.Conservation conservationAudit = MassAudit.conservation();
@@ -664,6 +670,7 @@ public class Elesora {
         } finally {
             BindingCompile.end();
         }
+        MassLedger.solve();
         long fingerprint = BindingSavedData.fingerprint(table, bindingConfigSalt());
         BindingSavedData saved = BindingSavedData.get(level);
         saved.capture(table.seed(), fingerprint);
@@ -704,8 +711,94 @@ public class Elesora {
     }
 
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("elesora")
-                .then(com.agsl.elesora.platform.command.mvp.MvpCommandEntries.command())
+        var root = Commands.literal("elesora");
+        root.then(MvpCommandEntries.command());
+        root.then(Commands.literal("binding")
+                .then(Commands.literal("stats")
+                        .executes(context -> {
+                            long start = System.nanoTime();
+                            int total = 0;
+                            int bound = 0;
+                            int ignored = 0;
+                            for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
+                                if (BindingSolver.ignored(id)) {
+                                    ignored++;
+                                    continue;
+                                }
+                                total++;
+                                if (!BindingSolver.resolve(id).opaque()) {
+                                    bound++;
+                                }
+                            }
+                            long millis = (System.nanoTime() - start) / 1_000_000L;
+                            int finalBound = bound;
+                            int finalTotal = total;
+                            int finalIgnored = ignored;
+                            context.getSource().sendSuccess(() -> Component.literal(
+                                    "binding coverage: " + finalBound + "/" + finalTotal
+                                            + " items (" + (finalTotal == 0 ? 0
+                                            : finalBound * 100 / finalTotal) + "%) in "
+                                            + millis + "ms, ignored " + finalIgnored
+                                            + ", phaseRelaxed " + CompositionSolver.phaseRelaxed()), false);
+                            return 1;
+                        }))
+                .then(Commands.literal("reset")
+                        .executes(context -> resetBindings(context.getSource())))
+                .then(Commands.literal("verify")
+                        .executes(context -> verifyBindings(context.getSource())))
+                .then(Commands.literal("dump")
+                        .executes(context -> dumpBindings(context.getSource())))
+                .then(Commands.literal("sanity")
+                        .executes(context -> sanityBindings(context.getSource())))
+                .then(Commands.literal("hand")
+                        .executes(context -> {
+                            var player = context.getSource().getPlayer();
+                            if (player == null) {
+                                context.getSource().sendFailure(Component.literal(
+                                        "no player"));
+                                return 0;
+                            }
+                            var stack = player.getMainHandItem();
+                            if (stack.isEmpty()) {
+                                context.getSource().sendFailure(Component.literal(
+                                        "empty hand"));
+                                return 0;
+                            }
+                            reportBinding(context.getSource(),
+                                    BuiltInRegistries.ITEM.getKey(stack.getItem()));
+                            return 1;
+                        }))
+                .then(Commands.literal("ignored")
+                        .executes(context -> {
+                            List<String> parts = new ArrayList<>();
+                            for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
+                                String reason = BindingSolver.ignoredReason(id);
+                                if (!reason.isEmpty()) {
+                                    parts.add(id.getPath() + "(" + reason + ")");
+                                }
+                            }
+                            context.getSource().sendSuccess(() -> Component.literal(
+                                            "ignored " + parts.size() + ": " + String.join(", ", parts)),
+                                    false);
+                            return 1;
+                        }))
+                .then(Commands.argument("id", ResourceLocationArgument.id())
+                        .executes(context -> {
+                            ResourceLocation id = ResourceLocationArgument.getId(context, "id");
+                            if (!BindingSolver.known(id)) {
+                                context.getSource().sendFailure(Component.literal(
+                                        "unknown id: " + id));
+                                return 0;
+                            }
+                            reportBinding(context.getSource(), id);
+                            BindingRules rules = BindingRulesHolder.get();
+                            context.getSource().sendSuccess(() -> Component.literal(
+                                    "rules: projections=" + rules.projections().size()
+                                            + " anchors=" + rules.anchors().size()
+                                            + " observables=" + rules.observables().weights().size()
+                                            + " errors=" + rules.validate().size()), false);
+                            return 1;
+                        }))
                 .then(Commands.literal("audit")
                         .executes(context -> {
                             Path file;
@@ -727,139 +820,110 @@ public class Elesora {
                             context.getSource().sendSuccess(() -> Component.literal(
                                     "worst: " + String.join(", ", report.worst())), false);
                             return report.items();
-                        }))
-                .then(Commands.literal("liquidcell")
+                        })));
+        root.then(Commands.literal("liquid")
+                .executes(context -> placeLiquid(context.getSource(), ""))
+                .then(Commands.literal("evolve")
+                        .executes(context -> evolveLiquid(context.getSource())))
+                .then(Commands.literal("condense")
+                        .executes(context -> condenseLiquid(context.getSource())))
+                .then(Commands.argument("formula", StringArgumentType.word())
+                        .executes(context -> placeLiquid(context.getSource(),
+                                StringArgumentType.getString(context, "formula"))))
+                .then(Commands.literal("cell")
                         .executes(context -> fillContentCell(context.getSource(), ""))
                         .then(Commands.argument("formula", StringArgumentType.word())
                                 .executes(context -> fillContentCell(context.getSource(),
                                         StringArgumentType.getString(context, "formula"))))
                         .then(Commands.argument("pos",
-                                        net.minecraft.commands.arguments.coordinates.BlockPosArgument
-                                                .blockPos())
+                                        BlockPosArgument.blockPos())
                                 .executes(context -> fillContentCellAt(context.getSource(),
-                                        net.minecraft.commands.arguments.coordinates.BlockPosArgument
-                                                .getBlockPos(context, "pos"), ""))
+                                        BlockPosArgument.getBlockPos(context, "pos"), ""))
                                 .then(Commands.argument("formula", StringArgumentType.word())
                                         .executes(context -> fillContentCellAt(context.getSource(),
-                                                net.minecraft.commands.arguments.coordinates
-                                                        .BlockPosArgument.getBlockPos(context,
+                                                BlockPosArgument.getBlockPos(context,
                                                                 "pos"),
                                                 StringArgumentType.getString(context,
                                                         "formula"))))))
-                .then(Commands.literal("container")
-                        .then(Commands.literal("get")
-                                .executes(context -> containerGet(context.getSource(),
-                                        containerTarget(context.getSource())))
-                                .then(Commands.argument("pos",
-                                                net.minecraft.commands.arguments.coordinates
-                                                        .BlockPosArgument.blockPos())
-                                        .executes(context -> containerGet(context.getSource(),
-                                                net.minecraft.commands.arguments.coordinates
-                                                        .BlockPosArgument.getBlockPos(context,
-                                                                "pos")))))
-                        .then(Commands.literal("set")
-                                .executes(context -> containerSet(context.getSource(),
-                                        containerTarget(context.getSource())))
-                                .then(Commands.argument("pos",
-                                                net.minecraft.commands.arguments.coordinates
-                                                        .BlockPosArgument.blockPos())
-                                        .executes(context -> containerSet(context.getSource(),
-                                                net.minecraft.commands.arguments.coordinates
-                                                        .BlockPosArgument.getBlockPos(context,
-                                                                "pos")))))
-                        .then(Commands.literal("clear")
-                                .executes(context -> containerClear(context.getSource(),
-                                        containerTarget(context.getSource())))
-                                .then(Commands.argument("pos",
-                                                net.minecraft.commands.arguments.coordinates
-                                                        .BlockPosArgument.blockPos())
-                                        .executes(context -> containerClear(context.getSource(),
-                                                net.minecraft.commands.arguments.coordinates
-                                                        .BlockPosArgument.getBlockPos(context,
-                                                                "pos"))))))
-                .then(Commands.literal("debugscene")
-                        .executes(context -> debugScene(context.getSource(),
-                                BlockPos.containing(context.getSource().getPosition()), 6, false))
-                        .then(Commands.literal("confirm")
-                                .executes(context -> debugScene(context.getSource(),
-                                        BlockPos.containing(context.getSource().getPosition()), 6, true))
-                                .then(Commands.argument("pos",
-                                                net.minecraft.commands.arguments.coordinates.BlockPosArgument
-                                                        .blockPos())
-                                        .executes(context -> debugScene(context.getSource(),
-                                                net.minecraft.commands.arguments.coordinates
-                                                        .BlockPosArgument.getBlockPos(context, "pos"), 6, true))
-                                        .then(Commands.argument("radius",
-                                                        IntegerArgumentType.integer(2, 16))
-                                                .executes(context -> debugScene(context.getSource(),
-                                                        net.minecraft.commands.arguments.coordinates
-                                                                .BlockPosArgument.getBlockPos(context,
-                                                                        "pos"),
-                                                        IntegerArgumentType.getInteger(context,
-                                                                "radius"), true)))))
-                        .then(Commands.argument("pos",
-                                        net.minecraft.commands.arguments.coordinates.BlockPosArgument
-                                                .blockPos())
-                                .executes(context -> debugScene(context.getSource(),
-                                        net.minecraft.commands.arguments.coordinates
-                                                .BlockPosArgument.getBlockPos(context, "pos"), 6, false))
-                                .then(Commands.argument("radius",
-                                                IntegerArgumentType.integer(2, 16))
-                                        .executes(context -> debugScene(context.getSource(),
-                                                net.minecraft.commands.arguments.coordinates
-                                                        .BlockPosArgument.getBlockPos(context,
-                                                                "pos"),
-                                                IntegerArgumentType.getInteger(context,
-                                                        "radius"), false))
-                                        .then(Commands.literal("confirm")
-                                                .executes(context -> debugScene(context.getSource(),
-                                                        net.minecraft.commands.arguments.coordinates
-                                                                .BlockPosArgument.getBlockPos(context,
-                                                                        "pos"),
-                                                        IntegerArgumentType.getInteger(context,
-                                                                "radius"), true))))))
-                .then(Commands.literal("liquidlayers")
+                .then(Commands.literal("layers")
                         .executes(context -> fillLiquidLayersAt(context.getSource(),
                                 BlockPos.containing(context.getSource().getPosition())))
                         .then(Commands.argument("pos",
-                                        net.minecraft.commands.arguments.coordinates.BlockPosArgument
-                                                .blockPos())
+                                        BlockPosArgument.blockPos())
                                 .executes(context -> fillLiquidLayersAt(context.getSource(),
-                                        net.minecraft.commands.arguments.coordinates.BlockPosArgument
-                                                .getBlockPos(context, "pos")))))
-                .then(Commands.literal("liquid")
-                        .executes(context -> placeLiquid(context.getSource(), ""))
-                        .then(Commands.literal("evolve")
-                                .executes(context -> evolveLiquid(context.getSource())))
-                        .then(Commands.literal("condense")
-                                .executes(context -> condenseLiquid(context.getSource())))
+                                        BlockPosArgument.getBlockPos(context, "pos"))))));
+        root.then(Commands.literal("container")
+                .then(Commands.literal("get")
+                        .executes(context -> containerGet(context.getSource(),
+                                containerTarget(context.getSource())))
+                        .then(Commands.argument("pos",
+                                        BlockPosArgument.blockPos())
+                                .executes(context -> containerGet(context.getSource(),
+                                        BlockPosArgument.getBlockPos(context,
+                                                        "pos")))))
+                .then(Commands.literal("set")
+                        .executes(context -> containerSet(context.getSource(),
+                                containerTarget(context.getSource())))
+                        .then(Commands.argument("pos",
+                                        BlockPosArgument.blockPos())
+                                .executes(context -> containerSet(context.getSource(),
+                                        BlockPosArgument.getBlockPos(context,
+                                                        "pos")))))
+                .then(Commands.literal("clear")
+                        .executes(context -> containerClear(context.getSource(),
+                                containerTarget(context.getSource())))
+                        .then(Commands.argument("pos",
+                                        BlockPosArgument.blockPos())
+                                .executes(context -> containerClear(context.getSource(),
+                                        BlockPosArgument.getBlockPos(context,
+                                                        "pos"))))));
+        root.then(Commands.literal("gas")
+                .then(Commands.literal("clear")
+                        .executes(context -> {
+                            FieldManager.clearGas(context.getSource().getLevel());
+                            context.getSource().sendSuccess(() -> Component.literal("gas cleared"), false);
+                            return 1;
+                        }))
+                .then(Commands.literal("burst")
+                        .then(Commands.argument("color", StringArgumentType.word())
+                                .executes(context -> burstGas(context.getSource(),
+                                        StringArgumentType.getString(context, "color"), 0.3))
+                                .then(Commands.argument("density", DoubleArgumentType.doubleArg(0.05, 2.0))
+                                        .executes(context -> burstGas(context.getSource(),
+                                                StringArgumentType.getString(context, "color"),
+                                                DoubleArgumentType.getDouble(context, "density"))))))
+                .then(Commands.literal("formula")
+                        .then(Commands.literal("auto")
+                                .then(Commands.argument("amount", DoubleArgumentType.doubleArg(0.01, 400.0))
+                                        .executes(context -> spawnGasFormulaAuto(context.getSource(),
+                                                DoubleArgumentType.getDouble(context, "amount")))))
                         .then(Commands.argument("formula", StringArgumentType.word())
-                                .executes(context -> placeLiquid(context.getSource(),
-                                        StringArgumentType.getString(context, "formula")))))
-                .then(Commands.literal("table")
-                        .executes(context -> printTable(context.getSource(), ElementTableHolder.get()))
-                        .then(Commands.argument("seed", LongArgumentType.longArg())
-                                .executes(context -> {
-                                    long seed = LongArgumentType.getLong(context, "seed");
-                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
-                                    return printTable(context.getSource(), preview);
-                                })))
-                .then(Commands.literal("compounds")
-                        .executes(context -> printCompounds(context.getSource(), ElementTableHolder.get()))
-                        .then(Commands.argument("seed", LongArgumentType.longArg())
-                                .executes(context -> {
-                                    long seed = LongArgumentType.getLong(context, "seed");
-                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
-                                    return printCompounds(context.getSource(), preview);
-                                })))
-                .then(Commands.literal("thermo")
-                        .executes(context -> printThermo(context.getSource(), ElementTableHolder.get()))
-                        .then(Commands.argument("seed", LongArgumentType.longArg())
-                                .executes(context -> {
-                                    long seed = LongArgumentType.getLong(context, "seed");
-                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
-                                    return printThermo(context.getSource(), preview);
-                                })))
+                                .executes(context -> spawnGasFormula(context.getSource(),
+                                        StringArgumentType.getString(context, "formula"), 8.0))
+                                .then(Commands.argument("amount", DoubleArgumentType.doubleArg(0.01, 400.0))
+                                        .executes(context -> spawnGasFormula(context.getSource(),
+                                                StringArgumentType.getString(context, "formula"),
+                                                DoubleArgumentType.getDouble(context, "amount"))))))
+                .then(Commands.literal("rooms")
+                        .executes(context -> gasRooms(context.getSource(), 10))
+                        .then(Commands.argument("radius", IntegerArgumentType.integer(4, 16))
+                                .executes(context -> gasRooms(context.getSource(),
+                                        IntegerArgumentType.getInteger(context, "radius")))))
+                .then(Commands.argument("color", StringArgumentType.word())
+                        .executes(context -> spawnGas(context.getSource(),
+                                StringArgumentType.getString(context, "color"), 48,
+                                defaultDensity(StringArgumentType.getString(context, "color"))))
+                        .then(Commands.argument("count", IntegerArgumentType.integer(1, 128))
+                                .executes(context -> spawnGas(context.getSource(),
+                                        StringArgumentType.getString(context, "color"),
+                                        IntegerArgumentType.getInteger(context, "count"),
+                                        defaultDensity(StringArgumentType.getString(context, "color"))))
+                                .then(Commands.argument("density", DoubleArgumentType.doubleArg(0.05, 2.0))
+                                        .executes(context -> spawnGas(context.getSource(),
+                                                StringArgumentType.getString(context, "color"),
+                                                IntegerArgumentType.getInteger(context, "count"),
+                                                DoubleArgumentType.getDouble(context, "density")))))));
+        root.then(Commands.literal("world")
                 .then(Commands.literal("ambient")
                         .executes(context -> {
                             ServerLevel level = context.getSource().getLevel();
@@ -914,53 +978,41 @@ public class Elesora {
                                             + " " + field.bodySummary()
                                             + " particles=" + field.particleCount()), false);
                             return 1;
-                        }))
-                .then(Commands.literal("gas")
-                        .then(Commands.literal("clear")
+                        })));
+        root.then(Commands.literal("science")
+                .then(Commands.literal("table")
+                        .executes(context -> printTable(context.getSource(), ElementTableHolder.get()))
+                        .then(Commands.argument("seed", LongArgumentType.longArg())
                                 .executes(context -> {
-                                    FieldManager.clearGas(context.getSource().getLevel());
-                                    context.getSource().sendSuccess(() -> Component.literal("gas cleared"), false);
-                                    return 1;
-                                }))
-                        .then(Commands.literal("burst")
-                                .then(Commands.argument("color", StringArgumentType.word())
-                                        .executes(context -> burstGas(context.getSource(),
-                                                StringArgumentType.getString(context, "color"), 0.3))
-                                        .then(Commands.argument("density", DoubleArgumentType.doubleArg(0.05, 2.0))
-                                                .executes(context -> burstGas(context.getSource(),
-                                                        StringArgumentType.getString(context, "color"),
-                                                        DoubleArgumentType.getDouble(context, "density"))))))
-                        .then(Commands.literal("formula")
-                                .then(Commands.literal("auto")
-                                        .then(Commands.argument("amount", DoubleArgumentType.doubleArg(0.01, 400.0))
-                                                .executes(context -> spawnGasFormulaAuto(context.getSource(),
-                                                        DoubleArgumentType.getDouble(context, "amount")))))
-                                .then(Commands.argument("formula", StringArgumentType.word())
-                                        .executes(context -> spawnGasFormula(context.getSource(),
-                                                StringArgumentType.getString(context, "formula"), 8.0))
-                                        .then(Commands.argument("amount", DoubleArgumentType.doubleArg(0.01, 400.0))
-                                                .executes(context -> spawnGasFormula(context.getSource(),
-                                                        StringArgumentType.getString(context, "formula"),
-                                                        DoubleArgumentType.getDouble(context, "amount"))))))
-                        .then(Commands.literal("rooms")
-                                .executes(context -> gasRooms(context.getSource(), 10))
-                                .then(Commands.argument("radius", IntegerArgumentType.integer(4, 16))
-                                        .executes(context -> gasRooms(context.getSource(),
-                                                IntegerArgumentType.getInteger(context, "radius")))))
-                        .then(Commands.argument("color", StringArgumentType.word())
-                                .executes(context -> spawnGas(context.getSource(),
-                                        StringArgumentType.getString(context, "color"), 48,
-                                        defaultDensity(StringArgumentType.getString(context, "color"))))
-                                .then(Commands.argument("count", IntegerArgumentType.integer(1, 128))
-                                        .executes(context -> spawnGas(context.getSource(),
-                                                StringArgumentType.getString(context, "color"),
-                                                IntegerArgumentType.getInteger(context, "count"),
-                                                defaultDensity(StringArgumentType.getString(context, "color"))))
-                                        .then(Commands.argument("density", DoubleArgumentType.doubleArg(0.05, 2.0))
-                                                .executes(context -> spawnGas(context.getSource(),
-                                                        StringArgumentType.getString(context, "color"),
-                                                        IntegerArgumentType.getInteger(context, "count"),
-                                                        DoubleArgumentType.getDouble(context, "density")))))))
+                                    long seed = LongArgumentType.getLong(context, "seed");
+                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
+                                    return printTable(context.getSource(), preview);
+                                })))
+                .then(Commands.literal("compounds")
+                        .executes(context -> printCompounds(context.getSource(), ElementTableHolder.get()))
+                        .then(Commands.argument("seed", LongArgumentType.longArg())
+                                .executes(context -> {
+                                    long seed = LongArgumentType.getLong(context, "seed");
+                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
+                                    return printCompounds(context.getSource(), preview);
+                                })))
+                .then(Commands.literal("thermo")
+                        .executes(context -> printThermo(context.getSource(), ElementTableHolder.get()))
+                        .then(Commands.argument("seed", LongArgumentType.longArg())
+                                .executes(context -> {
+                                    long seed = LongArgumentType.getLong(context, "seed");
+                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
+                                    return printThermo(context.getSource(), preview);
+                                })))
+                .then(Commands.literal("react")
+                        .executes(context -> printReactions(context.getSource(), ElementTableHolder.get()))
+                        .then(Commands.argument("seed", LongArgumentType.longArg())
+                                .executes(context -> {
+                                    long seed = LongArgumentType.getLong(context, "seed");
+                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
+                                    return printReactions(context.getSource(), preview);
+                                }))));
+        root.then(Commands.literal("item")
                 .then(Commands.literal("potion")
                         .executes(context -> {
                             Map<ResourceLocation, PotionView.Variant> variants = PotionView.variants();
@@ -1065,108 +1117,66 @@ public class Elesora {
                                             context.getSource().sendSuccess(() -> Component.literal(
                                                     "name " + key + "=" + shown), false);
                                             return 1;
-                                        }))))
-                .then(Commands.literal("binding")
-                        .then(Commands.literal("stats")
-                                .executes(context -> {
-                                    long start = System.nanoTime();
-                                    int total = 0;
-                                    int bound = 0;
-                                    int ignored = 0;
-                                    for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
-                                        if (BindingSolver.ignored(id)) {
-                                            ignored++;
-                                            continue;
-                                        }
-                                        total++;
-                                        if (!BindingSolver.resolve(id).opaque()) {
-                                            bound++;
-                                        }
-                                    }
-                                    long millis = (System.nanoTime() - start) / 1_000_000L;
-                                    int finalBound = bound;
-                                    int finalTotal = total;
-                                    int finalIgnored = ignored;
-                                    context.getSource().sendSuccess(() -> Component.literal(
-                                            "binding coverage: " + finalBound + "/" + finalTotal
-                                                    + " items (" + (finalTotal == 0 ? 0
-                                                    : finalBound * 100 / finalTotal) + "%) in "
-                                                    + millis + "ms, ignored " + finalIgnored
-                                                    + ", phaseRelaxed " + CompositionSolver.phaseRelaxed()), false);
-                                    return 1;
-                                }))
-                        .then(Commands.literal("reset")
-                                .executes(context -> resetBindings(context.getSource())))
-                        .then(Commands.literal("verify")
-                                .executes(context -> verifyBindings(context.getSource())))
-                        .then(Commands.literal("dump")
-                                .executes(context -> dumpBindings(context.getSource())))
-                        .then(Commands.literal("sanity")
-                                .executes(context -> sanityBindings(context.getSource())))
-                        .then(Commands.literal("hand")
-                                .executes(context -> {
-                                    var player = context.getSource().getPlayer();
-                                    if (player == null) {
-                                        context.getSource().sendFailure(Component.literal(
-                                                "no player"));
-                                        return 0;
-                                    }
-                                    var stack = player.getMainHandItem();
-                                    if (stack.isEmpty()) {
-                                        context.getSource().sendFailure(Component.literal(
-                                                "empty hand"));
-                                        return 0;
-                                    }
-                                    reportBinding(context.getSource(),
-                                            BuiltInRegistries.ITEM.getKey(stack.getItem()));
-                                    return 1;
-                                }))
-                        .then(Commands.literal("ignored")
-                                .executes(context -> {
-                                    List<String> parts = new ArrayList<>();
-                                    for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
-                                        String reason = BindingSolver.ignoredReason(id);
-                                        if (!reason.isEmpty()) {
-                                            parts.add(id.getPath() + "(" + reason + ")");
-                                        }
-                                    }
-                                    context.getSource().sendSuccess(() -> Component.literal(
-                                                    "ignored " + parts.size() + ": " + String.join(", ", parts)),
-                                            false);
-                                    return 1;
-                                }))
-                        .then(Commands.argument("id", ResourceLocationArgument.id())
-                                .executes(context -> {
-                                    ResourceLocation id = ResourceLocationArgument.getId(context, "id");
-                                    if (!BindingSolver.known(id)) {
-                                        context.getSource().sendFailure(Component.literal(
-                                                "unknown id: " + id));
-                                        return 0;
-                                    }
-                                    reportBinding(context.getSource(), id);
-                                    BindingRules rules = BindingRulesHolder.get();
-                                    context.getSource().sendSuccess(() -> Component.literal(
-                                            "rules: projections=" + rules.projections().size()
-                                                    + " anchors=" + rules.anchors().size()
-                                                    + " observables=" + rules.observables().weights().size()
-                                                    + " errors=" + rules.validate().size()), false);
-                                    return 1;
-                                })))
-                .then(Commands.literal("react")
-                        .executes(context -> printReactions(context.getSource(), ElementTableHolder.get()))
-                        .then(Commands.argument("seed", LongArgumentType.longArg())
-                                .executes(context -> {
-                                    long seed = LongArgumentType.getLong(context, "seed");
-                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
-                                    return printReactions(context.getSource(), preview);
-                                }))));
+                                        })))));
+        root.then(Commands.literal("debug")
+                .then(Commands.literal("scene")
+                        .executes(context -> debugScene(context.getSource(),
+                                BlockPos.containing(context.getSource().getPosition()), 6, false))
+                        .then(Commands.literal("confirm")
+                                .executes(context -> debugScene(context.getSource(),
+                                        BlockPos.containing(context.getSource().getPosition()), 6, true))
+                                .then(Commands.argument("pos",
+                                                BlockPosArgument.blockPos())
+                                        .executes(context -> debugScene(context.getSource(),
+                                                BlockPosArgument.getBlockPos(context, "pos"), 6, true))
+                                        .then(Commands.argument("radius",
+                                                        IntegerArgumentType.integer(2, 16))
+                                                .executes(context -> debugScene(context.getSource(),
+                                                        BlockPosArgument.getBlockPos(context,
+                                                                        "pos"),
+                                                        IntegerArgumentType.getInteger(context,
+                                                                "radius"), true)))))
+                        .then(Commands.argument("pos",
+                                        BlockPosArgument.blockPos())
+                                .executes(context -> debugScene(context.getSource(),
+                                        BlockPosArgument.getBlockPos(context, "pos"), 6, false))
+                                .then(Commands.argument("radius",
+                                                IntegerArgumentType.integer(2, 16))
+                                        .executes(context -> debugScene(context.getSource(),
+                                                BlockPosArgument.getBlockPos(context,
+                                                                "pos"),
+                                                IntegerArgumentType.getInteger(context,
+                                                        "radius"), false))
+                                        .then(Commands.literal("confirm")
+                                                .executes(context -> debugScene(context.getSource(),
+                                                        BlockPosArgument.getBlockPos(context,
+                                                                        "pos"),
+                                                        IntegerArgumentType.getInteger(context,
+                                                                "radius"), true)))))));
+        CommandMenu.register(dispatcher, root, Map.ofEntries(
+                Map.entry("mvp", "inspect"),
+                Map.entry("audit", "binding audit"),
+                Map.entry("liquidcell", "liquid cell"),
+                Map.entry("liquidlayers", "liquid layers"),
+                Map.entry("ambient", "world ambient"),
+                Map.entry("enclosure", "world enclosure"),
+                Map.entry("field", "world field"),
+                Map.entry("table", "science table"),
+                Map.entry("compounds", "science compounds"),
+                Map.entry("thermo", "science thermo"),
+                Map.entry("react", "science react"),
+                Map.entry("potion", "item potion"),
+                Map.entry("defect", "item defect"),
+                Map.entry("enchant", "item enchant"),
+                Map.entry("name", "item name"),
+                Map.entry("debugscene", "debug scene")));
     }
 
     public static void buildRecipeFamilies(MinecraftServer server) {
         FamilyUnion union = new FamilyUnion();
         List<MassFactors.Edge> edges = new ArrayList<>();
         for (ProjectionSpec projection : BindingRulesHolder.get().projections()) {
-            if (!projection.type().endsWith("_tag")) {
+            if (!projection.shareBinding() || !projection.type().endsWith("_tag")) {
                 continue;
             }
             TagKey<Item> key = TagKey.create(Registries.ITEM, ResourceLocation.parse(projection.tagId()));
@@ -1174,6 +1184,9 @@ public class Elesora {
                 ResourceLocation first = null;
                 for (var holder : set) {
                     ResourceLocation id = BuiltInRegistries.ITEM.getKey(holder.value());
+                    if (!projection.allows(id)) {
+                        continue;
+                    }
                     if (first == null) {
                         first = id;
                     } else {
@@ -1894,26 +1907,26 @@ public class Elesora {
         if (ores.isEmpty()) {
             return;
         }
-        for (int pass = 0; pass < 2; pass++) {
-            Map<ResourceLocation, Bundle> bundles = new HashMap<>(BundleHolder.all());
-            int applied = 0;
-            for (Map.Entry<ResourceLocation, OreView.OreSpec> entry : ores.entrySet()) {
-                Bundle ore = bundles.get(entry.getKey());
-                if (ore == null) {
-                    continue;
-                }
-                String gangue = ore.dominant();
-                String mineralKey = MaterialKey.of(entry.getValue().mineral()).id();
-                if (gangue.equals(mineralKey)) {
-                    continue;
-                }
-                double grade = Math.max(0.02, Math.min(0.98, entry.getValue().grade()));
-                bundles.put(entry.getKey(), Bundle.normalize(Map.of(
-                        gangue, 1.0 - grade,
-                        mineralKey, grade)));
-                applied++;
+        Map<ResourceLocation, Bundle> bundles = new HashMap<>(BundleHolder.all());
+        int applied = 0;
+        for (Map.Entry<ResourceLocation, OreView.OreSpec> entry : ores.entrySet()) {
+            Bundle ore = bundles.get(entry.getKey());
+            if (ore == null) {
+                continue;
             }
-            BundleHolder.set(Map.copyOf(bundles));
+            String gangue = ore.dominant();
+            String mineralKey = SubstanceGroups.canonical(entry.getValue().mineral()).toString();
+            if (gangue.equals(mineralKey)) {
+                continue;
+            }
+            double grade = Math.max(0.02, Math.min(0.98, entry.getValue().grade()));
+            bundles.put(entry.getKey(), Bundle.normalize(Map.of(
+                    gangue, 1.0 - grade,
+                    mineralKey, grade)));
+            applied++;
+        }
+        BundleHolder.set(Map.copyOf(bundles));
+        for (int pass = 0; pass < 2; pass++) {
             CompositionSolver.clear();
             BindingSolver.resetSources();
             warmBindings();

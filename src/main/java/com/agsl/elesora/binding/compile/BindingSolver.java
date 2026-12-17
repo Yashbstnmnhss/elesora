@@ -505,86 +505,102 @@ public final class BindingSolver {
                 matrixTargets = targets;
             }
         }
-        Optional<List<ElementCount>> matrix;
-        List<ElementCount> forced = CompositionSolver.forced(target);
-        Phase substancePhase = SubstancePhase.get(matrixName);
-        Phase solvePhase = substancePhase != null ? substancePhase : phase;
-        List<ElementCount> allocated = null;
-        if (forced == null && (derived == null || derived.isEmpty())) {
-            allocated = foodComposition(table, target, solvePhase)
-                    .or(() -> FeatureAllocator.allocate(table, FeatureStore.get(matrixName))
-                            .filter(composition -> solvePhase == null
-                                    || CompositionSolver.phaseOf(table, composition) == solvePhase))
-                    .orElse(null);
-        }
-        if (derived != null && !derived.isEmpty()) {
-            matrix = Optional.of(List.copyOf(derived));
-        } else if (forced != null) {
-            matrix = Optional.of(forced);
-        } else if (allocated != null) {
-            matrix = Optional.of(allocated);
-            CompositionSolver.record(matrixName + "|alloc", allocated);
-        } else {
-            matrix = CompositionSolver.solve(table, matrixName, matrixTargets, solvePhase,
-                    com.agsl.elesora.binding.FormulaBias.of(
-                            com.agsl.elesora.binding.ClassSpec.Holder.match(target)));
-        }
-        if (matrix.isEmpty()) {
-            return new Binding(target, label, Bundle.EMPTY, "", 0.0, 0.0, true,
-                    List.copyOf(matched), null, 0.0, 0.0);
-        }
-        List<ElementCount> matrixComposition = matrix.get();
-        if (bundle.fractions().size() > 1 && forced == null) {
-            Bundle adjusted = bundle;
-            for (int attempt = 0; attempt < 6; attempt++) {
-                List<ElementCount> blended = blend(table, adjusted);
-                if (blended.isEmpty()) {
-                    break;
-                }
-                if (solvePhase == null
-                        || CompositionSolver.phaseOf(table, blended) == solvePhase) {
+        List<ElementCount> matrixComposition = CompositionStore.get(target);
+        if (BindingCompile.active() || matrixComposition.isEmpty() || derived != null && !derived.isEmpty()) {
+            Optional<List<ElementCount>> matrix;
+            List<ElementCount> forced = CompositionSolver.forced(target);
+            Phase substancePhase = SubstancePhase.get(matrixName);
+            Phase solvePhase = substancePhase != null ? substancePhase : phase;
+            List<ElementCount> allocated = null;
+            if (forced == null && (derived == null || derived.isEmpty())) {
+                allocated = foodComposition(table, target, solvePhase)
+                        .or(() -> FeatureAllocator.allocate(table, FeatureStore.get(matrixName))
+                                .filter(composition -> solvePhase == null
+                                        || CompositionSolver.phaseOf(table, composition) == solvePhase))
+                        .orElse(null);
+            }
+            if (derived != null && !derived.isEmpty()) {
+                matrix = Optional.of(List.copyOf(derived));
+            } else if (forced != null) {
+                matrix = Optional.of(forced);
+            } else if (allocated != null) {
+                matrix = Optional.of(allocated);
+                CompositionSolver.record(matrixName + "|alloc", allocated);
+            } else {
+                matrix = CompositionSolver.solve(table, matrixName, matrixTargets, solvePhase,
+                        FormulaBias.of(ClassSpec.Holder.match(target)));
+            }
+            if (matrix.isEmpty()) {
+                return new Binding(target, label, Bundle.EMPTY, "", 0.0, 0.0, true,
+                        List.copyOf(matched), null, 0.0, 0.0);
+            }
+            matrixComposition = matrix.get();
+            boolean materialBlend = bundle.fractions().size() > 1 && bundle.fractions().keySet().stream()
+                    .map(ResourceLocation::tryParse).anyMatch(id -> id != null && !CompositionStore.get(id).isEmpty());
+            if (materialBlend && forced == null) {
+                List<ElementCount> blended = blend(table, bundle, true);
+                if (!blended.isEmpty()) {
                     matrixComposition = blended;
-                    break;
                 }
-                adjusted = shrinkGuest(adjusted);
-            }
-        }
-        matrixComposition = shapeComposition(table, target, matrixComposition);
-        Primitive.Choice primitive = Primitive.of(target, 3);
-        if (primitive.kind() == Primitive.Kind.VARIANT && primitive.source() != null
-                && !primitive.source().equals(target)) {
-            List<ElementCount> alias = CompositionStore.get(primitive.source());
-            if (!alias.isEmpty()) {
-                matrixComposition = alias;
-            }
-        }
-        List<ResourceLocation> partSlots =
-                PartLedger.slotsOf(target);
-        if (partSlots.size() >= 2) {
-            List<ElementCount> summed = List.of();
-            boolean complete = true;
-            for (ResourceLocation part : partSlots) {
-                List<ElementCount> composition = CompositionStore.get(part);
-                if (composition.isEmpty()) {
-                    composition = CompositionSolver.forced(part);
+            } else if (bundle.fractions().size() > 1 && forced == null) {
+                Bundle adjusted = bundle;
+                for (int attempt = 0; attempt < 6; attempt++) {
+                    List<ElementCount> blended = blend(table, adjusted, false);
+                    if (blended.isEmpty()) {
+                        break;
+                    }
+                    if (solvePhase == null
+                            || CompositionSolver.phaseOf(table, blended) == solvePhase) {
+                        matrixComposition = blended;
+                        break;
+                    }
+                    adjusted = shrinkGuest(adjusted);
                 }
-                if (composition == null || composition.isEmpty()) {
-                    complete = false;
-                    break;
+            }
+            boolean alloy = forced != null && AlloyHolder.byResult(target) != null;
+            if (!alloy && !materialBlend && (derived == null || derived.isEmpty())) {
+                matrixComposition = shapeComposition(table, target, matrixComposition);
+            }
+            Primitive.Choice primitive = Primitive.of(target, 3);
+            if (primitive.kind() == Primitive.Kind.VARIANT && primitive.source() != null
+                    && !primitive.source().equals(target)) {
+                List<ElementCount> alias = CompositionStore.get(primitive.source());
+                if (!alias.isEmpty()) {
+                    matrixComposition = alias;
                 }
-                summed = merge(summed, composition);
             }
-            if (complete && !summed.isEmpty()) {
-                matrixComposition = normalizeParts(summed,
-                        Coefficients.count("composite_atom_budget", null, 8));
+            List<ResourceLocation> partSlots =
+                    PartLedger.slotsOf(target);
+            if (!alloy && partSlots.size() >= 2) {
+                List<ElementCount> summed = List.of();
+                boolean complete = true;
+                for (ResourceLocation part : partSlots) {
+                    List<ElementCount> composition = CompositionStore.get(part);
+                    if (composition.isEmpty()) {
+                        composition = CompositionSolver.forced(part);
+                    }
+                    if (composition == null || composition.isEmpty()) {
+                        complete = false;
+                        break;
+                    }
+                    summed = merge(summed, composition);
+                }
+                if (complete && !summed.isEmpty()) {
+                    matrixComposition = normalizeParts(summed,
+                            Coefficients.count("composite_atom_budget", null, 8));
+                }
+            }
+            if (CompositionSolver.formula(table, matrixComposition).isEmpty()) {
+                return new Binding(target, label, Bundle.EMPTY, "", 0.0, 0.0, true,
+                        List.copyOf(matched), null, 0.0, 0.0);
+            }
+            if (BindingCompile.active()) {
+                CompositionStore.put(target, matrixComposition);
             }
         }
-        if (BindingCompile.active()) {
-            CompositionStore.put(target, matrixComposition);
-        }
-        if (CompositionSolver.formula(table, matrixComposition).isEmpty()) {
-            return new Binding(target, label, Bundle.EMPTY, "", 0.0, 0.0, true,
-                    List.copyOf(matched), null, 0.0, 0.0);
+        AlloySpec spec = AlloyHolder.byResult(SubstanceGroups.canonical(target));
+        if (spec != null) {
+            bundle = spec.bundle();
         }
         double unitMass = weightedMass(table, bundle, matrixName, matrixComposition);
         double mass = MassAudit.resolveMass(target, unitMass
@@ -611,8 +627,7 @@ public final class BindingSolver {
         }
         List<ElementCount> reshaped = Primitive.reshape(table, target, composition);
         int cap = Primitive.capOf(choice, target, baseCap);
-        com.agsl.elesora.binding.ClassSpec classSpec =
-                com.agsl.elesora.binding.ClassSpec.Holder.match(target);
+        ClassSpec classSpec = ClassSpec.Holder.match(target);
         if (classSpec != null && classSpec.elementsMax() > 0) {
             cap = cap <= 0 ? classSpec.elementsMax() : Math.min(cap, classSpec.elementsMax());
         }
@@ -657,21 +672,11 @@ public final class BindingSolver {
         return Bundle.normalize(fractions);
     }
 
-    private static List<ElementCount> blend(ElementTable table, Bundle bundle) {
+    private static List<ElementCount> blend(ElementTable table, Bundle bundle, boolean preserveSupport) {
         Map<Integer, Double> accumulator = new HashMap<>();
         int target = 10;
         for (Map.Entry<String, Double> entry : bundle.fractions().entrySet()) {
-            List<ElementCount> stored = null;
-            ResourceLocation key = ResourceLocation.tryParse(entry.getKey());
-            if (key != null) {
-                stored = CompositionStore.get(key);
-                if (stored.isEmpty()) {
-                    stored = CompositionSolver.forced(key);
-                }
-            }
-            List<ElementCount> source = stored != null && !stored.isEmpty() ? stored
-                    : CompositionSolver.solve(table, entry.getKey(),
-                    profileOf(entry.getKey())).orElse(null);
+            List<ElementCount> source = componentCounts(table, entry.getKey());
             if (source == null || source.isEmpty()) {
                 continue;
             }
@@ -690,6 +695,11 @@ public final class BindingSolver {
         if (accumulator.isEmpty()) {
             return List.of();
         }
+        if (preserveSupport) {
+            Map<Integer, Integer> counts = new TreeMap<>();
+            accumulator.forEach((index, value) -> counts.put(index, Math.max(1, (int) Math.round(value))));
+            return Conservation.normalise(counts, target);
+        }
         List<ElementCount> blended = new ArrayList<>();
         int total = 0;
         List<Map.Entry<Integer, Double>> entries = new ArrayList<>(accumulator.entrySet());
@@ -706,18 +716,32 @@ public final class BindingSolver {
         return List.copyOf(blended);
     }
 
+    private static List<ElementCount> componentCounts(ElementTable table, String name) {
+        ResourceLocation key = ResourceLocation.tryParse(name);
+        if (key != null) {
+            List<ElementCount> stored = CompositionStore.get(key);
+            if (!stored.isEmpty()) {
+                return stored;
+            }
+            List<ElementCount> forced = CompositionSolver.forced(key);
+            if (forced != null && !forced.isEmpty()) {
+                return forced;
+            }
+        }
+        return CompositionSolver.solve(table, name, profileOf(name)).orElse(List.of());
+    }
+
     private static double weightedMass(ElementTable table, Bundle bundle, String matrixName,
                                        List<ElementCount> matrixComposition) {
         double total = 0.0;
         for (Map.Entry<String, Double> entry : bundle.fractions().entrySet()) {
-            if (entry.getKey().equals(matrixName)) {
+            if (bundle.single() && entry.getKey().equals(matrixName)) {
                 total += entry.getValue() * CompositionSolver.molarMass(table, matrixComposition);
                 continue;
             }
-            Optional<List<ElementCount>> composition =
-                    CompositionSolver.solve(table, entry.getKey(), profileOf(entry.getKey()));
-            if (composition.isPresent()) {
-                total += entry.getValue() * CompositionSolver.molarMass(table, composition.get());
+            List<ElementCount> composition = componentCounts(table, entry.getKey());
+            if (!composition.isEmpty()) {
+                total += entry.getValue() * CompositionSolver.molarMass(table, composition);
             }
         }
         return total;

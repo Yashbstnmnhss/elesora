@@ -61,7 +61,6 @@ public final class Primitive {
     }
 
     private static boolean singleKindInput(ResourceLocation id) {
-        String kind = null;
         Set<String> kinds = new HashSet<>();
         for (RecipeGraph.Edge edge : RecipeGraph.primaryEdges(id)) {
             for (RecipeGraph.Slot slot : edge.slots()) {
@@ -82,6 +81,9 @@ public final class Primitive {
         }
         List<ElementCount> result = composition;
         String rawClass = rawMaterialClass(target);
+        if (rawClass == null && mineralSource(target)) {
+            rawClass = target.toString();
+        }
         if (rawClass == null && Anchors.anchored(target)) {
             rawClass = Anchors.originOf(target) + ":" + target.getPath();
         }
@@ -119,15 +121,28 @@ public final class Primitive {
         return shaped;
     }
 
-    private static String rawMaterialClass(ResourceLocation id) {
-        Item item = BuiltInRegistries.ITEM.get(id);
-        for (var tag : item.builtInRegistryHolder().tags().toList()) {
-            ResourceLocation tagId = tag.location();
-            if (tagId.getNamespace().equals("c") && tagId.getPath().startsWith("raw_materials/")) {
-                return tagId.getPath().substring("raw_materials/".length());
+    public static boolean mineralSource(ResourceLocation target) {
+        String key = target.toString();
+        for (RecipeGraph.Edge edge : RecipeGraph.edgesOf(target)) {
+            if (edge.slots().size() != 1 || edge.selfReferential()) {
+                continue;
+            }
+            for (ResourceLocation input : edge.slots().getFirst().candidates()) {
+                Bundle ore = BundleHolder.bundleOf(input);
+                if (ore != null && !ore.single() && ore.fractions().containsKey(key)) {
+                    return true;
+                }
             }
         }
-        return null;
+        return false;
+    }
+
+    private static String rawMaterialClass(ResourceLocation id) {
+        return BuiltInRegistries.ITEM.get(id).builtInRegistryHolder().tags()
+                .map(tag -> tag.location())
+                .filter(tag -> tag.getNamespace().equals("c") && tag.getPath().startsWith("raw_materials/"))
+                .map(tag -> tag.getPath().substring("raw_materials/".length()))
+                .sorted().findFirst().orElse(null);
     }
 
     private static boolean pureMaterial(ResourceLocation id) {

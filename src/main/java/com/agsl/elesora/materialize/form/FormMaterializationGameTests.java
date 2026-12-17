@@ -722,6 +722,15 @@ public final class FormMaterializationGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
         level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        for (double amount : List.of(0.25, 1.5)) {
+            ContentCell original = ContentCell.of(material, amount, 1.0, 250.0);
+            ContentField.get(level).put(pos, original);
+            if (FormThermal.solidifyLiquid(level, pos, table)
+                    || !ContentField.get(level).cell(pos).equals(original)) {
+                helper.fail("non-unit liquid became one solid block: " + amount);
+                return;
+            }
+        }
         ContentField.get(level).put(pos, ContentCell.of(material, 1.0, 1.0, 250.0));
         HeatLedger.Report before = HeatLedger.report(level);
         if (!FormThermal.solidifyLiquid(level, pos, table)) {
@@ -773,7 +782,16 @@ public final class FormMaterializationGameTests {
         FieldManager.clearGas(level);
         String formula = GasSubstance.of(table, material.counts()).formula();
         FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                formula, 1.0, 200.0);
+                formula, 0.25, 200.0);
+        if (FormThermal.depositGas(level, pos, table, formula, 0.25, 200.0)
+                || FormThermal.depositGas(level, pos, table, formula, 1.0, 200.0)
+                || Math.abs(FieldManager.gasSpeciesAt(level, pos, 1.0)
+                .getOrDefault(formula, 0.0) - 0.25) > 1.0e-9) {
+            helper.fail("partial gas deposit changed the gas inventory");
+            return;
+        }
+        FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                formula, 0.75, 200.0);
         HeatLedger.Report before = HeatLedger.report(level);
         if (!FormThermal.depositGas(level, pos, table, formula, 1.0, 200.0)) {
             helper.fail("cold gas did not deposit");
@@ -1338,6 +1356,14 @@ public final class FormMaterializationGameTests {
             ContentField.get(level).put(neighbor, ContentCell.EMPTY);
         }
         double solidBefore = HeatLedger.report(level).total();
+        for (double amount : List.of(0.5, 3.0)) {
+            FormReaction.ReleaseResult rejected = FormReaction.releasePartner(level, pos, table,
+                    partner, Phase.SOLID, amount, 300.0, 2);
+            if (rejected.released() || rejected.moles() != 0.0) {
+                helper.fail("invalid solid release committed: " + rejected);
+                return;
+            }
+        }
         FormReaction.ReleaseResult solid = FormReaction.releasePartner(level, pos, table, partner,
                 Phase.SOLID, 2.0, 300.0, 2);
         if (!solid.released() || solid.slots() != 2) {

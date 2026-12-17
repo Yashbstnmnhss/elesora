@@ -291,6 +291,16 @@ ConservationTest 扩展        端到端三律：支撑⊆输入 / 计数不增 
 | W17 补充 | 海绵现可吸取液体方块库存和热量。耕地按介质比例、温度和距离取得临时水源，撤源后取消。尚未实现植物耗水。 | `SpongeContent.java:24`，`ContentField.java:36`，`spongeDrainsFiniteBlockWithHeat`，`irrigationFollowsTheMediumAndEndsWhenRemoved`。 |
 | W55 | 天然储层补给同比缩放所有组分，投料随补给增减。现在仅交换绑定介质，天然熔液按逐组分体积接收投料。 | `ReservoirHeat.java:196`，`Reservoir.java:99`，`rechargeExchangesOnlyBoundMediumEvenWhenItIsNotDominant`，`meltRetainsAddedSpeciesAtReservoirTemperature`。 |
 | W56 | 液相合成耗尽限制反应物时跳过反应，同种反应物可能只扣一份，按式子回读气体会丢变体。现在按带符号系数求进度并核对元素与变体，汽化直接传组成。 | `LiquidReaction.java:167`，`GasSubstance.canonical`，`ContentCellTest`。本次只接入液相保留产物通道，跨系统通量审计仍需另行核对。 |
+| W57 | 2026-12-17 修复。封闭槽中上层 0.5 格热液下落时，下层仍为 0.25 格、300 K。已有液体方块现在先按剩余容量接收，水平相邻液格按实际体积找平，按热容混温。场向液体方块转移时保留超量部分。 | `SubstanceFlowing.java:60`、`LiquidFieldTicker.java:249`、`SubstanceLiquidBlockEntity.java:103`。修复前 `build/merge-red.log` 记录下落失败。修复后 `finiteCellsJoinAndDrain` 验证汇合、找平、打开出口再下落和逐物种计量，`fallingFieldRetainsExcessAboveFullLiquid` 验证余量与温度。见 `build/merge-verified.log`，185 个必过 GameTest 通过。测试直接执行流体更新，未验证客户端连续画面。 |
 
 本轮 `build runGameTestServer` 通过，单测 684 个，必过 GameTest 183 个。客户端使用隔离存档，`build/liquid-reviewed/elesora/visual-matrix/manifest.json` 含 58 组、377 张截图，831 项通过、744 项跳过、0 项失败。偏差指探针采样区内报告值，不证明任意世界或任意反应都守恒。
 
+## 绑定与物化复验（2026-12-17）
+
+| 编号 | 复现与处理 | 证据 |
+| --- | --- | --- |
+| X31 | 种子 0 的铁、金、下界合金锭原先同为 `LO`。粗金属投影指向空标签，矿石以材料分类代替具体矿物，合金求解未采用组分计数。现按物理族统一粗金属和锭，保留脉石及矿物元素，并按合金输入求和约分。绑定快照版本升至 30。 | `Elesora.java:1915`、`Primitive.java:124`、`BindingSolver.java:538`、`Conservation.java:592`、`MassLedger.java:135`，用 `metalsKeepTheirIdentityAcrossForms` 验证。 |
+| X32 | 骨粉、干海带及黏液球压缩前后可能丢失元素。现检查正反配方是否精确互逆，排除多候选槽和歧义来源，刷新配方时清除旧分类。锻造模板不计入装备材料。 | `RecipeGraph.java:41,110`、`SubstanceGroups.java:54`、`Conservation.java:281`，用 `reversiblePackingPreservesComposition` 遍历当前配方。 |
+| W58 | 微量凝华和整格凝固可凭空增减物质。现在库存不足、混合物或非整单位液体暂不生成整块。正向反应按伙伴计量系数扣除，逆向释放失败不替换主体。 | `FormThermal.java:267,337`、`FormReaction.java:221,442,562,624`，用 `liquidSolidifiesIntoFormAndConservesLedger`、`gasDepositsIntoFormAndConservesLedger`、`reversePartnerReleaseConservesMassHeatAndBudget` 验证。 |
+
+2026-12-17 复验使用 `build/merge-support.log` 和 `build/support-smoke/run/logs/latest.log`。单测 709 个，必过 GameTest 187 个。种子 0 检查 1245 条组成，种子 3854815890466530797 检查 1244 条，两次均为 `partViolations=0`、`elementViolations=0`、`ledgerError=0`、`mismatch=0`。独立的逐配方质量分类仍各有 2 条增重，两次均有 14 个来源未解析，不能据此认定全配方守恒。保留矿物和脉石元素后，两个种子分别有 20 和 19 个长式提示。

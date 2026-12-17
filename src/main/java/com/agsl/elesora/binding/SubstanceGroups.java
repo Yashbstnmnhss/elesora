@@ -53,6 +53,31 @@ public final class SubstanceGroups {
                     }
                 }
             }
+            Map<ResourceLocation, ResourceLocation> packing = new TreeMap<>(RecipeGraph.reversiblePacking());
+            for (StorageSpec storage : StorageHolder.all()) {
+                packing.put(storage.block(), storage.ingot());
+            }
+            packing.keySet().removeIf(id -> declaredSet.contains(id) || membersMap.containsKey(id)
+                    || AlloyHolder.byResult(id) != null || ReactionHolder.byProduct(id) != null);
+            for (ResourceLocation member : packing.keySet()) {
+                ResourceLocation source = member;
+                Set<ResourceLocation> seen = new HashSet<>();
+                while (packing.containsKey(source) && seen.add(source)) {
+                    source = packing.get(source);
+                }
+                if (packing.containsKey(source)) {
+                    continue;
+                }
+                source = physicalMap.getOrDefault(source, source);
+                if (source.equals(member)) {
+                    continue;
+                }
+                physicalMap.put(member, source);
+                List<ResourceLocation> combined = new ArrayList<>(membersMap.getOrDefault(source, List.of()));
+                combined.add(member);
+                membersMap.put(source, List.copyOf(combined));
+                declaredSet.add(member);
+            }
             physical = Collections.unmodifiableMap(physicalMap);
             chemical = Collections.unmodifiableMap(chemicalMap);
             physicalMembers = Collections.unmodifiableMap(membersMap);

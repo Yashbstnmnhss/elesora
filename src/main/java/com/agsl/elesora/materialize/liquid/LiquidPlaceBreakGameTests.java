@@ -777,6 +777,92 @@ public final class LiquidPlaceBreakGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty", batch = "liquid_join_field")
+    public static void fallingFieldRetainsExcessAboveFullLiquid(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER).above(30);
+        ContentField field = ContentField.get(level);
+        var a = species(ElementTableHolder.get(), new ElementCount(0, 2));
+        var b = species(ElementTableHolder.get(), new ElementCount(1, 2));
+        try {
+            level.setBlockAndUpdate(pos.below(), ModFluids.SUBSTANCE.get().defaultFluidState().createLegacyBlock());
+            var lower = (SubstanceLiquidBlockEntity) level.getBlockEntity(pos.below());
+            lower.setCell(ContentCell.of(a, 1.0, 0.75));
+            ContentCell incoming = new ContentCell(0.5, Map.of(a, 2.0, b, 4.0), 450);
+            field.put(pos, incoming);
+            LiquidFieldTicker.spread(level, field, pos, incoming, new TreeSet<>());
+            if (lower.cell().volume() != 1.0 || !lower.cell().moles().equals(Map.of(a, 2.0, b, 2.0))
+                    || !field.cell(pos).equals(new ContentCell(0.25, Map.of(a, 1.0, b, 2.0), 450))) {
+                helper.fail("partial fall changed the mixture or discarded the excess");
+                return;
+            }
+        } finally {
+            field.put(pos, ContentCell.EMPTY);
+            level.setBlockAndUpdate(pos.below(), Blocks.AIR.defaultBlockState());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "liquid_join")
+    public static void finiteCellsJoinAndDrain(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER).above(30);
+        BlockPos outlet = pos.east();
+        var a = species(ElementTableHolder.get(), new ElementCount(0, 2));
+        var b = species(ElementTableHolder.get(), new ElementCount(1, 2));
+        BlockState fluid = ModFluids.SUBSTANCE.get().defaultFluidState().createLegacyBlock();
+        TreeSet<BlockPos> cleanup = new TreeSet<>(List.of(pos, pos.above(), outlet, outlet.below()));
+        try {
+            for (BlockPos center : List.of(pos, pos.above(), outlet)) {
+                for (Direction direction : Direction.values()) {
+                    BlockPos wall = center.relative(direction);
+                    cleanup.add(wall);
+                    level.setBlockAndUpdate(wall, Blocks.BARRIER.defaultBlockState());
+                }
+            }
+            level.setBlockAndUpdate(pos, fluid);
+            level.setBlockAndUpdate(pos.above(), fluid);
+            var bottom = (SubstanceLiquidBlockEntity) level.getBlockEntity(pos);
+            var top = (SubstanceLiquidBlockEntity) level.getBlockEntity(pos.above());
+            bottom.setCell(ContentCell.of(a, 1.0, 0.25, 300));
+            top.setCell(ContentCell.of(b, 2.0, 0.5, 600));
+            level.getFluidState(pos.above()).tick(level, pos.above());
+            if (!level.getBlockState(pos.above()).isAir() || bottom.cell().volume() != 0.75
+                    || !bottom.cell().moles().equals(Map.of(a, 1.0, b, 2.0))
+                    || bottom.cell().temperature() <= 300 || bottom.cell().temperature() >= 600) {
+                helper.fail("falling liquid failed to join lower cell " + bottom.cell());
+                return;
+            }
+            level.setBlockAndUpdate(outlet, fluid);
+            var side = (SubstanceLiquidBlockEntity) level.getBlockEntity(outlet);
+            side.setCell(ContentCell.of(a, 1.0, 0.25));
+            level.getFluidState(pos).tick(level, pos);
+            if (bottom.cell().volume() != 0.5 || side.cell().volume() != 0.5) {
+                helper.fail("adjacent liquid levels did not equalize");
+                return;
+            }
+            level.setBlockAndUpdate(outlet.below(), Blocks.AIR.defaultBlockState());
+            level.getFluidState(outlet).tick(level, outlet);
+            if (!(level.getBlockEntity(outlet.below()) instanceof SubstanceLiquidBlockEntity fallen)
+                    || !level.getBlockState(outlet).isAir() || fallen.cell().volume() != 0.5) {
+                helper.fail("merged liquid failed to continue down");
+                return;
+            }
+            for (var key : List.of(a, b)) {
+                if (Math.abs(bottom.cell().moles().getOrDefault(key, 0.0)
+                        + fallen.cell().moles().getOrDefault(key, 0.0) - 2.0) > 1.0e-9) {
+                    helper.fail("join changed species amount");
+                    return;
+                }
+            }
+        } finally {
+            for (BlockPos key : cleanup) {
+                level.setBlockAndUpdate(key, Blocks.AIR.defaultBlockState());
+            }
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", timeoutTicks = 60, batch = "liquid_mixed_diffusion")
     public static void diffusionConservesEachSpecies(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

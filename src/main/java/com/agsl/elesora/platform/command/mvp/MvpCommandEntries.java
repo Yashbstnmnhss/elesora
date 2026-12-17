@@ -9,7 +9,7 @@ public final class MvpCommandEntries {
     }
 
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
-        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("mvp");
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("inspect");
         BiologyCommand.addTo(root);
         FoodCommand.addTo(root);
         BrewingCommand.addTo(root);
@@ -18,9 +18,5 @@ public final class MvpCommandEntries {
         PlantsCommand.addTo(root);
         NotationCommand.addTo(root);
         return root;
-    }
-
-    public static void addTo(LiteralArgumentBuilder<CommandSourceStack> root) {
-        root.then(command());
     }
 }

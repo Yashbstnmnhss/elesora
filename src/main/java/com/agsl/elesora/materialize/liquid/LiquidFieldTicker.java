@@ -242,6 +242,16 @@ public final class LiquidFieldTicker {
         if (level.isOutsideBuildHeight(below)) {
             return;
         }
+        if (level.getBlockEntity(below) instanceof SubstanceLiquidBlockEntity lower
+                && lower.cell().volume() < LiquidVolume.FULL) {
+            var split = SubstanceLiquidBlockEntity.split(cell, LiquidVolume.FULL - lower.cell().volume());
+            field.put(pos, split.remaining());
+            lower.receiveFlow(split.portion());
+            var fluid = level.getFluidState(below).getType();
+            level.scheduleTick(below, fluid, fluid.getTickDelay(level));
+            changed.add(pos);
+            return;
+        }
         if (open(level, field, below)) {
             release(level, field, pos, below, cell, changed);
             return;

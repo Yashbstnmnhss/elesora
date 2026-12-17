@@ -20,6 +20,8 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static com.agsl.elesora.binding.compile.Conservation.inputSupport;
+
 public final class MassAudit {
     private static final double DEFAULT_CONSERVED = 0.05;
     private static final double DEFAULT_TOLERANCE = 0.25;
@@ -61,6 +63,7 @@ public final class MassAudit {
         int conserved = 0;
         int loss = 0;
         int gain = 0;
+        List<String> gains = new ArrayList<>();
         Set<ResourceLocation> flagged = new LinkedHashSet<>();
         List<String> samples = new ArrayList<>();
         for (Map.Entry<ResourceLocation, List<RecipeGraph.Edge>> entry : RecipeGraph.edges().entrySet()) {
@@ -102,6 +105,10 @@ public final class MassAudit {
                     loss++;
                 } else {
                     gain++;
+                    if (gains.size() < 8) {
+                        gains.add(output + " " + edge.type() + " input=" + round2(input)
+                                + " output=" + round2(binding.mass() * Math.max(1, edge.count())));
+                    }
                 }
                 worst = Math.max(worst, Math.abs(ratio - 1.0));
             }
@@ -113,7 +120,7 @@ public final class MassAudit {
             }
         }
         unstable = Set.copyOf(flagged);
-        return new Report(conserved, loss, gain, flagged.size(), List.copyOf(samples));
+        return new Report(conserved, loss, gain, flagged.size(), List.copyOf(samples), List.copyOf(gains));
     }
 
     public static double conservedBand(ResourceLocation id) {
@@ -180,34 +187,7 @@ public final class MassAudit {
             if (edges.isEmpty()) {
                 edges = RecipeGraph.edgesOf(id);
             }
-            Set<Integer> unionSupport = new HashSet<>();
-            for (RecipeGraph.Edge edge : edges) {
-                if (edge.selfReferential()) {
-                    continue;
-                }
-                boolean complete = true;
-                for (RecipeGraph.Slot slot : edge.slots()) {
-                    boolean seen = false;
-                    for (ResourceLocation candidate : slot.candidates()) {
-                        if (candidate.equals(id)) {
-                            continue;
-                        }
-                        List<ElementCount> candidateComposition = compositions.get(candidate);
-                        if (candidateComposition == null || candidateComposition.isEmpty()) {
-                            continue;
-                        }
-                        seen = true;
-                        unionSupport.addAll(elementsOf(candidateComposition));
-                    }
-                    if (!seen) {
-                        complete = false;
-                        break;
-                    }
-                }
-                if (!complete) {
-                    continue;
-                }
-            }
+            Set<Integer> unionSupport = inputSupport(id);
             if (!unionSupport.isEmpty()) {
                 Set<Integer> missing = subtract(support, unionSupport);
                 if (!missing.isEmpty()) {
@@ -336,6 +316,7 @@ public final class MassAudit {
         }
     }
 
-    public record Report(int conserved, int loss, int gain, int unstable, List<String> samples) {
+    public record Report(int conserved, int loss, int gain, int unstable,
+                         List<String> samples, List<String> gains) {
     }
 }

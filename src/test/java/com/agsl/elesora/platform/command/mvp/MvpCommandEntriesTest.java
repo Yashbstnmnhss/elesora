@@ -30,19 +30,19 @@ class MvpCommandEntriesTest {
     void registrationMountsAllSubsystems() {
         CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("elesora");
-        MvpCommandEntries.addTo(root);
+        root.then(MvpCommandEntries.command());
         dispatcher.register(root);
 
-        CommandNode<CommandSourceStack> mvp = child(dispatcher.getRoot(), "elesora", "mvp");
+        CommandNode<CommandSourceStack> mvp = child(dispatcher.getRoot(), "elesora", "inspect");
         assertNotNull(mvp);
         for (String name : List.of("biology", "food", "brewing", "fireworks",
                 "equipment", "crops", "notation")) {
             assertNotNull(mvp.getChild(name), name);
         }
-        assertNotNull(child(dispatcher.getRoot(), "elesora", "mvp", "biology", "at"));
-        assertNotNull(child(dispatcher.getRoot(), "elesora", "mvp", "crops", "at"));
-        assertNotNull(child(dispatcher.getRoot(), "elesora", "mvp", "crops", "list"));
-        assertNotNull(child(dispatcher.getRoot(), "elesora", "mvp", "notation", "text"));
+        assertNotNull(child(dispatcher.getRoot(), "elesora", "inspect", "biology", "at"));
+        assertNotNull(child(dispatcher.getRoot(), "elesora", "inspect", "crops", "at"));
+        assertNotNull(child(dispatcher.getRoot(), "elesora", "inspect", "crops", "list"));
+        assertNotNull(child(dispatcher.getRoot(), "elesora", "inspect", "notation", "text"));
     }
 
     @Test

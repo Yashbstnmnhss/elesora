@@ -12,6 +12,7 @@ import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.HeatLedger;
 import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
+import com.agsl.elesora.materialize.liquid.LiquidLayers;
 import com.agsl.elesora.materialize.liquid.LiquidVolume;
 import com.agsl.elesora.content.ModBlocks;
 import com.agsl.elesora.reaction.ReactionChannel;
@@ -163,7 +164,7 @@ public final class FormReaction {
         }
     }
 
-    public static double reversePartnerMoles(ReactionChannel channel, CompositionData partner) {
+    public static double partnerMoles(ReactionChannel channel, CompositionData partner) {
         if (channel == null || partner == null || partner.empty()) {
             return 0.0;
         }
@@ -215,10 +216,12 @@ public final class FormReaction {
         } else if (phase == Phase.LIQUID) {
             slots = releaseLiquid(level, pos, partner, moles, temperature, budget);
         } else if (phase == Phase.SOLID) {
-            int blocks = Math.max(1, (int) Math.round(
-                    moles / Math.max(1.0e-6, FormKineticsRules.Holder.get().reactionMoles())));
-            slots = releaseSolid(level, pos, table, partner, temperature,
-                    Math.min(blocks, budget));
+            double unit = FormKineticsRules.Holder.get().reactionMoles();
+            long blocks = Math.round(moles / unit);
+            if (blocks <= 0 || blocks > budget || Math.abs(blocks * unit - moles) > 1.0e-9) {
+                return new ReleaseResult(false, 0, 0.0);
+            }
+            slots = releaseSolid(level, pos, table, partner, temperature, (int) blocks, budget);
         } else {
             slots = releaseGas(level, pos, partner.formula(), moles, temperature, budget);
         }
@@ -287,7 +290,7 @@ public final class FormReaction {
     }
 
     private static int releaseSolid(ServerLevel level, BlockPos pos, ElementTable table,
-                                    CompositionData partner, double temperature, int maxBlocks) {
+                                    CompositionData partner, double temperature, int blocks, int budget) {
         FormRules.Rule rule = null;
         int bestUnits = -1;
         for (FormRules.Rule candidate : FormRulesHolder.get().rules()) {
@@ -312,11 +315,14 @@ public final class FormReaction {
         if (block == null) {
             return 0;
         }
+        List<BlockPos> targets = diffusionTargets(pos, budget).stream()
+                .filter(target -> level.getBlockState(target).isAir())
+                .limit(blocks).toList();
+        if (targets.size() < blocks) {
+            return 0;
+        }
         int placed = 0;
-        for (BlockPos target : diffusionTargets(pos, Math.max(1, maxBlocks))) {
-            if (!level.getBlockState(target).isAir()) {
-                continue;
-            }
+        for (BlockPos target : targets) {
             level.setBlock(target, block.defaultBlockState(), 3);
             if (level.getBlockEntity(target) instanceof FormBlockEntity released) {
                 released.setComposition(partner);
@@ -431,22 +437,27 @@ public final class FormReaction {
         if (product == null) {
             return false;
         }
+        boolean reverse = !candidate.channel().spontaneous()
+                && !entity.reverseComposition().empty();
+        double required = partnerMoles(candidate.channel(), partner);
+        if (!reverse && available + 1.0e-9 < required) {
+            return false;
+        }
         if (!advanceProgress(entity, candidate.channel(),
                 porosityAt(level, pos, table, entity), catalyst)) {
             return true;
         }
-        boolean reverse = !candidate.channel().spontaneous()
-                && !entity.reverseComposition().empty();
         if (reverse) {
-            releasePartner(level, pos, table, partner, Phase.GAS,
-                    reversePartnerMoles(candidate.channel(), partner), entity.temperature(),
-                    rules.diffusionGradientBudget());
+            if (!releasePartner(level, pos, table, partner, Phase.GAS,
+                    required, entity.temperature(), rules.diffusionGradientBudget()).released()) {
+                return false;
+            }
             applyComposition(level, table, entity, product, candidate.channel());
             return true;
         }
         double absorbed = FieldManager.absorbGas(level, pos, rules.reactionRadius(),
-                formula, rules.reactionMoles());
-        if (absorbed + 1.0e-9 < rules.reactionMoles()) {
+                formula, required);
+        if (absorbed + 1.0e-9 < required) {
             return false;
         }
         applyComposition(level, table, entity, product, candidate.channel());
@@ -546,18 +557,22 @@ public final class FormReaction {
             if (product == null) {
                 continue;
             }
+            boolean reverse = !candidate.channel().spontaneous()
+                    && !entity.reverseComposition().empty();
+            double required = partnerMoles(candidate.channel(), partner.composition());
+            if (!reverse && Math.abs(required - FormKineticsRules.Holder.get().reactionMoles()) > 1.0e-9) {
+                continue;
+            }
             if (!advanceProgress(entity, candidate.channel(),
                     porosityAt(level, pos, table, entity), catalyst)) {
                 return true;
             }
-            boolean reverse = !candidate.channel().spontaneous()
-                    && !entity.reverseComposition().empty();
             HeatLedger.Report before = HeatLedger.report(level);
             if (reverse) {
-                double partnerMoles = reversePartnerMoles(candidate.channel(), partner.composition());
-                releasePartner(level, pos, table, partner.composition(), Phase.SOLID,
-                        partnerMoles, temperature,
-                        Math.max(1, FormKineticsRules.Holder.get().diffusionGradientBudget()));
+                if (!releasePartner(level, pos, table, partner.composition(), Phase.SOLID,
+                        required, temperature, FormKineticsRules.Holder.get().diffusionGradientBudget()).released()) {
+                    return false;
+                }
                 applyComposition(level, table, entity, product, candidate.channel());
                 return true;
             }
@@ -604,22 +619,29 @@ public final class FormReaction {
             if (product == null) {
                 continue;
             }
+            boolean reverse = !candidate.channel().spontaneous()
+                    && !entity.reverseComposition().empty();
+            double required = partnerMoles(candidate.channel(), partner);
+            if (!reverse && cell.moles().get(partner) + 1.0e-9 < required) {
+                continue;
+            }
             if (!advanceProgress(entity, candidate.channel(),
                     porosityAt(level, pos, table, entity), catalyst)) {
                 return true;
             }
-            boolean reverse = !candidate.channel().spontaneous()
-                    && !entity.reverseComposition().empty();
             double amount = cell.moles().getOrDefault(partner, 0.0);
             HeatLedger.Report before = HeatLedger.report(level);
             if (reverse) {
-                releasePartner(level, pos, table, partner, Phase.LIQUID,
-                        reversePartnerMoles(candidate.channel(), partner), temperature,
-                        FormKineticsRules.Holder.get().diffusionGradientBudget());
+                if (!releasePartner(level, pos, table, partner, Phase.LIQUID,
+                        required, temperature, FormKineticsRules.Holder.get().diffusionGradientBudget()).released()) {
+                    return false;
+                }
                 applyComposition(level, table, entity, product, candidate.channel());
                 return true;
             }
-            field.put(other, cell.remove(partner, amount));
+            double volume = cell.volume() * LiquidLayers.volumeShare(table, cell, partner);
+            field.put(other, cell.removeFraction(Map.of(partner, required),
+                    volume * Math.min(1.0, required / amount)));
             HeatLedger.balanceSensible(level, before);
             applyComposition(level, table, entity, product, candidate.channel());
             return true;

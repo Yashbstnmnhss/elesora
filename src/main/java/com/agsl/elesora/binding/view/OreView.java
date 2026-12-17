@@ -64,8 +64,8 @@ public final class OreView {
             Item input = stacks[0].getItem();
             ResourceLocation inputId = BuiltInRegistries.ITEM.getKey(input);
             ResourceLocation outputId = BuiltInRegistries.ITEM.getKey(result.getItem());
-            if (!isOreCandidate(input, outputId, smeltsToMineral)) {
-                String reason = rejection(input, outputId, smeltsToMineral);
+            String reason = rejection(input, outputId, smeltsToMineral);
+            if (reason != null) {
                 if (REJECTIONS.size() < 40) {
                     REJECTIONS.add(inputId.getPath() + "->" + outputId.getPath() + " " + reason);
                 }
@@ -246,10 +246,6 @@ public final class OreView {
         return !"none".equals(classes.blockTool(block));
     }
 
-    private static boolean mineable(Block block) {
-        return !"none".equals(MaterialClassesHolder.get().blockTool(block));
-    }
-
     private static boolean mineableWithPickaxe(Block block) {
         return "pickaxe".equals(MaterialClassesHolder.get().blockTool(block));
     }
@@ -272,25 +268,7 @@ public final class OreView {
         if (!isMineral(outputId) && !smeltsToMineral.contains(outputId)) {
             return "not-mineral";
         }
-        return "unknown";
-    }
-
-    private static boolean isOreCandidate(Item input, ResourceLocation outputId,
-                                          Set<ResourceLocation> smeltsToMineral) {
-        Block block = Block.byItem(input);
-        if (block == Blocks.AIR) {
-            return false;
-        }
-        if (isBlockMaterial(BuiltInRegistries.ITEM.get(outputId))) {
-            return false;
-        }
-        if (!mineableWithPickaxe(block)) {
-            return false;
-        }
-        if (RecipeIndexHolder.isOutput(BuiltInRegistries.ITEM.getKey(input))) {
-            return false;
-        }
-        return isMineral(outputId) || smeltsToMineral.contains(outputId);
+        return null;
     }
 
     public static boolean isMineral(ResourceLocation id) {

@@ -61,6 +61,6 @@ public final class LiquidPhaseChange {
 
     static double latentDelta(ElementTable table, ContentCell cell, double atomMoles) {
         double capacity = HeatCapacity.of(table, cell);
-        return capacity > 0.0 ? atomMoles * FluidRules.get().phase().latentScale() / capacity : 0.0;
+        return LatentHeat.delta(atomMoles, capacity);
     }
 }

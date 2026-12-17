@@ -1,6 +1,9 @@
 package com.agsl.elesora.binding.compile;
 
+import com.agsl.elesora.binding.AlloyHolder;
+import com.agsl.elesora.binding.AlloySpec;
 import com.agsl.elesora.binding.Coefficients;
+import com.agsl.elesora.binding.SubstanceGroups;
 import com.agsl.elesora.binding.RecipeGraph;
 import net.minecraft.resources.ResourceLocation;
 
@@ -128,6 +131,30 @@ public final class MassLedger {
 
     private static RecipeGraph.Edge bestEdge(ResourceLocation id, Map<ResourceLocation, Double> memo,
                                              Set<ResourceLocation> visiting) {
+        ResourceLocation source = SubstanceGroups.physicalSource(id);
+        AlloySpec alloy = AlloyHolder.byResult(id);
+        if (source != null || alloy != null) {
+            for (RecipeGraph.Edge edge : RecipeGraph.edgesOf(id)) {
+                if (edge.selfReferential() || edge.slots().isEmpty()) {
+                    continue;
+                }
+                if (source != null && edge.slots().stream()
+                        .allMatch(slot -> slot.candidates().equals(List.of(source)))) {
+                    return edge;
+                }
+                if (alloy != null && edge.count() == 1 && edge.slots().size() == alloy.totalCount()) {
+                    Map<String, Integer> inputs = new TreeMap<>();
+                    for (RecipeGraph.Slot slot : edge.slots()) {
+                        if (slot.candidates().size() == 1) {
+                            inputs.merge(slot.candidates().getFirst().toString(), 1, Integer::sum);
+                        }
+                    }
+                    if (inputs.equals(alloy.parts())) {
+                        return edge;
+                    }
+                }
+            }
+        }
         List<RecipeGraph.Edge> candidates = RecipeGraph.primaryEdges(id);
         if (candidates.isEmpty()) {
             candidates = RecipeGraph.edgesOf(id);

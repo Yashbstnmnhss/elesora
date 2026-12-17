@@ -12,6 +12,8 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Map;
 
 public abstract class SubstanceFlowing extends BaseFlowingFluid {
@@ -38,6 +40,10 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
             FLOW.set(new Flow(source));
         }
         try {
+            if (level instanceof ServerLevel server && FLOW.get() != null
+                    && join(server, pos, FLOW.get().source)) {
+                return;
+            }
             if (!state.isSource()
                     && level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
                     && !holder.cell().empty()) {
@@ -49,6 +55,74 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
             CURRENT.remove();
             FLOW.remove();
         }
+    }
+
+    private boolean join(ServerLevel level, BlockPos pos, SubstanceLiquidBlockEntity source) {
+        double volume = source.cell().volume();
+        if (source.cell().empty()) {
+            return false;
+        }
+        BlockPos below = pos.below();
+        if (level.getBlockEntity(below) instanceof SubstanceLiquidBlockEntity lower) {
+            double free = LiquidVolume.FULL - lower.cell().volume();
+            if (free > 0.0) {
+                lower.receiveFlow(source.drain(Math.min(free, volume)));
+                wake(level, below);
+                if (!source.cell().empty()) {
+                    wake(level, pos);
+                }
+                return true;
+            }
+        } else if (!level.getBlockState(below).isCollisionShapeFullBlock(level, below)) {
+            return false;
+        }
+        var neighbours = new ArrayList<SubstanceLiquidBlockEntity>(4);
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            BlockPos next = pos.relative(direction);
+            if (level.hasChunkAt(next)
+                    && level.getBlockEntity(next) instanceof SubstanceLiquidBlockEntity other
+                    && other.cell().volume() + 1.0e-9 < volume) {
+                neighbours.add(other);
+            }
+        }
+        if (neighbours.isEmpty()) {
+            return false;
+        }
+        neighbours.sort(Comparator.comparingDouble(other -> other.cell().volume()));
+        double target = volume;
+        int count = 1;
+        for (var other : neighbours) {
+            if (other.cell().volume() >= target) {
+                break;
+            }
+            target += (other.cell().volume() - target) / ++count;
+        }
+        ContentCell moving = source.drain(volume - target);
+        for (int index = 0; index < count - 1; index++) {
+            var other = neighbours.get(index);
+            double moved = index == count - 2 ? moving.volume() : target - other.cell().volume();
+            var split = SubstanceLiquidBlockEntity.split(moving, moved);
+            other.receiveFlow(split.portion());
+            moving = split.remaining();
+            wake(level, other.getBlockPos());
+        }
+        wake(level, pos);
+        for (Direction direction : Direction.values()) {
+            if (direction == Direction.DOWN) {
+                continue;
+            }
+            BlockPos next = pos.relative(direction);
+            if (level.hasChunkAt(next)
+                    && level.getBlockEntity(next) instanceof SubstanceLiquidBlockEntity donor
+                    && (direction == Direction.UP || donor.cell().volume() > target + 1.0e-9)) {
+                wake(level, next);
+            }
+        }
+        return true;
+    }
+
+    private void wake(ServerLevel level, BlockPos pos) {
+        level.scheduleTick(pos, level.getFluidState(pos).getType(), getTickDelay(level));
     }
 
     @Override

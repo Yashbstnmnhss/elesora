@@ -25,8 +25,26 @@ public final class DebugSceneGateGameTests {
         BlockPos floor = center.below();
         level.setBlockAndUpdate(floor, Blocks.DIAMOND_BLOCK.defaultBlockState());
         var source = server.createCommandSourceStack().withSuppressedOutput().withPermission(4);
+        var dispatcher = server.getCommands().getDispatcher();
+        try {
+            if (dispatcher.execute("elesora", source) != 9
+                    || dispatcher.execute("elesora help", source) != 9) {
+                helper.fail("command menu must show nine groups without duplicate aliases");
+                return;
+            }
+        } catch (Exception error) {
+            helper.fail("command menu failed: " + error.getMessage());
+            return;
+        }
+        var root = dispatcher.getRoot().getChild("elesora");
+        if (root.getChild("mvp").getRedirect() != root.getChild("inspect")
+                || root.getChild("liquidcell").getRedirect() != root.getChild("liquid").getChild("cell")
+                || root.getChild("audit").getRedirect() != root.getChild("binding").getChild("audit")) {
+            helper.fail("legacy command paths do not reach their subsystems");
+            return;
+        }
         String at = center.getX() + " " + center.getY() + " " + center.getZ();
-        server.getCommands().performPrefixedCommand(source, "elesora debugscene " + at + " 2");
+        server.getCommands().performPrefixedCommand(source, "elesora debug scene " + at + " 2");
         if (!level.getBlockState(floor).is(Blocks.DIAMOND_BLOCK)) {
             helper.fail("preview without confirm mutated the world: "
                     + level.getBlockState(floor).getBlock());

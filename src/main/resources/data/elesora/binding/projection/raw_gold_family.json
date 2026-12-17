@@ -1,7 +1,8 @@
 {
   "id": "elesora:raw_gold_family",
   "type": "elesora:item_tag",
-  "tag": "#elesora:unused_raw_gold",
+  "tag": "#c:raw_materials",
+  "when": { "condition": "elesora:item_id", "id": "minecraft:raw_gold" },
   "share_binding": true,
   "profile": {
     "cohesion": 3.1,

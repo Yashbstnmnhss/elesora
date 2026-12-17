@@ -26,7 +26,7 @@ import java.util.TreeMap;
 
 public final class BindingSavedData extends SavedData {
     private static final String NAME = "elesora_bindings";
-    private static final int SCHEMA = 29;
+    private static final int SCHEMA = 30;
 
     private long seed;
     private long fingerprint;

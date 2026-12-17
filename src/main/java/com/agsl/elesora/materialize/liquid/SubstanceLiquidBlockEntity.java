@@ -100,6 +100,15 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
                 new ContentCell(source.volume() - taken, remaining, source.temperature()));
     }
 
+    void receiveFlow(ContentCell incoming) {
+        var table = ElementTableHolder.get();
+        double temperature = HeatCapacity.mix(cell.temperature(), HeatCapacity.of(table, cell),
+                incoming.temperature(), HeatCapacity.of(table, incoming));
+        var amounts = new LinkedHashMap<>(cell.moles());
+        incoming.moles().forEach((key, amount) -> amounts.merge(key, amount, Double::sum));
+        setCell(new ContentCell(cell.volume() + incoming.volume(), amounts, temperature));
+    }
+
     public ContentCell drain(double volume) {
         Split parts = split(cell, volume);
         if (parts.portion().empty()) {

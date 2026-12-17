@@ -145,7 +145,7 @@ class FormThermalTest {
                 List.of(), -12.0, 1.0, 100.0, 1.0, true, List.of());
         CompositionData partner = new CompositionData("B", List.of(new ElementCount(1, 1)));
         assertEquals(2.0 * FormKineticsRules.Holder.get().reactionMoles(),
-                FormReaction.reversePartnerMoles(channel, partner), 1.0e-9);
+                FormReaction.partnerMoles(channel, partner), 1.0e-9);
         List<BlockPos> targets = FormReaction.diffusionTargets(BlockPos.ZERO, 2);
         assertEquals(2, targets.size());
         assertEquals(new BlockPos(0, -1, 0), targets.get(0));

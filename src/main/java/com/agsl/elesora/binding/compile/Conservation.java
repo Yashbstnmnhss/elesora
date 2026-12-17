@@ -91,20 +91,13 @@ public final class Conservation {
                 if (produced.isEmpty()) {
                     continue;
                 }
-                List<ResourceLocation> unit = new ArrayList<>();
-                for (ResourceLocation id : produced.keySet()) {
-                    if (unitCycle(List.of(id), resolved)) {
-                        unit.add(id);
-                    }
-                }
-                List<ElementCount> assign = unit.size() > 1
-                        ? pool(unit.stream().map(produced::get).toList())
-                        : null;
+                List<ElementCount> assign = produced.size() == component.size() && unitCycle(component)
+                        ? pool(produced.values()) : null;
                 if (assign != null) {
                     cyclic++;
                 }
                 for (Map.Entry<ResourceLocation, List<ElementCount>> entry : produced.entrySet()) {
-                    List<ElementCount> value = assign != null && unit.contains(entry.getKey())
+                    List<ElementCount> value = assign != null
                             ? assign : entry.getValue();
                     assign(entry.getKey(), value, table, before, samples);
                     resolved.put(entry.getKey(), value);
@@ -280,9 +273,19 @@ public final class Conservation {
     }
 
     public static int enforceSupport() {
-        int adjusted = 0;
         List<ResourceLocation> ids = new ArrayList<>(RecipeGraph.edges().keySet());
         ids.sort(ResourceLocation::compareTo);
+        int total = 0;
+        int adjusted;
+        do {
+            adjusted = clipUnsupported(ids);
+            total += adjusted;
+        } while (adjusted > 0);
+        return total;
+    }
+
+    private static int clipUnsupported(List<ResourceLocation> ids) {
+        int adjusted = 0;
         for (ResourceLocation id : ids) {
             List<ElementCount> product = CompositionStore.get(id);
             if (product.isEmpty()) {
@@ -353,7 +356,7 @@ public final class Conservation {
         return pruned;
     }
 
-    private static Set<Integer> inputSupport(ResourceLocation id) {
+    static Set<Integer> inputSupport(ResourceLocation id) {
         Set<Integer> support = new HashSet<>();
         List<RecipeGraph.Edge> edges = RecipeGraph.primaryEdges(id);
         if (edges.isEmpty()) {
@@ -586,12 +589,29 @@ public final class Conservation {
     private static List<ElementCount> derive(ElementTable table, ResourceLocation id, List<ElementCount> base,
                                              Map<ResourceLocation, List<ElementCount>> resolved, Tally tally,
                                              Map<ResourceLocation, ResourceLocation> roots) {
+        AlloySpec alloy = AlloyHolder.byResult(id);
+        if (alloy != null) {
+            Map<Integer, Integer> counts = new TreeMap<>();
+            for (AlloySpec.Component component : alloy.components()) {
+                List<ElementCount> input = compositionOf(component.item(), resolved);
+                if (input.isEmpty()) {
+                    return List.of();
+                }
+                for (ElementCount part : input) {
+                    counts.merge(part.elementIndex(), part.count() * component.count(), Integer::sum);
+                }
+            }
+            return reduce(counts);
+        }
         ReactionSpec reaction = ReactionHolder.byProduct(id);
         if (reaction != null) {
             List<ElementCount> source = compositionOf(reaction.base(), resolved);
             if (!source.isEmpty()) {
                 return ReactionDelta.apply(table, source, reaction);
             }
+        }
+        if (Primitive.mineralSource(id) && !base.isEmpty()) {
+            return base;
         }
         Map<Integer, Double> best = Map.of();
         RecipeGraph.Edge bestEdge = null;
@@ -608,7 +628,7 @@ public final class Conservation {
         List<RecipeGraph.Edge> external = new ArrayList<>();
         List<ResourceLocation> component = ComponentHolder.componentOf(id);
         for (RecipeGraph.Edge edge : usable) {
-            if (!internalEdge(edge, id, component)) {
+            if (!internalEdge(edge, component)) {
                 external.add(edge);
             }
         }
@@ -1033,14 +1053,11 @@ public final class Conservation {
         return false;
     }
 
-    private static boolean internalEdge(RecipeGraph.Edge edge, ResourceLocation id,
+    private static boolean internalEdge(RecipeGraph.Edge edge,
                                         List<ResourceLocation> component) {
-        if (component.size() < 2) {
-            return false;
-        }
         for (RecipeGraph.Slot slot : edge.slots()) {
             for (ResourceLocation candidate : slot.candidates()) {
-                if (!candidate.equals(id) && component.contains(candidate)) {
+                if (component.contains(SubstanceGroups.canonical(candidate))) {
                     return true;
                 }
             }
@@ -1134,30 +1151,23 @@ public final class Conservation {
         return total <= 0.0 ? 0.0 : covered / total;
     }
 
-    private static boolean unitCycle(List<ResourceLocation> component,
-                                     Map<ResourceLocation, List<ElementCount>> resolved) {
+    private static boolean unitCycle(List<ResourceLocation> component) {
+        if (component.size() < 2) {
+            return false;
+        }
         for (ResourceLocation id : component) {
-            List<RecipeGraph.Edge> edges = RecipeGraph.primaryEdges(id);
-            if (edges.isEmpty()) {
-                return false;
-            }
-            boolean pure = false;
-            for (RecipeGraph.Edge edge : edges) {
-                Set<ResourceLocation> distinct = new HashSet<>();
-                boolean ok = true;
-                for (RecipeGraph.Slot slot : edge.slots()) {
-                    if (slot.candidates().size() != 1) {
-                        ok = false;
-                        break;
-                    }
-                    distinct.add(slot.candidates().getFirst());
+            boolean internal = false;
+            for (RecipeGraph.Edge edge : RecipeGraph.primaryEdges(id)) {
+                if (!internalEdge(edge, component)) {
+                    continue;
                 }
-                if (ok && distinct.size() == 1) {
-                    pure = true;
-                    break;
+                RecipeGraph.Slot first = edge.slots().getFirst();
+                if (first.candidates().size() != 1 || !edge.slots().stream().allMatch(first::equals)) {
+                    return false;
                 }
+                internal = true;
             }
-            if (!pure) {
+            if (!internal) {
                 return false;
             }
         }
@@ -1173,8 +1183,9 @@ public final class Conservation {
         for (RecipeGraph.Edge edge : edges) {
             for (RecipeGraph.Slot slot : edge.slots()) {
                 for (ResourceLocation candidate : slot.candidates()) {
-                    if (nodes.contains(candidate)) {
-                        result.add(candidate);
+                    ResourceLocation source = SubstanceGroups.canonical(candidate);
+                    if (nodes.contains(source) && !source.equals(id)) {
+                        result.add(source);
                     }
                 }
             }
@@ -1295,10 +1306,6 @@ public final class Conservation {
             return List.of();
         }
         limit = Math.max(limit, counts.size());
-        int total = 0;
-        for (int value : counts.values()) {
-            total += value;
-        }
         Map<Integer, Integer> scaled = new TreeMap<>(counts);
         int sum = 0;
         for (int value : scaled.values()) {

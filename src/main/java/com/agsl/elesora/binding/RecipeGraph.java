@@ -39,12 +39,11 @@ public final class RecipeGraph {
             List<Slot> slots = new ArrayList<>();
             boolean selfReferential = false;
             if (recipe instanceof SmithingRecipe smithing) {
-                for (int kind = 0; kind < 3; kind++) {
+                for (int kind = 1; kind <= 2; kind++) {
                     LinkedHashSet<ResourceLocation> ids = new LinkedHashSet<>();
                     for (Item item : BuiltInRegistries.ITEM) {
                         ItemStack candidate = item.getDefaultInstance();
-                        boolean match = kind == 0 ? smithing.isTemplateIngredient(candidate)
-                                : kind == 1 ? smithing.isBaseIngredient(candidate)
+                        boolean match = kind == 1 ? smithing.isBaseIngredient(candidate)
                                 : smithing.isAdditionIngredient(candidate);
                         if (!match) {
                             continue;
@@ -63,24 +62,25 @@ public final class RecipeGraph {
                     }
                     slots.add(new Slot(List.copyOf(ids)));
                 }
-            }
-            for (Ingredient ingredient : recipe.getIngredients()) {
-                if (ingredient.test(result)) {
-                    selfReferential = true;
-                }
-                ItemStack[] stacks = ingredient.getItems();
-                if (stacks.length == 0) {
-                    continue;
-                }
-                LinkedHashSet<ResourceLocation> ids = new LinkedHashSet<>();
-                for (ItemStack stack : stacks) {
-                    ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-                    ids.add(id);
-                    if (ids.size() >= MAX_CANDIDATES) {
-                        break;
+            } else {
+                for (Ingredient ingredient : recipe.getIngredients()) {
+                    if (ingredient.test(result)) {
+                        selfReferential = true;
                     }
+                    ItemStack[] stacks = ingredient.getItems();
+                    if (stacks.length == 0) {
+                        continue;
+                    }
+                    LinkedHashSet<ResourceLocation> ids = new LinkedHashSet<>();
+                    for (ItemStack stack : stacks) {
+                        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+                        ids.add(id);
+                        if (ids.size() >= MAX_CANDIDATES) {
+                            break;
+                        }
+                    }
+                    slots.add(new Slot(List.copyOf(ids)));
                 }
-                slots.add(new Slot(List.copyOf(ids)));
             }
             if (slots.isEmpty()) {
                 continue;
@@ -103,6 +103,37 @@ public final class RecipeGraph {
         }
         edges = Collections.unmodifiableMap(new LinkedHashMap<>(frozen));
         sources = Collections.unmodifiableSet(new LinkedHashSet<>(used));
+        MULTI_KIND.clear();
+        SubstanceGroups.clear();
+    }
+
+    public static Map<ResourceLocation, ResourceLocation> reversiblePacking() {
+        Map<ResourceLocation, ResourceLocation> packed = new TreeMap<>();
+        for (var entry : edges.entrySet()) {
+            ResourceLocation output = entry.getKey();
+            Set<ResourceLocation> inputs = new TreeSet<>();
+            for (Edge edge : entry.getValue()) {
+                int units = edge.slots().size();
+                if (edge.selfReferential() || edge.count() != 1 || units < 2) {
+                    continue;
+                }
+                Slot first = edge.slots().getFirst();
+                if (first.candidates().size() != 1 || !edge.slots().stream().allMatch(first::equals)) {
+                    continue;
+                }
+                ResourceLocation input = first.candidates().getFirst();
+                if (!input.equals(output) && edgesOf(input).stream().anyMatch(reverse ->
+                        !reverse.selfReferential() && reverse.type().equals(edge.type())
+                                && reverse.count() == units && reverse.slots().size() == 1
+                                && reverse.slots().getFirst().candidates().equals(List.of(output)))) {
+                    inputs.add(input);
+                }
+            }
+            if (inputs.size() == 1) {
+                packed.put(output, inputs.iterator().next());
+            }
+        }
+        return Collections.unmodifiableMap(packed);
     }
 
     public static List<Edge> edgesOf(ResourceLocation id) {

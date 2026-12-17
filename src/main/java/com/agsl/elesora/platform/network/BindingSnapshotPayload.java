@@ -207,7 +207,8 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
         if (chosen.size() < 2) {
             return List.of();
         }
-        boolean tool = ArtifactView.isArtifact(id);
+        boolean tool = ArtifactView.isArtifact(id)
+                && chosen.stream().noneMatch(ArtifactView::isArtifact);
         List<String> parts = new ArrayList<>();
         for (int i = 0; i < chosen.size(); i++) {
             ResourceLocation candidate = chosen.get(i);

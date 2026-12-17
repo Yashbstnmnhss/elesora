@@ -264,8 +264,12 @@ public final class FormThermal {
         if (!current.isAir() && !(current.getBlock() instanceof SubstanceLiquidBlock)) {
             return false;
         }
-        CompositionData material = largestSpecies(cell);
-        if (material == null) {
+        if (cell.moles().size() != 1) {
+            return false;
+        }
+        CompositionData material = cell.moles().keySet().iterator().next();
+        double amount = cell.moles().get(material);
+        if (Math.abs(amount - FormKineticsRules.Holder.get().reactionMoles()) > 1.0e-9) {
             return false;
         }
         double pressure = FieldManager.state(level).gasPressureAt(
@@ -284,12 +288,8 @@ public final class FormThermal {
         if (block == null) {
             return false;
         }
-        double amount = cell.moles().getOrDefault(material, 0.0);
-        if (amount <= 0.0) {
-            return false;
-        }
         HeatLedger.Report before = HeatLedger.report(level);
-        field.put(pos, cell.remove(material, amount));
+        field.put(pos, ContentCell.EMPTY);
         placeSolid(level, pos, block, material, temperature);
         HeatLedger.balanceSensible(level, before);
         HeatLedger.addLatent(level, -state.latentEnergy());
@@ -334,42 +334,28 @@ public final class FormThermal {
             return false;
         }
         FormKineticsRules kinetics = FormKineticsRules.Holder.get();
-        double requested = Math.min(available, Math.max(1.0e-6, kinetics.reactionMoles()));
-        HeatLedger.Report before = HeatLedger.report(level);
-        double absorbed = FieldManager.absorbGas(level, pos,
-                Math.max(0.5, kinetics.reactionRadius()), material.formula(), requested);
-        if (absorbed <= 1.0e-9) {
+        double requested = kinetics.reactionMoles();
+        double radius = Math.max(0.5, kinetics.reactionRadius());
+        if (requested <= 0.0 || available + 1.0e-9 < requested
+                || FieldManager.gasSpeciesAt(level, pos, radius)
+                .getOrDefault(material.formula(), 0.0) + 1.0e-9 < requested) {
             return false;
         }
-        int atoms = Math.max(1, (int) Math.round(
-                LiquidPhaseChange.atoms(counts) * absorbed));
+        HeatLedger.Report before = HeatLedger.report(level);
+        double absorbed = FieldManager.absorbGas(level, pos,
+                radius, material.formula(), requested);
+        if (absorbed + 1.0e-9 < requested) {
+            return false;
+        }
+        double atoms = LiquidPhaseChange.atoms(counts) * absorbed;
         double capacity = HeatCapacity.of(table, counts, "solid");
-        double rise = capacity <= 1.0e-9 ? 0.0 : LatentHeat.energy(atoms) / capacity;
+        double rise = LatentHeat.delta(atoms, capacity);
         double solidTemperature = HeatRules.Holder.get().clamp(sampleTemperature + rise);
         placeSolid(level, pos, block, material, solidTemperature);
         HeatLedger.balanceSensible(level, before);
         HeatLedger.addLatent(level, -state.latentEnergy());
         HeatLedger.addEnvironment(level, state.latentEnergy());
         return true;
-    }
-
-    private static CompositionData largestSpecies(ContentCell cell) {
-        CompositionData best = null;
-        double most = -1.0;
-        for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
-            CompositionData species = entry.getKey();
-            double moles = entry.getValue();
-            if (species == null || species.empty() || moles <= 0.0) {
-                continue;
-            }
-            if (best == null || moles > most + 1.0e-12
-                    || (Math.abs(moles - most) <= 1.0e-12
-                    && species.canonicalKey().compareTo(best.canonicalKey()) < 0)) {
-                best = species;
-                most = moles;
-            }
-        }
-        return best;
     }
 
     private static FormRules.Rule solidForm(ElementTable table, CompositionData material) {

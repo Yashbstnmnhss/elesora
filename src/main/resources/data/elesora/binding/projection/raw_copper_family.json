@@ -1,7 +1,8 @@
 {
   "id": "elesora:raw_copper_family",
   "type": "elesora:item_tag",
-  "tag": "#elesora:unused_raw_copper",
+  "tag": "#c:raw_materials",
+  "when": { "condition": "elesora:item_id", "id": "minecraft:raw_copper" },
   "share_binding": true,
   "profile": {
     "cohesion": 2.0,

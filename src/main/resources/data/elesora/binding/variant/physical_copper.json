@@ -1,7 +1,9 @@
 {
   "kind": "physical",
-  "base": "minecraft:copper_ingot",
+  "base": "minecraft:raw_copper",
   "members": [
-    "#elesora:variant/physical/copper"
+    "#elesora:variant/physical/copper",
+    "minecraft:copper_ingot",
+    "minecraft:raw_copper_block"
   ]
 }
