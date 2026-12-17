@@ -1,5 +1,6 @@
 package com.agsl.elesora.binding.isotope;
 
+import com.agsl.elesora.substance.element.isotope.IsotopeParameters;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
@@ -21,13 +22,19 @@ public record IsotopeRules(int minVariants, int maxVariants,
             Codec.DOUBLE.optionalFieldOf("unstable_below", 0.2).forGetter(IsotopeRules::unstableBelow)
     ).apply(instance, IsotopeRules::new));
 
-    private static volatile IsotopeRules current = DEFAULT;
+    public IsotopeParameters parameters() {
+        return new IsotopeParameters(minVariants, maxVariants, mainMin, mainMax,
+                rareMin, rareMax, coreJitter, unstableBelow);
+    }
 
     public static void set(IsotopeRules value) {
-        current = value == null ? DEFAULT : value;
+        IsotopeParameters.set(value == null ? DEFAULT.parameters() : value.parameters());
     }
 
     public static IsotopeRules get() {
-        return current;
+        IsotopeParameters parameters = IsotopeParameters.get();
+        return new IsotopeRules(parameters.minVariants(), parameters.maxVariants(),
+                parameters.mainMin(), parameters.mainMax(), parameters.rareMin(),
+                parameters.rareMax(), parameters.coreJitter(), parameters.unstableBelow());
     }
 }

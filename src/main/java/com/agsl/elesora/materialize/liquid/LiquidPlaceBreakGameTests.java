@@ -225,6 +225,7 @@ public final class LiquidPlaceBreakGameTests {
         double cap = ContentCapacity.of(level, pos);
         CompositionData species = new CompositionData("w31_probe",
                 List.of(new ElementCount(0, 2)));
+        double existing = speciesMoles(level, species);
         LiquidFieldManager.add(level, pos, species, 2.0, cap * 0.5);
         double before = LiquidFieldManager.cell(level, pos).totalMoles();
         double volumeBefore = LiquidFieldManager.cell(level, pos).volume();
@@ -251,10 +252,12 @@ public final class LiquidPlaceBreakGameTests {
                 return;
             }
             helper.runAfterDelay(20, () -> {
-                double after = speciesMoles(level, species);
-                if (Math.abs(after - before) > 1.0e-6) {
+                double after = speciesMoles(level, species) - existing;
+                double local = level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity current
+                        ? current.cell().moles().getOrDefault(species, 0.0) : 0.0;
+                if (Math.abs(after - before) > 1.0e-6 || Math.abs(local - before) > 1.0e-6) {
                     helper.fail("moles left the ledger over ticks: " + before + " -> "
-                            + after + " state=" + level.getBlockState(pos));
+                            + after + " local=" + local + " existing=" + existing + " state=" + level.getBlockState(pos));
                     return;
                 }
                 helper.succeed();

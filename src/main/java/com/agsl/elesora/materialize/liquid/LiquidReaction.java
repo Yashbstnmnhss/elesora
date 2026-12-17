@@ -164,10 +164,18 @@ public final class LiquidReaction {
         return cell;
     }
 
-    static ContentCell advance(ContentCell cell, Map<CompositionData, Integer> coefficients,
-                               double fraction) {
+    public static ContentCell advance(ContentCell cell, Map<CompositionData, Integer> coefficients,
+                                      double fraction) {
+        Map<CompositionData, Double> moles = cell.moles();
+        Map<CompositionData, Double> next = advanceMoles(moles, coefficients, fraction);
+        return next == moles ? cell : project(cell, next);
+    }
+
+    public static Map<CompositionData, Double> advanceMoles(Map<CompositionData, Double> moles,
+                                                            Map<CompositionData, Integer> coefficients,
+                                                            double fraction) {
         if (!Double.isFinite(fraction) || fraction <= 0.0) {
-            return cell;
+            return moles;
         }
         Map<ElementCount, Long> balance = new LinkedHashMap<>();
         double limit = Double.POSITIVE_INFINITY;
@@ -175,10 +183,10 @@ public final class LiquidReaction {
             CompositionData species = entry.getKey();
             int coefficient = entry.getValue();
             if (species.empty()) {
-                return cell;
+                return moles;
             }
             if (coefficient < 0) {
-                double available = cell.moles().getOrDefault(species, 0.0);
+                double available = moles.getOrDefault(species, 0.0);
                 limit = Math.min(limit, available / -(double) coefficient);
             }
             for (ElementCount atom : species.counts()) {
@@ -188,13 +196,29 @@ public final class LiquidReaction {
         }
         if (!Double.isFinite(limit) || limit <= 0.0
                 || balance.values().stream().anyMatch(amount -> amount != 0L)) {
-            return cell;
+            return moles;
         }
         double extent = limit * Math.min(1.0, fraction);
-        Map<CompositionData, Double> next = new LinkedHashMap<>(cell.moles());
+        Map<CompositionData, Double> next = new LinkedHashMap<>(moles);
         coefficients.forEach((species, coefficient) -> next.merge(species,
                 coefficient * extent, Double::sum));
-        return new ContentCell(cell.volume(), next, cell.temperature());
+        return next;
+    }
+
+    public static Map<CompositionData, Double> adaptIntegerContents(
+            Map<String, Integer> contents, Collection<CompositionData> species) {
+        Map<CompositionData, Double> moles = new LinkedHashMap<>();
+        for (CompositionData entry : species) {
+            int amount = contents.getOrDefault(entry.formula(), 0);
+            if (amount > 0) {
+                moles.put(entry, (double) amount);
+            }
+        }
+        return moles;
+    }
+
+    public static ContentCell project(ContentCell cell, Map<CompositionData, Double> moles) {
+        return new ContentCell(cell.volume(), moles, cell.temperature());
     }
 
     private static double fraction(FluidRules.ReactionAnchor anchor, double temperature) {

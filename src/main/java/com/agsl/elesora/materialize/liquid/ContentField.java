@@ -15,7 +15,6 @@ import net.neoforged.neoforge.common.FarmlandWaterManager;
 import net.neoforged.neoforge.common.ticket.AABBTicket;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -92,18 +91,8 @@ public final class ContentField extends SavedData {
         tag.putDouble("temperature", cell.temperature());
         ListTag species = new ListTag();
         for (Map.Entry<CompositionData, Double> part : cell.moles().entrySet()) {
-            CompoundTag element = new CompoundTag();
-            element.putString("formula", part.getKey().formula());
+            CompoundTag element = LiquidSpeciesTag.write(part.getKey());
             element.putDouble("moles", part.getValue());
-            ListTag counts = new ListTag();
-            for (ElementCount count : part.getKey().counts()) {
-                CompoundTag value = new CompoundTag();
-                value.putInt("element", count.elementIndex());
-                value.putInt("variant", count.variantId());
-                value.putInt("count", count.count());
-                counts.add(value);
-            }
-            element.put("counts", counts);
             species.add(element);
         }
         tag.put("species", species);
@@ -115,16 +104,7 @@ public final class ContentField extends SavedData {
         ListTag species = tag.getList("species", Tag.TAG_COMPOUND);
         for (int s = 0; s < species.size(); s++) {
             CompoundTag part = species.getCompound(s);
-            List<ElementCount> counts = new ArrayList<>();
-            ListTag countList = part.getList("counts", Tag.TAG_COMPOUND);
-            for (int c = 0; c < countList.size(); c++) {
-                CompoundTag count = countList.getCompound(c);
-                counts.add(new ElementCount(count.getInt("element"), count.getInt("variant"),
-                        count.getInt("count")));
-            }
-            CompositionData data = new CompositionData(part.getString("formula"),
-                    List.copyOf(counts));
-            moles.put(data, part.getDouble("moles"));
+            moles.merge(LiquidSpeciesTag.read(part), part.getDouble("moles"), Double::sum);
         }
         double temperature = tag.contains("temperature")
                 ? tag.getDouble("temperature") : HeatRules.Holder.get().standard();

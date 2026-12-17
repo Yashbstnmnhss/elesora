@@ -1047,12 +1047,12 @@ public final class LiquidGameTests {
                 >= LiquidProperties.of(table, secondSpecies.counts()).density();
         ContentCell taken = LiquidFieldManager.takeLayer(level, pos, 0.1, 0.1);
         if (taken.empty()) {
-            helper.fail("bottom layer take returned nothing");
+            helper.fail("layer take returned nothing");
             return;
         }
-        CompositionData expected = bottomHeavy ? firstSpecies : secondSpecies;
-        if (!taken.moles().containsKey(expected)) {
-            helper.fail("bottom click did not take the bottom layer");
+        CompositionData surface = bottomHeavy ? secondSpecies : firstSpecies;
+        if (!taken.moles().containsKey(surface)) {
+            helper.fail("layer take did not take the reachable surface layer");
             return;
         }
         if (Math.abs(taken.volume() - 0.1) > 1.0e-6) {
@@ -1061,9 +1061,9 @@ public final class LiquidGameTests {
         }
         ContentField.get(level).put(pos, cell);
         ContentCell sample = LiquidFieldManager.takeLayer(level, pos, 0.0, LiquidVolume.FULL);
-        if (!sample.moles().equals(layers.getFirst().amounts())
-                || !ContentField.get(level).cell(pos).moles().equals(layers.getLast().amounts())) {
-            helper.fail("full-size sample crossed the phase boundary");
+        if (!sample.moles().equals(layers.getLast().amounts())
+                || !ContentField.get(level).cell(pos).moles().equals(layers.getFirst().amounts())) {
+            helper.fail("full-size sample crossed the reachable-layer boundary");
             return;
         }
         helper.succeed();

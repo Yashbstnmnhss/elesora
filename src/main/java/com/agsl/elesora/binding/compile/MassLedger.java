@@ -3,6 +3,8 @@ package com.agsl.elesora.binding.compile;
 import com.agsl.elesora.binding.AlloyHolder;
 import com.agsl.elesora.binding.AlloySpec;
 import com.agsl.elesora.binding.Coefficients;
+import com.agsl.elesora.binding.domain.Domains;
+import com.agsl.elesora.binding.form.FormProjection;
 import com.agsl.elesora.binding.SubstanceGroups;
 import com.agsl.elesora.binding.RecipeGraph;
 import net.minecraft.resources.ResourceLocation;
@@ -35,6 +37,12 @@ public final class MassLedger {
             boolean changed = false;
             for (ResourceLocation id : derived) {
                 if (BindingSolver.ignored(id)) {
+                    continue;
+                }
+                ResourceLocation base = sameFormBase(id);
+                if (base != null) {
+                    double value = round(massOf(base, memo));
+                    changed |= !Objects.equals(next.put(id, value), value);
                     continue;
                 }
                 RecipeGraph.Edge edge = bestEdge(id, memo, new HashSet<>());
@@ -95,6 +103,10 @@ public final class MassLedger {
             return volume(id);
         }
         try {
+            ResourceLocation base = sameFormBase(id);
+            if (base != null) {
+                return resolve(base, memo, visiting);
+            }
             if (!RecipeGraph.derived(id)) {
                 return volume(id);
             }
@@ -193,6 +205,18 @@ public final class MassLedger {
             }
         }
         return best;
+    }
+
+    private static ResourceLocation sameFormBase(ResourceLocation id) {
+        if (BindingCompile.active()) {
+            return null;
+        }
+        ResourceLocation base = Domains.exactBase(id);
+        if (base == null) {
+            return null;
+        }
+        ResourceLocation form = FormProjection.of(id).form();
+        return form != null && form.equals(FormProjection.of(base).form()) ? base : null;
     }
 
     private static double volume(ResourceLocation id) {

@@ -21,7 +21,7 @@ public final class LiquidLayers {
             Map<String, CompositionData> sorted = new TreeMap<>();
             for (CompositionData entry : amounts.keySet()) {
                 if (entry != null && amounts.getOrDefault(entry, 0.0) > 0.0) {
-                    sorted.put(entry.canonicalKey(), entry);
+                    sorted.put(entry.displayOrderKey(), entry);
                 }
             }
             Map<CompositionData, Double> ordered = new LinkedHashMap<>();

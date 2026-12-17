@@ -48,7 +48,7 @@ public final class ReservoirHeat extends SavedData {
             double total = 0.0;
             for (Map.Entry<CompositionData, Double> entry : species.entrySet()) {
                 if (entry.getKey() != null && entry.getValue() != null) {
-                    sorted.put(entry.getKey().canonicalKey(), entry.getKey());
+                    sorted.put(entry.getKey().displayOrderKey(), entry.getKey());
                     total += entry.getValue();
                 }
             }
@@ -86,6 +86,9 @@ public final class ReservoirHeat extends SavedData {
         }
 
         public CompositionData composition() {
+            if (species.size() == 1) {
+                return species.keySet().iterator().next();
+            }
             List<ElementCount> counts = ContentCell.mixture(species);
             if (counts.isEmpty()) {
                 return CompositionData.EMPTY;
@@ -442,36 +445,6 @@ public final class ReservoirHeat extends SavedData {
         return new CompositionData(formula, counts);
     }
 
-    private static CompoundTag writeComposition(CompositionData data) {
-        CompoundTag tag = new CompoundTag();
-        if (data == null) {
-            return tag;
-        }
-        tag.putString("formula", data.formula());
-        ListTag list = new ListTag();
-        for (ElementCount count : data.counts()) {
-            CompoundTag entry = new CompoundTag();
-            entry.putInt("element", count.elementIndex());
-            entry.putInt("variant", count.variantId());
-            entry.putInt("count", count.count());
-            list.add(entry);
-        }
-        tag.put("counts", list);
-        return tag;
-    }
-
-    private static CompositionData readComposition(CompoundTag tag) {
-        List<ElementCount> counts = new ArrayList<>();
-        ListTag list = tag.getList("counts", Tag.TAG_COMPOUND);
-        for (int index = 0; index < list.size(); index++) {
-            CompoundTag entry = list.getCompound(index);
-            counts.add(new ElementCount(entry.getInt("element"), entry.getInt("variant"),
-                    entry.getInt("count")));
-        }
-        return counts.isEmpty() ? CompositionData.EMPTY
-                : new CompositionData(tag.getString("formula"), List.copyOf(counts));
-    }
-
     public static ReservoirHeat load(CompoundTag tag, HolderLookup.Provider registries) {
         ReservoirHeat data = new ReservoirHeat();
         ListTag list = tag.getList(STATES, Tag.TAG_COMPOUND);
@@ -485,8 +458,8 @@ public final class ReservoirHeat extends SavedData {
             ListTag speciesList = entry.getList("species", Tag.TAG_COMPOUND);
             for (int s = 0; s < speciesList.size(); s++) {
                 CompoundTag part = speciesList.getCompound(s);
-                species.put(readComposition(part.getCompound("composition")),
-                        part.getDouble("fraction"));
+                species.merge(LiquidSpeciesTag.read(part.getCompound("composition")),
+                        part.getDouble("fraction"), Double::sum);
             }
             data.states.put(key, new State(entry.getDouble("heat"),
                     entry.getDouble("volume"), entry.getDouble("base_volume"),
@@ -555,7 +528,7 @@ public final class ReservoirHeat extends SavedData {
             ListTag species = new ListTag();
             for (Map.Entry<CompositionData, Double> part : state.species().entrySet()) {
                 CompoundTag speciesTag = new CompoundTag();
-                speciesTag.put("composition", writeComposition(part.getKey()));
+                speciesTag.put("composition", LiquidSpeciesTag.write(part.getKey()));
                 speciesTag.putDouble("fraction", part.getValue());
                 species.add(speciesTag);
             }

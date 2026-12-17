@@ -88,7 +88,12 @@ public final class BindingSavedData extends SavedData {
             ListTag countList = item.getList("counts", Tag.TAG_COMPOUND);
             for (int j = 0; j < countList.size(); j++) {
                 CompoundTag one = countList.getCompound(j);
-                counts.add(new ElementCount(one.getInt("element"), one.getInt("count")));
+                if (one.contains("variant") && (!one.contains("variant", Tag.TAG_INT)
+                        || one.getInt("variant") < 0)) {
+                    throw new IllegalArgumentException("Invalid binding variant for " + id);
+                }
+                int variant = one.contains("variant") ? one.getInt("variant") : ElementCount.MAIN_VARIANT;
+                counts.add(new ElementCount(one.getInt("element"), variant, one.getInt("count")));
             }
             if (!counts.isEmpty()) {
                 compositions.put(id, List.copyOf(counts));
@@ -241,6 +246,12 @@ public final class BindingSavedData extends SavedData {
             for (ElementCount count : entry.getValue()) {
                 CompoundTag one = new CompoundTag();
                 one.putInt("element", count.elementIndex());
+                if (count.variantId() < 0) {
+                    throw new IllegalArgumentException("Invalid binding variant for " + entry.getKey());
+                }
+                if (!count.mainVariant()) {
+                    one.putInt("variant", count.variantId());
+                }
                 one.putInt("count", count.count());
                 counts.add(one);
             }

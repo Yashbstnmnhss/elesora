@@ -11,6 +11,19 @@
 > 这些文档主要是设计草案与实现记录，由 AI 辅助生成；**不是代码权威**。
 > 权威顺序见根目录 `AGENTS.md`，已确认缺陷见 `docs/BUGS.md`。
 
+## 本轮讨论入口
+
+- [程序式烹饪，含可手算样例](systems/02-food.md) · [合金与武器](systems/05-equipment-alloy.md)
+- [MC 接入、原版行为变化与视觉验收](MC_INTEGRATION.md)
+- [十个子系统的原版玩法实验](MC_INTEGRATION.md#play-guide)
+- [玩法选择、视觉质感、公理反例和代码实现路线](PLAYABILITY.md)
+- [重构实施手册 · R01–R49 普通模型任务与 H1–H3 强模型专单](REFACTOR.md)
+- [H1 身份与守恒实施记录、普通模型返工单](H1-IMPLEMENTATION.md)
+
+- [全系统评审、优先级与模型分工](SYSTEM_REVIEW.md)
+- [已确认方向与待讨论选择](systems/DECISIONS.md#review-questions)
+- [颜色与染料](BINDINGS.md#color-review) · [计量与物化](systems/07-materialize.md#inventory-review)
+
 ## 如何读
 
 1. `AGENTS.md`：工程约束、分层、不变量、数据层铁律（最高优先级）。

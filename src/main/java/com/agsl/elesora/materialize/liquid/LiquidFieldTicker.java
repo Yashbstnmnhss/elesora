@@ -314,6 +314,9 @@ public final class LiquidFieldTicker {
     }
 
     static CompositionData placedComposition(ElementTable table, ContentCell portion) {
+        if (portion.moles().size() == 1) {
+            return portion.moles().keySet().iterator().next();
+        }
         List<ElementCount> counts = portion.mixture();
         return new CompositionData(GasSubstance.of(table, counts).formula(), counts);
     }

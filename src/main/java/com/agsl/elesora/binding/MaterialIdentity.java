@@ -2,11 +2,11 @@ package com.agsl.elesora.binding;
 
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import net.minecraft.resources.ResourceLocation;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 public final class MaterialIdentity {
     private MaterialIdentity() {
@@ -31,17 +31,11 @@ public final class MaterialIdentity {
         return "node:" + id;
     }
 
+    public static String ofSpecies(CompositionData species) {
+        return "composition:" + species.canonicalKey();
+    }
+
     private static String key(List<ElementCount> counts) {
-        List<ElementCount> sorted = new ArrayList<>(counts);
-        sorted.sort(Comparator.comparingInt(ElementCount::elementIndex)
-                .thenComparingInt(ElementCount::variantId)
-                .thenComparingInt(ElementCount::count));
-        StringBuilder builder = new StringBuilder();
-        for (ElementCount count : sorted) {
-            builder.append(count.elementIndex()).append(':')
-                    .append(count.variantId()).append(':')
-                    .append(count.count()).append(',');
-        }
-        return builder.toString();
+        return new SpeciesIdentity(counts, Optional.empty()).key();
     }
 }

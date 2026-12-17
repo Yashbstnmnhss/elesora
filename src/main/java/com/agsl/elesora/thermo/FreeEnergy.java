@@ -2,33 +2,35 @@ package com.agsl.elesora.thermo;
 
 import com.agsl.elesora.substance.compound.Compound;
 
+import java.util.List;
 import java.util.Map;
+import java.util.function.ToDoubleFunction;
 
 public final class FreeEnergy {
     private FreeEnergy() {
     }
 
     public static double enthalpy(Compound compound, Phase phase, ThermoRules rules) {
-        TermContext context = new TermContext(compound, phase, rules);
-        double total = 0.0;
-        for (EnergyTerm term : rules.enthalpyTerms()) {
-            total += term.weight() * TermRegistry.evaluate(term.id(), context);
-        }
-        return round(total);
+        return compound.enthalpy(phase, rules);
     }
 
     public static double entropy(Compound compound, Phase phase, ThermoRules rules) {
-        TermContext context = new TermContext(compound, phase, rules);
+        return compound.entropy(phase, rules);
+    }
+
+    public static double weightedSum(List<EnergyTerm> terms, ToDoubleFunction<String> values) {
         double total = 0.0;
-        for (EnergyTerm term : rules.entropyTerms()) {
-            total += term.weight() * TermRegistry.evaluate(term.id(), context);
+        for (EnergyTerm term : terms) {
+            total += term.weight() * values.applyAsDouble(term.id());
         }
         return round(total);
     }
 
     public static double gibbs(Compound compound, Phase phase, double temperature, ThermoRules rules) {
-        double enthalpy = enthalpy(compound, phase, rules);
-        double entropy = entropy(compound, phase, rules);
+        return gibbsFrom(enthalpy(compound, phase, rules), entropy(compound, phase, rules), temperature, rules);
+    }
+
+    public static double gibbsFrom(double enthalpy, double entropy, double temperature, ThermoRules rules) {
         double ratio = temperature / Math.max(1.0, rules.standardTemperature());
         return round(enthalpy - ratio * entropy * rules.weight("entropy_scale"));
     }

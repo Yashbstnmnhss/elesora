@@ -271,8 +271,9 @@ public class Elesora {
             com.agsl.elesora.binding.Predicates.setRegistries(event.getServer().registryAccess());
             ServerLevel level = event.getServer().getLevel(Level.OVERWORLD);
             if (level != null) {
-                ElementTable generated = WorldTableFactory.generateHealthy(level.getSeed(),
-                        level.dimension().location().toString(),
+                ResourceLocation dimension = level.dimension().location();
+                Map<String, Double> bias = Map.copyOf(FieldSpec.Holder.biasFor(dimension));
+                ElementTable generated = WorldTableFactory.generateHealthy(level.getSeed(), bias,
                         ElesoraRules.law(), ElesoraRules.names(), ThermoHolder.get());
                 ElementTable table = ElementTableSavedData.getOrCreate(level, generated).table();
                 ElementTableHolder.set(table);
@@ -441,7 +442,7 @@ public class Elesora {
                 Conservation.resyncStoredParts();
                 Domains.Report domains = Domains.apply();
                 Conservation.resyncVariants();
-                Conservation.resyncStoredParts();
+                Conservation.resyncStoredParts(true);
                 LOGGER.info("binding support repair: clipped={} partsPruned={}",
                         Conservation.enforceSupport(), Conservation.pruneParts());
                 LOGGER.info("binding domains: applied {} domains, {} members", domains.domains(),
@@ -664,7 +665,7 @@ public class Elesora {
             Conservation.resyncStoredParts();
             domains = Domains.apply();
             Conservation.resyncVariants();
-            Conservation.resyncStoredParts();
+            Conservation.resyncStoredParts(true);
             Conservation.enforceSupport();
             Conservation.pruneParts();
         } finally {

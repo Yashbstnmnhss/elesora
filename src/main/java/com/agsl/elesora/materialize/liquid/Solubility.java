@@ -18,7 +18,7 @@ public final class Solubility {
         double dissolved = 0.0;
         for (var entry : amounts.entrySet()) {
             total += entry.getValue();
-            if (entry.getKey().counts().equals(solute.counts())) {
+            if (entry.getKey().equals(solute)) {
                 dissolved += entry.getValue();
             } else {
                 solvent.put(entry.getKey(), entry.getValue());

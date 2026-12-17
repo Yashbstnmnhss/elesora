@@ -2,6 +2,8 @@ package com.agsl.elesora.substance.element;
 
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.substance.element.isotope.IsotopeGenerator;
+import com.agsl.elesora.substance.element.isotope.IsotopeParameters;
 import com.agsl.elesora.thermo.Phase;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;
@@ -54,10 +56,10 @@ public final class ElementTableGenerator {
 
                 Element element = new Element(index, period, group, symbol, name, valence,
                         affinity, cohesion, reactivity, energy, List.copyOf(tags), anomalous);
-                List<com.agsl.elesora.binding.isotope.IsotopeVariants.Variant> variants =
-                        com.agsl.elesora.binding.isotope.IsotopeVariants.of(seed, element);
+                List<IsotopeGenerator.Variant> variants =
+                        IsotopeGenerator.generate(seed, element, IsotopeParameters.get());
                 if (!variants.isEmpty()) {
-                    com.agsl.elesora.binding.isotope.IsotopeVariants.Variant main = variants.get(0);
+                    IsotopeGenerator.Variant main = variants.get(0);
                     element = element.withVariant(main.coreCount(), main.abundance(), main.stable());
                 }
                 elements.add(element);

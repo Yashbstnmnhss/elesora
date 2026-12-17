@@ -22,11 +22,16 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 public final class Domains {
+    private static volatile Map<ResourceLocation, ResourceLocation> exactBases = Map.of();
     private static volatile Set<ResourceLocation> exactMembers = Set.of();
     private static volatile Set<ResourceLocation> formMembers = Set.of();
     private static volatile Map<ResourceLocation, Double> resistances = Map.of();
 
     private Domains() {
+    }
+
+    public static ResourceLocation exactBase(ResourceLocation id) {
+        return exactBases.get(id);
     }
 
     public static boolean isExactMember(ResourceLocation id) {
@@ -42,6 +47,7 @@ public final class Domains {
     }
 
     public static Report apply() {
+        Map<ResourceLocation, ResourceLocation> bases = new LinkedHashMap<>();
         int domains = 0;
         int applied = 0;
         Set<ResourceLocation> members = new LinkedHashSet<>();
@@ -97,7 +103,7 @@ public final class Domains {
             if (base.isEmpty()) {
                 base = CompositionSolver.forced(spec.base());
             }
-            if (base.isEmpty()) {
+            if (base == null || base.isEmpty()) {
                 continue;
             }
             domains++;
@@ -122,6 +128,9 @@ public final class Domains {
                     recorded.addAll(finishParts);
                     PartLedger.put(member, recorded);
                 }
+                if ("exact".equalsIgnoreCase(spec.relation()) && finishParts.isEmpty()) {
+                    bases.put(member, spec.base());
+                }
                 List<ElementCount> value = List.copyOf(mergedBase);
                 if (trace) {
                     List<ElementCount> current = CompositionSolver.forced(member);
@@ -137,6 +146,7 @@ public final class Domains {
                 applied++;
             }
         }
+        exactBases = Map.copyOf(bases);
         exactMembers = Collections.unmodifiableSet(members);
         formMembers = Collections.unmodifiableSet(form);
         return new Report(domains, applied);

@@ -1,6 +1,6 @@
 package com.agsl.elesora.materialize.gas.engine;
 
-import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -39,17 +39,11 @@ public final class GasSavedData extends SavedData {
             ListTag partList = entry.getList("parts", Tag.TAG_COMPOUND);
             for (int p = 0; p < partList.size(); p++) {
                 CompoundTag part = partList.getCompound(p);
-                List<ElementCount> counts = new ArrayList<>();
-                ListTag countList = part.getList("counts", Tag.TAG_COMPOUND);
-                for (int c = 0; c < countList.size(); c++) {
-                    CompoundTag count = countList.getCompound(c);
-                    counts.add(new ElementCount(count.getInt("element"), count.getInt("count")));
-                }
-                GasSubstance substance = new GasSubstance(List.copyOf(counts),
+                GasSubstance substance = new GasSubstance(SpeciesIdentity.read(part),
                         part.getString("formula"), part.getInt("color"),
                         part.getDouble("density"));
-                parts.put(substance, new GasParcel(part.getDouble("moles"),
-                        part.getDouble("volume")));
+                parts.merge(substance, new GasParcel(part.getDouble("moles"),
+                        part.getDouble("volume")), GasParcel::merge);
             }
             if (parts.isEmpty()) {
                 GasSubstance substance = GasSubstance.synthetic(entry.getInt("color"),
@@ -85,14 +79,7 @@ public final class GasSavedData extends SavedData {
                 partTag.putString("formula", substance.formula());
                 partTag.putInt("color", substance.color());
                 partTag.putDouble("density", substance.density());
-                ListTag counts = new ListTag();
-                for (ElementCount count : substance.counts()) {
-                    CompoundTag countTag = new CompoundTag();
-                    countTag.putInt("element", count.elementIndex());
-                    countTag.putInt("count", count.count());
-                    counts.add(countTag);
-                }
-                partTag.put("counts", counts);
+                substance.identity().write(partTag);
                 parts.add(partTag);
             }
             entry.put("parts", parts);

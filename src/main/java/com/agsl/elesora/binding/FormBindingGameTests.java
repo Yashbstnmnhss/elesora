@@ -35,6 +35,20 @@ public final class FormBindingGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 60)
+    public static void dyePreservesWoolMaterialAndMass(GameTestHelper helper) {
+        var white = ResourceLocation.parse("minecraft:white_wool");
+        for (String color : List.of("cyan", "green", "blue", "red")) {
+            var wool = ResourceLocation.parse("minecraft:" + color + "_wool");
+            if (!CompositionStore.get(white).equals(CompositionStore.get(wool))
+                    || BindingSolver.resolve(white).mass() != BindingSolver.resolve(wool).mass()) {
+                helper.fail("dye changed the wool substrate " + wool);
+                return;
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 60)
     public static void reversiblePackingPreservesComposition(GameTestHelper helper) {
         var pairs = RecipeGraph.reversiblePacking();
         if (!pairs.containsKey(ResourceLocation.parse("minecraft:slime_block"))) {

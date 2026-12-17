@@ -1,12 +1,10 @@
 package com.agsl.elesora.substance.element;
 
-import com.agsl.elesora.binding.FieldSpec;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.thermo.Phase;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoRules;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -35,12 +33,10 @@ public final class WorldTableFactory {
     }
 
 
-    public static ElementTable generateHealthy(long seed, String dimension,
+    public static ElementTable generateHealthy(long seed, Map<String, Double> bias,
                                                PeriodicLaw law, MarkovNames names,
                                                ThermoRules rules) {
         ElementTable table = generateHealthy(seed, law, names, rules);
-        ResourceLocation id = ResourceLocation.tryParse(dimension);
-        Map<String, Double> bias = FieldSpec.Holder.biasFor(id);
         if (bias.isEmpty()) {
             return table;
         }

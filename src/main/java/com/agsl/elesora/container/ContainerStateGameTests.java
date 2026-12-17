@@ -10,6 +10,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -60,6 +62,13 @@ public final class ContainerStateGameTests {
         ContainerStateHolder.View published = ContainerStateHolder.view(id);
         if (published == null || !near(published.amount(SPECIES), 3.0)) {
             helper.fail("read-only holder did not publish the state change");
+            return;
+        }
+        var drops = Block.getDrops(level.getBlockState(pos), level, pos, container);
+        if (drops.size() != 1 || drops.getFirst().getCount() != 1
+                || !ItemStack.isSameItemSameComponents(drops.getFirst(),
+                ModBlocks.CONTAINER_ITEM.get().getDefaultInstance())) {
+            helper.fail("expected one empty container shell, got " + drops);
             return;
         }
         level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());

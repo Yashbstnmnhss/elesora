@@ -7,8 +7,7 @@ public final class PhaseResolver {
     }
 
     public static Phase resolve(Compound compound, double temperature, double pressure, ThermoRules rules) {
-        return resolve(compound.cohesion(), compound.polarity(), compound.valence(),
-                compound.mass(), compound.energy(), temperature, pressure, rules);
+        return compound.phase(temperature, pressure, rules);
     }
 
     public static Phase resolve(double cohesion, double polarity, double valence,
@@ -39,7 +38,7 @@ public final class PhaseResolver {
     }
 
     public static double meltingPoint(Compound compound, ThermoRules rules) {
-        return meltingPoint(compound.cohesion(), compound.valence(), compound.polarity(), rules);
+        return compound.meltingPoint(rules);
     }
 
     public static double meltingPoint(double cohesion, double valence, double polarity,
@@ -51,7 +50,7 @@ public final class PhaseResolver {
     }
 
     public static double boilingPoint(Compound compound, ThermoRules rules) {
-        return boilingPoint(compound.cohesion(), compound.valence(), compound.mass(), rules);
+        return compound.boilingPoint(rules);
     }
 
     public static double boilingPoint(double cohesion, double valence, double mass,

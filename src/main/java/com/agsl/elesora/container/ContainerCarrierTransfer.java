@@ -2,11 +2,10 @@ package com.agsl.elesora.container;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.content.ElesoraComponents;
+import com.agsl.elesora.materialize.liquid.CarrierExchange;
 import com.agsl.elesora.materialize.liquid.ContentCarrier;
 import com.agsl.elesora.materialize.liquid.ContentCell;
-import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.LiquidCarrier;
-import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -24,7 +23,6 @@ import net.minecraft.world.item.ItemStack;
 public final class ContainerCarrierTransfer {
     public static final TagKey<Item> CARRIER = TagKey.create(Registries.ITEM,
             ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "container_carrier"));
-    private static final double EPS = 1.0e-9;
 
     private ContainerCarrierTransfer() {
     }
@@ -34,40 +32,36 @@ public final class ContainerCarrierTransfer {
         if (!(container.getLevel() instanceof ServerLevel server) || server.isClientSide) {
             return ItemInteractionResult.FAIL;
         }
-        if (stack.isEmpty()) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-        }
         ContentCell carried = stack.get(ElesoraComponents.CONTENT_CELL.get());
-        if (carried != null && !carried.empty()) {
-            return deposit(server, container, stack, carried, player);
-        }
-        if (!compatible(stack)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-        }
-        if (hasContent(stack)) {
-            return refuse(player, "carrier not empty");
-        }
-        return withdraw(server, container, stack, player);
+        CarrierTransferPhases.Gate gate = CarrierTransferPhases.gate(
+                stack.isEmpty(), carried != null && !carried.empty(),
+                compatible(stack), hasContent(stack));
+        return switch (gate) {
+            case PASS -> ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            case REFUSE_NOT_EMPTY -> refuse(player, "carrier not empty");
+            case DEPOSIT -> deposit(server, container, stack, carried, player);
+            case WITHDRAW -> withdraw(server, container, stack, player);
+        };
     }
 
     private static ItemInteractionResult deposit(ServerLevel server,
                                                  ContainerStateBlockEntity container,
                                                  ItemStack stack, ContentCell carried,
                                                  Player player) {
-        if (!container.cell().empty()) {
-            return refuse(player, "container not empty");
-        }
+        ContentCell current = container.cell();
         double capacity = container.capacity();
-        if (capacity <= 0.0) {
-            return refuse(player, "container has no capacity");
-        }
-        if (carried.volume() > capacity + EPS) {
-            return refuse(player, "cell exceeds container capacity");
+        CarrierTransferPhases.DepositPlan plan = CarrierTransferPhases.planDeposit(
+                current.empty(), capacity, carried.volume());
+        if (!plan.accepted()) {
+            return refuse(player, plan.refusal());
         }
         BlockPos pos = container.getBlockPos();
+        if (!commitSafe(carried, stack.get(ElesoraComponents.CONTENT_CELL.get()),
+                current, container.cell(), capacity, container.capacity())) {
+            return refuse(player, "carrier or container changed");
+        }
         container.setCell(carried);
-        ContentField.get(server).put(pos, carried);
-        LiquidFieldManager.sync(server, pos);
+        CarrierExchange.put(server, pos, carried);
         stack.remove(ElesoraComponents.CONTENT_CELL.get());
         stack.remove(ElesoraComponents.COMPOSITION.get());
         sound(server, pos, SoundEvents.BOTTLE_EMPTY);
@@ -80,17 +74,24 @@ public final class ContainerCarrierTransfer {
     private static ItemInteractionResult withdraw(ServerLevel server,
                                                   ContainerStateBlockEntity container,
                                                   ItemStack stack, Player player) {
-        if (container.capacity() <= 0.0) {
-            return refuse(player, "container has no capacity");
-        }
-        ContentCell stored = ContainerStateSavedData.get(server).state(container.spaceId());
-        if (stored.empty()) {
-            return refuse(player, "container is empty");
+        double capacity = container.capacity();
+        ContentCell stored = capacity <= 0.0 ? ContentCell.EMPTY
+                : ContainerStateSavedData.get(server).state(container.spaceId());
+        CarrierTransferPhases.WithdrawPlan plan = CarrierTransferPhases.planWithdraw(
+                capacity, stored.empty(), stored.volume());
+        if (!plan.accepted()) {
+            return refuse(player, plan.refusal());
         }
         BlockPos pos = container.getBlockPos();
+        ContentCell nowStored = capacity <= 0.0 ? ContentCell.EMPTY
+                : ContainerStateSavedData.get(server).state(container.spaceId());
+        if (!commitSafe(stored, nowStored, null,
+                stack.get(ElesoraComponents.CONTENT_CELL.get()),
+                capacity, container.capacity())) {
+            return refuse(player, "container or carrier changed");
+        }
         container.setCell(ContentCell.EMPTY);
-        ContentField.get(server).put(pos, ContentCell.EMPTY);
-        LiquidFieldManager.sync(server, pos);
+        CarrierExchange.clear(server, pos);
         stack.set(ElesoraComponents.CONTENT_CELL.get(), stored);
         stack.set(ElesoraComponents.COMPOSITION.get(), LiquidCarrier.sampleOf(stored));
         sound(server, pos, SoundEvents.BOTTLE_FILL);
@@ -98,6 +99,17 @@ public final class ContainerCarrierTransfer {
             player.sendSystemMessage(Component.translatable("elesora.container.withdrawn"));
         }
         return ItemInteractionResult.SUCCESS;
+    }
+
+    public static boolean commitSafe(ContentCell sourceBefore, ContentCell sourceNow,
+                                     ContentCell targetBefore, ContentCell targetNow,
+                                     double capacityBefore, double capacityNow) {
+        return same(sourceBefore, sourceNow) && same(targetBefore, targetNow)
+                && capacityBefore == capacityNow;
+    }
+
+    private static boolean same(ContentCell first, ContentCell second) {
+        return first == null ? second == null : first.equals(second);
     }
 
     private static ItemInteractionResult refuse(Player player, String reason) {

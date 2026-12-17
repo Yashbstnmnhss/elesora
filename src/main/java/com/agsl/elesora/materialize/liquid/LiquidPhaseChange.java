@@ -47,7 +47,7 @@ public final class LiquidPhaseChange {
                                 Transfer split, double temperature) {
         double atomMoles = 0.0;
         for (var entry : split.vapor().entrySet()) {
-            var gas = GasSubstance.of(table, entry.getKey().counts());
+            var gas = GasSubstance.of(table, entry.getKey().identity());
             FieldManager.state(level).inject(gas, pos.getX() + 0.5, pos.getY() + 1.0,
                     pos.getZ() + 0.5, entry.getValue(), temperature);
             atomMoles += entry.getValue() * atoms(entry.getKey().counts());

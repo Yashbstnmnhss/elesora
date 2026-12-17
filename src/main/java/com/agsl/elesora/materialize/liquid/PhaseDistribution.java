@@ -20,7 +20,7 @@ public final class PhaseDistribution {
             Map<String, CompositionData> sorted = new TreeMap<>();
             for (Map.Entry<CompositionData, Double> entry : amounts.entrySet()) {
                 if (entry.getKey() != null && entry.getValue() > 0.0) {
-                    sorted.put(entry.getKey().canonicalKey(), entry.getKey());
+                    sorted.put(entry.getKey().displayOrderKey(), entry.getKey());
                 }
             }
             Map<CompositionData, Double> ordered = new LinkedHashMap<>();

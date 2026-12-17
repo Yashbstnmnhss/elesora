@@ -186,7 +186,7 @@ public final class Reservoir {
         if (table != null && formula.isEmpty()) {
             formula = GasSubstance.of(table, counts).formula();
         }
-        return new Sample(new CompositionData(formula, counts), state.temperature(),
+        return new Sample(new CompositionData(formula, composition.identity()), state.temperature(),
                 state.effectiveCapacity());
     }
 

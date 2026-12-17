@@ -1,8 +1,10 @@
 package com.agsl.elesora.binding.compile;
 
 import com.agsl.elesora.binding.*;
+import com.agsl.elesora.binding.domain.Domains;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.ElementVariantKey;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.thermo.Phase;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -220,11 +222,11 @@ public final class Conservation {
             if (composition == null || composition.isEmpty()) {
                 continue;
             }
-            Map<Integer, Integer> counts = new TreeMap<>();
-            Set<Integer> support = new HashSet<>();
+            Map<ElementVariantKey, Integer> counts = new TreeMap<>();
+            Set<ElementVariantKey> support = new HashSet<>();
             for (ElementCount count : composition) {
-                counts.merge(count.elementIndex(), count.count(), Integer::sum);
-                support.add(count.elementIndex());
+                counts.merge(ElementVariantKey.of(count), count.count(), Math::addExact);
+                support.add(ElementVariantKey.of(count));
             }
             boolean changed = false;
             for (ResourceLocation part : parts) {
@@ -237,8 +239,8 @@ public final class Conservation {
                     continue;
                 }
                 for (ElementCount count : partComposition) {
-                    if (support.add(count.elementIndex())) {
-                        counts.put(count.elementIndex(), 1);
+                    if (support.add(ElementVariantKey.of(count))) {
+                        counts.put(ElementVariantKey.of(count), 1);
                         changed = true;
                     }
                 }
@@ -247,8 +249,8 @@ public final class Conservation {
                 continue;
             }
             List<ElementCount> repaired = new ArrayList<>();
-            for (Map.Entry<Integer, Integer> entry : counts.entrySet()) {
-                repaired.add(new ElementCount(entry.getKey(), entry.getValue()));
+            for (Map.Entry<ElementVariantKey, Integer> entry : counts.entrySet()) {
+                repaired.add(entry.getKey().withCount(entry.getValue()));
             }
             List<ElementCount> value = List.copyOf(repaired);
             CompositionSolver.force(id, value);
@@ -396,7 +398,14 @@ public final class Conservation {
     }
 
     public static void resyncStoredParts() {
+        resyncStoredParts(false);
+    }
+
+    public static void resyncStoredParts(boolean preserveDomains) {
         for (ResourceLocation id : RecipeGraph.edges().keySet()) {
+            if (preserveDomains && Domains.exactBase(id) != null) {
+                continue;
+            }
             if (Primitive.of(id, 12).kind() != Primitive.Kind.COMPOSITE) {
                 continue;
             }
@@ -424,6 +433,9 @@ public final class Conservation {
             }
         }
         for (ResourceLocation id : PartLedger.slotsAll().keySet()) {
+            if (preserveDomains && Domains.exactBase(id) != null) {
+                continue;
+            }
             Primitive.Kind kind = Primitive.of(id, 3).kind();
             if (kind != Primitive.Kind.COMPOSITE && kind != Primitive.Kind.CONTENT
                     && kind != Primitive.Kind.STATE) {
@@ -433,7 +445,7 @@ public final class Conservation {
             if (slots.size() < 2) {
                 continue;
             }
-            Map<Integer, Integer> counts = new TreeMap<>();
+            Map<ElementVariantKey, Integer> counts = new TreeMap<>();
             for (ResourceLocation slot : slots) {
                 List<ElementCount> composition = CompositionStore.get(slot);
                 if (composition.isEmpty()) {
@@ -443,30 +455,30 @@ public final class Conservation {
                     composition = List.of();
                 }
                 for (ElementCount count : composition) {
-                    counts.merge(count.elementIndex(), count.count(), Integer::sum);
+                    counts.merge(ElementVariantKey.of(count), count.count(), Math::addExact);
                 }
             }
             if (counts.isEmpty()) {
                 continue;
             }
-            List<ElementCount> value = keepParts(counts, reduce(counts));
+            List<ElementCount> value = keepParts(counts, reduceVariants(counts));
             CompositionSolver.force(id, value);
             CompositionStore.put(id, value);
         }
     }
 
-    private static List<ElementCount> keepParts(Map<Integer, Integer> counts,
+    private static List<ElementCount> keepParts(Map<ElementVariantKey, Integer> counts,
                                                 List<ElementCount> value) {
-        Set<Integer> present = new HashSet<>();
+        Set<ElementVariantKey> present = new HashSet<>();
         for (ElementCount count : value) {
-            present.add(count.elementIndex());
+            present.add(ElementVariantKey.of(count));
         }
         if (present.containsAll(counts.keySet())) {
             return value;
         }
         List<ElementCount> kept = new ArrayList<>();
-        for (Map.Entry<Integer, Integer> entry : counts.entrySet()) {
-            kept.add(new ElementCount(entry.getKey(), 1));
+        for (Map.Entry<ElementVariantKey, Integer> entry : counts.entrySet()) {
+            kept.add(entry.getKey().withCount(1));
         }
         return List.copyOf(kept);
     }
@@ -482,16 +494,16 @@ public final class Conservation {
             if (slots.size() < 2) {
                 continue;
             }
-            Map<Integer, Integer> counts = new TreeMap<>();
+            Map<ElementVariantKey, Integer> counts = new TreeMap<>();
             for (ResourceLocation slot : slots) {
                 for (ElementCount count : compositionOf(slot, resolved)) {
-                    counts.merge(count.elementIndex(), count.count(), Integer::sum);
+                    counts.merge(ElementVariantKey.of(count), count.count(), Math::addExact);
                 }
             }
             if (counts.isEmpty()) {
                 continue;
             }
-            List<ElementCount> value = keepParts(counts, reduce(counts));
+            List<ElementCount> value = keepParts(counts, reduceVariants(counts));
             CompositionSolver.force(id, value);
             CompositionStore.put(id, value);
             resolved.put(id, value);
@@ -591,17 +603,17 @@ public final class Conservation {
                                              Map<ResourceLocation, ResourceLocation> roots) {
         AlloySpec alloy = AlloyHolder.byResult(id);
         if (alloy != null) {
-            Map<Integer, Integer> counts = new TreeMap<>();
+            Map<ElementVariantKey, Integer> counts = new TreeMap<>();
             for (AlloySpec.Component component : alloy.components()) {
                 List<ElementCount> input = compositionOf(component.item(), resolved);
                 if (input.isEmpty()) {
                     return List.of();
                 }
                 for (ElementCount part : input) {
-                    counts.merge(part.elementIndex(), part.count() * component.count(), Integer::sum);
+                    counts.merge(ElementVariantKey.of(part), Math.multiplyExact(part.count(), component.count()), Math::addExact);
                 }
             }
-            return reduce(counts);
+            return reduceVariants(counts);
         }
         ReactionSpec reaction = ReactionHolder.byProduct(id);
         if (reaction != null) {
@@ -799,16 +811,16 @@ public final class Conservation {
             return shaped;
         }
         PartLedger.put(id, chosen);
-        Map<Integer, Integer> counts = new TreeMap<>();
+        Map<ElementVariantKey, Integer> counts = new TreeMap<>();
         for (ResourceLocation part : chosen) {
             for (ElementCount count : compositionOf(part, resolved)) {
-                counts.merge(count.elementIndex(), count.count(), Integer::sum);
+                counts.merge(ElementVariantKey.of(count), count.count(), Math::addExact);
             }
         }
         if (counts.isEmpty()) {
             return shaped;
         }
-        return reduce(counts);
+        return reduceVariants(counts);
     }
 
     public static List<ElementCount> reduceCounts(Map<Integer, Integer> counts) {
@@ -816,15 +828,25 @@ public final class Conservation {
     }
 
     private static List<ElementCount> reduce(Map<Integer, Integer> counts) {
+        return reduceVariants(mainVariants(counts));
+    }
+
+    private static Map<ElementVariantKey, Integer> mainVariants(Map<Integer, Integer> counts) {
+        Map<ElementVariantKey, Integer> keyed = new TreeMap<>();
+        counts.forEach((index, count) -> keyed.put(new ElementVariantKey(index, ElementCount.MAIN_VARIANT), count));
+        return keyed;
+    }
+
+    private static List<ElementCount> reduceVariants(Map<ElementVariantKey, Integer> counts) {
         int common = 0;
         for (int value : counts.values()) {
             common = gcd(common, value);
         }
         List<ElementCount> result = new ArrayList<>();
-        for (Map.Entry<Integer, Integer> entry : counts.entrySet()) {
+        for (Map.Entry<ElementVariantKey, Integer> entry : counts.entrySet()) {
             int count = common > 1 ? entry.getValue() / common : entry.getValue();
             if (count > 0) {
-                result.add(new ElementCount(entry.getKey(), count));
+                result.add(entry.getKey().withCount(count));
             }
         }
         return List.copyOf(result);
@@ -1302,18 +1324,30 @@ public final class Conservation {
     }
 
     static List<ElementCount> normalise(Map<Integer, Integer> counts, int limit) {
+        return normaliseVariants(mainVariants(counts), limit);
+    }
+
+    public static List<ElementCount> normalise(List<ElementCount> atoms) {
+        Map<ElementVariantKey, Integer> counts = new TreeMap<>();
+        for (ElementCount atom : atoms) {
+            counts.merge(ElementVariantKey.of(atom), atom.count(), Math::addExact);
+        }
+        return normaliseVariants(counts, maxAtoms());
+    }
+
+    private static List<ElementCount> normaliseVariants(Map<ElementVariantKey, Integer> counts, int limit) {
         if (counts.isEmpty()) {
             return List.of();
         }
         limit = Math.max(limit, counts.size());
-        Map<Integer, Integer> scaled = new TreeMap<>(counts);
-        int sum = 0;
+        Map<ElementVariantKey, Integer> scaled = new TreeMap<>(counts);
+        long sum = 0;
         for (int value : scaled.values()) {
             sum += value;
         }
         if (sum > limit) {
             double factor = (double) limit / sum;
-            for (Map.Entry<Integer, Integer> entry : scaled.entrySet()) {
+            for (Map.Entry<ElementVariantKey, Integer> entry : scaled.entrySet()) {
                 entry.setValue(Math.max(1, (int) Math.round(entry.getValue() * factor)));
             }
             sum = 0;
@@ -1321,8 +1355,8 @@ public final class Conservation {
                 sum += value;
             }
             while (sum > limit) {
-                Integer target = null;
-                for (Map.Entry<Integer, Integer> entry : scaled.entrySet()) {
+                ElementVariantKey target = null;
+                for (Map.Entry<ElementVariantKey, Integer> entry : scaled.entrySet()) {
                     if (entry.getValue() > 1 && (target == null || entry.getValue() > scaled.get(target))) {
                         target = entry.getKey();
                     }
@@ -1335,11 +1369,11 @@ public final class Conservation {
             }
         }
         List<ElementCount> result = new ArrayList<>();
-        for (Map.Entry<Integer, Integer> entry : scaled.entrySet()) {
+        for (Map.Entry<ElementVariantKey, Integer> entry : scaled.entrySet()) {
             if (entry.getValue() <= 0) {
                 continue;
             }
-            result.add(new ElementCount(entry.getKey(), entry.getValue()));
+            result.add(entry.getKey().withCount(entry.getValue()));
         }
         return List.copyOf(result);
     }

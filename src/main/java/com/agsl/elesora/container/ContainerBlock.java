@@ -1,8 +1,6 @@
 package com.agsl.elesora.container;
 
-import com.agsl.elesora.materialize.liquid.ContentCell;
-import com.agsl.elesora.materialize.liquid.ContentField;
-import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
+import com.agsl.elesora.materialize.liquid.CarrierExchange;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -56,7 +54,6 @@ public class ContainerBlock extends BaseEntityBlock {
                 || !(level instanceof ServerLevel server)) {
             return;
         }
-        ContentField.get(server).put(pos, ContentCell.EMPTY);
-        LiquidFieldManager.sync(server, pos);
+        CarrierExchange.clear(server, pos);
     }
 }

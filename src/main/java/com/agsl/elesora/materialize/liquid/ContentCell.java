@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.liquid;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.substance.compound.CompoundMetrics;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.ElementVariantKey;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -46,7 +47,7 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
                 Map<CompositionData, Double> moles = new LinkedHashMap<>();
                 for (int index = 0; index < size; index++) {
                     CompositionData species = CompositionData.STREAM_CODEC.decode(buf);
-                    moles.put(species, buf.readDouble());
+                    moles.merge(species, buf.readDouble(), Double::sum);
                 }
                 return new ContentCell(volume, moles, temperature);
             });
@@ -113,7 +114,7 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
         Map<String, CompositionData> sorted = new TreeMap<>();
         for (Map.Entry<CompositionData, Double> entry : moles.entrySet()) {
             if (entry.getKey() != null && !entry.getKey().empty() && entry.getValue() > 0.0) {
-                sorted.put(signature(entry.getKey()), entry.getKey());
+                sorted.put(entry.getKey().displayOrderKey(), entry.getKey());
             }
         }
         Map<CompositionData, Double> ordered = new LinkedHashMap<>();
@@ -121,16 +122,6 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
             ordered.put(species, moles.get(species));
         }
         return Collections.unmodifiableMap(ordered);
-    }
-
-    private static String signature(CompositionData species) {
-        StringBuilder key = new StringBuilder(species.formula());
-        key.append('|');
-        for (ElementCount count : species.counts()) {
-            key.append(count.elementIndex()).append(':').append(count.variantId())
-                    .append(':').append(count.count()).append(',');
-        }
-        return key.toString();
     }
 
     public record Entry(CompositionData species, double moles) {
@@ -183,11 +174,11 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
     }
 
     public ContentCell remove(double volume) {
-        double taken = Math.min(Math.max(0.0, volume), this.volume);
+        double taken = PortionMath.portion(this.volume, Math.max(0.0, volume), LiquidVolume.FULL);
         if (taken <= 0.0 || this.volume <= 0.0) {
             return this;
         }
-        double keep = 1.0 - taken / this.volume;
+        double keep = 1.0 - PortionMath.ratio(taken, this.volume);
         Map<CompositionData, Double> remaining = new LinkedHashMap<>();
         for (Map.Entry<CompositionData, Double> entry : moles.entrySet()) {
             double amount = entry.getValue() * keep;
@@ -294,22 +285,30 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
     }
 
     public static List<ElementCount> mixture(Map<CompositionData, Double> moles) {
-        Map<Integer, Double> totals = new TreeMap<>();
+        Map<ElementVariantKey, Double> totals = atomMoles(moles);
+        List<ElementCount> merged = new ArrayList<>(totals.size());
+        for (var entry : totals.entrySet()) {
+            if (entry.getValue() > 0.0) {
+                long rounded = Math.round(entry.getValue());
+                merged.add(entry.getKey().withCount((int) Math.clamp(rounded, 1L, Integer.MAX_VALUE)));
+            }
+        }
+        return List.copyOf(merged);
+    }
+
+    public Map<ElementVariantKey, Double> atomMoles() {
+        return atomMoles(moles);
+    }
+
+    private static Map<ElementVariantKey, Double> atomMoles(Map<CompositionData, Double> moles) {
+        Map<ElementVariantKey, Double> totals = new TreeMap<>();
         for (Map.Entry<CompositionData, Double> entry : moles.entrySet()) {
             for (ElementCount count : entry.getKey().counts()) {
-                totals.merge(count.elementIndex(), count.count() * entry.getValue(),
+                totals.merge(ElementVariantKey.of(count), count.count() * entry.getValue(),
                         Double::sum);
             }
         }
-        List<ElementCount> merged = new ArrayList<>(totals.size());
-        for (Map.Entry<Integer, Double> entry : totals.entrySet()) {
-            if (entry.getValue() <= 0.0) {
-                continue;
-            }
-            merged.add(new ElementCount(entry.getKey(),
-                    Math.max(1, (int) Math.round(entry.getValue()))));
-        }
-        return List.copyOf(merged);
+        return Collections.unmodifiableMap(totals);
     }
 
     public record Transfer(ContentCell cell, double rejectedVolume,

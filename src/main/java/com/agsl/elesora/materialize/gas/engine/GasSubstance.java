@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.gas.engine;
 
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTint;
@@ -11,33 +12,38 @@ import net.minecraft.network.codec.StreamCodec;
 
 import java.util.*;
 
-public record GasSubstance(List<ElementCount> counts, String formula, int color, double density) {
+public record GasSubstance(SpeciesIdentity identity, String formula, int color, double density) {
+    public GasSubstance(List<ElementCount> counts, String formula, int color, double density) {
+        this(new SpeciesIdentity(counts, Optional.empty()), formula, color, density);
+    }
+
+    public List<ElementCount> counts() {
+        return identity.counts();
+    }
+
+    public static GasSubstance of(ElementTable table, SpeciesIdentity identity) {
+        GasSubstance view = of(table, identity.counts());
+        return new GasSubstance(identity, view.formula(), view.color(), view.density());
+    }
+
     public static final StreamCodec<FriendlyByteBuf, GasSubstance> STREAM_CODEC = StreamCodec.of(
             (buf, value) -> {
-                buf.writeVarInt(value.counts().size());
-                for (ElementCount count : value.counts()) {
-                    ElementCount.STREAM_CODEC.encode(buf, count);
-                }
+                SpeciesIdentity.STREAM_CODEC.encode(buf, value.identity());
                 buf.writeUtf(value.formula(), 64);
                 buf.writeInt(value.color());
                 buf.writeDouble(value.density());
             },
-            buf -> {
-                int size = buf.readVarInt();
-                List<ElementCount> counts = new ArrayList<>(size);
-                for (int i = 0; i < size; i++) {
-                    counts.add(ElementCount.STREAM_CODEC.decode(buf));
-                }
-                return new GasSubstance(List.copyOf(counts), buf.readUtf(64), buf.readInt(),
-                        buf.readDouble());
-            });
+            buf -> new GasSubstance(SpeciesIdentity.STREAM_CODEC.decode(buf), buf.readUtf(64),
+                    buf.readInt(), buf.readDouble()));
     private static final double AIR_DENSITY = 0.5;
     public static final Codec<GasSubstance> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             ElementCount.CODEC.listOf().optionalFieldOf("counts", List.of()).forGetter(GasSubstance::counts),
             Codec.STRING.optionalFieldOf("formula", "").forGetter(GasSubstance::formula),
             Codec.INT.optionalFieldOf("color", 0xB8C6D9).forGetter(GasSubstance::color),
-            Codec.DOUBLE.optionalFieldOf("density", AIR_DENSITY).forGetter(GasSubstance::density)
-    ).apply(instance, GasSubstance::new));
+            Codec.DOUBLE.optionalFieldOf("density", AIR_DENSITY).forGetter(GasSubstance::density),
+            Codec.LONG.optionalFieldOf("structure_hash").forGetter(value -> value.identity().structureHash())
+    ).apply(instance, (counts, formula, color, density, hash) ->
+            new GasSubstance(new SpeciesIdentity(counts, hash), formula, color, density)));
 
     public static GasSubstance synthetic(int color, double density) {
         return new GasSubstance(List.of(), "", color, density);
@@ -107,6 +113,20 @@ public record GasSubstance(List<ElementCount> counts, String formula, int color,
     }
 
     public boolean synthetic() {
-        return counts.isEmpty();
+        return counts().isEmpty();
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (!(other instanceof GasSubstance gas) || !identity.equals(gas.identity)) {
+            return false;
+        }
+        return !synthetic() || (color == gas.color && Double.compare(density, gas.density) == 0
+                && formula.equals(gas.formula));
+    }
+
+    @Override
+    public int hashCode() {
+        return synthetic() ? Objects.hash(identity, formula, color, density) : identity.hashCode();
     }
 }

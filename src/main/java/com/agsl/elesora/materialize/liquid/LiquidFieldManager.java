@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -28,6 +29,7 @@ public final class LiquidFieldManager {
     private static final List<Direction> SPILL_ORDER = List.of(Direction.DOWN, Direction.NORTH,
             Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP);
     private static final int SPILL_BUDGET = 8;
+    private static final double VOLUME_EPSILON = 1.0e-9;
     private static final AtomicInteger PENDING_DROPPED = new AtomicInteger();
     private static volatile long LAST_DROP_LOG = Long.MIN_VALUE;
 
@@ -267,8 +269,65 @@ public final class LiquidFieldManager {
         sync(level, pos);
     }
 
+    public record LayerAccess(int index, double volume, Map<CompositionData, Double> amounts) {
+        public LayerAccess {
+            amounts = Collections.unmodifiableMap(new LinkedHashMap<>(amounts));
+        }
+    }
+
+    public static List<LayerAccess> planLayerAccess(List<PhaseDistribution.Phase> phases,
+                                                    double localY, double volume,
+                                                    boolean allowNextLayer) {
+        if (phases == null || phases.isEmpty() || volume <= 0.0) {
+            return List.of();
+        }
+        int surface = -1;
+        for (int index = 0; index < phases.size(); index++) {
+            if (phases.get(index).volume() > VOLUME_EPSILON) {
+                surface = index;
+            }
+        }
+        if (surface < 0) {
+            return List.of();
+        }
+        int target = layerAt(phases, localY);
+        if (target < 0 || target > surface) {
+            target = surface;
+        }
+        int deepest = allowNextLayer ? target : surface;
+        double remaining = volume;
+        List<LayerAccess> accesses = new ArrayList<>();
+        for (int index = surface; index >= deepest; index--) {
+            PhaseDistribution.Phase phase = phases.get(index);
+            double available = phase.volume();
+            if (available <= VOLUME_EPSILON) {
+                continue;
+            }
+            double taken = Math.min(remaining, available);
+            if (taken <= VOLUME_EPSILON) {
+                break;
+            }
+            Map<CompositionData, Double> amounts = new LinkedHashMap<>();
+            double ratio = taken / available;
+            for (Map.Entry<CompositionData, Double> entry : phase.amounts().entrySet()) {
+                amounts.put(entry.getKey(), entry.getValue() * ratio);
+            }
+            accesses.add(new LayerAccess(index, taken, amounts));
+            remaining -= taken;
+            if (remaining <= VOLUME_EPSILON) {
+                break;
+            }
+        }
+        return List.copyOf(accesses);
+    }
+
     public static ContentCell takeLayer(ServerLevel level, BlockPos pos, double localY,
                                        double volume) {
+        return takeLayer(level, pos, localY, volume, false);
+    }
+
+    public static ContentCell takeLayer(ServerLevel level, BlockPos pos, double localY,
+                                       double volume, boolean allowNextLayer) {
         ContentField field = ContentField.get(level);
         SubstanceLiquidBlockEntity holder = level.getBlockEntity(pos)
                 instanceof SubstanceLiquidBlockEntity liquid ? liquid : null;
@@ -280,14 +339,16 @@ public final class LiquidFieldManager {
         if (phases.size() <= 1) {
             return holder == null ? remove(level, pos, volume) : holder.drain(volume);
         }
-        PhaseDistribution.Phase phase = phases.get(layerAt(phases, localY));
-        double takenVolume = Math.min(volume, phase.volume());
-        if (takenVolume <= 0.0) {
+        List<LayerAccess> plan = planLayerAccess(phases, localY, volume, allowNextLayer);
+        if (plan.isEmpty()) {
             return ContentCell.EMPTY;
         }
         Map<CompositionData, Double> amounts = new LinkedHashMap<>();
-        double ratio = takenVolume / phase.volume();
-        phase.amounts().forEach((species, amount) -> amounts.put(species, amount * ratio));
+        double takenVolume = 0.0;
+        for (LayerAccess access : plan) {
+            takenVolume += access.volume();
+            access.amounts().forEach((species, amount) -> amounts.merge(species, amount, Double::sum));
+        }
         ContentCell remaining = cell.removeFraction(amounts, takenVolume);
         if (holder == null) {
             field.put(pos, remaining);

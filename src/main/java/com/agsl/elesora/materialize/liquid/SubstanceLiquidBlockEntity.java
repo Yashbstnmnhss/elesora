@@ -79,23 +79,13 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
     }
 
     static Split split(ContentCell source, double volume) {
-        double taken = Math.min(Math.max(0.0, volume), source.volume());
+        double taken = PortionMath.portion(source.volume(), Math.max(0.0, volume), LiquidVolume.FULL);
         if (taken <= 0.0 || source.empty()) {
             return new Split(ContentCell.EMPTY, source);
         }
-        double keep = taken / source.volume();
-        Map<CompositionData, Double> portion = new LinkedHashMap<>();
-        Map<CompositionData, Double> remaining = new LinkedHashMap<>();
-        for (Map.Entry<CompositionData, Double> entry : source.moles().entrySet()) {
-            double part = entry.getValue() * keep;
-            double rest = entry.getValue() - part;
-            if (part > 0.0) {
-                portion.put(entry.getKey(), part);
-            }
-            if (rest > 0.0) {
-                remaining.put(entry.getKey(), rest);
-            }
-        }
+        double keep = PortionMath.ratio(taken, source.volume());
+        Map<CompositionData, Double> portion = PortionMath.portionMoles(source.moles(), keep);
+        Map<CompositionData, Double> remaining = PortionMath.residualMoles(source.moles(), portion);
         return new Split(new ContentCell(taken, portion, source.temperature()),
                 new ContentCell(source.volume() - taken, remaining, source.temperature()));
     }
@@ -359,8 +349,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         var next = new LinkedHashMap<>(cell.moles());
         for (var entry : collected.entrySet()) {
             var counts = entry.getKey().counts();
-            var key = next.keySet().stream().filter(item -> item.counts().equals(counts))
-                    .findFirst().orElseGet(() -> new CompositionData(entry.getKey().formula(), counts));
+            var key = new CompositionData(entry.getKey().formula(), entry.getKey().identity());
             next.merge(key, entry.getValue(), Double::sum);
             volume += entry.getValue() / concentration;
             atomMoles += LiquidPhaseChange.atoms(counts) * entry.getValue();
@@ -423,7 +412,9 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         ElementTable table = ElementTableHolder.get();
         String formula = table == null ? composition.formula()
                 : GasSubstance.of(table, mixture).formula();
-        composition = new CompositionData(formula, mixture);
+        composition = cell.moles().size() == 1
+                ? new CompositionData(formula, cell.moles().keySet().iterator().next().identity())
+                : new CompositionData(formula, mixture);
         if (table != null) {
             properties = LiquidProperties.of(table, mixture, cell.temperature());
         }
