@@ -1,6 +1,5 @@
 package com.agsl.elesora.materialize.form;
 
-import com.agsl.elesora.presentation.text.FormNames;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.MutableComponent;
@@ -76,7 +75,11 @@ public final class FormBlockBehavior {
     }
 
     public static MutableComponent name(ResourceLocation formId) {
-        return FormNames.form(formId);
+        return name(formId, FormLabel.DEFAULT);
+    }
+
+    public static MutableComponent name(ResourceLocation formId, FormLabel.Resolver naming) {
+        return naming.form(formId);
     }
 
     public static boolean isSignalSource(BlockState state) {

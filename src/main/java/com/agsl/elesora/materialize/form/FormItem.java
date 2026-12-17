@@ -3,7 +3,6 @@ package com.agsl.elesora.materialize.form;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
-import com.agsl.elesora.presentation.text.FormNames;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -15,10 +14,16 @@ import net.minecraft.world.item.context.UseOnContext;
 
 public class FormItem extends Item {
     private final ResourceLocation formId;
+    private final FormLabel.Resolver naming;
 
     public FormItem(ResourceLocation formId, Properties properties) {
+        this(formId, properties, FormLabel.DEFAULT);
+    }
+
+    public FormItem(ResourceLocation formId, Properties properties, FormLabel.Resolver naming) {
         super(properties);
         this.formId = formId;
+        this.naming = naming;
     }
 
     public ResourceLocation formId() {
@@ -52,16 +57,16 @@ public class FormItem extends Item {
 
     @Override
     public String getDescriptionId() {
-        return FormNames.key(formId);
+        return naming.key(formId);
     }
 
     @Override
     public String getDescriptionId(ItemStack stack) {
-        return FormNames.key(formId);
+        return naming.key(formId);
     }
 
     @Override
     public Component getName(ItemStack stack) {
-        return FormNames.name(formId, stack.get(ElesoraComponents.COMPOSITION.get()));
+        return naming.name(formId, stack.get(ElesoraComponents.COMPOSITION.get()));
     }
 }

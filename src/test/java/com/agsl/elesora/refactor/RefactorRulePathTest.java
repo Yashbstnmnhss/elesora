@@ -238,7 +238,8 @@ class RefactorRulePathTest {
         }
         String decode = bodyOf(src, "decodeAll");
         assertTrue(decode.contains("Failed to parse {}"));
-        assertTrue(decode.contains("ifPresentOrElse"));
+        assertTrue(decode.contains("ifPresentOrElse") || decode.contains("RuleValidation"),
+                "decodeAll must warn through ifPresentOrElse or the R13 RuleValidation collector");
         String predicates = bodyOf(src, "loadPredicates");
         assertTrue(predicates.contains("expected object or array"));
         assertTrue(bodyOf(src, "loadContainers").contains("container rule {} must be an object"));

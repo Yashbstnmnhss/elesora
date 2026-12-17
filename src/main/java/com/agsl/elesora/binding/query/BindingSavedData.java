@@ -5,6 +5,8 @@ import com.agsl.elesora.binding.CompositionSolver;
 import com.agsl.elesora.binding.PartLedger;
 import com.agsl.elesora.binding.RecipeGraph;
 import com.agsl.elesora.binding.RootHolder;
+import com.agsl.elesora.rules.RulesReloadListener;
+import com.agsl.elesora.rules.VersionInput;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.core.HolderLookup;
@@ -30,21 +32,28 @@ public final class BindingSavedData extends SavedData {
 
     private long seed;
     private long fingerprint;
+    private long identityFingerprint;
+    private long presentationHash;
+    private boolean splitVersion;
     private int schema;
     private int recipes;
     private Map<ResourceLocation, List<ElementCount>> compositions = Map.of();
     private Map<ResourceLocation, List<ResourceLocation>> parts = Map.of();
     private Map<ResourceLocation, ResourceLocation> roots = Map.of();
 
-    BindingSavedData() {
+    public BindingSavedData() {
     }
 
-    private BindingSavedData(long seed, long fingerprint, int schema, int recipes,
+    private BindingSavedData(long seed, long fingerprint, long identityFingerprint, long presentationHash,
+                             boolean splitVersion, int schema, int recipes,
                              Map<ResourceLocation, List<ElementCount>> compositions,
                              Map<ResourceLocation, List<ResourceLocation>> parts,
                              Map<ResourceLocation, ResourceLocation> roots) {
         this.seed = seed;
         this.fingerprint = fingerprint;
+        this.identityFingerprint = identityFingerprint;
+        this.presentationHash = presentationHash;
+        this.splitVersion = splitVersion;
         this.schema = schema;
         this.recipes = recipes;
         this.compositions = compositions;
@@ -59,19 +68,49 @@ public final class BindingSavedData extends SavedData {
         return storage.computeIfAbsent(factory, NAME);
     }
 
-    public static long fingerprint(ElementTable table, long configSalt) {
+    public static long combinedFingerprint(ElementTable table, long configSalt, VersionInput input) {
         long hash = 1125899906842597L;
         hash = hash * 31L + table.seed();
         hash = hash * 31L + SCHEMA;
-        hash = hash * 31L + com.agsl.elesora.rules.RulesReloadListener.contentHash();
-        hash = hash * 31L + RecipeGraph.fingerprint();
+        hash = hash * 31L + input.presentationHash();
+        hash = hash * 31L + input.identityHash();
         hash = hash * 31L + configSalt;
         return hash;
     }
 
-    static BindingSavedData load(CompoundTag tag, HolderLookup.Provider provider) {
+    public static long identityFingerprint(long tableSeed, long configSalt, VersionInput input) {
+        long hash = 1125899906842597L;
+        hash = hash * 31L + tableSeed;
+        hash = hash * 31L + SCHEMA;
+        hash = hash * 31L + input.identityHash();
+        hash = hash * 31L + configSalt;
+        return hash;
+    }
+
+    public static long identityFingerprint(ElementTable table, long configSalt, VersionInput input) {
+        return identityFingerprint(table.seed(), configSalt, input);
+    }
+
+    public static long fingerprint(ElementTable table, long configSalt) {
+        return fingerprint(table, configSalt, RulesReloadListener.contentHash());
+    }
+
+    public static long fingerprint(ElementTable table, long configSalt, long contentHash) {
+        return combinedFingerprint(table, configSalt,
+                VersionInput.of(contentHash, RecipeGraph.fingerprint()));
+    }
+
+    public static long fingerprint(ElementTable table, long configSalt, VersionInput input) {
+        return combinedFingerprint(table, configSalt, input);
+    }
+
+    public static BindingSavedData load(CompoundTag tag, HolderLookup.Provider provider) {
         long seed = tag.getLong("seed");
         long fingerprint = tag.getLong("fingerprint");
+        boolean splitVersion = tag.contains("identity_fingerprint", Tag.TAG_LONG)
+                && tag.contains("presentation_hash", Tag.TAG_LONG);
+        long identityFingerprint = splitVersion ? tag.getLong("identity_fingerprint") : 0L;
+        long presentationHash = splitVersion ? tag.getLong("presentation_hash") : 0L;
         int schema = tag.getInt("schema");
         int recipes = tag.getInt("recipes");
         Map<ResourceLocation, List<ElementCount>> compositions = new LinkedHashMap<>();
@@ -138,8 +177,8 @@ public final class BindingSavedData extends SavedData {
                 roots.put(id, root);
             }
         }
-        return new BindingSavedData(seed, fingerprint, schema, recipes,
-                new TreeMap<>(compositions), new TreeMap<>(parts), new TreeMap<>(roots));
+        return new BindingSavedData(seed, fingerprint, identityFingerprint, presentationHash, splitVersion,
+                schema, recipes, new TreeMap<>(compositions), new TreeMap<>(parts), new TreeMap<>(roots));
     }
 
     public boolean seedMatches(long tableSeed) {
@@ -154,6 +193,34 @@ public final class BindingSavedData extends SavedData {
     public boolean stale(long tableSeed, long tableFingerprint) {
         return !compositions.isEmpty()
                 && (seed != tableSeed || fingerprint != tableFingerprint || schema != SCHEMA);
+    }
+
+    public enum Decision { KEEP, KEEP_AND_REPORT, USE_NEW, UNRECOVERABLE }
+
+    public record VersionDecision(Decision decision, String detail) {
+    }
+
+    public VersionDecision decide(long tableSeed, long configSalt, VersionInput input) {
+        if (!hasSnapshot()) {
+            return new VersionDecision(Decision.USE_NEW, "no saved snapshot; new world uses the new candidate");
+        }
+        long currentIdentity = identityFingerprint(tableSeed, configSalt, input);
+        if (!splitVersion) {
+            return new VersionDecision(Decision.UNRECOVERABLE,
+                    "saved snapshot has no identity/presentation version parameters");
+        }
+        if (seed != tableSeed || schema != SCHEMA) {
+            return new VersionDecision(Decision.UNRECOVERABLE,
+                    "saved seed/schema mismatch requires migration before interpretation");
+        }
+        if (identityFingerprint != currentIdentity) {
+            return new VersionDecision(Decision.KEEP_AND_REPORT,
+                    "identity constraints changed; keep the saved snapshot and report it");
+        }
+        if (presentationHash != input.presentationHash()) {
+            return new VersionDecision(Decision.KEEP, "presentation-only change; keep the saved binding");
+        }
+        return new VersionDecision(Decision.KEEP, "version unchanged; keep the saved binding");
     }
 
     public void apply() {
@@ -172,8 +239,19 @@ public final class BindingSavedData extends SavedData {
     }
 
     public void capture(long tableSeed, long tableFingerprint) {
+        capture(tableSeed, tableFingerprint, 0L, 0L, false);
+    }
+
+    public void capture(long tableSeed, long combined, long identity, long presentation) {
+        capture(tableSeed, combined, identity, presentation, true);
+    }
+
+    private void capture(long tableSeed, long combined, long identity, long presentation, boolean split) {
         seed = tableSeed;
-        fingerprint = tableFingerprint;
+        fingerprint = combined;
+        identityFingerprint = identity;
+        presentationHash = presentation;
+        splitVersion = split;
         schema = SCHEMA;
         recipes = RecipeGraph.outputCount();
         compositions = CompositionStore.all();
@@ -185,6 +263,9 @@ public final class BindingSavedData extends SavedData {
     public void reset() {
         seed = 0L;
         fingerprint = 0L;
+        identityFingerprint = 0L;
+        presentationHash = 0L;
+        splitVersion = false;
         recipes = 0;
         compositions = Map.of();
         parts = Map.of();
@@ -228,6 +309,18 @@ public final class BindingSavedData extends SavedData {
         return fingerprint;
     }
 
+    public long identityFingerprint() {
+        return identityFingerprint;
+    }
+
+    public long presentationHash() {
+        return presentationHash;
+    }
+
+    public boolean splitVersion() {
+        return splitVersion;
+    }
+
     public int recipes() {
         return recipes;
     }
@@ -236,6 +329,10 @@ public final class BindingSavedData extends SavedData {
     public @NotNull CompoundTag save(CompoundTag tag, HolderLookup.@NotNull Provider provider) {
         tag.putLong("seed", seed);
         tag.putLong("fingerprint", fingerprint);
+        if (splitVersion) {
+            tag.putLong("identity_fingerprint", identityFingerprint);
+            tag.putLong("presentation_hash", presentationHash);
+        }
         tag.putInt("schema", schema);
         tag.putInt("recipes", recipes);
         ListTag compositionList = new ListTag();

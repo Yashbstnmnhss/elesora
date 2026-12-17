@@ -57,18 +57,18 @@ public final class FieldManager {
         return state(level).temperatureAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
     }
 
-    public static void vent(ServerLevel level, BlockPos pos, double amount, double temperature) {
-        state(level).inject(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, amount, temperature);
+    public static boolean vent(ServerLevel level, BlockPos pos, double amount, double temperature) {
+        return state(level).inject(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, amount, temperature);
     }
 
-    public static void injectGas(ServerLevel level, double x, double y, double z, double amount,
+    public static boolean injectGas(ServerLevel level, double x, double y, double z, double amount,
                                  double temperature, int color, double density) {
-        state(level).inject(x, y, z, amount, temperature, color, density);
+        return state(level).inject(x, y, z, amount, temperature, color, density);
     }
 
-    public static void injectGas(ServerLevel level, double x, double y, double z, String formula,
+    public static boolean injectGas(ServerLevel level, double x, double y, double z, String formula,
                                  double amount, double temperature) {
-        state(level).inject(x, y, z, formula, amount, temperature);
+        return state(level).inject(x, y, z, formula, amount, temperature);
     }
 
     public static String gasFormulaAt(ServerLevel level, BlockPos pos, double radius) {

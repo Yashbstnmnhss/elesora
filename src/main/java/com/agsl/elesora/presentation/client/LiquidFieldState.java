@@ -23,6 +23,11 @@ public final class LiquidFieldState {
         positions = Set.copyOf(next);
     }
 
+    public static void clear() {
+        cells = List.of();
+        positions = Set.of();
+    }
+
     public static List<LiquidFieldPayload.Cell> cells() {
         return cells;
     }

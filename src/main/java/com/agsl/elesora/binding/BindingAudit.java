@@ -10,11 +10,11 @@ import com.agsl.elesora.binding.domain.food.FoodAudit;
 import com.agsl.elesora.binding.domain.food.FoodSystem;
 import com.agsl.elesora.binding.form.FormProjection;
 import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.binding.query.BindingView;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.source.SourceHolder;
 import com.agsl.elesora.binding.view.ArtifactView;
 import com.agsl.elesora.binding.view.ContainerView;
-import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.substance.compound.ElementCount;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -97,6 +97,7 @@ public final class BindingAudit {
         int multiYield = 0;
         int ledgerError = 0;
         int convention = 0;
+        int unallocated = 0;
         int compositeLong = 0;
         int mismatch = 0;
         List<String> mismatchSamples = new ArrayList<>();
@@ -147,7 +148,7 @@ public final class BindingAudit {
                     || primitiveKind == Primitive.Kind.VARIANT
                     || primitiveKind == Primitive.Kind.STATE
                     || InheritedHolder.inherited(id);
-            Set<Integer> partElements = BindingSnapshotPayload.partsElements(id);
+            Set<Integer> partElements = BindingView.partsElements(id);
             Set<Integer> formulaElements = new HashSet<>();
             for (var count : CompositionStore.get(id)) {
                 formulaElements.add(count.elementIndex());
@@ -157,7 +158,7 @@ public final class BindingAudit {
                 mismatch++;
                 if (mismatchSamples.size() < 12) {
                     mismatchSamples.add(id.getPath() + " " + binding.formula() + " vs "
-                            + String.join(" | ", BindingSnapshotPayload.partsOf(id)));
+                            + String.join(" | ", BindingView.partsOf(id, BindingAudit::formulaOf)));
                 }
             }
             if (elements > MAX_ELEMENTS && !composite) {
@@ -170,7 +171,7 @@ public final class BindingAudit {
                 compositeLong++;
             }
             boolean artifact = ArtifactView.isArtifact(id);
-            List<String> parts = BindingSnapshotPayload.partsOf(id);
+            List<String> parts = BindingView.partsOf(id, BindingAudit::formulaOf);
             boolean needsParts = artifact && parts.isEmpty() && multiKind(id);
             if (needsParts) {
                 emptyParts++;
@@ -206,7 +207,14 @@ public final class BindingAudit {
                 }
             } else if (unstable) {
                 unstableMass++;
-                if (yieldSpread(id, binding) > 0.25) {
+                var residual = MassAudit.unallocated(id, binding);
+                if (residual.isPresent()) {
+                    unallocated++;
+                    verdict = "unallocated";
+                    var proof = residual.get();
+                    reason = "base=" + proof.base() + " retained=" + proof.baseMass()
+                            + " unallocated=" + proof.extraMass();
+                } else if (yieldSpread(id, binding) > 0.25) {
                     multiYield++;
                     verdict = "multiYield";
                     reason = "yields[" + yieldPlan(id, binding) + "]";
@@ -260,9 +268,11 @@ public final class BindingAudit {
                             + (mismatchNow ? "mismatch " : "")
                             + (form.unknown() ? "form_unknown " : "")
                             + (form.violation() ? "form_violation " : "")
+                            + (verdict.equals("unallocated") ? "unallocated " : "")
                             + (unstable ? "mass" : ""),
                     form.form() == null ? "-" : form.form().toString()));
         }
+        Elesora.LOGGER.info("binding unallocated auxiliary inputs: {} (bind_review.tsv)", unallocated);
         Elesora.LOGGER.info("binding mismatch: {} e.g. {}", mismatch,
                 mismatchSamples.stream().limit(6).toList());
         Elesora.LOGGER.info("binding forms: unknown={} violation={} unknown e.g. {} violation e.g. {}",
@@ -285,6 +295,10 @@ public final class BindingAudit {
                 List.copyOf(worst), List.copyOf(ledgerSamples), List.copyOf(unsourcedSamples),
                 List.copyOf(mismatchSamples), List.copyOf(formUnknownSamples),
                 List.copyOf(formViolationSamples), file);
+    }
+
+    private static String formulaOf(ResourceLocation part) {
+        return BindingSolver.resolve(part).formula();
     }
 
     private static boolean resolvable(ConversionSpec.Selector selector) {

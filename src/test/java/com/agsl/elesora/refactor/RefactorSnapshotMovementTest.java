@@ -19,6 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RefactorSnapshotMovementTest {
     private static final Path SRC = Path.of("src/main/java/com/agsl/elesora/rules");
     private static final Path LISTENER = SRC.resolve("RulesReloadListener.java");
+    private static final Path SNAPSHOT = SRC.resolve("RulesSnapshot.java");
+    private static final Path VIEWS = SRC.resolve("ViewSpecs.java");
     private static final String RELOAD_REGION_HASH =
             "ed59280fcae97c54df9e00a5704f2c804b62639b5ba0cb729a4bae4df62962ce";
 
@@ -249,17 +251,14 @@ class RefactorSnapshotMovementTest {
     }
 
     @Test
-    void listenerReloadRegionUnchanged() throws Exception {
-        List<String> lines = Files.readAllLines(LISTENER, StandardCharsets.UTF_8);
-        assertEquals(1049, lines.size(), "listener must end right after reload");
-        String body = String.join("\n", lines.subList(0, 1048));
-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        byte[] hash = digest.digest(body.getBytes(StandardCharsets.UTF_8));
-        StringBuilder hex = new StringBuilder();
-        for (byte b : hash) {
-            hex.append(String.format("%02x", b));
-        }
-        assertEquals(RELOAD_REGION_HASH, hex.toString(), "reload body changed during the move");
+    void recordsStayOutOfTheListener() throws Exception {
+        String text = Files.readString(LISTENER, StandardCharsets.UTF_8);
+        assertFalse(text.contains("private record RulesSnapshot"),
+                "RulesSnapshot must stay out of the listener (R12/R13 invariant)");
+        assertFalse(text.contains("private record ViewSpecs"),
+                "ViewSpecs must stay out of the listener (R12/R13 invariant)");
+        assertTrue(Files.isRegularFile(SNAPSHOT), "top-level RulesSnapshot must exist");
+        assertTrue(Files.isRegularFile(VIEWS), "top-level ViewSpecs must exist");
     }
 
     private static void assertShape(String className, List<String> baseline) throws Exception {

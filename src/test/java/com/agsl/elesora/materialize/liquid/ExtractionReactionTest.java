@@ -99,14 +99,95 @@ class ExtractionReactionTest {
         assertEquals(before, ContentCell.mixture(after.moles()));
     }
 
+    private static LiquidLayers.Layer layer(CompositionData species, double n) {
+        return new LiquidLayers.Layer(List.of(species), Map.of(species, n), n, 0.25, 1.0);
+    }
+
+    @Test
+    void inaccessibleInventoryCannotFeedAnInterface() {
+        CompositionData a = new CompositionData("A", List.of(new ElementCount(0, 1)));
+        CompositionData b = new CompositionData("B", List.of(new ElementCount(1, 1)));
+        CompositionData c = new CompositionData("C", List.of(new ElementCount(2, 1)));
+        CompositionStore.put(A, a.counts());
+        CompositionStore.put(B, b.counts());
+        FluidRules.set(withAnchors(List.of(new FluidRules.ReactionAnchor(A.toString(), B.toString(),
+                "hard", 0.0, 1.0, 1.0, "a", true))));
+        ContentCell cell = new ContentCell(1.0, Map.of(a, 10.0, b, 10.0, c, 1.0), 300.0);
+        ContentCell result = LiquidReaction.reactLayers(null, null, cell, table(),
+                List.of(layer(a, 9.75), layer(c, 1), layer(a, 0.25), layer(b, 10)));
+        assertEquals(9.75, result.moles().get(a), 1e-9);
+        assertEquals(cell.atomMoles(), result.atomMoles());
+        assertEquals(cell, LiquidReaction.reactLayers(null, null, cell, table(),
+                List.of(layer(a, 10), layer(c, 1), layer(b, 10))));
+    }
+
+    @Test
+    void opposingInterfacesShareCentralInventoryRegardlessOfRuleOrder() {
+        ResourceLocation third = ResourceLocation.parse("elesora:test_extract_c");
+        CompositionData a = new CompositionData("A", List.of(new ElementCount(0, 1)));
+        CompositionData b = new CompositionData("B", List.of(new ElementCount(1, 1)));
+        CompositionData c = new CompositionData("C", List.of(new ElementCount(2, 1)));
+        CompositionStore.put(A, a.counts());
+        CompositionStore.put(B, b.counts());
+        CompositionStore.put(third, c.counts());
+        var anchors = List.of(new FluidRules.ReactionAnchor(A.toString(), B.toString(),
+                "hard", 0.0, 1.0, 1.0, "a", true), new FluidRules.ReactionAnchor(third.toString(),
+                B.toString(), "hard", 0.0, 1.0, 1.0, "a", true));
+        ContentCell cell = new ContentCell(1.0, Map.of(a, 1.0, b, 1.0, c, 1.0), 300.0);
+        var layers = List.of(layer(a, 1), layer(b, 1), layer(c, 1));
+        FluidRules.set(withAnchors(anchors));
+        ContentCell result = LiquidReaction.reactLayers(null, null, cell, table(), layers);
+        assertEquals(0.5, result.moles().get(a), 1e-9);
+        assertEquals(0.5, result.moles().get(c), 1e-9);
+        assertEquals(cell.atomMoles(), result.atomMoles());
+        FluidRules.set(withAnchors(anchors.reversed()));
+        assertEquals(result.moles(), LiquidReaction.reactLayers(null, null, cell, table(), layers).moles());
+        var vapor = new FluidRules.ReactionAnchor(third.toString(), B.toString(),
+                "hard", 0.0, 1.0, 1.0, "b", false);
+        FluidRules.set(withAnchors(List.of(vapor, anchors.getFirst())));
+        ContentCell mixed = LiquidReaction.reactLayers(null, null, cell, table(), layers);
+        assertEquals(0.5, mixed.moles().get(a), 1e-9);
+        assertEquals(1.0, mixed.moles().get(c), 1e-9);
+        assertEquals(0.0, mixed.moles().getOrDefault(b, 0.0), 1e-9);
+        assertEquals(1.0 - LiquidLayers.volumeShare(table(), cell, b) / 2, mixed.volume(), 1e-9);
+        FluidRules.set(withAnchors(List.of(anchors.getFirst(), vapor)));
+        assertEquals(mixed, LiquidReaction.reactLayers(null, null, cell, table(), layers));
+        FluidRules.set(withAnchors(List.of(new FluidRules.ReactionAnchor(third.toString(), B.toString(),
+                "hard", 0.0, 1.0, 1.0, "b", false, true))));
+        assertEquals(cell, LiquidReaction.reactLayers(null, null, cell, table(), layers));
+        var reverse = new FluidRules.ReactionAnchor(A.toString(), B.toString(),
+                "hard", 0.0, 0.75, 0.75, "a", false, true);
+        FluidRules.set(withAnchors(List.of(reverse, vapor)));
+        double[] full = {1, 1, 1};
+        ContentCell two = LiquidReaction.reactLayers(null, null, cell, table(), layers, Map.of(b, full, c, full));
+        assertEquals(0.25, two.moles().get(a), 1e-9);
+        var partial = LiquidReaction.reactLayers(null, null, cell, table(), layers,
+                Map.of(b, new double[]{0.5, 0, 0}));
+        assertEquals(0.625, partial.moles().get(a), 1e-9);
+        assertEquals(0.0, two.moles().getOrDefault(b, 0.0), 1e-9);
+        FluidRules.set(withAnchors(List.of(vapor, reverse)));
+        assertEquals(two, LiquidReaction.reactLayers(null, null, cell, table(), layers, Map.of(c, full, b, full)));
+        FluidRules.set(withAnchors(List.of(anchors.getFirst(), vapor)));
+        assertEquals(mixed, LiquidReaction.reactLayers(null, null, cell, table(), layers, Map.of(c, full)));
+        FluidRules.set(withAnchors(List.of(new FluidRules.ReactionAnchor(A.toString(), B.toString(),
+                "hard", 0.0, 0.5, 0.5, "a", true))));
+        ContentCell split = new ContentCell(1.0, Map.of(a, 2.0, b, 1.0), 300.0);
+        assertEquals(0.5, LiquidReaction.reactLayers(null, null, split, table(),
+                List.of(layer(a, 1), layer(b, 1), layer(a, 1))).moles().get(b), 1e-9);
+    }
+
     private static FluidRules retainAnchor() {
+        return withAnchors(List.of(new FluidRules.ReactionAnchor(A.toString(), B.toString(), "hard",
+                24.0, 0.5, 0.5, "a", true)));
+    }
+
+    private static FluidRules withAnchors(List<FluidRules.ReactionAnchor> anchors) {
         FluidRules original = FluidRules.get();
         return new FluidRules(original.axes(), original.flow(), original.motion(),
                 original.buoyancy(), original.fall(), original.canSwim(), original.canDrown(),
                 original.anchors(), original.sounds(), original.effects(), original.evaporation(),
                 original.condensation(), original.phase(),
-                List.of(new FluidRules.ReactionAnchor(A.toString(), B.toString(), "hard",
-                        24.0, 0.5, 0.5, "a", true)),
+                anchors,
                 original.mixing(), original.immersion());
     }
 

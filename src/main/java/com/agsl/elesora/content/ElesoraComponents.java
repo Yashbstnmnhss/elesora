@@ -2,6 +2,7 @@ package com.agsl.elesora.content;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.binding.FinishAssembly;
 import com.agsl.elesora.materialize.form.FormStructure;
 import com.agsl.elesora.materialize.form.HeatData;
 import com.agsl.elesora.materialize.liquid.ContentCell;
@@ -19,6 +20,11 @@ public final class ElesoraComponents {
             COMPONENTS.registerComponentType("composition", builder -> builder
                     .persistent(CompositionData.CODEC)
                     .networkSynchronized(CompositionData.STREAM_CODEC));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<FinishAssembly>> FINISH_ASSEMBLY =
+            COMPONENTS.registerComponentType("finish_assembly", builder -> builder
+                    .persistent(FinishAssembly.CODEC)
+                    .networkSynchronized(FinishAssembly.STREAM_CODEC));
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ContentCell>> CONTENT_CELL =
             COMPONENTS.registerComponentType("content_cell", builder -> builder

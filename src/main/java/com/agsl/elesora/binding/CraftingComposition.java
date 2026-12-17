@@ -2,6 +2,7 @@ package com.agsl.elesora.binding;
 
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.binding.domain.Domains;
 import com.agsl.elesora.binding.compile.Conservation;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
@@ -15,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -32,11 +34,57 @@ public final class CraftingComposition {
         if (BindingSolver.ignored(outputId)) {
             return;
         }
+        if (attachFinish(event.getInventory(), result)) {
+            return;
+        }
         CompositionData data = compose(event.getInventory(), outputId);
         if (data.empty()) {
             return;
         }
         result.set(ElesoraComponents.COMPOSITION.get(), data);
+    }
+
+    public static boolean attachFinish(Container grid, ItemStack result) {
+        if (result.isEmpty() || result.has(ElesoraComponents.COMPOSITION.get())) {
+            return false;
+        }
+        ResourceLocation output = BuiltInRegistries.ITEM.getKey(result.getItem());
+        ElementTable table = ElementTableHolder.get();
+        List<ResourceLocation> expected = Domains.assemblySlots(output);
+        if (table == null || result.getCount() != 1 || expected.size() != 2 || expected.contains(output)
+                || result.has(ElesoraComponents.FINISH_ASSEMBLY.get())) {
+            return false;
+        }
+        Map<ResourceLocation, CompositionData> actual = new HashMap<>();
+        for (int slot = 0; slot < grid.getContainerSize(); slot++) {
+            ItemStack input = grid.getItem(slot);
+            if (input.isEmpty()) {
+                continue;
+            }
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(input.getItem());
+            if (!expected.contains(id) || actual.containsKey(id) || input.getItem().hasCraftingRemainingItem()
+                    || input.has(ElesoraComponents.CONTENT_CELL.get()) || input.has(ElesoraComponents.FINISH_ASSEMBLY.get())) {
+                return false;
+            }
+            CompositionData part = input.get(ElesoraComponents.COMPOSITION.get());
+            if (part == null) {
+                var counts = CompositionStore.get(id);
+                if (counts.isEmpty()) {
+                    return false;
+                }
+                part = new CompositionData(CompositionSolver.formula(table, counts), counts);
+            }
+            actual.put(id, part);
+        }
+        var parts = FinishAssembly.match(expected, actual).orElse(null);
+        if (parts == null) {
+            return false;
+        }
+        var counts = parts.counts();
+        var composition = new CompositionData(CompositionSolver.formula(table, counts), counts);
+        result.set(ElesoraComponents.COMPOSITION.get(), composition);
+        result.set(ElesoraComponents.FINISH_ASSEMBLY.get(), parts);
+        return true;
     }
 
     public static CompositionData compose(Container container, ResourceLocation outputId) {

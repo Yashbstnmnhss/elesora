@@ -3,7 +3,6 @@ package com.agsl.elesora.binding.query;
 import com.agsl.elesora.binding.PorosityRules;
 import com.agsl.elesora.binding.StructureKind;
 import com.agsl.elesora.binding.StructureSpec;
-import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.compound.ElementCount;
@@ -21,10 +20,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class Porosity {
     private static final Map<String, Double> CACHE = new ConcurrentHashMap<>();
+    private static volatile BindingView activeView = BindingView.EMPTY;
 
     private Porosity() {
     }
@@ -33,42 +34,58 @@ public final class Porosity {
         if (state == null || state.isAir()) {
             return 0.0;
         }
+        BindingView view = activeView();
         Block block = state.getBlock();
         String key = BuiltInRegistries.BLOCK.getKey(block)
-                + ":composition=" + CompositionStore.revision()
+                + ":view=" + view.version()
                 + ":elements=" + ElementTableHolder.revision()
                 + ":structure=" + StructureSpec.Holder.revision()
                 + ":rules=" + PorosityRules.Holder.revision();
-        return CACHE.computeIfAbsent(key, ignored -> compute(block));
+        return CACHE.computeIfAbsent(key, ignored -> compute(block, view));
     }
 
     public static void clear() {
-        CACHE.clear();
+        synchronized (Porosity.class) {
+            CACHE.clear();
+            activeView = BindingView.EMPTY;
+        }
     }
 
     static int cachedEntries() {
         return CACHE.size();
     }
 
-    private static double compute(Block block) {
+    private static BindingView activeView() {
+        long revision = CompositionStore.revision();
+        BindingView view = activeView;
+        if (view.version() != revision) {
+            synchronized (Porosity.class) {
+                view = activeView;
+                if (view.version() != revision) {
+                    view = BindingView.capture(revision);
+                    activeView = view;
+                }
+            }
+        }
+        return view;
+    }
+
+    private static double compute(Block block, BindingView view) {
         PorosityRules rules = PorosityRules.Holder.get();
         Item item = block.asItem();
         if (item == Items.AIR) {
             return rules.opaque();
         }
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
-        Binding binding = BindingSolver.resolve(id);
-        if (binding.opaque() || binding.formula().isEmpty()) {
+        Optional<List<ElementCount>> identity = view.identity(id);
+        if (identity.isEmpty() || identity.get().isEmpty()) {
             return rules.opaque();
         }
         ElementTable table = ElementTableHolder.get();
         if (table == null) {
             return rules.opaque();
         }
-        List<ElementCount> counts = CompositionStore.get(id);
-        if (counts.isEmpty()) {
-            return rules.opaque();
-        }
+        List<ElementCount> counts = identity.get();
         Compound compound = CompoundGenerator.create(table, counts);
         if (compound == null) {
             return rules.opaque();

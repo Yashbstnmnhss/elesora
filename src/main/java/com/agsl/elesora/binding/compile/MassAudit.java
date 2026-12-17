@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.ToDoubleFunction;
 
 import static com.agsl.elesora.binding.compile.Conservation.inputSupport;
 
@@ -49,6 +50,53 @@ public final class MassAudit {
             return true;
         }
         return Math.abs(binding.mass() - ledger) <= 0.005;
+    }
+
+    public record Unallocated(ResourceLocation base, double baseMass, double extraMass) {
+    }
+
+    public static Optional<Unallocated> unallocated(ResourceLocation id, Binding output) {
+        ResourceLocation base = MassLedger.sameFormBase(id);
+        if (base == null || base.equals(id) || MassLedger.massOf(id) == null
+                || !massPathsAgree(id, output) || !PartLedger.slotsOf(id).isEmpty()) {
+            return Optional.empty();
+        }
+        return unallocated(base, output.mass(), RecipeGraph.edgesOf(id), candidate -> {
+            Binding input = BindingSolver.resolve(candidate);
+            return input.opaque() || !massPathsAgree(candidate, input) ? Double.NaN : input.mass();
+        });
+    }
+
+    static Optional<Unallocated> unallocated(ResourceLocation base, double output,
+                                              List<RecipeGraph.Edge> edges, ToDoubleFunction<ResourceLocation> mass) {
+        if (edges.size() != 1 || !Double.isFinite(output) || output <= 0.0) {
+            return Optional.empty();
+        }
+        RecipeGraph.Edge edge = edges.getFirst();
+        if (edge.count() != 1 || edge.selfReferential() || edge.slots().size() < 2) {
+            return Optional.empty();
+        }
+        int bases = 0;
+        double extra = 0.0;
+        double retained = 0.0;
+        for (RecipeGraph.Slot slot : edge.slots()) {
+            if (slot.candidates().size() != 1) {
+                return Optional.empty();
+            }
+            ResourceLocation candidate = slot.candidates().getFirst();
+            double value = mass.applyAsDouble(candidate);
+            if (!Double.isFinite(value) || value <= 0.0 || candidate.equals(edge.output())) {
+                return Optional.empty();
+            }
+            if (candidate.equals(base)) {
+                bases++;
+                retained = value;
+            } else {
+                extra += value;
+            }
+        }
+        return bases == 1 && Double.isFinite(extra) && extra > 0.0 && Math.abs(output - retained) <= 0.005
+                ? Optional.of(new Unallocated(base, retained, extra)) : Optional.empty();
     }
 
     public static boolean unstable(ResourceLocation id) {

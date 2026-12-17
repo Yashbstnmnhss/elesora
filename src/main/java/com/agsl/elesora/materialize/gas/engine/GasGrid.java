@@ -6,6 +6,7 @@ import com.agsl.elesora.thermo.ThermoHolder;
 import net.minecraft.core.BlockPos;
 
 import java.util.*;
+import java.util.function.BooleanSupplier;
 
 public final class GasGrid {
     private static final double MIN_AMOUNT = 1.0e-6;
@@ -23,7 +24,7 @@ public final class GasGrid {
     private static final int[][] DIRECTIONS = {
             {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}
     };
-    private final Map<Long, Node> nodes = new HashMap<>();
+    private final Map<Long, Node> nodes = new TreeMap<>();
     private final Map<Long, double[]> velocities = new HashMap<>();
     private final Map<Long, Double> volumes = new HashMap<>();
     private int budget = 512;
@@ -47,7 +48,7 @@ public final class GasGrid {
             GasParcel taken = moved.get(entry.getKey());
             GasParcel remainder = taken == null ? parcel
                     : new GasParcel(parcel.moles() - taken.moles(), parcel.volume() - taken.volume());
-            if (remainder.moles() > EPSILON && remainder.volume() > EPSILON) {
+            if (remainder.moles() > 0.0) {
                 left.put(entry.getKey(), remainder);
             }
         }
@@ -59,12 +60,12 @@ public final class GasGrid {
         for (GasParcel parcel : left.values()) {
             amount += parcel.moles();
         }
-        if (amount <= MIN_AMOUNT) {
+        if (amount <= 0.0) {
             target.remove(sourceKey);
             return;
         }
         target.put(sourceKey, node(source.x(), source.y(), source.z(), amount,
-                source.temperature(), left));
+                source.temperature(), normalizeVolume(left, amount)));
     }
 
     private static void mergeParcel(Map<GasSubstance, GasParcel> parts, GasSubstance substance,
@@ -75,7 +76,7 @@ public final class GasGrid {
     private static void mergeInto(Map<Long, Node> target, int x, int y, int z, double amount,
                                   double temperature, Map<GasSubstance, GasParcel> parts,
                                   double ambient) {
-        if (amount <= EPSILON) {
+        if (!(amount > 0.0) || !Double.isFinite(amount)) {
             return;
         }
         Long key = key(x, y, z);
@@ -91,13 +92,13 @@ public final class GasGrid {
         for (GasParcel parcel : merged.values()) {
             total += parcel.moles();
         }
-        if (total <= MIN_AMOUNT) {
+        if (!(total > 0.0) || !Double.isFinite(total)) {
             return;
         }
         Map<GasSubstance, GasParcel> normalized = normalizeVolume(merged, total);
         double blendedTemperature = existing == null ? temperature
                 : (existing.temperature() * existing.amount() + temperature * amount)
-                / Math.max(MIN_AMOUNT, existing.amount() + amount);
+                / (existing.amount() + amount);
         target.put(key, node(x, y, z, total, blendedTemperature, normalized));
     }
 
@@ -106,7 +107,7 @@ public final class GasGrid {
         Map<GasSubstance, GasParcel> normalized = new LinkedHashMap<>();
         for (Map.Entry<GasSubstance, GasParcel> entry : parts.entrySet()) {
             double moles = entry.getValue().moles();
-            if (moles <= EPSILON) {
+            if (!(moles > 0.0) || !Double.isFinite(moles)) {
                 continue;
             }
             normalized.put(entry.getKey(), new GasParcel(moles, moles / total));
@@ -224,7 +225,7 @@ public final class GasGrid {
         Long key = key(node.x(), node.y(), node.z());
         Map<GasSubstance, GasParcel> parts = scaleParts(node.parts(), scale);
         double amount = node.amount() * scale;
-        if (amount <= MIN_AMOUNT || parts.isEmpty()) {
+        if (amount <= 0.0 || parts.isEmpty()) {
             target.remove(key);
             return;
         }
@@ -236,7 +237,7 @@ public final class GasGrid {
         Map<GasSubstance, GasParcel> scaled = new LinkedHashMap<>();
         for (Map.Entry<GasSubstance, GasParcel> entry : parts.entrySet()) {
             GasParcel parcel = entry.getValue().scale(scale);
-            if (parcel.moles() > EPSILON) {
+            if (parcel.moles() > 0.0) {
                 scaled.put(entry.getKey(), parcel);
             }
         }
@@ -346,7 +347,7 @@ public final class GasGrid {
     public void load(List<Node> loaded) {
         nodes.clear();
         for (Node node : loaded) {
-            if (node.amount() > MIN_AMOUNT) {
+            if (node.amount() > 0.0 && Double.isFinite(node.amount())) {
                 nodes.put(key(node.x(), node.y(), node.z()), node);
             }
         }
@@ -357,26 +358,100 @@ public final class GasGrid {
         velocities.clear();
     }
 
-    public void inject(double x, double y, double z, double amount, double temperature) {
-        inject(x, y, z, amount, temperature, 0xB8C6D9, 0.5);
+    public boolean inject(double x, double y, double z, double amount, double temperature) {
+        return inject(x, y, z, amount, temperature, 0xB8C6D9, 0.5);
     }
 
-    public void inject(double x, double y, double z, double amount, double temperature,
+    public boolean inject(double x, double y, double z, double amount, double temperature,
                        int color, double density) {
-        inject(GasSubstance.synthetic(color, density), x, y, z, amount, temperature);
+        return inject(GasSubstance.synthetic(color, density), x, y, z, amount, temperature);
     }
 
-    public void inject(ElementTable table, double x, double y, double z, List<ElementCount> counts,
+    public boolean inject(ElementTable table, double x, double y, double z, List<ElementCount> counts,
                        double amount, double temperature) {
-        inject(GasSubstance.of(table, counts), x, y, z, amount, temperature);
+        return inject(GasSubstance.of(table, counts), x, y, z, amount, temperature);
     }
 
-    public void inject(GasSubstance substance, double x, double y, double z, double amount,
+    public boolean inject(GasSubstance substance, double x, double y, double z, double amount,
                        double temperature) {
+        return tryDeposit(floor(x), floor(y), floor(z), Map.of(substance, amount), temperature);
+    }
+
+    public boolean tryDeposit(int x, int y, int z, Map<GasSubstance, Double> amounts, double temperature) {
+        return tryDeposit(x, y, z, amounts, temperature, () -> true);
+    }
+
+    public boolean tryDeposit(int x, int y, int z, Map<GasSubstance, Double> amounts, double temperature,
+                              BooleanSupplier consume) {
+        Node candidate = preview(x, y, z, amounts, temperature);
+        if (candidate == null || !consume.getAsBoolean()) {
+            return false;
+        }
+        nodes.put(key(x, y, z), candidate);
+        return true;
+    }
+
+    public boolean tryDistribute(List<BlockPos> targets, GasSubstance gas, double moles, double temperature) {
+        if (targets.isEmpty() || !Double.isFinite(moles) || moles <= 0) {
+            return false;
+        }
+        Map<Long, Node> staged = new TreeMap<>();
+        int available = Math.max(0, budget - nodes.size());
+        double share = moles / targets.size();
+        for (BlockPos pos : targets) {
+            long address = key(pos.getX(), pos.getY(), pos.getZ());
+            if (staged.containsKey(address) || (!nodes.containsKey(address) && --available < 0)) {
+                return false;
+            }
+            double amount = staged.size() + 1 == targets.size() ? moles - share * staged.size() : share;
+            Node candidate = preview(pos.getX(), pos.getY(), pos.getZ(), Map.of(gas, amount), temperature);
+            if (candidate == null) {
+                return false;
+            }
+            staged.put(address, candidate);
+        }
+        nodes.putAll(staged);
+        return true;
+    }
+
+    private Node preview(int x, int y, int z, Map<GasSubstance, Double> amounts, double temperature) {
+        long address = key(x, y, z);
+        Node prior = nodes.get(address);
+        if (amounts.isEmpty() || !Double.isFinite(temperature) || temperature <= 0.0
+                || (prior == null && nodes.size() >= budget)) {
+            return null;
+        }
+        Map<Long, Node> staged = new LinkedHashMap<>();
+        if (prior != null) {
+            staged.put(address, prior);
+        }
         Map<GasSubstance, GasParcel> parts = new LinkedHashMap<>();
-        parts.put(substance, new GasParcel(amount, 1.0));
-        mergeInto(nodes, floor(x), floor(y), floor(z), amount, temperature, parts, temperature);
-        trim();
+        double total = 0.0;
+        for (var entry : amounts.entrySet()) {
+            double amount = entry.getValue();
+            if (!(amount > 0.0) || !Double.isFinite(amount)) {
+                return null;
+            }
+            total += amount;
+            parts.put(entry.getKey(), new GasParcel(amount, 1.0));
+        }
+        mergeInto(staged, x, y, z, total, temperature, parts, temperature);
+        Node candidate = staged.get(address);
+        if (candidate == null || !Double.isFinite(candidate.temperature()) || !Double.isFinite(candidate.amount())) {
+            return null;
+        }
+        if (prior != null && !candidate.parts().keySet().containsAll(prior.parts().keySet())) {
+            return null;
+        }
+        for (var entry : amounts.entrySet()) {
+            GasParcel old = prior == null ? null : prior.parts().get(entry.getKey());
+            GasParcel added = candidate.parts().get(entry.getKey());
+            double delta = added == null ? 0.0 : added.moles() - (old == null ? 0.0 : old.moles());
+            if (Math.abs(delta - entry.getValue()) > entry.getValue() * 1.0e-9) {
+                return null;
+            }
+        }
+        return candidate;
     }
 
     public Node nodeAt(int x, int y, int z) {
@@ -415,7 +490,7 @@ public final class GasGrid {
 
     public double absorb(double x, double y, double z, double radius, String formula,
                          double amount, Map<GasSubstance, Double> collected) {
-        if (amount <= 0.0 || formula == null || formula.isEmpty()) {
+        if (!Double.isFinite(amount) || amount <= 0.0 || formula == null || formula.isEmpty()) {
             return 0.0;
         }
         double radiusSq = radius * radius;
@@ -443,10 +518,20 @@ public final class GasGrid {
             }
             Map<GasSubstance, GasParcel> parts = new LinkedHashMap<>();
             double removed = 0.0;
-            for (Map.Entry<GasSubstance, GasParcel> entry : node.parts().entrySet()) {
+            var ordered = new ArrayList<>(node.parts().entrySet());
+            if (ordered.size() > 1) {
+                ordered.sort(Comparator.comparing((Map.Entry<GasSubstance, GasParcel> e) -> e.getKey().identity().toString())
+                        .thenComparingInt(e -> e.getKey().color()).thenComparingDouble(e -> e.getKey().density()));
+            }
+            for (Map.Entry<GasSubstance, GasParcel> entry : ordered) {
                 GasParcel parcel = entry.getValue();
                 if (entry.getKey().formula().equals(formula) && remaining > 0.0) {
                     double take = Math.min(parcel.moles(), remaining);
+                    double delta = parcel.moles() - (parcel.moles() - take);
+                    if (Math.abs(delta - take) > take * 1.0e-9) {
+                        parts.put(entry.getKey(), parcel);
+                        continue;
+                    }
                     if (collected != null) {
                         collected.merge(entry.getKey(), take, Double::sum);
                     }
@@ -512,7 +597,7 @@ public final class GasGrid {
                 continue;
             }
             double amount = node.amount() * scale;
-            if (amount <= MIN_AMOUNT) {
+            if (amount <= 0.0) {
                 continue;
             }
             Map<GasSubstance, GasParcel> parts = scaleParts(node.parts(), scale);
@@ -522,16 +607,12 @@ public final class GasGrid {
                     ambientTemperature);
         }
         for (Node node : nodes.values()) {
-            if (node.amount() <= MIN_AMOUNT) {
-                continue;
-            }
             diffuse(node, next, ambientTemperature, conductance);
         }
         nodes.clear();
         nodes.putAll(next);
         advect(ambientTemperature, conductance);
         entrain(ambientTemperature, conductance);
-        trim();
     }
 
     private void entrain(double ambient, Conductance conductance) {
@@ -595,8 +676,7 @@ public final class GasGrid {
                 }
                 Map<GasSubstance, GasParcel> parts = scaleParts(source.parts(),
                         moved / source.amount());
-                mergeInto(next, tx, node.y(), tz, moved, node.temperature(), parts, ambient);
-                subtract(next, source, parts);
+                move(next, source, tx, node.y(), tz, parts, node.temperature(), ambient);
             }
         }
         nodes.clear();
@@ -685,8 +765,7 @@ public final class GasGrid {
                 }
                 Map<GasSubstance, GasParcel> parts = scaleParts(source.parts(),
                         moved / source.amount());
-                mergeInto(next, tx, ty, tz, moved, node.temperature(), parts, ambient);
-                subtract(next, source, parts);
+                move(next, source, tx, ty, tz, parts, node.temperature(), ambient);
             }
         }
         nodes.clear();
@@ -694,7 +773,49 @@ public final class GasGrid {
         velocities.keySet().retainAll(nodes.keySet());
     }
 
+    private void move(Map<Long, Node> next, Node source, int x, int y, int z,
+                      Map<GasSubstance, GasParcel> requested, double temperature, double ambient) {
+        Node target = next.get(key(x, y, z));
+        if (target == source || (target == null && next.size() >= budget) || !Double.isFinite(temperature)) {
+            return;
+        }
+        Map<GasSubstance, GasParcel> accepted = new LinkedHashMap<>();
+        double amount = 0.0;
+        for (var entry : requested.entrySet()) {
+            var species = entry.getKey();
+            GasParcel available = source.parts().get(species);
+            if (available == null) {
+                continue;
+            }
+            double n = Math.min(available.moles(), entry.getValue().moles());
+            GasParcel previous = target == null ? null : target.parts().get(species);
+            double existing = previous == null ? 0.0 : previous.moles();
+            if (!(n > 0.0) || !Double.isFinite(existing + n)
+                    || Math.abs(existing + n - existing - n) > n * 1e-9
+                    || Math.abs(available.moles() - (available.moles() - n) - n) > n * 1e-9) {
+                continue;
+            }
+            accepted.put(species, new GasParcel(n, available.volume() * (n / available.moles())));
+            amount += n;
+        }
+        if (!(amount > 0.0) || !Double.isFinite(amount + (target == null ? 0.0 : target.amount()))) {
+            return;
+        }
+        mergeInto(next, x, y, z, amount, temperature, accepted, ambient);
+        subtract(next, source, accepted);
+    }
+
+    private boolean isolated(Node node) {
+        for (int[] direction : DIRECTIONS) {
+            if (nodes.containsKey(key(node.x() + direction[0], node.y() + direction[1], node.z() + direction[2]))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void diffuse(Node node, Map<Long, Node> next, double ambient, Conductance conductance) {
+        boolean isolatedTrace = node.amount() < MIN_TRANSFER && isolated(node);
         for (int[] direction : DIRECTIONS) {
             int tx = node.x() + direction[0];
             int ty = node.y() + direction[1];
@@ -729,23 +850,23 @@ public final class GasGrid {
                 if (bulk > 0.0 && node.amount() > 0.0) {
                     partMove += parcel.moles() / node.amount() * bulk;
                 }
-                if (partMove > EPSILON) {
+                if (partMove > 0.0) {
                     GasParcel share = parcel.scale(partMove / parcel.moles());
                     mergeParcel(moved, substance, share);
                     movedAmount += partMove;
                 }
             }
-            if (movedAmount <= EPSILON || (target == null && movedAmount < MIN_TRANSFER)) {
+            if (!(movedAmount > 0.0) || (target == null && movedAmount < MIN_TRANSFER && !isolatedTrace)) {
                 continue;
             }
-            double limit = node.amount() - MIN_AMOUNT;
+            double limit = node.amount() - Math.min(MIN_AMOUNT, node.amount() / DIRECTIONS.length);
             if (movedAmount > limit) {
                 double scale = limit / movedAmount;
                 Map<GasSubstance, GasParcel> capped = new LinkedHashMap<>();
                 double total = 0.0;
                 for (Map.Entry<GasSubstance, GasParcel> entry : moved.entrySet()) {
                     GasParcel parcel = entry.getValue().scale(scale);
-                    if (parcel.moles() > EPSILON) {
+                    if (parcel.moles() > 0.0) {
                         capped.put(entry.getKey(), parcel);
                         total += parcel.moles();
                     }
@@ -753,16 +874,14 @@ public final class GasGrid {
                 moved = capped;
                 movedAmount = total;
             }
-            if (movedAmount <= EPSILON || (target == null && movedAmount < MIN_TRANSFER)) {
+            if (!(movedAmount > 0.0) || (target == null && movedAmount < MIN_TRANSFER && !isolatedTrace)) {
                 continue;
             }
             double movedTemperature = node.temperature()
                     - throttleCooling * Math.max(0.0, sourcePressure - targetPressure);
-            mergeInto(next, tx, ty, tz, movedAmount, movedTemperature, moved, ambient);
-
             Node source = next.get(key(node.x(), node.y(), node.z()));
             if (source != null) {
-                subtract(next, source, moved);
+                move(next, source, tx, ty, tz, moved, movedTemperature, ambient);
             }
         }
     }
@@ -1004,19 +1123,6 @@ public final class GasGrid {
             } else {
                 scaleNode(nodes, current, scale);
             }
-        }
-    }
-
-    private void trim() {
-        if (nodes.size() <= budget) {
-            return;
-        }
-        List<Node> sorted = new ArrayList<>(nodes.values());
-        sorted.sort((first, second) -> Double.compare(second.amount(), first.amount()));
-        nodes.clear();
-        for (int i = 0; i < budget; i++) {
-            Node node = sorted.get(i);
-            nodes.put(key(node.x(), node.y(), node.z()), node);
         }
     }
 

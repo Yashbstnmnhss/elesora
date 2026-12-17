@@ -76,8 +76,11 @@ class RefactorCarrierExchangeTest {
         assertTrue(entry.contains("stack.remove(ElesoraComponents.CONTENT_CELL.get())"));
         assertTrue(entry.contains("stack.remove(ElesoraComponents.COMPOSITION.get())"));
         assertTrue(entry.contains("stack.set(ElesoraComponents.CONTENT_CELL.get(), stored)"));
-        assertTrue(entry.contains("stack.set(ElesoraComponents.COMPOSITION.get(),"
-                + " LiquidCarrier.sampleOf(stored))"));
+        int sample = entry.indexOf("var sample = LiquidCarrier.sampleOf(stored)");
+        int debit = entry.indexOf("container.setCell(ContentCell.EMPTY)");
+        int credit = entry.indexOf("stack.set(ElesoraComponents.COMPOSITION.get(), sample)");
+        int notify = entry.indexOf("container.publishCarrierChange(server)", debit);
+        assertTrue(sample >= 0 && sample < debit && debit < credit && credit < notify);
     }
 
     @Test

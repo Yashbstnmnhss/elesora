@@ -26,6 +26,13 @@ public final class GasFog {
         alpha = payload.alpha();
     }
 
+    public static void clear() {
+        red = 1.0F;
+        green = 1.0F;
+        blue = 1.0F;
+        alpha = 0.0F;
+    }
+
     @SubscribeEvent
     public static void color(ViewportEvent.ComputeFogColor event) {
         float strength = alpha;

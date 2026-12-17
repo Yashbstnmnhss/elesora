@@ -32,6 +32,12 @@ public final class ContainerCarrierTransfer {
         if (!(container.getLevel() instanceof ServerLevel server) || server.isClientSide) {
             return ItemInteractionResult.FAIL;
         }
+        return container.carrierGuard().run(() -> transfer(server, container, stack, player),
+                ItemInteractionResult.CONSUME);
+    }
+
+    private static ItemInteractionResult transfer(ServerLevel server, ContainerStateBlockEntity container,
+                                                   ItemStack stack, Player player) {
         ContentCell carried = stack.get(ElesoraComponents.CONTENT_CELL.get());
         CarrierTransferPhases.Gate gate = CarrierTransferPhases.gate(
                 stack.isEmpty(), carried != null && !carried.empty(),
@@ -61,9 +67,10 @@ public final class ContainerCarrierTransfer {
             return refuse(player, "carrier or container changed");
         }
         container.setCell(carried);
-        CarrierExchange.put(server, pos, carried);
         stack.remove(ElesoraComponents.CONTENT_CELL.get());
         stack.remove(ElesoraComponents.COMPOSITION.get());
+        CarrierExchange.put(server, pos, carried);
+        container.publishCarrierChange(server);
         sound(server, pos, SoundEvents.BOTTLE_EMPTY);
         if (player != null) {
             player.sendSystemMessage(Component.translatable("elesora.container.deposited"));
@@ -90,10 +97,12 @@ public final class ContainerCarrierTransfer {
                 capacity, container.capacity())) {
             return refuse(player, "container or carrier changed");
         }
+        var sample = LiquidCarrier.sampleOf(stored);
         container.setCell(ContentCell.EMPTY);
-        CarrierExchange.clear(server, pos);
         stack.set(ElesoraComponents.CONTENT_CELL.get(), stored);
-        stack.set(ElesoraComponents.COMPOSITION.get(), LiquidCarrier.sampleOf(stored));
+        stack.set(ElesoraComponents.COMPOSITION.get(), sample);
+        CarrierExchange.clear(server, pos);
+        container.publishCarrierChange(server);
         sound(server, pos, SoundEvents.BOTTLE_FILL);
         if (player != null) {
             player.sendSystemMessage(Component.translatable("elesora.container.withdrawn"));

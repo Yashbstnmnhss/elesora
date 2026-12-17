@@ -1,5 +1,7 @@
 # Datapack 设计（改革指导）
 
+`rules/fluid.json` 的 reactions 条目可设 `reservoir_only: true`，仅允许有限库存与无限储层接触时触发。缺省 false 允许两种场景。旧包若靠排列顺序屏蔽反向通道，需显式标出仅供储层的通道。
+
 实施时使用[重构手册的 D1–D7 数据清单](REFACTOR.md#datapack-migration)。R07–R19 逐步替换读取与发布职责，保持现行资源路径。
 
 > 状态：设计定稿；部分已实施，实施状态以代码与 `BUGS.md` 为准（§13 是 2026-12-11 的历史快照）。
@@ -550,7 +552,7 @@ tests: 166/0
 
 ---
 
-## 14. 现行布局（2026-12-14 与代码核对）
+## 14. 现行布局（2026-12-17 与代码核对）
 
 **规格目标**（`AGENTS.md` §10）是三层：
 
@@ -561,28 +563,49 @@ data/elesora/
   binding/<type>/<id>.json   # 类型化规则；<type> 是 binding/ 下的子目录
 ```
 
-**代码实际读取**的布局与上面一致：
+**代码实际读取**的布局与上面一致（R19 清理后按源码与磁盘核对）：
 
 ```
 data/elesora/
-  rules/*.json               # ambient/biology/continuity/fluid/forms/gas/heat/isotopes/
-                             # kinetics/languages/markov_en/mass/objects/palette/
-                             # periodic_law/potion_content/properties/reservoir/solver/tags/thermodynamics
-  binding/<type>/<id>.json   # absorbent, anchor, atmosphere, axis, block_property,
-                             # class, container, container_content, container_view,
-                             # contribution, conversion, count, domain, exception, field,
-                             # generated, item, medium, motif, niche, observable, ore, projection,
-                             # reaction, role, source, structure, value, variant, volume
-  tags/ lang/ loot_table/ structure/   # 原版 registry / 资源
+  rules/*.json               # ambient/assets/biology/continuity/debug_scene/enchant/equipment/
+                             # extraction/fluid/form_capabilities/form_conversions/form_kinetics/
+                             # form_properties/forms/gas/heat/isotopes/kinetics/languages/
+                             # markov_en/mass/material_classes/naming/notation/objects/palette/
+                             # periodic_law/porosity/potion_content/properties/reservoir/solver/
+                             # tags/thermodynamics；lang/<code>.json 按 languages.codes() 读取
+  binding/<type>/<id>.json   # absorbent/alloy/anchor/atmosphere/axis/block_property/class/
+                             # container/container_content/container_view/contribution/conversion/
+                             # count/domain/environment/equipment/exception/field/firework/food/
+                             # generated/geo_environment/item/medium/motif/niche/observable/ore/
+                             # organ/potion/projection/reaction/role/source/storage/structure/
+                             # value/variant/volume
+  preds/<id>.json            # water_not_flammable.json
+  tags/ lang/ loot_table/ recipe/ structure/   # 原版 registry / 资源，沿用各自入口
 ```
 
-遗留差异：
+读取入口（与 `RulesReloadListener` 一致）：
 
-- 目录约定已统一为 `binding/<type>/<id>.json`（`AGENTS.md` §10、本文件、`ANCHORS.md` 同步）。
-- `preds/` 已实现（`Predicates` + `PredicateSpecs`），支持 `minecraft:all_of/any_of/inverted` 与 `reference(name)`；已注册扩展类型 `elesora:item/tag/item_id/target_tag/lacks_tag/block_item/is_container/is_anchor`，`match_block` 尚未注册（见 `BUGS.md` X24）。
-- `rules/assets.json` 已被 `RulesReloadListener` 读取且文件存在；缺失时不 WARN 的问题仍应补。
-- `binding/absorbent/`、`rules/heat.json`、`rules/reservoir.json`、`rules/porosity.json`、`rules/assets.json` 已存在，但在 git 中仍为未跟踪文件，干净 checkout 可能缺失。
+- `RuleResources.collect` / `collectByNamespace` / `get` 是唯一资源收集入口；`loadTree`、`loadProviders`、`loadPredicates` 与各专用扫描都经它选择资源栈末项。加载器内直接 `listResourceStacks`、栈底 `getFirst()`、`getResourceAsStream` 已无残留。
+- `decodeAll(tree, type, decoder, reporter)` 统一解码 `binding/<type>/`；无诊断的三参数重载仍由 R09/R10 等价测试经反射调用，保留。
+- 发布阶段由 `RulePublication` 单点切换；`LootTagCollector`、食物 observable/override、缓存与通知在成功发布后刷新，撤包后按新代重建，无旧代残留。
+- `rules/notation.json` 由 `NotationRulesReloadListener` 读取，`rules/assets.json` 由 `RulesReloadListener` 读取且文件存在；后者缺失时回退空表且不 WARN 的行为仍待补。
 - `value`/`count` 目录承担 number provider（`binding/value`、`binding/count`）；其余 registry 同在 `binding/<type>/` 子目录下，文件不是扁平前缀命名。
+
+现行验证清单（测试位于 `src/test/java/com/agsl/elesora/refactor/`）：
+
+| 任务 | 测试 | 覆盖 |
+|---|---|---|
+| R04 | `RefactorDataShapeTest` | 三类资源键（preds/rules/binding）磁盘存在、可解码、被直接引用三者分离 |
+| R07 | `RefactorRulePathTest` | 各扫描目录、栈末选择、撤包回退、坏 JSON、命名空间与子目录键 |
+| R08 | `RefactorRuleResourcesTest` | `RuleResources` 各入口与旧收集等价、排序与完整路径 |
+| R09 | `RefactorRuleSourceSwitchTest` | preds/rules/value/count 路径转换与嵌套 provider |
+| R10 | `RefactorRuleSourceSwitch2Test` | observable/item/ore/tree 与通用解码差分 |
+| R11 | `RefactorRuleSourceSwitch3Test` | D5–D7 批次有效条目单一解码、撤包无残留 |
+| R12 | `RefactorSnapshotMovementTest` | 记录字段与构造/发布顺序逐项一致 |
+| R16 | `RefactorCommitPointTest` | 版本不匹配拒绝与零写入 |
+| R19 | `RefactorDeadScanCleanupTest` | 被删标识无残留；现行扫描分支仍被引用；三类键与磁盘一致 |
+
+上表中 `RefactorSnapshotMovementTest.listenerReloadRegionUnchanged` 仍按 R12 前的 1049 行与哈希基线断言，R18 扩展发布路径后未随改；该失败属前置遗留，R19 未改生产代码迁就它。
 
 验证以当前命令输出为准；旧 smoke 数字（preds/reactions/conversions）仅作历史记录。
 

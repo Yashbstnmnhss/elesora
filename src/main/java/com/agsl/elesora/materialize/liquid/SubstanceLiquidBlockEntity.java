@@ -32,6 +32,7 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -90,13 +91,61 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
                 new ContentCell(source.volume() - taken, remaining, source.temperature()));
     }
 
-    void receiveFlow(ContentCell incoming) {
-        var table = ElementTableHolder.get();
-        double temperature = HeatCapacity.mix(cell.temperature(), HeatCapacity.of(table, cell),
-                incoming.temperature(), HeatCapacity.of(table, incoming));
-        var amounts = new LinkedHashMap<>(cell.moles());
-        incoming.moles().forEach((key, amount) -> amounts.merge(key, amount, Double::sum));
-        setCell(new ContentCell(cell.volume() + incoming.volume(), amounts, temperature));
+    boolean levelWith(List<SubstanceLiquidBlockEntity> neighbors, double target) {
+        if (!(level instanceof ServerLevel server) || !(target > 0.0) || cell.volume() <= target) {
+            return false;
+        }
+        Map<BlockPos, ContentCell> initial = new LinkedHashMap<>();
+        initial.put(worldPosition, cell);
+        var requests = new ArrayList<LiquidBatch.Request>();
+        for (var other : neighbors) {
+            if (other.level != server || !server.hasChunkAt(other.worldPosition)
+                    || server.getBlockEntity(other.worldPosition) != other) {
+                return false;
+            }
+            initial.put(other.worldPosition, other.cell);
+            requests.add(new LiquidBatch.Request(worldPosition, other.worldPosition,
+                    target - other.cell.volume(), LiquidVolume.FULL));
+        }
+        var updates = LiquidBatch.solve(ElementTableHolder.get(), initial, requests);
+        if (updates.size() != initial.size() || updates.get(worldPosition).empty()) {
+            return false;
+        }
+        cell = updates.get(worldPosition);
+        for (var other : neighbors) {
+            other.cell = updates.get(other.worldPosition);
+        }
+        refresh();
+        for (var other : neighbors) {
+            other.refresh();
+        }
+        sync();
+        syncLevel();
+        for (var other : neighbors) {
+            other.sync();
+            other.syncLevel();
+        }
+        return true;
+    }
+
+    boolean transferTo(SubstanceLiquidBlockEntity target, double requested) {
+        if (target == this || target.level != level) {
+            return false;
+        }
+        var plan = LiquidTransfer.plan(ElementTableHolder.get(), cell, target.cell, requested, LiquidVolume.FULL);
+        if (plan == null) {
+            return false;
+        }
+        cell = plan.source();
+        target.setCell(plan.target());
+        refresh();
+        if (cell.empty() && level instanceof ServerLevel server) {
+            server.setBlock(worldPosition, Blocks.AIR.defaultBlockState(), 3);
+        } else {
+            sync();
+            syncLevel();
+        }
+        return true;
     }
 
     public ContentCell drain(double volume) {
@@ -194,7 +243,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
                 return;
             }
             BlockPos other = worldPosition.relative(direction);
-            if (!(level.getBlockEntity(other) instanceof SubstanceLiquidBlockEntity neighbour)
+            if (!level.hasChunkAt(other) || !(level.getBlockEntity(other) instanceof SubstanceLiquidBlockEntity neighbour)
                     || neighbour.cell.empty()) {
                 continue;
             }
@@ -442,7 +491,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
     public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel server) {
-            LiquidCellIndex.add(server, worldPosition);
+            LiquidCellIndex.loaded(server, worldPosition);
             reconcileArchive(server);
         }
     }

@@ -44,6 +44,14 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
                     && join(server, pos, FLOW.get().source)) {
                 return;
             }
+            if (level instanceof ServerLevel server && FLOW.get() != null) {
+                for (Direction face : Direction.Plane.HORIZONTAL) {
+                    if (!server.hasChunkAt(pos.relative(face))) {
+                        wake(server, pos);
+                        return;
+                    }
+                }
+            }
             if (!state.isSource()
                     && level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
                     && !holder.cell().empty()) {
@@ -65,8 +73,7 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
         BlockPos below = pos.below();
         if (level.getBlockEntity(below) instanceof SubstanceLiquidBlockEntity lower) {
             double free = LiquidVolume.FULL - lower.cell().volume();
-            if (free > 0.0) {
-                lower.receiveFlow(source.drain(Math.min(free, volume)));
+            if (free > 0.0 && source.transferTo(lower, Math.min(free, volume))) {
                 wake(level, below);
                 if (!source.cell().empty()) {
                     wake(level, pos);
@@ -97,14 +104,12 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
             }
             target += (other.cell().volume() - target) / ++count;
         }
-        ContentCell moving = source.drain(volume - target);
-        for (int index = 0; index < count - 1; index++) {
-            var other = neighbours.get(index);
-            double moved = index == count - 2 ? moving.volume() : target - other.cell().volume();
-            var split = SubstanceLiquidBlockEntity.split(moving, moved);
-            other.receiveFlow(split.portion());
-            moving = split.remaining();
-            wake(level, other.getBlockPos());
+        var recipients = neighbours.subList(0, count - 1);
+        if (!source.levelWith(recipients, target)) {
+            return false;
+        }
+        for (var recipient : recipients) {
+            wake(level, recipient.getBlockPos());
         }
         wake(level, pos);
         for (Direction direction : Direction.values()) {
@@ -143,7 +148,7 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
             return;
         }
         Flow flow = FLOW.get();
-        if (flow == null || flow.source.cell().empty() || !ContentField.get(server).cell(pos).empty()
+        if (!server.hasChunkAt(pos) || flow == null || flow.source.cell().empty() || !ContentField.get(server).cell(pos).empty()
                 || server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity) {
             return;
         }
@@ -159,10 +164,7 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
                 || !to.cell().empty()) {
             return;
         }
-        ContentCell portion = from.drain(wanted);
-        if (!portion.empty()) {
-            to.setCell(portion);
-        }
+        from.transferTo(to, wanted);
     }
 
     @Override

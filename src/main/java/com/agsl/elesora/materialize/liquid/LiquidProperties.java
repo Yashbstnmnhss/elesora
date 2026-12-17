@@ -1,6 +1,5 @@
 package com.agsl.elesora.materialize.liquid;
 
-import com.agsl.elesora.presentation.SubstanceTint;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -12,7 +11,7 @@ import java.util.List;
 public record LiquidProperties(int density, int viscosity, int temperature, int light,
                                float motionScale, double buoyancy, boolean hot, int tint) {
     public static final LiquidProperties DEFAULT = new LiquidProperties(1000, 600, 300, 0,
-            0.014F, 0.6, false, SubstanceTint.NEUTRAL);
+            0.014F, 0.6, false, LiquidTint.NEUTRAL);
 
     public static final Codec<LiquidProperties> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.optionalFieldOf("density", DEFAULT.density()).forGetter(LiquidProperties::density),
@@ -29,11 +28,16 @@ public record LiquidProperties(int density, int viscosity, int temperature, int 
     ).apply(instance, LiquidProperties::new));
 
     public static LiquidProperties of(ElementTable table, List<ElementCount> counts) {
-        return of(table, counts, FluidRules.get().temperature());
+        return of(table, counts, FluidRules.get().temperature(), LiquidTint.DEFAULT);
     }
 
     public static LiquidProperties of(ElementTable table, List<ElementCount> counts,
                                       double temperature) {
+        return of(table, counts, temperature, LiquidTint.DEFAULT);
+    }
+
+    public static LiquidProperties of(ElementTable table, List<ElementCount> counts,
+                                      double temperature, LiquidTint.Resolver tintResolver) {
         FluidRules rules = FluidRules.get();
         double cohesion = mean(table, counts, "cohesion");
         double energy = mean(table, counts, "energy");
@@ -50,10 +54,10 @@ public record LiquidProperties(int density, int viscosity, int temperature, int 
         int light = fit.light(energy);
         float motion = (float) (rules.motionBase() + cohesion * rules.motionCohesion());
         double buoyancy = rules.buoyancyBase() + cohesion * rules.buoyancyCohesion();
-        int tint = SubstanceTint.of(table, counts);
+        int tint = tintResolver.tint(table, counts);
         if (hot) {
             light = Math.max(light, rules.anchor("hot").light());
-            if (tint == SubstanceTint.NEUTRAL) {
+            if (tint == LiquidTint.NEUTRAL) {
                 tint = rules.anchor("hot").tint();
             }
         }

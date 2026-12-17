@@ -18,10 +18,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 public final class Domains {
+    private static volatile Map<ResourceLocation, List<ResourceLocation>> assemblies = Map.of();
     private static volatile Map<ResourceLocation, ResourceLocation> exactBases = Map.of();
     private static volatile Set<ResourceLocation> exactMembers = Set.of();
     private static volatile Set<ResourceLocation> formMembers = Set.of();
@@ -46,7 +46,12 @@ public final class Domains {
         return resistances.getOrDefault(id, 0.0);
     }
 
+    public static List<ResourceLocation> assemblySlots(ResourceLocation id) {
+        return assemblies.getOrDefault(id, List.of());
+    }
+
     public static Report apply() {
+        Map<ResourceLocation, List<ResourceLocation>> explicit = new LinkedHashMap<>();
         Map<ResourceLocation, ResourceLocation> bases = new LinkedHashMap<>();
         int domains = 0;
         int applied = 0;
@@ -76,6 +81,7 @@ public final class Domains {
                         parts.add(spec.base());
                         parts.addAll(extraParts);
                         PartLedger.put(member, parts);
+                        explicit.put(member, List.copyOf(parts));
                         List<ElementCount> merged =
                                 CompositionStore.get(spec.base());
                         for (ResourceLocation part : extraParts) {
@@ -116,10 +122,10 @@ public final class Domains {
                 if (member.equals(spec.base())) {
                     continue;
                 }
-                List<ResourceLocation> finishParts = resolve(spec.parts());
+                List<ResourceLocation> finishParts = trace ? List.of() : resolve(spec.parts());
                 List<ElementCount> mergedBase = base;
                 for (ResourceLocation part : finishParts) {
-                    mergedBase = com.agsl.elesora.binding.compile.BindingSolver.merge(
+                    mergedBase = BindingSolver.merge(
                             mergedBase, CompositionStore.get(part));
                 }
                 if (!finishParts.isEmpty()) {
@@ -127,7 +133,12 @@ public final class Domains {
                     recorded.add(spec.base());
                     recorded.addAll(finishParts);
                     PartLedger.put(member, recorded);
+                    explicit.put(member, List.copyOf(recorded));
+                } else {
+                    PartLedger.remove(member);
+                    explicit.remove(member);
                 }
+                bases.remove(member);
                 if ("exact".equalsIgnoreCase(spec.relation()) && finishParts.isEmpty()) {
                     bases.put(member, spec.base());
                 }
@@ -141,11 +152,11 @@ public final class Domains {
                 }
                 CompositionSolver.force(member, value);
                 CompositionStore.put(member, value);
-                PartLedger.remove(member);
                 members.add(member);
                 applied++;
             }
         }
+        assemblies = Map.copyOf(explicit);
         exactBases = Map.copyOf(bases);
         exactMembers = Collections.unmodifiableSet(members);
         formMembers = Collections.unmodifiableSet(form);
@@ -157,28 +168,18 @@ public final class Domains {
         for (ElementCount count : base) {
             baseElements.add(count.elementIndex());
         }
-        Integer marker = null;
+        ElementCount marker = null;
         for (ElementCount count : current) {
             if (!baseElements.contains(count.elementIndex())) {
-                marker = count.elementIndex();
+                marker = count;
                 break;
             }
         }
         if (marker == null && !current.isEmpty()) {
-            marker = current.getFirst().elementIndex();
+            marker = current.getFirst();
         }
-        Map<Integer, Integer> counts = new TreeMap<>();
-        for (ElementCount count : base) {
-            counts.merge(count.elementIndex(), count.count(), Integer::sum);
-        }
-        if (marker != null) {
-            counts.merge(marker, 1, Integer::sum);
-        }
-        List<ElementCount> result = new ArrayList<>();
-        for (Map.Entry<Integer, Integer> entry : counts.entrySet()) {
-            result.add(new ElementCount(entry.getKey(), entry.getValue()));
-        }
-        return List.copyOf(result);
+        return BindingSolver.merge(base, marker == null ? List.of()
+                : List.of(new ElementCount(marker.elementIndex(), marker.variantId(), 1)));
     }
 
     private static List<ResourceLocation> resolve(List<String> selectors) {

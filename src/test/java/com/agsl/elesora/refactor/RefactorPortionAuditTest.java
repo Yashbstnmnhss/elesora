@@ -19,7 +19,6 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -60,24 +59,16 @@ class RefactorPortionAuditTest {
     }
 
     @Test
-    void addIllegalInputsEitherIgnoreOrCorruptAndNeverBookNaN() {
+    void addIllegalInputsPreserveCell() {
         CompositionData a = species(0, 2);
         CompositionData b = species(1, 1);
         ContentCell cell = ContentCell.of(a, 2.0, 0.5);
 
-        ContentCell.Transfer nanAmount = cell.add(b, Double.NaN, 0.5, 1.0);
-        assertEquals(1.0, nanAmount.cell().volume(), 1.0e-9);
-        assertNull(nanAmount.cell().moles().get(b));
-        assertEquals(0.0, nanAmount.rejectedVolume(), 1.0e-9);
-        assertTrue(nanAmount.rejectedMoles().isEmpty());
-
-        ContentCell.Transfer nanVolume = cell.add(b, 2.0, Double.NaN, 1.0);
-        assertTrue(Double.isNaN(nanVolume.cell().volume()));
-        assertTrue(Double.isNaN(nanVolume.rejectedVolume()));
-        assertTrue(nanVolume.rejectedMoles().containsKey(b));
-
-        ContentCell.Transfer nanCapacity = cell.add(b, 2.0, 0.5, Double.NaN);
-        assertTrue(Double.isNaN(nanCapacity.cell().volume()));
+        for (double invalid : new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+            assertSame(cell, cell.add(b, invalid, 0.5, 1.0).cell());
+            assertSame(cell, cell.add(b, 2.0, invalid, 1.0).cell());
+            assertSame(cell, cell.add(b, 2.0, 0.5, invalid).cell());
+        }
 
         ContentCell.Transfer nullSpecies = cell.add(null, 1.0, 0.5, 1.0);
         assertSame(cell, nullSpecies.cell());
@@ -122,12 +113,11 @@ class RefactorPortionAuditTest {
     }
 
     @Test
-    void removeVolumeIllegalInputCorruptsVolume() {
+    void removeVolumeIllegalInputPreservesInventory() {
         CompositionData a = species(0, 2);
         ContentCell cell = ContentCell.of(a, 2.0, 0.5);
         ContentCell result = cell.remove(Double.NaN);
-        assertTrue(Double.isNaN(result.volume()));
-        assertTrue(result.moles().isEmpty());
+        assertSame(cell, result);
     }
 
     @Test
@@ -157,12 +147,11 @@ class RefactorPortionAuditTest {
     }
 
     @Test
-    void removeMapIllegalInputCorruptsVolumeAndDropsSpecies() {
+    void removeMapIllegalInputPreservesInventory() {
         CompositionData a = species(0, 2);
         ContentCell cell = ContentCell.of(a, 2.0, 0.5);
         ContentCell result = cell.remove(Map.of(a, Double.NaN));
-        assertTrue(Double.isNaN(result.volume()));
-        assertTrue(result.moles().isEmpty());
+        assertSame(cell, result);
     }
 
     @Test
@@ -190,8 +179,7 @@ class RefactorPortionAuditTest {
         assertSame(cell, cell.remove(null, 1.0));
 
         ContentCell nan = cell.remove(a, Double.NaN);
-        assertTrue(Double.isNaN(nan.volume()));
-        assertFalse(nan.moles().containsKey(a));
+        assertSame(cell, nan);
         assertEquals(2.0, nan.moles().get(b), 1.0e-9);
     }
 
@@ -225,17 +213,17 @@ class RefactorPortionAuditTest {
     }
 
     @Test
-    void removeFractionIllegalInputCorruptsVolumeOrDropsSpecies() {
+    void removeFractionIllegalInputPreservesInventory() {
         CompositionData a = species(0, 2);
         ContentCell cell = ContentCell.of(a, 2.0, 0.5);
 
         ContentCell nanVolume = cell.removeFraction(Map.of(a, 1.0), Double.NaN);
-        assertTrue(Double.isNaN(nanVolume.volume()));
-        assertEquals(1.0, nanVolume.moles().get(a), 1.0e-9);
-
-        ContentCell nanMoles = cell.removeFraction(Map.of(a, Double.NaN), 0.25);
-        assertEquals(0.25, nanMoles.volume(), 1.0e-9);
-        assertTrue(nanMoles.moles().isEmpty());
+        assertSame(cell, nanVolume);
+        assertSame(cell, cell.removeFraction(Map.of(a, Double.NaN), 0.25));
+        assertSame(cell, cell.removeFraction(Map.of(a, -1.0), 0.25));
+        assertSame(cell, cell.removeFraction(Map.of(species(1, 1), 1.0), 0.25));
+        assertSame(cell, cell.remove(Map.of(a, 1.0, species(1, 1), Double.POSITIVE_INFINITY)));
+        assertTrue(cell.remove(a, 2.0 - 1e-10).moles().get(a) > 0.0);
     }
 
     @Test

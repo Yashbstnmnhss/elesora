@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.liquid;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
 
@@ -14,6 +15,39 @@ import java.util.function.BiConsumer;
 
 public final class LiquidCellIndex {
     private static final Map<String, Set<Long>> POSITIONS = new ConcurrentHashMap<>();
+
+    private static final Map<String, Set<Long>> RESUMING = new ConcurrentHashMap<>();
+
+    static void loaded(ServerLevel level, BlockPos pos) {
+        add(level, pos);
+        RESUMING.computeIfAbsent(level.dimension().location().toString(),
+                ignored -> ConcurrentHashMap.newKeySet()).add(pos.asLong());
+    }
+
+    static void resume(ServerLevel level) {
+        var pending = RESUMING.remove(level.dimension().location().toString());
+        if (pending == null) {
+            return;
+        }
+        Set<BlockPos> wake = new TreeSet<>();
+        for (long raw : pending) {
+            BlockPos pos = BlockPos.of(raw);
+            wake.add(pos);
+            for (Direction direction : Direction.Plane.HORIZONTAL) {
+                BlockPos other = pos.relative(direction);
+                if ((other.getX() >> 4) != (pos.getX() >> 4) || (other.getZ() >> 4) != (pos.getZ() >> 4)) {
+                    wake.add(other);
+                }
+            }
+        }
+        for (BlockPos pos : wake) {
+            if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
+                    && !holder.cell().empty()) {
+                var fluid = level.getFluidState(pos).getType();
+                level.scheduleTick(pos, fluid, fluid.getTickDelay(level));
+            }
+        }
+    }
 
     private LiquidCellIndex() {
     }
@@ -66,5 +100,6 @@ public final class LiquidCellIndex {
 
     public static void clear() {
         POSITIONS.clear();
+        RESUMING.clear();
     }
 }

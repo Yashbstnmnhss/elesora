@@ -68,7 +68,8 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
 
     public static ContentCell of(CompositionData species, double amount, double volume,
                                  double temperature) {
-        if (species == null || species.empty() || amount <= 0.0) {
+        if (species == null || species.empty() || !Double.isFinite(amount) || amount <= 0.0
+                || !Double.isFinite(volume) || volume <= 0.0) {
             return EMPTY;
         }
         return new ContentCell(volume, Map.of(species, amount), temperature);
@@ -140,20 +141,21 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
     }
 
     public Transfer add(CompositionData species, double amount, double volume, double capacity) {
-        if (species == null || species.empty() || amount <= 0.0 || volume <= 0.0) {
+        if (species == null || species.empty() || !Double.isFinite(amount) || amount <= 0.0
+                || !Double.isFinite(volume) || volume <= 0.0 || !Double.isFinite(capacity)) {
             return new Transfer(this, 0.0, Map.of());
         }
-        double free = Math.max(0.0, capacity - this.volume);
+        double free = Math.max(0.0, Math.min(capacity, LiquidVolume.FULL) - this.volume);
         double acceptedVolume = Math.min(volume, free);
         double ratio = acceptedVolume / volume;
         double acceptedMoles = amount * ratio;
+        if (acceptedMoles <= 0.0 || !Double.isFinite(moles.getOrDefault(species, 0.0) + acceptedMoles)) {
+            return new Transfer(this, volume, Map.of(species, amount));
+        }
         double rejectedVolume = volume - acceptedVolume;
         Map<CompositionData, Double> rejected = rejectedVolume <= 0.0
                 ? Map.of()
                 : Map.of(species, amount - acceptedMoles);
-        if (acceptedVolume <= 0.0) {
-            return new Transfer(this, rejectedVolume, rejected);
-        }
         Map<CompositionData, Double> merged = new LinkedHashMap<>(moles);
         merged.merge(species, acceptedMoles, Double::sum);
         return new Transfer(new ContentCell(this.volume + acceptedVolume, merged, temperature),
@@ -174,7 +176,10 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
     }
 
     public ContentCell remove(double volume) {
-        double taken = PortionMath.portion(this.volume, Math.max(0.0, volume), LiquidVolume.FULL);
+        if (!Double.isFinite(volume) || volume <= 0.0) {
+            return this;
+        }
+        double taken = PortionMath.portion(this.volume, volume, LiquidVolume.FULL);
         if (taken <= 0.0 || this.volume <= 0.0) {
             return this;
         }
@@ -189,8 +194,21 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
         return new ContentCell(this.volume - taken, remaining, temperature);
     }
 
-    public ContentCell remove(Map<CompositionData, Double> amounts) {
+    private static boolean validRequest(Map<CompositionData, Double> amounts) {
         if (amounts == null || amounts.isEmpty()) {
+            return false;
+        }
+        for (var entry : amounts.entrySet()) {
+            Double amount = entry.getValue();
+            if (entry.getKey() == null || amount == null || !Double.isFinite(amount) || amount < 0.0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public ContentCell remove(Map<CompositionData, Double> amounts) {
+        if (!validRequest(amounts)) {
             return this;
         }
         double total = totalMoles();
@@ -206,7 +224,7 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
             }
             double taken = Math.min(Math.max(0.0, entry.getValue()), current);
             removed += taken;
-            if (current - taken <= 1.0e-9) {
+            if (current <= taken) {
                 remaining.remove(entry.getKey());
             } else {
                 remaining.put(entry.getKey(), current - taken);
@@ -219,35 +237,40 @@ public record ContentCell(double volume, Map<CompositionData, Double> moles,
     }
 
     public ContentCell removeFraction(Map<CompositionData, Double> taken, double takenVolume) {
-        if (taken == null || taken.isEmpty() || takenVolume <= 0.0) {
+        if (!validRequest(taken) || !Double.isFinite(takenVolume) || takenVolume <= 0.0) {
             return this;
         }
         Map<CompositionData, Double> remaining = new LinkedHashMap<>(moles);
+        boolean changed = false;
         for (Map.Entry<CompositionData, Double> entry : taken.entrySet()) {
             Double current = remaining.get(entry.getKey());
             if (current == null) {
                 continue;
             }
-            double left = current - Math.max(0.0, entry.getValue());
+            changed |= entry.getValue() > 0.0;
+            double left = current - entry.getValue();
             if (left <= 0.0) {
                 remaining.remove(entry.getKey());
             } else {
                 remaining.put(entry.getKey(), left);
             }
         }
-        double volume = this.volume - Math.min(Math.max(0.0, takenVolume), this.volume);
+        if (!changed) {
+            return this;
+        }
+        double volume = this.volume - Math.min(takenVolume, this.volume);
         return new ContentCell(volume, remaining, temperature);
     }
 
     public ContentCell remove(CompositionData species, double amount) {
         Double current = moles.get(species);
-        if (current == null || amount <= 0.0) {
+        if (current == null || !Double.isFinite(amount) || amount <= 0.0) {
             return this;
         }
         double taken = Math.min(amount, current);
         double total = totalMoles();
         Map<CompositionData, Double> remaining = new LinkedHashMap<>(moles);
-        if (current - taken <= 1.0e-9) {
+        if (current <= taken) {
             remaining.remove(species);
         } else {
             remaining.put(species, current - taken);

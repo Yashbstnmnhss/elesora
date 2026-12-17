@@ -9,6 +9,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class DomainsTraceTest {
     @Test
+    void markerAndBaseKeepDistinctVariants() {
+        var base = List.of(new ElementCount(1, 2, 3));
+        assertEquals(List.of(new ElementCount(1, 2, 3), new ElementCount(1, 4, 1)),
+                Domains.trace(base, List.of(new ElementCount(1, 4, 9))));
+        assertEquals(List.of(new ElementCount(1, 2, 4)), Domains.trace(base, base));
+    }
+
+    @Test
     void markerComesFromCurrentComposition() {
         List<ElementCount> base = List.of(new ElementCount(1, 2));
         List<ElementCount> current = List.of(new ElementCount(1, 2), new ElementCount(2, 3));

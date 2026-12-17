@@ -1,5 +1,7 @@
 package com.agsl.elesora.container;
 
+import java.util.function.Supplier;
+
 public final class CarrierTransferPhases {
     private static final double EPS = 1.0e-9;
 
@@ -20,6 +22,26 @@ public final class CarrierTransferPhases {
     }
 
     private CarrierTransferPhases() {
+    }
+
+    public static final class Guard {
+        private boolean active;
+
+        public boolean active() {
+            return active;
+        }
+
+        public <T> T run(Supplier<T> operation, T refused) {
+            if (active) {
+                return refused;
+            }
+            active = true;
+            try {
+                return operation.get();
+            } finally {
+                active = false;
+            }
+        }
     }
 
     public static Gate gate(boolean stackEmpty, boolean carried, boolean compatible,

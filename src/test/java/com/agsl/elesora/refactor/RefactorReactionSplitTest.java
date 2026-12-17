@@ -6,13 +6,16 @@ import com.agsl.elesora.container.ReactionEnvironment;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.LiquidReaction;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RefactorReactionSplitTest {
@@ -92,7 +95,7 @@ class RefactorReactionSplitTest {
     }
 
     @Test
-    void multiChannelContentionIsOrderDependentWithoutNegativeAmounts() {
+    void simultaneousChannelsShareInputsWhileSeparateStepsKeepTheirOrder() {
         CompositionData p1 = new CompositionData("P1", List.of(new ElementCount(0, 2)));
         CompositionData p2 = new CompositionData("P2", List.of(
                 new ElementCount(0, 1), new ElementCount(1, 1)));
@@ -107,8 +110,29 @@ class RefactorReactionSplitTest {
 
         assertTrue(r1ThenR2.moles().values().stream().allMatch(value -> value >= 0.0));
         assertTrue(r2ThenR1.moles().values().stream().allMatch(value -> value >= 0.0));
-        assertNotEquals(r1ThenR2.moles(), r2ThenR1.moles(),
-                "H3: multi-channel contention is order dependent; R39 reports a minimal "
-                        + "counterexample and does not fix it");
+        assertNotEquals(r1ThenR2.moles(), r2ThenR1.moles());
+        var one = new LiquidReaction.Channel(r1, 1.0);
+        var two = new LiquidReaction.Channel(r2, 1.0);
+        var together = LiquidReaction.advanceBatch(start.moles(), List.of(one, two), Map.of());
+        assertEquals(together, LiquidReaction.advanceBatch(start.moles(), List.of(two, one), Map.of()));
+        assertEquals(0.9, together.get(p1), EPS);
+        assertEquals(1.2, together.get(p2), EPS);
+        assertEquals(0.0, together.get(a()), EPS);
+        assertEquals(0.8, together.get(b()), EPS);
+        assertEquals(start.atomMoles(), LiquidReaction.project(start, together).atomMoles());
+        var limited = LiquidReaction.advanceBatch(start.moles(), List.of(one, two), Map.of(p1, 0.25));
+        assertEquals(0.25, limited.get(p1), EPS);
+        assertEquals(2.0, limited.get(p2), EPS);
+        assertEquals(0.5, limited.get(a()), EPS);
+        var shared = LiquidReaction.advanceBatch(start.moles(), List.of(one, one), Map.of(p1, 0.5));
+        assertEquals(0.5, shared.get(p1), EPS);
+        assertEquals(2.0, shared.get(a()), EPS);
+    }
+
+    @Test
+    void ambiguousFormulaCannotDuplicateAnIntegerInventory() {
+        var known = new CompositionData("A", new SpeciesIdentity(a().counts(), Optional.of(0L)));
+        assertThrows(IllegalArgumentException.class, () ->
+                LiquidReaction.adaptIntegerContents(Map.of("A", 3), List.of(a(), known)));
     }
 }

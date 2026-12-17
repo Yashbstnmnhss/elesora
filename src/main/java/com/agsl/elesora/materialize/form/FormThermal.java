@@ -114,18 +114,19 @@ public final class FormThermal {
             entity.setPhaseChangeState(progress, threshold);
             return false;
         }
-        entity.setPhaseChangeState(0.0, 0.0);
         temperature = threshold;
         CompositionData material = entity.composition();
         double moleAmount = FormKineticsRules.Holder.get().reactionMoles();
         HeatLedger.Report before = HeatLedger.report(level);
-        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
         if (state.phase() == Phase.LIQUID) {
+            if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3)) {
+                return false;
+            }
             LiquidFieldManager.add(level, pos, material, moleAmount, LiquidVolume.FULL, temperature);
-        } else {
-            String formula = GasSubstance.of(table, material.counts()).formula();
-            FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                    formula, moleAmount, temperature);
+        } else if (!FieldManager.state(level).gasGrid().tryDeposit(pos.getX(), pos.getY(), pos.getZ(),
+                Map.of(GasSubstance.of(table, material.identity()), moleAmount), temperature,
+                () -> level.getBlockEntity(pos) == entity && level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3))) {
+            return false;
         }
         HeatLedger.balanceSensible(level, before);
         HeatLedger.addLatent(level, state.latentEnergy());
@@ -150,16 +151,14 @@ public final class FormThermal {
             return false;
         }
         HeatLedger.Report before = HeatLedger.report(level);
-        stack.remove(ElesoraComponents.STRUCTURE.get());
-        stack.shrink(1);
         double moleAmount = FormKineticsRules.Holder.get().reactionMoles();
         if (state.phase() == Phase.LIQUID) {
             LiquidFieldManager.add(level, pos, material, moleAmount, LiquidVolume.FULL, temperature);
-        } else {
-            String formula = GasSubstance.of(table, material.counts()).formula();
-            FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                    formula, moleAmount, temperature);
+        } else if (!FieldManager.state(level).gasGrid().tryDeposit(pos.getX(), pos.getY(), pos.getZ(),
+                Map.of(GasSubstance.of(table, material.identity()), moleAmount), temperature)) {
+            return false;
         }
+        stack.shrink(1);
         HeatLedger.Report after = HeatLedger.report(level);
         HeatLedger.addEnvironment(level, before.total() - after.total());
         return true;

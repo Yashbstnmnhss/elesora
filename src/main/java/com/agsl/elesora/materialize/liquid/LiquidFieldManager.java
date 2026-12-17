@@ -451,7 +451,7 @@ public final class LiquidFieldManager {
         sync(level, pos);
     }
 
-    private static void clearWaterlogged(ServerLevel level, BlockPos pos) {
+    static void clearWaterlogged(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (state.hasProperty(BlockStateProperties.WATERLOGGED)
                 && state.getValue(BlockStateProperties.WATERLOGGED)) {
@@ -632,18 +632,26 @@ public final class LiquidFieldManager {
         return false;
     }
 
-    public static void mix(ServerLevel level, BlockPos from, BlockPos to, double fraction) {
+    public static boolean mix(ServerLevel level, BlockPos from, BlockPos to, double fraction) {
+        if (!level.hasChunkAt(from) || !level.hasChunkAt(to) || from.equals(to) || !Double.isFinite(fraction) || fraction <= 0.0) {
+            return false;
+        }
         ContentField field = ContentField.get(level);
         ContentCell source = field.cell(from);
-        if (source.empty() || fraction <= 0.0) {
-            return;
+        ContentCell target = field.cell(to);
+        var plan = LiquidTransfer.plan(ElementTableHolder.get(), source, target,
+                source.volume() * fraction, capacity(level, to));
+        if (plan == null) {
+            return false;
         }
-        double movedVolume = source.volume() * Math.min(1.0, fraction);
-        ContentCell moving = remove(level, from, movedVolume);
-        ContentCell left = insert(level, to, moving);
-        if (!left.empty()) {
-            restore(level, from, left);
+        field.put(from, plan.source());
+        field.put(to, plan.target());
+        if (plan.source().empty()) {
+            clearWaterlogged(level, from);
         }
+        clearWaterlogged(level, to);
+        sync(level, List.of(from, to));
+        return true;
     }
 
 }

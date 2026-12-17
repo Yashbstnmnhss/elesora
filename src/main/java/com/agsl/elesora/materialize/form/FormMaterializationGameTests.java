@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.binding.CraftingComposition;
 import com.agsl.elesora.binding.StructureKind;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.container.FieldManager;
@@ -24,6 +25,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -59,6 +62,30 @@ public final class FormMaterializationGameTests {
             "trapdoor", "pane", "bars", "pillar", "carpet", "cluster");
 
     private FormMaterializationGameTests() {
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void finishFollowsActualSlots(GameTestHelper helper) {
+        var grid = new SimpleContainer(2);
+        var base = new ItemStack(Items.COPPER_BLOCK, 5);
+        var finish = new ItemStack(Items.HONEYCOMB, 3);
+        var marker = new CompositionData("trace", List.of(new ElementCount(0, 1, 2)));
+        finish.set(ElesoraComponents.COMPOSITION.get(), marker);
+        grid.setItem(0, finish);
+        grid.setItem(1, base);
+        var result = new ItemStack(Items.WAXED_COPPER_BLOCK);
+        if (!CraftingComposition.attachFinish(grid, result)) {
+            helper.fail("explicit finish inputs not recognized");
+            return;
+        }
+        var parts = result.copy().get(ElesoraComponents.FINISH_ASSEMBLY.get());
+        if (parts == null || !parts.finish().equals(marker)
+                || !parts.counts().equals(result.get(ElesoraComponents.COMPOSITION.get()).counts())
+                || finish.getCount() != 3 || base.getCount() != 5 || CraftingComposition.attachFinish(grid, result)) {
+            helper.fail("finish identity, count or one-time attachment changed");
+            return;
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
@@ -655,7 +682,7 @@ public final class FormMaterializationGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_formma_formItemHeatCoolsInWorldAndConservesLedger")
     public static void formItemHeatCoolsInWorldAndConservesLedger(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
@@ -679,11 +706,17 @@ public final class FormMaterializationGameTests {
         ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5,
                 pos.getZ() + 0.5, stack);
         entity.setNoGravity(true);
-        level.addFreshEntity(entity);
+        double initialItems = HeatLedger.report(level).items();
+        if (!level.addFreshEntity(entity)) {
+            helper.fail("heated item entity could not enter the test level");
+            return;
+        }
         double ambient = FieldManager.temperatureAt(level, entity.blockPosition());
         HeatLedger.Report before = HeatLedger.report(level);
-        if (before.items() <= 0.0) {
-            helper.fail("hot item entity heat was not in ledger");
+        double expected = FormHeat.excessHeat(table, entity.getItem(), ambient);
+        if (expected <= 0.0 || Math.abs(before.items() - initialItems - expected) > 1.0e-6) {
+            helper.fail("hot item heat mismatch: initial=" + initialItems + " expected=" + expected
+                    + " observed=" + before.items() + " ambient=" + ambient);
             return;
         }
         FormItemHeat.tickNow(level);

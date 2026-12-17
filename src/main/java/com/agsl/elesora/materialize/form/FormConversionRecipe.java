@@ -91,6 +91,6 @@ public class FormConversionRecipe extends CustomRecipe {
     }
 
     private static boolean sameComposition(CompositionData first, CompositionData second) {
-        return first.formula().equals(second.formula()) && first.counts().equals(second.counts());
+        return first.equals(second);
     }
 }

@@ -23,6 +23,15 @@ public class ContainerStateBlockEntity extends BlockEntity {
 
     private String spaceId = "";
     private ContentCell cell = ContentCell.EMPTY;
+    private final CarrierTransferPhases.Guard carrierGuard = new CarrierTransferPhases.Guard();
+
+    CarrierTransferPhases.Guard carrierGuard() {
+        return carrierGuard;
+    }
+
+    void publishCarrierChange(ServerLevel server) {
+        sync(server);
+    }
 
     public ContainerStateBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CONTAINER_STATE.get(), pos, state);
@@ -70,7 +79,9 @@ public class ContainerStateBlockEntity extends BlockEntity {
         cell = next == null ? ContentCell.EMPTY : next;
         if (level instanceof ServerLevel server) {
             ContainerStateSavedData.get(server).put(id, cell);
-            sync(server);
+            if (!carrierGuard.active()) {
+                sync(server);
+            }
         }
     }
 

@@ -207,7 +207,7 @@ public final class MassLedger {
         return best;
     }
 
-    private static ResourceLocation sameFormBase(ResourceLocation id) {
+    static ResourceLocation sameFormBase(ResourceLocation id) {
         if (BindingCompile.active()) {
             return null;
         }

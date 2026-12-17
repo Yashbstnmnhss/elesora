@@ -265,8 +265,7 @@ public class Elesora {
                     }
                 });
 
-        NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> {
-            BindingCompile.begin();
+        NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> BindingCompile.scoped(scope -> {
             FieldManager.applyConfig();
             com.agsl.elesora.binding.Predicates.setRegistries(event.getServer().registryAccess());
             ServerLevel level = event.getServer().getLevel(Level.OVERWORLD);
@@ -454,7 +453,7 @@ public class Elesora {
                     LOGGER.info("binding snapshot: saved {} compositions, {} part ledgers (seed={}, fingerprint={})",
                             bindings.compositions(), bindings.parts(), table.seed(), fingerprint);
                 }
-                BindingCompile.end();
+                scope.close();
                 MassLedger.solve();
                 MassAudit.Report audit = MassAudit.classify();
                 LOGGER.info("binding masses: {} ledgers, mass audit conserved={} loss={} nonSynthesis={} tagged={} e.g. {}",
@@ -546,8 +545,7 @@ public class Elesora {
                         table.elements().size(), CompoundHolder.get().size());
             }
             BINDINGS_DIRTY = false;
-            BindingCompile.end();
-        });
+        }));
     }
 
     private static void calibrateDetail(MinecraftServer server) {
@@ -1794,16 +1792,26 @@ public class Elesora {
         ServerLevel level = source.getLevel();
         Vec3 pos = source.getPosition();
         int rgb = parseColor(color);
+        int accepted = 0;
         for (int i = 0; i < count; i++) {
             double ox = (level.random.nextDouble() - 0.5) * 1.2;
             double oy = (level.random.nextDouble() - 0.5) * 0.8 + 0.5;
             double oz = (level.random.nextDouble() - 0.5) * 1.2;
-            FieldManager.injectGas(level, pos.x + ox, pos.y + oy, pos.z + oz, 0.8, 300.0,
-                    rgb, density);
+            if (FieldManager.injectGas(level, pos.x + ox, pos.y + oy, pos.z + oz, 0.8, 300.0, rgb, density)) {
+                accepted++;
+            }
         }
-        source.sendSuccess(() -> Component.literal("gas: " + count + " agents color=#"
-                + String.format("%06X", rgb) + " density=" + density), false);
-        return count;
+        return reportGas(source, accepted, count, 0.8);
+    }
+
+    private static int reportGas(CommandSourceStack source, int accepted, int requested, double share) {
+        var message = Component.literal("gas " + accepted + "/" + requested + " moles=" + accepted * share);
+        if (accepted == 0) {
+            source.sendFailure(message);
+        } else {
+            source.sendSuccess(() -> message, false);
+        }
+        return accepted;
     }
 
     private static int spawnGasFormulaAuto(CommandSourceStack source, double amount) {
@@ -1830,32 +1838,35 @@ public class Elesora {
             source.sendFailure(Component.literal("bad formula: " + error.getMessage()));
             return 0;
         }
+        int accepted = 0;
         for (int i = 0; i < puffs; i++) {
             double ox = (level.random.nextDouble() - 0.5) * 1.2;
             double oy = (level.random.nextDouble() - 0.5) * 0.8 + 0.5;
             double oz = (level.random.nextDouble() - 0.5) * 1.2;
-            FieldManager.injectGas(level, pos.x + ox, pos.y + oy, pos.z + oz, formula, share,
-                    300.0);
+            if (FieldManager.injectGas(level, pos.x + ox, pos.y + oy, pos.z + oz, formula, share, 300.0)) {
+                accepted++;
+            }
         }
-        source.sendSuccess(() -> Component.literal("gas " + formula + " moles=" + amount), false);
-        return 1;
+        return reportGas(source, accepted, puffs, share);
     }
 
     private static int burstGas(CommandSourceStack source, String color, double density) {
         ServerLevel level = source.getLevel();
         Vec3 pos = source.getPosition();
-        burstAt(level, pos.x, pos.y, pos.z, parseColor(color), density);
-        source.sendSuccess(() -> Component.literal("gas burst: 32 dense nodes, density=" + density), false);
-        return 1;
+        return reportGas(source, burstAt(level, pos.x, pos.y, pos.z, parseColor(color), density), 32, 2.5);
     }
 
-    private static void burstAt(ServerLevel level, double x, double y, double z, int rgb, double density) {
+    private static int burstAt(ServerLevel level, double x, double y, double z, int rgb, double density) {
+        int accepted = 0;
         for (int i = 0; i < 32; i++) {
             double ox = (level.random.nextDouble() - 0.5);
             double oy = (level.random.nextDouble() - 0.5) * 0.6 + 0.5;
             double oz = (level.random.nextDouble() - 0.5);
-            FieldManager.injectGas(level, x + ox, y + oy, z + oz, 2.5, 340.0, rgb, density);
+            if (FieldManager.injectGas(level, x + ox, y + oy, z + oz, 2.5, 340.0, rgb, density)) {
+                accepted++;
+            }
         }
+        return accepted;
     }
 
     private static int gasRooms(CommandSourceStack source, int radius) {

@@ -49,8 +49,6 @@ reaction/ReactionContext -> container
 rules/RulesReloadListener -> presentation
 # R12 moved this edge from RulesReloadListener's embedded record to the top-level record
 rules/RulesSnapshot -> presentation
-substance/ElementTable -> binding
-substance/WorldTableFactory -> binding
 thermo/FreeEnergy -> substance
 thermo/PhaseResolver -> substance
 thermo/PropertyCalculator -> substance

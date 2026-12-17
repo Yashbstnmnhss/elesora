@@ -57,6 +57,28 @@ class LiquidPhaseChangeTest {
     }
 
     @Test
+    void roundingCannotCreateVaporOrCondensate() {
+        var cell = ContentCell.of(VOLATILE, 1e20, 0.5);
+        assertTrue(LiquidPhaseChange.split(table(), cell, key -> 1e-20).vapor().isEmpty());
+        assertTrue(LiquidPhaseChange.split(table(), cell, key -> Double.POSITIVE_INFINITY).vapor().isEmpty());
+        var grid = new GasGrid();
+        var gas = GasSubstance.of(table(), VOLATILE.identity());
+        grid.inject(gas, 0.5, 0.5, 0.5, 1e20, 300);
+        var collected = new LinkedHashMap<GasSubstance, Double>();
+        assertEquals(0.0, grid.absorb(0.5, 0.5, 0.5, 1, gas.formula(), 1, collected));
+        assertTrue(collected.isEmpty());
+    }
+
+    @Test
+    void condensationDoesNotEraseSmallPositiveRemainder() {
+        var grid = new GasGrid();
+        var gas = GasSubstance.of(table(), VOLATILE.identity());
+        grid.inject(gas, 0.5, 0.5, 0.5, 1.000001, 300);
+        grid.absorb(0.5, 0.5, 0.5, 1, gas.formula(), 1);
+        assertEquals(1e-6, grid.nodeAt(0, 0, 0).parts().get(gas).moles(), 1e-12);
+    }
+
+    @Test
     void fractionalCondensatePreservesVariantCounts() {
         var grid = new GasGrid();
         var gas = GasSubstance.of(table(), List.of(new ElementCount(0, 1, 1)));

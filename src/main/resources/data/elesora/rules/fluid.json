@@ -103,7 +103,8 @@
       "ea": 24.0,
       "rate_scale": 0.05,
       "max_fraction": 0.5,
-      "vapor": "b"
+      "vapor": "b",
+      "reservoir_only": true
     }
   ],
   "phase": {

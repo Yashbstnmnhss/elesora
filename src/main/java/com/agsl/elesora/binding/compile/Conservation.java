@@ -837,7 +837,7 @@ public final class Conservation {
         return keyed;
     }
 
-    private static List<ElementCount> reduceVariants(Map<ElementVariantKey, Integer> counts) {
+    static List<ElementCount> reduceVariants(Map<ElementVariantKey, Integer> counts) {
         int common = 0;
         for (int value : counts.values()) {
             common = gcd(common, value);

@@ -31,5 +31,9 @@ public final class TooltipComponents {
         BindingTooltip.reset();
         ElementTableState.clear();
         NaturalWaterlogged.clear();
+        LiquidFieldState.clear();
+        GasVolumeState.clear();
+        FireworkView.clear();
+        GasFog.clear();
     }
 }

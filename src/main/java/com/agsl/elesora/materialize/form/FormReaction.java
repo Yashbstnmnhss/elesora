@@ -212,7 +212,7 @@ public final class FormReaction {
         HeatLedger.Report before = HeatLedger.report(level);
         int slots;
         if (phase == Phase.GAS) {
-            slots = releaseGas(level, pos, partner.formula(), moles, temperature, budget);
+            slots = releaseGas(level, pos, GasSubstance.of(table, partner.identity()), moles, temperature, budget);
         } else if (phase == Phase.LIQUID) {
             slots = releaseLiquid(level, pos, partner, moles, temperature, budget);
         } else if (phase == Phase.SOLID) {
@@ -223,29 +223,27 @@ public final class FormReaction {
             }
             slots = releaseSolid(level, pos, table, partner, temperature, (int) blocks, budget);
         } else {
-            slots = releaseGas(level, pos, partner.formula(), moles, temperature, budget);
+            slots = releaseGas(level, pos, GasSubstance.of(table, partner.identity()), moles, temperature, budget);
         }
-        closeLedger(level, before);
+        if (slots > 0) {
+            closeLedger(level, before);
+        }
         return new ReleaseResult(slots > 0, slots, slots > 0 ? moles : 0.0);
     }
 
-    private static int releaseGas(ServerLevel level, BlockPos pos, String formula,
+    private static int releaseGas(ServerLevel level, BlockPos pos, GasSubstance gas,
                                   double moles, double temperature, int budget) {
         List<BlockPos> targets = new ArrayList<>();
         for (BlockPos target : diffusionTargets(pos, budget)) {
-            if (level.getBlockState(target).isAir()) {
+            if (level.hasChunkAt(target) && level.getBlockState(target).isAir()) {
                 targets.add(target);
             }
         }
         if (targets.isEmpty() || moles <= 1.0e-9) {
             return 0;
         }
-        double share = moles / targets.size();
-        for (BlockPos target : targets) {
-            FieldManager.injectGas(level, target.getX() + 0.5, target.getY() + 0.5,
-                    target.getZ() + 0.5, formula, share, temperature);
-        }
-        return targets.size();
+        return FieldManager.state(level).gasGrid().tryDistribute(targets, gas, moles, temperature)
+                ? targets.size() : 0;
     }
 
     private static int releaseLiquid(ServerLevel level, BlockPos pos, CompositionData partner,
@@ -443,6 +441,10 @@ public final class FormReaction {
         if (!reverse && available + 1.0e-9 < required) {
             return false;
         }
+        double progressBefore = entity.reactionProgress();
+        double gradientBefore = entity.diffusionGradientUsed();
+        double occupancyBefore = catalyst == null ? 0.0 : catalyst.catalystOccupancy();
+        double integrityBefore = catalyst == null ? 0.0 : catalyst.catalystIntegrity();
         if (!advanceProgress(entity, candidate.channel(),
                 porosityAt(level, pos, table, entity), catalyst)) {
             return true;
@@ -450,6 +452,11 @@ public final class FormReaction {
         if (reverse) {
             if (!releasePartner(level, pos, table, partner, Phase.GAS,
                     required, entity.temperature(), rules.diffusionGradientBudget()).released()) {
+                entity.setReactionProgress(progressBefore);
+                entity.setDiffusionGradientUsed(gradientBefore);
+                if (catalyst != null) {
+                    catalyst.setCatalystState(occupancyBefore, integrityBefore);
+                }
                 return false;
             }
             applyComposition(level, table, entity, product, candidate.channel());

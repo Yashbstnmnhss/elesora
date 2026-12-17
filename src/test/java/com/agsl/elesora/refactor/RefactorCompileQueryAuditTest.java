@@ -41,6 +41,7 @@ class RefactorCompileQueryAuditTest {
             "CompositionStore.put(",
             "CompositionStore.clear(",
             "CompositionStore.get(",
+            "view.identity(",
             "CompositionStore.all(",
             "CompositionStore.revision(");
 
@@ -56,7 +57,9 @@ class RefactorCompileQueryAuditTest {
         List<Call> calls = scan(files);
         assertTrue(has(calls, "/binding/compile/", "BindingCompile.begin("));
         assertTrue(has(calls, "/binding/compile/", "CompositionSolver.solve("));
-        assertTrue(has(calls, "/binding/query/", "CompositionStore.get("));
+        assertTrue(has(calls, "/binding/query/", "CompositionStore.get(")
+                        || has(calls, "/binding/query/", "view.identity("),
+                "R27 migrated Porosity's runtime read to BindingView.identity");
         assertTrue(has(calls, "/binding/", "BindingSolver.resolve("));
         assertTrue(has(calls, "/platform/network/", "BindingSolver.resolve("));
         assertTrue(has(calls, "/platform/command/", "CompositionStore.get("));
@@ -142,33 +145,36 @@ class RefactorCompileQueryAuditTest {
     }
 
     @Test
-    void worldCreationCompileHasNoFinallyBaselineException() throws IOException {
+    void worldCreationCompileUsesScopedCleanup() throws IOException {
         String text = read(ELESORA);
-        int start = text.indexOf("(ServerStartedEvent event) -> {");
+        int start = text.indexOf("(ServerStartedEvent event) ->");
         int stop = text.indexOf("private static void calibrateDetail", start);
         assertTrue(start >= 0 && stop > start);
         String body = text.substring(start, stop);
-        assertTrue(body.contains("BindingCompile.begin();"));
-        assertTrue(body.contains("BindingCompile.end();"));
-        assertFalse(body.contains("finally {"),
-                "baseline exception Elesora.java:268-549 has no finally; active leaks if compile throws");
+        assertTrue(body.contains("BindingCompile.scoped("));
+        assertTrue(body.contains("scope.close();"));
+        assertFalse(body.contains("BindingCompile.end();"));
     }
 
     @Test
-    void activeStateSemanticsAndLeakDemonstration() {
+    void activeRestoredAfterFailureAndEarlyClose() {
         normalize();
         BindingCompile.begin();
         assertTrue(BindingCompile.active());
         BindingCompile.end();
         assertFalse(BindingCompile.active());
 
-        try {
-            BindingCompile.begin();
-            throw new IllegalStateException("simulated compile failure");
-        } catch (IllegalStateException ignored) {
-        }
-        assertTrue(BindingCompile.active(), "without a finally, begin survives an escaping exception");
-        normalize();
+        BindingCompile.scoped(outer -> {
+            try {
+                BindingCompile.scoped(inner -> {
+                    throw new IllegalStateException("simulated compile failure");
+                });
+            } catch (IllegalStateException expected) {
+                assertTrue(BindingCompile.active());
+            }
+            BindingCompile.scoped(inner -> inner.close());
+            assertTrue(BindingCompile.active());
+        });
         assertFalse(BindingCompile.active());
     }
 

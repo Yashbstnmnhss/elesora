@@ -55,9 +55,9 @@ public final class FieldState {
         return collected;
     }
 
-    public void inject(GasSubstance species, double x, double y, double z, double amount,
+    public boolean inject(GasSubstance species, double x, double y, double z, double amount,
                        double temperature) {
-        gas.inject(species, x, y, z, amount, temperature);
+        return gas.inject(species, x, y, z, amount, temperature);
     }
 
     private static double shapeVolume(VoxelShape shape) {
@@ -516,19 +516,19 @@ public final class FieldState {
         return gas.absorb(x, y, z, radius, formula, amount);
     }
 
-    public void inject(double x, double y, double z, double amount, double temperature) {
-        gas.inject(x, y, z, amount, temperature);
+    public boolean inject(double x, double y, double z, double amount, double temperature) {
+        return gas.inject(x, y, z, amount, temperature);
     }
 
-    public void inject(double x, double y, double z, double amount, double temperature,
+    public boolean inject(double x, double y, double z, double amount, double temperature,
                        int color, double density) {
-        gas.inject(x, y, z, amount, temperature, color, density);
+        return gas.inject(x, y, z, amount, temperature, color, density);
     }
 
-    public void inject(double x, double y, double z, String formula, double amount,
+    public boolean inject(double x, double y, double z, String formula, double amount,
                        double temperature) {
         ElementTable table = ElementTableHolder.get();
-        gas.inject(table, x, y, z, GasFormula.parse(table, formula), amount, temperature);
+        return gas.inject(table, x, y, z, GasFormula.parse(table, formula), amount, temperature);
     }
 
     public void clearGas() {

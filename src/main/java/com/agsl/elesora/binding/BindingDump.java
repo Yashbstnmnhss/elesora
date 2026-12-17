@@ -6,8 +6,8 @@ import com.agsl.elesora.binding.domain.Domains;
 import com.agsl.elesora.binding.domain.ViewKeys;
 import com.agsl.elesora.binding.form.FormProjection;
 import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.binding.query.BindingView;
 import com.agsl.elesora.binding.query.CompositionStore;
-import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -44,7 +44,7 @@ public final class BindingDump {
             for (var count : counts) {
                 formulaElements.add(count.elementIndex());
             }
-            Set<Integer> partElements = BindingSnapshotPayload.partsElements(id);
+            Set<Integer> partElements = BindingView.partsElements(id);
             boolean bad = !partElements.isEmpty() && !formulaElements.containsAll(partElements);
             if (bad) {
                 mismatch++;
@@ -57,7 +57,7 @@ public final class BindingDump {
                     .filter(candidate -> !candidate.selfReferential())
                     .mapToInt(candidate -> candidate.slots().size())
                     .max().orElse(0);
-            String parts = String.join(" | ", BindingSnapshotPayload.partsOf(id));
+            String parts = String.join(" | ", BindingView.partsOf(id, BindingDump::formulaOf));
             boolean contentBad = contentPartsMismatch(id);
             String flags = (bad ? "mismatch " : "") + (contentBad ? "content_parts " : "")
                     + (counts.size() > 8 ? "long" : "").trim();
@@ -86,6 +86,10 @@ public final class BindingDump {
         }
         return new Report(rows.size() - 1, new LinkedHashSet<>(tabs.values()).size(),
                 opaque, mismatch, file);
+    }
+
+    private static String formulaOf(ResourceLocation part) {
+        return BindingSolver.resolve(part).formula();
     }
 
     private static String formOf(ResourceLocation id) {

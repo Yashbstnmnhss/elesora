@@ -10,6 +10,7 @@ import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.container.HeatSpec;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.ElementVariantKey;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.agsl.elesora.thermo.Phase;
@@ -201,14 +202,14 @@ public final class BindingSolver {
 
 
     private static List<ElementCount> normalizeParts(List<ElementCount> counts, int budget) {
-        Map<Integer, Integer> map = new TreeMap<>();
+        Map<ElementVariantKey, Integer> map = new TreeMap<>();
         for (ElementCount count : counts) {
-            map.merge(count.elementIndex(), count.count(), Integer::sum);
+            map.merge(ElementVariantKey.of(count), count.count(), Math::addExact);
         }
-        List<ElementCount> reducedCounts = Conservation.reduceCounts(map);
+        List<ElementCount> reducedCounts = Conservation.reduceVariants(map);
         map.clear();
         for (ElementCount count : reducedCounts) {
-            map.put(count.elementIndex(), count.count());
+            map.put(ElementVariantKey.of(count), count.count());
         }
         int total = 0;
         for (int value : map.values()) {
@@ -216,7 +217,7 @@ public final class BindingSolver {
         }
         while (total > budget) {
             boolean reduced = false;
-            for (Map.Entry<Integer, Integer> entry : map.entrySet()) {
+            for (Map.Entry<ElementVariantKey, Integer> entry : map.entrySet()) {
                 if (total <= budget) {
                     break;
                 }
@@ -231,8 +232,8 @@ public final class BindingSolver {
             }
         }
         List<ElementCount> result = new ArrayList<>();
-        for (Map.Entry<Integer, Integer> entry : map.entrySet()) {
-            result.add(new ElementCount(entry.getKey(), entry.getValue()));
+        for (Map.Entry<ElementVariantKey, Integer> entry : map.entrySet()) {
+            result.add(entry.getKey().withCount(entry.getValue()));
         }
         return List.copyOf(result);
     }
@@ -242,15 +243,15 @@ public final class BindingSolver {
         if (right.isEmpty()) {
             return left;
         }
-        Map<Integer, Integer> counts = new TreeMap<>();
+        Map<ElementVariantKey, Integer> counts = new TreeMap<>();
         for (ElementCount count : left) {
-            counts.merge(count.elementIndex(), count.count(), Integer::sum);
+            counts.merge(ElementVariantKey.of(count), count.count(), Math::addExact);
         }
         for (ElementCount count : right) {
-            counts.merge(count.elementIndex(), count.count(), Integer::sum);
+            counts.merge(ElementVariantKey.of(count), count.count(), Math::addExact);
         }
         List<ElementCount> merged = new ArrayList<>();
-        counts.forEach((element, count) -> merged.add(new ElementCount(element, count)));
+        counts.forEach((element, count) -> merged.add(element.withCount(count)));
         return List.copyOf(merged);
     }
 
