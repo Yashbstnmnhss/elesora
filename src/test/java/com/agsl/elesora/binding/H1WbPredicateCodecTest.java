@@ -238,11 +238,10 @@ class H1WbPredicateCodecTest {
             assertTrue(capture.lines().stream()
                     .noneMatch(line -> line.contains("predicate reference")
                             || line.contains("predicate nesting")));
-            PredicateSpecs.set(loaded);
-            assertFalse(Predicates.test(loaded.get(id("elesora:missing_ref")), STONE));
+            assertNull(flatten(loaded.get(id("elesora:missing_ref"))));
             assertTrue(capture.warned(
                     "predicate reference 'elesora:absent_probe' not found under data/elesora/preds"));
-            assertFalse(Predicates.test(loaded.get(id("elesora:cycle_a")), STONE));
+            assertNull(flatten(loaded.get(id("elesora:cycle_a"))));
             assertTrue(capture.warned("predicate nesting deeper than 16"));
         }
     }

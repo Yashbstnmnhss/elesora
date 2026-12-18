@@ -153,7 +153,7 @@ class H1WbBatchBoundaryTest {
     }
 
     @Test
-    void solveFiltersMalformedRequestsWithoutChangingValidOutcome() {
+    void solveFiltersMalformedRequestsWithoutChangingValidResult() {
         ElementTable table = table();
         BlockPos a = BlockPos.ZERO;
         BlockPos b = a.east();
