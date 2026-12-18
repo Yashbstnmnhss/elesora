@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.form;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.CraftingComposition;
+import com.agsl.elesora.binding.FinishAssembly;
 import com.agsl.elesora.binding.StructureKind;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.container.FieldManager;
@@ -15,17 +16,22 @@ import com.agsl.elesora.materialize.liquid.HeatLedger;
 import com.agsl.elesora.materialize.liquid.LiquidVapour;
 import com.agsl.elesora.reaction.ReactionChannel;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.agsl.elesora.thermo.Phase;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -48,10 +54,14 @@ import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
 
 @GameTestHolder(Elesora.MODID)
 @PrefixGameTestTemplate(false)
@@ -204,6 +214,390 @@ public final class FormMaterializationGameTests {
             drops.getFirst().discard();
         }
         helper.succeed();
+    }
+
+    private static CompositionData marked(String formula, List<ElementCount> counts, long hash) {
+        return new CompositionData(formula, new SpeciesIdentity(counts, Optional.of(hash)));
+    }
+
+    private static ItemStack waxed(CompositionData base, CompositionData film) {
+        var copper = new ItemStack(Items.COPPER_BLOCK);
+        copper.set(ElesoraComponents.COMPOSITION.get(), base);
+        var honey = new ItemStack(Items.HONEYCOMB);
+        honey.set(ElesoraComponents.COMPOSITION.get(), film);
+        var result = new ItemStack(Items.WAXED_COPPER_BLOCK);
+        if (!CraftingComposition.attachFinish(new SimpleContainer(copper, honey), result)) {
+            return ItemStack.EMPTY;
+        }
+        return result;
+    }
+
+    private static CompoundTag lastEntry(CompoundTag history, String uuid) {
+        var entries = history.getCompound(uuid).getList("entries", Tag.TAG_COMPOUND);
+        return entries.isEmpty() ? new CompoundTag() : entries.getCompound(entries.size() - 1);
+    }
+
+    private static UseOnContext useOn(ServerLevel level, Player player, InteractionHand hand, BlockPos target) {
+        return new UseOnContext(player, hand, new BlockHitResult(
+                Vec3.atCenterOf(target), Direction.UP, target, false));
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_formma_finishInteractions")
+    public static void finishOffhandPlacementRoundTrip(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos pos = helper.absolutePos(new BlockPos(10, 2, 10));
+        level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        CompositionData base = marked("B3", List.of(new ElementCount(0, 1, 3)), 11L);
+        CompositionData film = marked("F4", List.of(new ElementCount(0, 1, 4)), 22L);
+        ItemStack assembled = waxed(base, film);
+        if (assembled.isEmpty()) {
+            helper.fail("offhand assembly missing");
+            return;
+        }
+        FinishAssembly expectedParts = assembled.get(ElesoraComponents.FINISH_ASSEMBLY.get());
+        CompositionData expectedTotal = assembled.get(ElesoraComponents.COMPOSITION.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT));
+        player.setItemInHand(InteractionHand.OFF_HAND, assembled.copyWithCount(1));
+        InteractionResult result = player.getOffhandItem().useOn(
+                useOn(level, player, InteractionHand.OFF_HAND, pos.below()));
+        BlockState state = level.getBlockState(pos);
+        if (!result.consumesAction() || !state.is(Blocks.WAXED_COPPER_BLOCK)
+                || !player.getOffhandItem().isEmpty()) {
+            helper.fail("offhand placement failed: result=" + result + " state=" + state
+                    + " offhand=" + player.getOffhandItem());
+            return;
+        }
+        String key = Long.toString(pos.asLong());
+        var tag = level.getChunkAt(pos).getData(ElesoraComponents.PLACED_FINISH);
+        long residueBefore = residueUnits(tag);
+        if (!tag.contains(key)) {
+            helper.fail("offhand provenance missing");
+            return;
+        }
+        var stored = tag.getCompound(key);
+        FinishAssembly parts = FinishAssembly.CODEC.parse(NbtOps.INSTANCE, stored.get("parts")).result().orElse(null);
+        CompositionData total = CompositionData.CODEC.parse(NbtOps.INSTANCE,
+                stored.getCompound("total")).result().orElse(null);
+        if (!"minecraft:waxed_copper_block".equals(stored.getString("item")) || parts == null
+                || total == null || !parts.equals(expectedParts) || !total.equals(expectedTotal)
+                || !parts.base().identity().structureHash().equals(Optional.of(11L))
+                || !parts.finish().identity().structureHash().equals(Optional.of(22L))) {
+            helper.fail("offhand provenance changed: " + stored);
+            return;
+        }
+        level.removeBlock(pos, false);
+        state.getBlock().playerDestroy(level, player, pos, state, null, new ItemStack(Items.DIAMOND_PICKAXE));
+        var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos)).stream().toList();
+        if (drops.size() != 1 || !drops.getFirst().getItem().is(Items.WAXED_COPPER_BLOCK)
+                || drops.getFirst().getItem().getCount() != 1) {
+            helper.fail("offhand harvest drop count wrong: " + drops.size());
+            return;
+        }
+        ItemStack drop = drops.getFirst().getItem();
+        if (!expectedParts.equals(drop.get(ElesoraComponents.FINISH_ASSEMBLY.get()))
+                || !expectedTotal.equals(drop.get(ElesoraComponents.COMPOSITION.get()))) {
+            helper.fail("offhand harvest lost assembly identity or composition");
+            return;
+        }
+        if (residueUnits(tag) != residueBefore) {
+            helper.fail("offhand placement changed residue: " + residueBefore + " -> " + residueUnits(tag));
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_formma_finishInteractions")
+    public static void finishSingleItemDepletionCommitsExchange(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos pos = helper.absolutePos(new BlockPos(14, 2, 10));
+        level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        ItemStack hand = waxed(marked("B3", List.of(new ElementCount(0, 1, 3)), 11L),
+                marked("F4", List.of(new ElementCount(0, 1, 4)), 22L));
+        if (hand.isEmpty()) {
+            helper.fail("single-item assembly missing");
+            return;
+        }
+        hand.setCount(1);
+        player.setItemInHand(InteractionHand.MAIN_HAND, hand);
+        var chunk = level.getChunkAt(pos);
+        CompoundTag before = lastEntry(chunk.getData(ElesoraComponents.EXCHANGES.get()), player.getStringUUID());
+        InteractionResult result = hand.useOn(useOn(level, player, InteractionHand.MAIN_HAND, pos.below()));
+        if (!result.consumesAction() || !hand.isEmpty()
+                || !level.getBlockState(pos).is(Blocks.WAXED_COPPER_BLOCK)) {
+            helper.fail("single item was not depleted: result=" + result + " hand=" + hand);
+            return;
+        }
+        CompoundTag after = lastEntry(chunk.getData(ElesoraComponents.EXCHANGES.get()), player.getStringUUID());
+        var changes = after.getList("slots", Tag.TAG_COMPOUND);
+        if (changes.size() != 1 || changes.getCompound(0).getInt("slot") != player.getInventory().selected
+                || changes.getCompound(0).getCompound("before").getInt("count") != 1
+                || !changes.getCompound(0).getCompound("after").isEmpty()) {
+            helper.fail("exchange did not record single-item depletion: " + after + " before=" + before);
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_formma_finishInteractions")
+    public static void canceledUseDoesNotDeduct(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos pos = helper.absolutePos(new BlockPos(18, 2, 10));
+        level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        ItemStack hand = waxed(marked("B3", List.of(new ElementCount(0, 1, 3)), 11L),
+                marked("F4", List.of(new ElementCount(0, 1, 4)), 22L));
+        if (hand.isEmpty()) {
+            helper.fail("cancel assembly missing");
+            return;
+        }
+        hand.setCount(1);
+        player.setItemInHand(InteractionHand.MAIN_HAND, hand);
+        var chunk = level.getChunkAt(pos);
+        String key = Long.toString(pos.asLong());
+        var tag = chunk.getData(ElesoraComponents.PLACED_FINISH);
+        CompoundTag before = lastEntry(chunk.getData(ElesoraComponents.EXCHANGES.get()), player.getStringUUID());
+        Consumer<UseItemOnBlockEvent> cancel = event -> {
+            if (event.getUsePhase() == UseItemOnBlockEvent.UsePhase.ITEM_AFTER_BLOCK
+                    && event.getPlayer() == player) {
+                event.cancelWithResult(ItemInteractionResult.FAIL);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(UseItemOnBlockEvent.class, cancel);
+        InteractionResult result;
+        try {
+            result = hand.useOn(useOn(level, player, InteractionHand.MAIN_HAND, pos.below()));
+        } finally {
+            NeoForge.EVENT_BUS.unregister(cancel);
+        }
+        if (result != InteractionResult.FAIL || !level.getBlockState(pos).isAir() || hand.getCount() != 1) {
+            helper.fail("canceled use still placed or deducted: result=" + result
+                    + " state=" + level.getBlockState(pos) + " hand=" + hand);
+            return;
+        }
+        CompoundTag after = lastEntry(chunk.getData(ElesoraComponents.EXCHANGES.get()), player.getStringUUID());
+        if (tag.contains(key) || !after.equals(before)) {
+            helper.fail("canceled use wrote provenance or exchange: " + after + " before=" + before);
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_formma_finishInteractions")
+    public static void finishCoatingKeepsVariantBaseAndResidue(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos pos = helper.absolutePos(new BlockPos(22, 2, 10));
+        level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        CompositionData base = marked("B3", List.of(new ElementCount(0, 1, 3)), 11L);
+        CompositionData film = marked("F4", List.of(new ElementCount(0, 1, 4)), 22L);
+        ItemStack copper = new ItemStack(Items.COPPER_BLOCK);
+        copper.set(ElesoraComponents.COMPOSITION.get(), base);
+        player.setItemInHand(InteractionHand.MAIN_HAND, copper);
+        InteractionResult placed = copper.useOn(useOn(level, player, InteractionHand.MAIN_HAND, pos.below()));
+        if (!placed.consumesAction() || !level.getBlockState(pos).is(Blocks.COPPER_BLOCK)
+                || !copper.isEmpty()) {
+            helper.fail("variant base was not placed: result=" + placed + " hand=" + copper);
+            return;
+        }
+        String key = Long.toString(pos.asLong());
+        var tag = level.getChunkAt(pos).getData(ElesoraComponents.PLACED_FINISH);
+        CompositionData storedBase = CompositionData.CODEC.parse(NbtOps.INSTANCE,
+                tag.getCompound(key).getCompound("total")).result().orElse(null);
+        if (!base.equals(storedBase) || !storedBase.identity().structureHash().equals(Optional.of(11L))) {
+            helper.fail("variant base lost its identity on placement: " + storedBase);
+            return;
+        }
+        ItemStack honey = new ItemStack(Items.HONEYCOMB);
+        honey.set(ElesoraComponents.COMPOSITION.get(), film);
+        player.setItemInHand(InteractionHand.MAIN_HAND, honey);
+        InteractionResult coated = honey.useOn(useOn(level, player, InteractionHand.MAIN_HAND, pos));
+        if (!coated.consumesAction() || !level.getBlockState(pos).is(Blocks.WAXED_COPPER_BLOCK)
+                || !honey.isEmpty()) {
+            helper.fail("direct coating failed: result=" + coated + " hand=" + honey);
+            return;
+        }
+        FinishAssembly parts = FinishAssembly.CODEC.parse(NbtOps.INSTANCE,
+                tag.getCompound(key).get("parts")).result().orElse(null);
+        if (parts == null || !parts.base().equals(base) || !parts.finish().equals(film)
+                || !parts.base().identity().structureHash().equals(Optional.of(11L))
+                || !parts.finish().identity().structureHash().equals(Optional.of(22L))) {
+            helper.fail("coating changed part identity or structure hash: " + parts);
+            return;
+        }
+        ItemStack axe = new ItemStack(Items.IRON_AXE);
+        player.setItemInHand(InteractionHand.MAIN_HAND, axe);
+        InteractionResult scraped = axe.useOn(useOn(level, player, InteractionHand.MAIN_HAND, pos));
+        BlockState scrapedState = level.getBlockState(pos);
+        if (!scraped.consumesAction() || !scrapedState.is(Blocks.COPPER_BLOCK)) {
+            helper.fail("scrape failed: result=" + scraped + " state=" + scrapedState);
+            return;
+        }
+        var rows = tag.getList("residue", Tag.TAG_COMPOUND);
+        boolean found = false;
+        for (int i = 0; i < rows.size(); i++) {
+            var row = rows.getCompound(i);
+            CompositionData material = CompositionData.CODEC.parse(NbtOps.INSTANCE,
+                    row.getCompound("material")).result().orElse(null);
+            if (film.equals(material) && row.getLong("units") == 1) {
+                found = true;
+            }
+        }
+        if (!found) {
+            helper.fail("residue does not match the finish part: " + tag);
+            return;
+        }
+        level.removeBlock(pos, false);
+        scrapedState.getBlock().playerDestroy(level, player, pos, scrapedState, null,
+                new ItemStack(Items.DIAMOND_PICKAXE));
+        var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos)).stream().toList();
+        if (drops.size() != 1 || !drops.getFirst().getItem().is(Items.COPPER_BLOCK)
+                || !base.equals(drops.getFirst().getItem().get(ElesoraComponents.COMPOSITION.get()))) {
+            helper.fail("scraped base lost its variant composition: " + drops);
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_formma_finishInteractions")
+    public static void directCoatingUsesRealHoneycomb(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos pos = helper.absolutePos(new BlockPos(26, 2, 10));
+        level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        ItemStack copper = new ItemStack(Items.COPPER_BLOCK, 1);
+        player.setItemInHand(InteractionHand.MAIN_HAND, copper);
+        if (!copper.useOn(useOn(level, player, InteractionHand.MAIN_HAND, pos.below())).consumesAction()
+                || !level.getBlockState(pos).is(Blocks.COPPER_BLOCK) || !copper.isEmpty()) {
+            helper.fail("plain copper base was not placed");
+            return;
+        }
+        CompositionData film = marked("F4", List.of(new ElementCount(0, 1, 4)), 22L);
+        ItemStack honey = new ItemStack(Items.HONEYCOMB, 1);
+        honey.set(ElesoraComponents.COMPOSITION.get(), film);
+        player.setItemInHand(InteractionHand.MAIN_HAND, honey);
+        InteractionResult result = honey.useOn(useOn(level, player, InteractionHand.MAIN_HAND, pos));
+        BlockState state = level.getBlockState(pos);
+        if (!result.consumesAction() || !state.is(Blocks.WAXED_COPPER_BLOCK) || !honey.isEmpty()) {
+            helper.fail("honeycomb coating failed: result=" + result + " state=" + state);
+            return;
+        }
+        String key = Long.toString(pos.asLong());
+        var data = level.getChunkAt(pos).getData(ElesoraComponents.PLACED_FINISH).getCompound(key);
+        FinishAssembly parts = FinishAssembly.CODEC.parse(NbtOps.INSTANCE, data.get("parts")).result().orElse(null);
+        if (parts == null || !parts.finish().equals(film)
+                || !parts.finish().identity().structureHash().equals(Optional.of(22L))) {
+            helper.fail("direct coating lost the honeycomb identity: " + parts);
+            return;
+        }
+        level.removeBlock(pos, false);
+        state.getBlock().playerDestroy(level, player, pos, state, null, new ItemStack(Items.DIAMOND_PICKAXE));
+        var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos)).stream().toList();
+        if (drops.size() != 1 || !drops.getFirst().getItem().is(Items.WAXED_COPPER_BLOCK)
+                || drops.getFirst().getItem().getCount() != 1
+                || !parts.equals(drops.getFirst().getItem().get(ElesoraComponents.FINISH_ASSEMBLY.get()))) {
+            helper.fail("direct coating harvest was wrong: " + drops);
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_formma_finishInteractions")
+    public static void finishHarvestTwiceRejectsSecond(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos pos = helper.absolutePos(new BlockPos(30, 2, 10));
+        level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        ItemStack assembled = waxed(marked("B3", List.of(new ElementCount(0, 1, 3)), 11L),
+                marked("F4", List.of(new ElementCount(0, 1, 4)), 22L));
+        if (assembled.isEmpty()) {
+            helper.fail("harvest assembly missing");
+            return;
+        }
+        FinishAssembly expected = assembled.get(ElesoraComponents.FINISH_ASSEMBLY.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, assembled.copyWithCount(1));
+        if (!assembled.useOn(useOn(level, player, InteractionHand.MAIN_HAND, pos.below())).consumesAction()
+                || !level.getBlockState(pos).is(Blocks.WAXED_COPPER_BLOCK)) {
+            helper.fail("harvest placement failed");
+            return;
+        }
+        BlockState state = level.getBlockState(pos);
+        String key = Long.toString(pos.asLong());
+        var tag = level.getChunkAt(pos).getData(ElesoraComponents.PLACED_FINISH);
+        long beforeResidue = residueUnits(tag);
+        level.removeBlock(pos, false);
+        state.getBlock().playerDestroy(level, player, pos, state, null, new ItemStack(Items.DIAMOND_PICKAXE));
+        var first = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos)).stream().toList();
+        if (first.size() != 1 || !expected.equals(first.getFirst().getItem().get(ElesoraComponents.FINISH_ASSEMBLY.get()))
+                || tag.contains(key)) {
+            helper.fail("first harvest did not consume the single provenance: " + first);
+            return;
+        }
+        first.forEach(ItemEntity::discard);
+        state.getBlock().playerDestroy(level, player, pos, state, null, new ItemStack(Items.DIAMOND_PICKAXE));
+        var second = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos)).stream().toList();
+        if (second.size() != 1 || !second.getFirst().getItem().is(Items.WAXED_COPPER_BLOCK)
+                || second.getFirst().getItem().has(ElesoraComponents.FINISH_ASSEMBLY.get())
+                || second.getFirst().getItem().has(ElesoraComponents.COMPOSITION.get())
+                || residueUnits(tag) != beforeResidue) {
+            helper.fail("second harvest was not rejected: " + second);
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "serial_formma_finishInteractions")
+    public static void finishProvenanceSurvivesChunkUnload(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2)).offset(512, 0, 512);
+        level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        ItemStack assembled = waxed(marked("B3", List.of(new ElementCount(0, 1, 3)), 11L),
+                marked("F4", List.of(new ElementCount(0, 1, 4)), 22L));
+        if (assembled.isEmpty()) {
+            helper.fail("unload assembly missing");
+            return;
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, assembled.copyWithCount(1));
+        if (!assembled.useOn(useOn(level, player, InteractionHand.MAIN_HAND, pos.below())).consumesAction()
+                || !level.getBlockState(pos).is(Blocks.WAXED_COPPER_BLOCK)) {
+            helper.fail("unload placement failed");
+            return;
+        }
+        String key = Long.toString(pos.asLong());
+        var expected = level.getChunkAt(pos).getData(ElesoraComponents.PLACED_FINISH).getCompound(key).copy();
+        if (expected.isEmpty()) {
+            helper.fail("no provenance before unload");
+            return;
+        }
+        int cx = pos.getX() >> 4;
+        int cz = pos.getZ() >> 4;
+        level.getChunkSource().save(true);
+        level.getChunkSource().tick(() -> true, true);
+        helper.runAfterDelay(40, () -> {
+            boolean unloaded = level.getChunkSource().getChunkNow(cx, cz) == null;
+            if (!unloaded) {
+                helper.fail("chunk was not unloaded; cannot verify persistence has="
+                        + level.getChunkSource().hasChunk(cx, cz)
+                        + " forced=" + level.getForcedChunks().contains(ChunkPos.asLong(cx, cz))
+                        + " now=" + level.getChunkSource().getChunkNow(cx, cz));
+                return;
+            }
+            var actual = level.getChunkAt(pos).getData(ElesoraComponents.PLACED_FINISH).getCompound(key);
+            if (!expected.equals(actual)) {
+                helper.fail("provenance changed across chunk unload: " + expected + " -> " + actual);
+                return;
+            }
+            helper.succeed();
+        });
     }
 
     @GameTest(template = "empty")
