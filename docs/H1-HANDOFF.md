@@ -178,4 +178,39 @@ cell.mixture(); // 期望保留两个变体
 - 实际：产物分配由提交顺序决定；两者均非负，无负量，但分配不同。
 - 普通模型处理：只分离计量/适配/投影三段并给手算证据，未引入产物容量限制、未改算法；交 H3 决定共享数值核心（容量与计量共同约束、误差界、失败降级）。
 
+### T3 坏档被外层吞掉并静默覆盖（任务 3 / R05 外层验证）
+
+- 调用点：`BindingSavedData.load` 对坏字段 `variant=-1` 正确抛 `IllegalArgumentException`，但 NeoForge `DimensionDataStorage.readSavedData`（`neoforge-21.1.211.jar`）的 `catch (Exception)` 吞掉异常，返回 null；`computeIfAbsent(BindingSavedData::new)` 造出空对象。
+- 最小输入：`.dat` 中 `counts` 含 `variant=-1`。
+- 预期：坏档保留、告警、停止写入。
+- 实际：初始化判定 `hasSnapshot()=false` → `capture()+save()` 把坏档整份覆盖为合法 schema-30；调用方拿不到异常。首个丢失点不在本工程代码内。
+- 已被 H1-1 交接中「加载异常在更外层是否被捕获并触发重建」待验证疑问覆盖；本项给出真实 `DimensionDataStorage` 的反例证据（测试 `R05OuterValidationTest`）。
+- 待决定：是否加外层失败栅栏（保留坏档 + 告警 + 停止写入）。普通模型未提高 schema、未自修。
+
+### T5-1 ReactionDelta.apply 丢变体（任务 5）
+
+- 调用点：`ReactionDelta.java:22` 按元素索引合并 + `:46` `mainVariants`。
+- 最小输入：`base=[(元素0,变体7,计数2)]`、add 为空。
+- 预期：保留非主变体身份。
+- 实际：输出 `[(0,0,1)]`，变体 7 丢失；产物进入 `CompositionStore`，属真实库存路径。
+- 普通模型处理：测试以「刻画当前行为」断言保持绿灯，未改生产代码。交 H1 决定是否保留变体键。
+
+### T5-2 GasFormula.parse 往返丢变体（任务 5）
+
+- 调用点：`GasFormula.java:51` 固定主变体；影响 `FormReaction.reactAt:418-423`、`FormThermal.depositGas:311-315`、`tickWorldNow`。
+- 最小输入：`[(0,7,2)]` → `GasSubstance.of(...).formula()="X2"` → parse → `[(0,0,2)]`。
+- 预期：式子往返保留变体身份。
+- 实际：变体 7 丢失。
+- 普通模型处理：只给反例，交 H1。
+
+### T6 分压聚合与身份选择顺序不一致（任务 6）
+
+- 调用点：`GasGrid.absorb` 按 `identity().toString()` 排序、`condense` 按式子汇总判饱和。
+- 最小输入：同式 X2，A(hash=11,n=0.5,P_A=1.8)、B(hash=22,n=5,P_B=18)，V=1/T=300/R=0.012。
+  - `absorb(formula,0.5)` 先扣 A（identity 字符串序），尽管 B 分压是其 10 倍。
+  - `condense` 用聚合分压(19.8)判饱和。
+- 预期：指定分压/饱和判据明确——按逐物种分压与结构匹配选择，或明确按优先级并写入证据。
+- 实际：若 P_sat∈(1.8,18)，只有 B 过饱和却先凝出 A。
+- 普通模型处理：测试记录当前行为，未改分压模型。交 H1 决定是否改逐物种分压判饱和 + 结构匹配选择。
+
 > 三项 H1 都只提交最小反例与待决定问题，未修改生产代码、未改写存档 schema、未自行把整个模块交给强模型。普通模型继续按 `REFACTOR.md` 推进不依赖这些决定的任务。
