@@ -10,18 +10,44 @@ import com.agsl.elesora.materialize.liquid.ContentLedger;
 import com.agsl.elesora.materialize.liquid.HeatLedger;
 import com.agsl.elesora.materialize.liquid.ReservoirHeat;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.ElementVariantKey;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class FluidCheckpointTest {
+    private static final BlockPos OLD_FIELD_POS = new BlockPos(3, 4, 5);
+    private static final CompositionData MAIN_SPECIES =
+            new CompositionData("Q2", List.of(new ElementCount(1, 0, 2)));
+    private static final CompositionData VARIANT_SPECIES =
+            new CompositionData("R2v", List.of(new ElementCount(2, 1, 2)));
+    private static final GasSubstance MAIN_GAS =
+            new GasSubstance(List.of(new ElementCount(3, 0, 2)), "S2", 0xAA0000, 0.4);
+    private static final GasSubstance VARIANT_GAS =
+            new GasSubstance(List.of(new ElementCount(4, 2, 1)), "Tv", 0x00AA00, 0.7);
+    private static final String RESERVOIR_KEY = "elesora:test|body:0,0,0";
+
     private static FluidCheckpoint empty() {
         return new FluidCheckpoint(new ContentField(), new ReservoirHeat(), new GasSavedData(),
                 new HeatLedger(), new ContentLedger());
@@ -115,5 +141,312 @@ class FluidCheckpointTest {
         checkpoint.record("player", three);
         var stored = checkpoint.save(new CompoundTag(), null);
         assertEquals(three, FluidCheckpoint.load(stored, null).history("player"));
+    }
+
+    private static CompoundTag compositionTag(CompositionData data) {
+        var tag = new CompoundTag();
+        tag.putString("formula", data.formula());
+        data.identity().write(tag);
+        return tag;
+    }
+
+    private static CompositionData readComposition(CompoundTag tag) {
+        return new CompositionData(tag.getString("formula"), SpeciesIdentity.read(tag));
+    }
+
+    private static CompoundTag versionOneSave() {
+        var v1 = new CompoundTag();
+        v1.putInt("version", 1);
+        var field = new ContentField();
+        field.put(OLD_FIELD_POS, new ContentCell(0.5,
+                Map.of(MAIN_SPECIES, 1.25, VARIANT_SPECIES, 0.75), 312.5));
+        v1.put("field", field.save(new CompoundTag(), null));
+
+        var gas = new GasSavedData();
+        var grid = new GasGrid();
+        gas.bind(grid);
+        assertTrue(grid.tryDeposit(0, 0, 0, Map.of(MAIN_GAS, 2.0), 330.0));
+        assertTrue(grid.tryDeposit(1, 0, 0, Map.of(VARIANT_GAS, 1.5), 280.0));
+        grid.refreshAvailability((x, y, z) -> true);
+        gas.capture(grid);
+        v1.put("gas", gas.save(new CompoundTag(), null));
+
+        var state = new CompoundTag();
+        state.putString("fluid", RESERVOIR_KEY);
+        state.putDouble("heat", 1234.5);
+        state.putDouble("volume", 6.0);
+        state.putDouble("base_volume", 8.0);
+        state.putDouble("base_temperature", 290.0);
+        state.putDouble("heat_capacity", 400.0);
+        state.putDouble("recharge", 0.2);
+        var fractions = new LinkedHashMap<CompositionData, Double>();
+        fractions.put(MAIN_SPECIES, 0.25);
+        fractions.put(VARIANT_SPECIES, 0.75);
+        var species = new ListTag();
+        for (var entry : fractions.entrySet()) {
+            var part = new CompoundTag();
+            part.put("composition", compositionTag(entry.getKey()));
+            part.putDouble("fraction", entry.getValue());
+            species.add(part);
+        }
+        state.put("species", species);
+        state.putLong("representative", OLD_FIELD_POS.asLong());
+        var states = new ListTag();
+        states.add(state);
+        var reservoirs = new CompoundTag();
+        reservoirs.put("states", states);
+        v1.put("reservoirs", reservoirs);
+        return v1;
+    }
+
+    private static CompoundTag legacyHeat() {
+        var tag = new CompoundTag();
+        tag.putDouble("latent", 77.25);
+        tag.putDouble("environment", -33.5);
+        return tag;
+    }
+
+    private static CompoundTag legacyEnvironment() {
+        var tag = new CompoundTag();
+        tag.putDouble("environment_moles", 12.75);
+        tag.putDouble("environment_volume", 3.5);
+        return tag;
+    }
+
+    private static FluidCheckpoint migrate(CompoundTag v1, CompoundTag history) {
+        var result = new FluidCheckpoint(
+                ContentField.load(v1.getCompound("field"), null),
+                ReservoirHeat.load(v1.getCompound("reservoirs"), null),
+                GasSavedData.load(v1.getCompound("gas"), null),
+                HeatLedger.load(legacyHeat(), null),
+                ContentLedger.load(legacyEnvironment(), null));
+        result.record("player", history);
+        return result;
+    }
+
+    private static CompoundTag versionTwoSave() {
+        return migrate(versionOneSave(), next(new CompoundTag(), 0)).save(new CompoundTag(), null);
+    }
+
+    private static String fmt(double value) {
+        return Double.toString(value);
+    }
+
+    private static Map<String, String> snapshot(FluidCheckpoint checkpoint) {
+        var out = new TreeMap<String, String>();
+        var cell = checkpoint.field().cell(OLD_FIELD_POS);
+        out.put("field.volume", fmt(cell.volume()));
+        out.put("field.temperature", fmt(cell.temperature()));
+        for (var entry : cell.moles().entrySet()) {
+            out.put("field.mol." + entry.getKey().canonicalKey(), fmt(entry.getValue()));
+        }
+        for (var entry : cell.atomMoles().entrySet()) {
+            out.put("field.atom." + entry.getKey(), fmt(entry.getValue()));
+        }
+        var states = checkpoint.reservoirs().save(new CompoundTag(), null).getList("states", Tag.TAG_COMPOUND);
+        for (int i = 0; i < states.size(); i++) {
+            var state = states.getCompound(i);
+            String prefix = "reservoir." + state.getString("fluid") + ".";
+            for (String key : List.of("heat", "volume", "base_volume", "base_temperature",
+                    "heat_capacity", "recharge")) {
+                out.put(prefix + key, fmt(state.getDouble(key)));
+            }
+            var species = state.getList("species", Tag.TAG_COMPOUND);
+            for (int s = 0; s < species.size(); s++) {
+                var part = species.getCompound(s);
+                var composition = readComposition(part.getCompound("composition"));
+                out.put(prefix + "fraction." + composition.canonicalKey(), fmt(part.getDouble("fraction")));
+            }
+            out.put(prefix + "representative", Long.toString(state.getLong("representative")));
+        }
+        var nodes = checkpoint.gas().save(new CompoundTag(), null).getList("nodes", Tag.TAG_COMPOUND);
+        for (int i = 0; i < nodes.size(); i++) {
+            var node = nodes.getCompound(i);
+            String prefix = "gas." + node.getInt("x") + "," + node.getInt("y") + "," + node.getInt("z") + ".";
+            out.put(prefix + "amount", fmt(node.getDouble("amount")));
+            out.put(prefix + "temperature", fmt(node.getDouble("temperature")));
+            var parts = node.getList("parts", Tag.TAG_COMPOUND);
+            for (int p = 0; p < parts.size(); p++) {
+                var part = parts.getCompound(p);
+                var gas = new GasSubstance(SpeciesIdentity.read(part), part.getString("formula"),
+                        part.getInt("color"), part.getDouble("density"));
+                out.put(prefix + "mol." + gas.identity().key(), fmt(part.getDouble("moles")));
+            }
+        }
+        var heat = checkpoint.heat().save(new CompoundTag(), null);
+        out.put("heat.latent", fmt(heat.getDouble("latent")));
+        out.put("heat.environment", fmt(heat.getDouble("environment")));
+        var environment = checkpoint.environment().save(new CompoundTag(), null);
+        out.put("environment.moles", fmt(environment.getDouble("environment_moles")));
+        out.put("environment.volume", fmt(environment.getDouble("environment_volume")));
+        var history = checkpoint.history("player");
+        var entries = history.getList("entries", Tag.TAG_COMPOUND);
+        out.put("exchanges.entries", Integer.toString(entries.size()));
+        out.put("exchanges.lastId", Long.toString(entries.isEmpty() ? -1
+                : entries.getCompound(entries.size() - 1).getLong("id")));
+        return out;
+    }
+
+    private static double molesOf(GasGrid.Node node, GasSubstance gas) {
+        var parcel = node.parts().get(gas);
+        return parcel == null ? 0.0 : parcel.moles();
+    }
+
+    private static void writeDat(Path path, CompoundTag data) throws IOException {
+        SharedConstants.tryDetectVersion();
+        var root = new CompoundTag();
+        root.put("data", data);
+        NbtUtils.addCurrentDataVersion(root);
+        NbtIo.writeCompressed(root, path);
+    }
+
+    private static String sha256(Path path) throws Exception {
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path));
+        var text = new StringBuilder();
+        for (byte value : digest) {
+            text.append(String.format("%02x", value & 0xFF));
+        }
+        return text.toString();
+    }
+
+    private static Path evidenceDir() throws IOException {
+        Path path = Path.of("build", "h1-r7-checkpoint-evidence");
+        Files.createDirectories(path);
+        return path;
+    }
+
+    @Test
+    void versionOneMigratesAndSurvivesTwoRestarts() throws Exception {
+        var v1 = versionOneSave();
+        var history = next(new CompoundTag(), 0);
+        var migrated = migrate(v1, history);
+        var baseline = snapshot(migrated);
+        var first = migrated.save(new CompoundTag(), null);
+        assertEquals(2, first.getInt("version"));
+
+        Path evidence = evidenceDir();
+        writeDat(evidence.resolve("checkpoint.v1.dat"), v1);
+        writeDat(evidence.resolve("checkpoint.v2.dat"), first);
+
+        var restartOne = FluidCheckpoint.load(first, null);
+        var firstSnapshot = snapshot(restartOne);
+        assertEquals(baseline, firstSnapshot);
+        var restartTwo = FluidCheckpoint.load(restartOne.save(new CompoundTag(), null), null);
+        var secondSnapshot = snapshot(restartTwo);
+        assertEquals(baseline, secondSnapshot);
+
+        var rows = new ArrayList<String>();
+        rows.add("stage\tkey\tvalue");
+        for (var entry : baseline.entrySet()) {
+            rows.add("migrated\t" + entry.getKey() + "\t" + entry.getValue());
+        }
+        for (var entry : firstSnapshot.entrySet()) {
+            rows.add("restart1\t" + entry.getKey() + "\t" + entry.getValue());
+        }
+        for (var entry : secondSnapshot.entrySet()) {
+            rows.add("restart2\t" + entry.getKey() + "\t" + entry.getValue());
+        }
+        rows.add("hash\tcheckpoint.v1.dat\t" + sha256(evidence.resolve("checkpoint.v1.dat")));
+        rows.add("hash\tcheckpoint.v2.dat\t" + sha256(evidence.resolve("checkpoint.v2.dat")));
+        Files.write(evidence.resolve("migration.tsv"), rows, StandardCharsets.UTF_8);
+
+        var cell = restartTwo.field().cell(OLD_FIELD_POS);
+        assertEquals(0.5, cell.volume(), 0.0);
+        assertEquals(312.5, cell.temperature(), 0.0);
+        assertEquals(1.25, cell.moles().get(MAIN_SPECIES), 0.0);
+        assertEquals(0.75, cell.moles().get(VARIANT_SPECIES), 0.0);
+        assertEquals(2.5, cell.atomMoles().get(ElementVariantKey.of(new ElementCount(1, 0, 2))), 0.0);
+        assertEquals(1.5, cell.atomMoles().get(ElementVariantKey.of(new ElementCount(2, 1, 2))), 0.0);
+
+        var states = restartTwo.reservoirs().save(new CompoundTag(), null).getList("states", Tag.TAG_COMPOUND);
+        var state = states.getCompound(0);
+        assertEquals(RESERVOIR_KEY, state.getString("fluid"));
+        assertEquals(1234.5, state.getDouble("heat"), 0.0);
+        assertEquals(6.0, state.getDouble("volume"), 0.0);
+        assertEquals(400.0, state.getDouble("heat_capacity"), 0.0);
+        var fractions = new TreeMap<String, Double>();
+        var species = state.getList("species", Tag.TAG_COMPOUND);
+        for (int i = 0; i < species.size(); i++) {
+            var part = species.getCompound(i);
+            fractions.put(readComposition(part.getCompound("composition")).canonicalKey(),
+                    part.getDouble("fraction"));
+        }
+        assertEquals(0.25, fractions.get(MAIN_SPECIES.canonicalKey()), 0.0);
+        assertEquals(0.75, fractions.get(VARIANT_SPECIES.canonicalKey()), 0.0);
+
+        var heat = restartTwo.heat().save(new CompoundTag(), null);
+        assertEquals(77.25, heat.getDouble("latent"), 0.0);
+        assertEquals(-33.5, heat.getDouble("environment"), 0.0);
+        var environment = restartTwo.environment().save(new CompoundTag(), null);
+        assertEquals(12.75, environment.getDouble("environment_moles"), 0.0);
+        assertEquals(3.5, environment.getDouble("environment_volume"), 0.0);
+        assertEquals(history, restartTwo.history("player"));
+
+        var restoredGas = GasSavedData.load(restartTwo.gas().save(new CompoundTag(), null), null);
+        var grid = new GasGrid();
+        restoredGas.bind(grid);
+        grid.refreshAvailability((x, y, z) -> true);
+        assertEquals(2, grid.inventorySize());
+        assertEquals(0, grid.nodes().size());
+        assertEquals(0.0, grid.totalMoles(), 0.0);
+        var byPosition = new TreeMap<Long, GasGrid.Node>();
+        for (var node : grid.inventory()) {
+            byPosition.put(BlockPos.asLong(node.x(), node.y(), node.z()), node);
+        }
+        var mainNode = byPosition.get(BlockPos.asLong(0, 0, 0));
+        var variantNode = byPosition.get(BlockPos.asLong(1, 0, 0));
+        assertNotNull(mainNode);
+        assertNotNull(variantNode);
+        assertEquals(2.0, molesOf(mainNode, MAIN_GAS), 0.0);
+        assertEquals(330.0, mainNode.temperature(), 0.0);
+        assertEquals(1.5, molesOf(variantNode, VARIANT_GAS), 0.0);
+        assertEquals(280.0, variantNode.temperature(), 0.0);
+    }
+
+    private record Segment(String name, Consumer<CompoundTag> corrupt) {
+    }
+
+    private static void removeFromSection(CompoundTag root, String section, String key) {
+        var sub = root.getCompound(section).copy();
+        sub.remove(key);
+        root.put(section, sub);
+    }
+
+    @Test
+    void eachDamagedSegmentKeepsEvidenceAndIsRejected() throws Exception {
+        var v2 = versionTwoSave();
+        Path evidence = evidenceDir();
+        Path original = evidence.resolve("checkpoint.original.dat");
+        writeDat(original, v2);
+        String originalHash = sha256(original);
+
+        var rows = new ArrayList<String>();
+        rows.add("segment\toriginal_sha256\tcorrupt_sha256\tresult");
+        for (var segment : List.of(
+                new Segment("field", tag -> removeFromSection(tag, "field", "cells")),
+                new Segment("reservoirs", tag -> removeFromSection(tag, "reservoirs", "states")),
+                new Segment("gas", tag -> removeFromSection(tag, "gas", "nodes")),
+                new Segment("heat", tag -> removeFromSection(tag, "heat", "latent")),
+                new Segment("environment", tag -> removeFromSection(tag, "environment", "environment_moles")),
+                new Segment("exchanges", tag -> tag.remove("exchanges")))) {
+            var damaged = v2.copy();
+            segment.corrupt().accept(damaged);
+            Path file = evidence.resolve("checkpoint.corrupt-" + segment.name() + ".dat");
+            writeDat(file, damaged);
+            String result;
+            try {
+                var root = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+                FluidCheckpoint.load(root.getCompound("data"), null);
+                result = "ACCEPTED";
+            } catch (Exception error) {
+                result = error.getClass().getSimpleName() + ": " + error.getMessage();
+            }
+            rows.add(segment.name() + "\t" + originalHash + "\t" + sha256(file) + "\t"
+                    + result.replace('\t', ' '));
+            assertTrue(result.startsWith("IllegalStateException"), segment.name() + " " + result);
+            assertTrue(Files.exists(file), segment.name());
+        }
+        assertEquals(6, rows.size() - 1);
+        Files.write(evidence.resolve("evidence.tsv"), rows, StandardCharsets.UTF_8);
     }
 }
