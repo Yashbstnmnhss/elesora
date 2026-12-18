@@ -213,4 +213,27 @@ cell.mixture(); // 期望保留两个变体
 - 实际：若 P_sat∈(1.8,18)，只有 B 过饱和却先凝出 A。
 - 普通模型处理：测试记录当前行为，未改分压模型。交 H1 决定是否改逐物种分压判饱和 + 结构匹配选择。
 
+### D0 单件/整栈质量单位重复计入（掉落物顺序 0，6 个反例）
+
+来源：`docs/systems/17-dropped-material-analysis.md` §10 顺序 0；测试 `H1DropUnitAuditTest`（提交 `31860f4`），权威仍按 `AGENTS.md`。普通模型只实测记录、未发明质量、未改生产。
+
+| 反例 | 输入 | 预期 | 实际 |
+|---|---|---|---|
+| 容器视图重复 | 满 cell：volume=1、mol=2、molarMass=12 | `sample + cell = 24` | `48`（`COMPOSITION` 是 `CONTENT_CELL` 的视图，不能相加） |
+| 上蜡部件重复 | 上蜡件：parts.base/finish 各 1 | `total + parts = 9,216,000` | `18,432,000`（`FINISH_ASSEMBLY.parts == total`，相加双倍） |
+| 质量三路同源 | MassLedger / Binding / MassAudit.volumeMassOf | 单一真相 | 三路同源必重复计入 |
+| 单件/整栈混用 | tooltip 每件质量 vs Form/热账整栈 | 单位一致 | 混用，需唯一持有者 |
+| 空 cell 无身份 | `sampleOf(EMPTY)` | 显式未知 | 抛 `NoSuchElementException` |
+| 壳体/内容所有权 | `containerStage` 的 `shell.mass()+contentMass` | 所有权确定 | 未定 |
+
+七类单位表、六类夹具实测、未覆盖项见 `build/h1-drop-audit-report.md`。交强模型决定统一质量查询、单位标定与重复计入边界；普通模型不自修。
+
+### D7 测重板红石兼容（掉落物顺序 7）
+
+- 16 组场景（轻质/重质板、实体数 0/1/2/10/11/15/16/150、单实体栈 64）全部 `期望 == vanilla == displayOff == displayOn`，**无反例**。
+- 1 实体 + 64 件栈 → 信号 1（板按实体数计，质量写回信号会立即暴露）。
+- 本工作树无 Elesora 测重显示生产代码，on/off 用只读实体观察替身；真实开关待强模型实现后复测。
+- 交强模型观察：vanilla `BasePressurePlateBlock.entityInside` 在板已按下时不向下重算，离开后靠 10 tick 计划 tick 下调；观察代码不得假定向下更新。
+- 测试/性能：`e86caa5`（H1DropLifecycleGameTests + H1DropPerfBenchmark），瓶颈为每观察者一次 AABB 查询（比纯聚合贵 950–2280 倍），详见 `build/h1-drop-perf-report.md`。
+
 > 三项 H1 都只提交最小反例与待决定问题，未修改生产代码、未改写存档 schema、未自行把整个模块交给强模型。普通模型继续按 `REFACTOR.md` 推进不依赖这些决定的任务。
