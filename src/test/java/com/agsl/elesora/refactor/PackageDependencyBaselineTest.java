@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PackageDependencyBaselineTest {
     static final Path ROOT = Path.of("src/main/java/com/agsl/elesora");
+    static final Path TEST_ROOT = Path.of("src/test/java/com/agsl/elesora");
     static final String PREFIX = "com.agsl.elesora.";
     static final List<String> KNOWN = List.of(
             "thermo", "substance", "reaction", "container", "binding",
@@ -67,7 +68,10 @@ class PackageDependencyBaselineTest {
         for (Edge edge : reverseEdges(sources())) {
             (edge.testFile() ? tests : production).add(edge.key());
         }
-        assertFalse(tests.isEmpty(), "main-source GameTests must be reported separately");
+        for (Edge edge : reverseEdges(gameTestSources())) {
+            tests.add(edge.key());
+        }
+        assertFalse(tests.isEmpty(), "GameTests must be reported separately");
         Set<String> overlap = new TreeSet<>(tests);
         overlap.retainAll(production);
         assertTrue(overlap.isEmpty(), "test edges must not be mixed into production edges: " + overlap);
@@ -195,6 +199,26 @@ class PackageDependencyBaselineTest {
             }
         }
         assertTrue(result.size() > 100, "architecture scan must see the source tree, saw " + result.size());
+        return result;
+    }
+
+    static List<Source> gameTestSources() throws IOException {
+        assertTrue(Files.isDirectory(TEST_ROOT), "test source tree not available from " + Path.of(".").toAbsolutePath());
+        List<Source> result = new ArrayList<>();
+        try (Stream<Path> walk = Files.walk(TEST_ROOT)) {
+            for (Path path : walk.filter(p -> p.toString().endsWith("GameTests.java")).sorted().toList()) {
+                String relative = TEST_ROOT.relativize(path).toString().replace('\\', '/');
+                String text = Files.readString(path, StandardCharsets.UTF_8);
+                Matcher matcher = PACKAGE.matcher(text);
+                assertTrue(matcher.find(), "missing package declaration: " + relative);
+                String declared = matcher.group(1);
+                assertTrue(declared.equals("com.agsl.elesora") || declared.startsWith(PREFIX),
+                        "unexpected package " + declared + " in " + relative);
+                String remainder = declared.equals("com.agsl.elesora") ? "" : declared.substring(PREFIX.length());
+                String className = path.getFileName().toString().replace(".java", "");
+                result.add(new Source(relative, remainder, className, text.lines().toList()));
+            }
+        }
         return result;
     }
 

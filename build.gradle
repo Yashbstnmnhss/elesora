@@ -110,6 +110,7 @@ neoForge {
         // multi mod projects should define one per mod
         "${mod_id}" {
             sourceSet(sourceSets.main)
+            sourceSet(sourceSets.test)
         }
     }
 }
@@ -293,6 +294,7 @@ sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
 
 tasks.named('test') {
     useJUnitPlatform()
+    exclude '**/*GameTests.class'
     classpath += sourceSets.main.compileClasspath
 }
 
