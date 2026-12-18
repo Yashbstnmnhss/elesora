@@ -466,33 +466,43 @@ class R05OuterValidationTest {
         byte[] before = rawOrMissing(dir);
         trace.add("file(before)=" + hashOrMissing(before));
         DimensionDataStorage storage = storage(dir);
-        BindingSavedData bindings = loadViaStorage(storage);
-        long fingerprint = currentFingerprint();
-        BindingSavedData.VersionDecision decision = bindings.decide(
-                TABLE.seed(), SALT, VersionInput.of(
-                        RulesReloadListener.contentHash(), RecipeGraph.fingerprint()));
-        trace.add("fingerprint(current)=" + fingerprint);
-        trace.add("decision=" + decision.decision() + " detail=" + decision.detail());
-        trace.add("loaded seed=" + bindings.seed() + " schema=" + bindings.schema()
-                + " compositions=" + bindings.compositions()
-                + " hasSnapshot=" + bindings.hasSnapshot()
-                + " seedMatches=" + bindings.seedMatches(TABLE.seed())
-                + " matches=" + bindings.matches(TABLE.seed(), fingerprint));
+        String decision = "REFUSED";
         String exception = null;
+        BindingSavedData bindings = null;
         try {
-            boolean rebuilt = runInit(bindings, storage, dir, trace);
-            trace.add("rebuilt=" + rebuilt);
+            bindings = BindingSavedData.get(storage, dir);
         } catch (Throwable error) {
             exception = error.getClass().getName() + ": " + error.getMessage();
-            trace.add("init exception=" + exception);
+            trace.add("BindingSavedData.get threw " + exception);
         }
-        try {
-            IOUtilities.waitUntilIOWorkerComplete();
-        } catch (Throwable error) {
-            String wait = error.getClass().getName() + ": " + error.getMessage();
-            trace.add("io wait exception=" + wait);
-            if (exception == null) {
-                exception = wait;
+        if (bindings != null) {
+            long fingerprint = currentFingerprint();
+            BindingSavedData.VersionDecision versionDecision = bindings.decide(
+                    TABLE.seed(), SALT, VersionInput.of(
+                            RulesReloadListener.contentHash(), RecipeGraph.fingerprint()));
+            decision = versionDecision.decision().name();
+            trace.add("fingerprint(current)=" + fingerprint);
+            trace.add("decision=" + versionDecision.decision() + " detail=" + versionDecision.detail());
+            trace.add("loaded seed=" + bindings.seed() + " schema=" + bindings.schema()
+                    + " compositions=" + bindings.compositions()
+                    + " hasSnapshot=" + bindings.hasSnapshot()
+                    + " seedMatches=" + bindings.seedMatches(TABLE.seed())
+                    + " matches=" + bindings.matches(TABLE.seed(), fingerprint));
+            try {
+                boolean rebuilt = runInit(bindings, storage, dir, trace);
+                trace.add("rebuilt=" + rebuilt);
+            } catch (Throwable error) {
+                exception = error.getClass().getName() + ": " + error.getMessage();
+                trace.add("init exception=" + exception);
+            }
+            try {
+                IOUtilities.waitUntilIOWorkerComplete();
+            } catch (Throwable error) {
+                String wait = error.getClass().getName() + ": " + error.getMessage();
+                trace.add("io wait exception=" + wait);
+                if (exception == null) {
+                    exception = wait;
+                }
             }
         }
         byte[] after = rawOrMissing(dir);
@@ -500,7 +510,7 @@ class R05OuterValidationTest {
         boolean overwritten = before != null
                 && (after == null || !java.util.Arrays.equals(before, after));
         trace.add("overwritten=" + overwritten);
-        return new Attempt(decision.decision().name(), overwritten, exception, before, after);
+        return new Attempt(decision, overwritten, exception, before, after);
     }
 
     @Test

@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RefactorCompileQueryAuditTest {
     private static final Path SOURCE_ROOT = Path.of("src/main/java");
+    private static final Path TEST_ROOT = Path.of("src/test/java");
     private static final String BASE = "com/agsl/elesora/";
     private static final String ELESORA = BASE + "Elesora.java";
 
@@ -221,6 +222,17 @@ class RefactorCompileQueryAuditTest {
                 String relative = SOURCE_ROOT.relativize(path).toString().replace('\\', '/');
                 files.add(new SourceFile(relative,
                         Files.readString(path, StandardCharsets.UTF_8).lines().toList()));
+            }
+        }
+        if (Files.isDirectory(TEST_ROOT)) {
+            try (Stream<Path> walk = Files.walk(TEST_ROOT)) {
+                List<Path> paths = walk.filter(path -> path.toString().endsWith("GameTests.java"))
+                        .sorted().toList();
+                for (Path path : paths) {
+                    String relative = TEST_ROOT.relativize(path).toString().replace('\\', '/');
+                    files.add(new SourceFile(relative,
+                            Files.readString(path, StandardCharsets.UTF_8).lines().toList()));
+                }
             }
         }
         return files;
