@@ -116,7 +116,10 @@ class H1R7GasFormulaDisplayTest {
         assertTrue(formReaction.contains("partnerCounts = GasFormula.parse(table, formula);"));
 
         String liquidBlock = source("materialize/liquid/SubstanceLiquidBlockEntity.java");
-        assertTrue(liquidBlock.contains("vapor = GasFormula.parse(table, formula);"));
+        assertTrue(liquidBlock.contains("vapor = GasFormula.parse(table, formula);")
+                        || liquidBlock.contains("LiquidPhaseChange.split(table, cell,"),
+                "SubstanceLiquidBlockEntity must either parse formula text or pass the full identity "
+                        + "through LiquidPhaseChange.Transfer");
 
         String elesora = source("Elesora.java");
         assertTrue(elesora.contains("GasFormula.parse(table, formula)"));
