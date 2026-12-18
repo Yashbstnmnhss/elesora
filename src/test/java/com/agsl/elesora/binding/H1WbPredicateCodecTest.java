@@ -437,16 +437,13 @@ class H1WbPredicateCodecTest {
 
     private static final class Capture implements AutoCloseable {
         private final org.apache.logging.log4j.core.Logger logger;
-        private final Level previous;
         private final CaptureAppender appender;
 
         private Capture() {
             logger = (org.apache.logging.log4j.core.Logger) LogManager.getLogger(
                     Elesora.LOGGER.getName());
-            previous = logger.getLevel();
             appender = new CaptureAppender();
             appender.start();
-            logger.setLevel(Level.ALL);
             logger.addAppender(appender);
         }
 
@@ -462,7 +459,6 @@ class H1WbPredicateCodecTest {
         public void close() {
             logger.removeAppender(appender);
             appender.stop();
-            logger.setLevel(previous);
         }
     }
 }
