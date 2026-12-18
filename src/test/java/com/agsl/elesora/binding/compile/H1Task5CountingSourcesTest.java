@@ -64,12 +64,12 @@ class H1Task5CountingSourcesTest {
     }
 
     @Test
-    void reactionDeltaCollapsesNonPrimaryVariant() {
+    void reactionDeltaPreservesNonPrimaryVariant() {
         List<ElementCount> base = List.of(new ElementCount(0, 7, 2));
         ReactionSpec spec = new ReactionSpec(id("reaction"), id("base"), id("product"),
                 Map.of(), null, "reaction");
         List<ElementCount> result = ReactionDelta.apply(table(), base, spec);
-        assertEquals(List.of(new ElementCount(0, 0, 1)), result);
+        assertEquals(List.of(new ElementCount(0, 7, 1)), result);
     }
 
     @Test

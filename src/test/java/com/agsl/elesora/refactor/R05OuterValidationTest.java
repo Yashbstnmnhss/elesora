@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -365,6 +366,13 @@ class R05OuterValidationTest {
         List<String> trace = new ArrayList<>();
         trace.add("case=D bad-field variant=-1");
         assertThrows(IllegalArgumentException.class, () -> BindingSavedData.load(data, null));
+        var guarded = Files.createDirectories(temp.resolve("guarded"));
+        writeDat(guarded, data);
+        var original = raw(guarded);
+        var guardedStorage = storage(guarded);
+        assertThrows(IllegalStateException.class, () -> BindingSavedData.get(guardedStorage, guarded));
+        guardedStorage.save();
+        assertArrayEquals(original, raw(guarded));
         trace.add("BindingSavedData.load(bad tag) -> IllegalArgumentException (parser rejects)");
         writeDat(dir, data);
         byte[] before = raw(dir);

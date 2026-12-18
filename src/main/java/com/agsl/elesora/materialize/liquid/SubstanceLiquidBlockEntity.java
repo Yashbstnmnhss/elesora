@@ -3,7 +3,6 @@ package com.agsl.elesora.materialize.liquid;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.container.ReactionEnvironment;
-import com.agsl.elesora.materialize.gas.engine.GasFormula;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.reaction.ReactionChannel;
 import com.agsl.elesora.reaction.ReactionContext;
@@ -40,7 +39,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.TreeSet;
 
 public class SubstanceLiquidBlockEntity extends BlockEntity {
     private static final String COMPOSITION_KEY = "composition";
@@ -435,41 +433,42 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         }
         HeatLedger.Report ledgerBefore = HeatLedger.report(level);
         FluidRules.Condensation rule = FluidRules.get().condensation();
-        Map<String, Double> species = FieldManager.gasSpeciesAt(level, worldPosition,
-                rule.radius());
-        String formula = null;
-        double best = -1.0;
-        for (String candidate : new TreeSet<>(species.keySet())) {
-            double partial = FieldManager.gasPartialPressure(level, worldPosition, rule.radius(),
-                    candidate);
-            if (partial > best) {
-                formula = candidate;
-                best = partial;
+        var grid = FieldManager.state(level).gasGrid();
+        double x = worldPosition.getX() + 0.5;
+        double y = worldPosition.getY() + 0.5;
+        double z = worldPosition.getZ() + 0.5;
+        double temperature = FieldManager.temperatureAt(level, worldPosition);
+        GasSubstance chosen = null;
+        double moles = 0.0;
+        var pressures = grid.pressuresBySpecies(x, y, z, rule.radius());
+        var ordered = new ArrayList<>(pressures.keySet());
+        ordered.sort(java.util.Comparator.comparing(value -> value.identity().key()));
+        for (var candidate : ordered) {
+            if (candidate.counts().isEmpty()) {
+                continue;
+            }
+            var compound = CompoundGenerator.create(table, candidate.counts());
+            if (compound == null) {
+                continue;
+            }
+            double saturation = LiquidVapour.saturationPressure(compound, temperature);
+            double available = LiquidVapour.condensationMoles(pressures.get(candidate), saturation, rule.moles());
+            if (available > moles) {
+                chosen = candidate;
+                moles = available;
             }
         }
-        if (formula == null) {
+        if (chosen == null) {
             return false;
         }
-        double partial = FieldManager.gasPartialPressure(level, worldPosition, rule.radius(),
-                formula);
-        double temperature = FieldManager.temperatureAt(level, worldPosition);
-        double saturation = LiquidVapour.saturationPressure(table, formula, temperature);
-        double moles = LiquidVapour.condensationMoles(partial, saturation, rule.moles());
-        if (moles <= 0.0) {
-            return false;
-        }
-        List<ElementCount> vapor;
-        try {
-            vapor = GasFormula.parse(table, formula);
-        } catch (IllegalArgumentException error) {
-            return false;
-        }
-        double concentration = ContentCell.molesPerVolume(table, new CompositionData(formula, vapor));
+        double concentration = ContentCell.molesPerVolume(table,
+                new CompositionData(chosen.formula(), chosen.identity()));
         double requested = Math.min(moles, (LiquidVolume.FULL - cell.volume()) * concentration);
         if (requested <= 0.0) {
             return false;
         }
-        var collected = FieldManager.state(level).collectGas(worldPosition, rule.radius(), formula, requested);
+        Map<GasSubstance, Double> collected = new LinkedHashMap<>();
+        grid.absorbIdentity(x, y, z, rule.radius(), chosen.identity(), requested, collected);
         if (collected.isEmpty()) {
             return false;
         }

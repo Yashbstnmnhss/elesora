@@ -8,6 +8,7 @@ import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.resources.ResourceLocation;
 
+import com.agsl.elesora.substance.compound.ElementVariantKey;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -17,9 +18,9 @@ public final class ReactionDelta {
     }
 
     public static List<ElementCount> apply(ElementTable table, List<ElementCount> base, ReactionSpec reaction) {
-        Map<Integer, Integer> counts = new TreeMap<>();
+        Map<ElementVariantKey, Integer> counts = new TreeMap<>();
         for (ElementCount count : base) {
-            counts.merge(count.elementIndex(), count.count(), Integer::sum);
+            counts.merge(ElementVariantKey.of(count), count.count(), Integer::sum);
         }
         for (Map.Entry<String, Double> entry : reaction.add().entrySet()) {
             int amount = Math.max(1, (int) Math.round(entry.getValue()));
@@ -33,7 +34,7 @@ public final class ReactionDelta {
             }
             if (medium != null && !medium.isEmpty()) {
                 for (ElementCount count : medium) {
-                    counts.merge(count.elementIndex(), count.count() * amount, Integer::sum);
+                    counts.merge(ElementVariantKey.of(count), count.count() * amount, Integer::sum);
                 }
                 continue;
             }
@@ -41,8 +42,8 @@ public final class ReactionDelta {
             if (element < 0) {
                 continue;
             }
-            counts.merge(element, amount, Integer::sum);
+            counts.merge(new ElementVariantKey(element, 0), amount, Integer::sum);
         }
-        return Conservation.reduceCounts(counts);
+        return Conservation.reduceVariants(counts);
     }
 }

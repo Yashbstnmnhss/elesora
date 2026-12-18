@@ -11,6 +11,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GasDepositTest {
     @Test
+    void identityPressureAndWithdrawalStaySeparate() {
+        var grid = new GasGrid();
+        var left = new GasSubstance(new com.agsl.elesora.substance.compound.SpeciesIdentity(
+                List.of(new com.agsl.elesora.substance.compound.ElementCount(0, 1)), java.util.Optional.of(11L)),
+                "X", 1, 1);
+        var right = new GasSubstance(new com.agsl.elesora.substance.compound.SpeciesIdentity(
+                List.of(new com.agsl.elesora.substance.compound.ElementCount(0, 1)), java.util.Optional.of(22L)),
+                "X", 1, 1);
+        assertTrue(grid.tryDeposit(0, 0, 0, Map.of(left, 0.5, right, 5.0), 300));
+        var pressure = grid.pressuresBySpecies(0.5, 0.5, 0.5, 1);
+        assertEquals(10, pressure.get(right) / pressure.get(left), 1e-9);
+        var collected = new java.util.LinkedHashMap<GasSubstance, Double>();
+        assertEquals(0.5, grid.absorbIdentity(0.5, 0.5, 0.5, 1, right.identity(), 0.5, collected), 1e-9);
+        assertEquals(Map.of(right, 0.5), collected);
+        assertEquals(0.5, grid.nodeAt(0, 0, 0).parts().get(left).moles(), 1e-9);
+    }
+
+    @Test
     void unloadedNodesAreFrozenAndOnlyResumeOnceAfterSave() {
         var grid = new GasGrid();
         var trace = GasSubstance.synthetic(12, 1.2);

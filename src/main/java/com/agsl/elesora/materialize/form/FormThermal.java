@@ -139,6 +139,10 @@ public final class FormThermal {
         if (level == null || table == null || stack == null || stack.isEmpty() || pos == null) {
             return false;
         }
+        if (stack.has(ElesoraComponents.CONTENT_CELL.get())
+                || stack.has(ElesoraComponents.FINISH_ASSEMBLY.get())) {
+            return false;
+        }
         CompositionData material = stack.get(ElesoraComponents.COMPOSITION.get());
         if (material == null || material.empty()) {
             return false;
@@ -153,12 +157,26 @@ public final class FormThermal {
         HeatLedger.Report before = HeatLedger.report(level);
         double moleAmount = FormKineticsRules.Holder.get().reactionMoles();
         if (state.phase() == Phase.LIQUID) {
-            LiquidFieldManager.add(level, pos, material, moleAmount, LiquidVolume.FULL, temperature);
+            var content = ContentCell.of(material, moleAmount, LiquidVolume.FULL, temperature);
+            if (!LiquidFieldManager.insertExact(level, pos, content, () -> {
+                if (stack.isEmpty() || !material.equals(stack.get(ElesoraComponents.COMPOSITION.get()))) {
+                    return false;
+                }
+                stack.shrink(1);
+                return true;
+            })) {
+                return false;
+            }
         } else if (!FieldManager.state(level).gasGrid().tryDeposit(pos.getX(), pos.getY(), pos.getZ(),
-                Map.of(GasSubstance.of(table, material.identity()), moleAmount), temperature)) {
+                Map.of(GasSubstance.of(table, material.identity()), moleAmount), temperature, () -> {
+                    if (stack.isEmpty() || !material.equals(stack.get(ElesoraComponents.COMPOSITION.get()))) {
+                        return false;
+                    }
+                    stack.shrink(1);
+                    return true;
+                })) {
             return false;
         }
-        stack.shrink(1);
         HeatLedger.Report after = HeatLedger.report(level);
         HeatLedger.addEnvironment(level, before.total() - after.total());
         return true;

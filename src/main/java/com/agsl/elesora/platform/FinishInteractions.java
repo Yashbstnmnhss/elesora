@@ -138,7 +138,7 @@ public final class FinishInteractions {
             data.putString("item", id.toString());
             data.put("total", CompositionData.CODEC.encodeStart(NbtOps.INSTANCE,
                     product.get(ElesoraComponents.COMPOSITION.get())).getOrThrow());
-        } else if (FormMaterializer.separateOne(product.copy()).isPresent()) {
+        } else if (FormMaterializer.planSeparation(product).isPresent()) {
             data.putString("item", id.toString());
             data.put("parts", FinishAssembly.CODEC.encodeStart(NbtOps.INSTANCE,
                     product.get(ElesoraComponents.FINISH_ASSEMBLY.get())).getOrThrow());
@@ -277,7 +277,7 @@ public final class FinishInteractions {
         }
         stack.set(ElesoraComponents.FINISH_ASSEMBLY.get(), parts.get());
         stack.set(ElesoraComponents.COMPOSITION.get(), total.get());
-        if (FormMaterializer.separateOne(stack.copy()).isPresent()) {
+        if (FormMaterializer.planSeparation(stack).isPresent()) {
             matches.getFirst().setItem(stack);
         }
     }

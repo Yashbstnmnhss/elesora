@@ -16,6 +16,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtUtils;
@@ -448,5 +449,25 @@ class FluidCheckpointTest {
         }
         assertEquals(6, rows.size() - 1);
         Files.write(evidence.resolve("evidence.tsv"), rows, StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void invalidRecoveryLeavesNoPartialPlan() {
+        var zero = new CompoundTag();
+        var valid = next(next(zero, 0), 1);
+        var entries = valid.getList("entries", Tag.TAG_COMPOUND);
+        entries.getCompound(1).getList("slots", Tag.TAG_COMPOUND)
+                .getCompound(0).put("before", stack(99));
+        var staged = new TreeMap<Integer, CompoundTag>();
+        staged.put(7, stack(8));
+        assertFalse(PlayerFluidExchange.plan(valid, zero, staged, slot -> stack(0)));
+        assertEquals(Map.of(7, stack(8)), staged);
+
+        var duplicate = next(zero, 0);
+        var slots = duplicate.getList("entries", Tag.TAG_COMPOUND)
+                .getCompound(0).getList("slots", Tag.TAG_COMPOUND);
+        slots.add(slots.getCompound(0).copy());
+        assertFalse(PlayerFluidExchange.plan(duplicate, zero, staged, slot -> stack(0)));
+        assertEquals(Map.of(7, stack(8)), staged);
     }
 }

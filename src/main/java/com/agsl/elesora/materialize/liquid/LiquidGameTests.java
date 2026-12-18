@@ -39,6 +39,36 @@ public final class LiquidGameTests {
     private LiquidGameTests() {
     }
 
+    @GameTest(template = "empty")
+    public static void exactInsertionRejectsWithoutConsumingSource(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(CENTER);
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        var field = ContentField.get(level);
+        var original = ContentCell.of(new CompositionData("a", List.of(new ElementCount(0, 1))), 1, 0.75, 300);
+        var offered = ContentCell.of(new CompositionData("b", List.of(new ElementCount(1, 1))), 1, 0.5, 300);
+        var calls = new int[1];
+        field.put(pos, original);
+        if (LiquidFieldManager.insertExact(level, pos, offered, () -> { calls[0]++; return true; })
+                || calls[0] != 0 || !field.cell(pos).equals(original)) {
+            helper.fail("full target consumed source or changed inventory");
+            return;
+        }
+        var accepted = ContentCell.of(offered.moles().keySet().iterator().next(), 0.25, 0.125, 300);
+        if (LiquidFieldManager.insertExact(level, pos, accepted, () -> false)
+                || !field.cell(pos).equals(original)) {
+            helper.fail("rejected source changed target");
+            return;
+        }
+        if (!LiquidFieldManager.insertExact(level, pos, accepted, () -> { calls[0]++; return true; })
+                || calls[0] != 1 || Math.abs(field.cell(pos).totalMoles() - 1.25) > 1.0e-9) {
+            helper.fail("accepted source did not arrive exactly once");
+            return;
+        }
+        field.put(pos, ContentCell.EMPTY);
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_placesCarrierWithComposition")
     public static void placesCarrierWithComposition(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

@@ -18,6 +18,44 @@ public final class FormMaterializer {
     public record Separated(ItemStack base, ItemStack finish) {}
 
     public static Optional<Separated> separateOne(ItemStack source) {
+        return planSeparation(source).flatMap(plan -> plan.commit(source, true));
+    }
+
+    public static final class SeparationPlan {
+        private final ItemStack original;
+        private final ItemStack base;
+        private final ItemStack finish;
+        private boolean committed;
+
+        private SeparationPlan(ItemStack original, ItemStack base, ItemStack finish) {
+            this.original = original.copy();
+            this.base = base.copy();
+            this.finish = finish.copy();
+        }
+
+        public Separated preview() {
+            return new Separated(base.copy(), finish.copy());
+        }
+
+        public Optional<Separated> commit(ItemStack source, boolean acceptsBoth) {
+            if (committed || !acceptsBoth || source == null || !ItemStack.matches(original, source)) {
+                return Optional.empty();
+            }
+            var current = planSeparation(source);
+            if (current.isEmpty() || !ItemStack.matches(base, current.get().base)
+                    || !ItemStack.matches(finish, current.get().finish)) {
+                return Optional.empty();
+            }
+            committed = true;
+            source.shrink(1);
+            return Optional.of(preview());
+        }
+    }
+
+    public static Optional<SeparationPlan> planSeparation(ItemStack source) {
+        if (source == null) {
+            return Optional.empty();
+        }
         if (source.isEmpty() || source.has(ElesoraComponents.CONTENT_CELL.get())) {
             return Optional.empty();
         }
@@ -36,9 +74,7 @@ public final class FormMaterializer {
         }
         base.get().set(ElesoraComponents.COMPOSITION.get(), parts.base());
         finish.get().set(ElesoraComponents.COMPOSITION.get(), parts.finish());
-        var separated = Optional.of(new Separated(base.get(), finish.get()));
-        source.shrink(1);
-        return separated;
+        return Optional.of(new SeparationPlan(source, base.get(), finish.get()));
     }
 
     public record Materialized(ResourceLocation form, CompositionData material, ItemStack stack) {

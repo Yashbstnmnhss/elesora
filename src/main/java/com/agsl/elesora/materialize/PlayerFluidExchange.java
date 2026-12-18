@@ -16,6 +16,7 @@ import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 import java.util.Map;
+import java.util.HashSet;
 import java.util.TreeMap;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
@@ -91,7 +92,13 @@ public final class PlayerFluidExchange {
 
     public static boolean reconcileChunk(ServerLevel level, LevelChunk chunk, Player player,
                                          AttachmentType<CompoundTag> type) {
+        if (!chunk.hasData(type) && !player.getPersistentData().contains(Player.PERSISTED_NBT_TAG)) {
+            return true;
+        }
         var owner = key(level, chunk);
+        if (!chunk.hasData(type) && !player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).contains(owner)) {
+            return true;
+        }
         var world = chunk.hasData(type) ? chunk.getData(type).getCompound(player.getStringUUID()) : new CompoundTag();
         return reconcile(level, player, owner, world);
     }
@@ -233,30 +240,35 @@ public final class PlayerFluidExchange {
                 || !journal.getCompound(start - 1).equals(last(forward ? local : world)))) {
             return false;
         }
+        var candidate = new TreeMap<>(staged);
         for (int i = 0; i < count; i++) {
             var row = journal.getCompound(forward ? start + i : journal.size() - 1 - i);
-            if (row.getLong("id") != (forward ? current + i + 1 : current - i)) {
+            if (!row.contains("id", Tag.TAG_LONG)
+                    || row.getLong("id") != (forward ? current + i + 1 : current - i)) {
                 return false;
             }
             var slots = row.getList("slots", Tag.TAG_COMPOUND);
             if (slots.isEmpty() || slots.size() > 2) {
                 return false;
             }
+            var seen = new HashSet<Integer>();
             for (int j = 0; j < slots.size(); j++) {
                 var change = slots.getCompound(j);
                 int index = change.getInt("slot");
                 if (!change.contains("slot", Tag.TAG_INT) || !change.contains("before", Tag.TAG_COMPOUND)
-                        || !change.contains("after", Tag.TAG_COMPOUND)) {
+                        || !change.contains("after", Tag.TAG_COMPOUND) || !seen.add(index)) {
                     return false;
                 }
                 var expected = change.getCompound(forward ? "before" : "after");
-                var actual = staged.containsKey(index) ? staged.get(index) : read.apply(index);
+                var actual = candidate.containsKey(index) ? candidate.get(index) : read.apply(index);
                 if (!expected.equals(actual)) {
                     return false;
                 }
-                staged.put(index, change.getCompound(forward ? "after" : "before"));
+                candidate.put(index, change.getCompound(forward ? "after" : "before"));
             }
         }
+        staged.clear();
+        staged.putAll(candidate);
         return true;
     }
 }

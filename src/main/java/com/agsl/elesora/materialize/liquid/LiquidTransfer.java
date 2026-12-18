@@ -1,8 +1,12 @@
 package com.agsl.elesora.materialize.liquid;
 
+import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.materialize.InventoryTransfer;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import com.agsl.elesora.substance.element.ElementTable;
 
 import java.util.LinkedHashMap;
+import java.util.Map;
 
 record LiquidTransfer(ContentCell source, ContentCell target) {
     static LiquidTransfer plan(ElementTable table, ContentCell source, ContentCell target,
@@ -17,11 +21,19 @@ record LiquidTransfer(ContentCell source, ContentCell target) {
         var split = SubstanceLiquidBlockEntity.split(source, volume);
         var moved = split.portion();
         if (moved.moles().size() != source.moles().size()
-                || !LiquidPhaseChange.debited(source, split.remaining(), moved.moles())) {
+                || !LiquidPhaseChange.debited(source, split.remaining(), moved.moles())
+                || InventoryTransfer.plan(identities(source.moles()), identities(target.moles()),
+                identities(moved.moles())).isEmpty()) {
             return null;
         }
         ContentCell credited = credit(table, target, moved);
         return credited == null ? null : new LiquidTransfer(split.remaining(), credited);
+    }
+
+    private static Map<SpeciesIdentity, Double> identities(Map<CompositionData, Double> amounts) {
+        Map<SpeciesIdentity, Double> result = new LinkedHashMap<>();
+        amounts.forEach((species, amount) -> result.merge(species.identity(), amount, Double::sum));
+        return result;
     }
 
     static ContentCell credit(ElementTable table, ContentCell target, ContentCell moved) {

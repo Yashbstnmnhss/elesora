@@ -37,6 +37,7 @@ final class LiquidJournal {
     private static final long MAX_FILE = 64L << 20;
     private final Path file;
     private final Map<Long, List<Entry>> history = new TreeMap<>();
+    private final Map<Long, Map<Long, Entry>> frames = new TreeMap<>();
     private final Map<Long, Long> frameEnds = new TreeMap<>();
     private long startupSequence;
     private boolean acknowledged;
@@ -47,6 +48,8 @@ final class LiquidJournal {
 
     record State(long generation, long revision, ContentCell cell) {}
     record Entry(long pos, State before, State after) {}
+    enum RecoveryStatus { READY, MISSING, CONFLICT, BUDGET, UNAVAILABLE }
+    record RecoveryPlan(RecoveryStatus status, Map<BlockPos, State> updates, List<BlockPos> missing) {}
 
     static LiquidJournal get(ServerLevel level) {
         return OPEN.computeIfAbsent(level, key -> new LiquidJournal(DimensionType.getStorageFolder(
@@ -128,6 +131,7 @@ final class LiquidJournal {
         for (var entry : entries.values()) {
             history.computeIfAbsent(entry.pos(), key -> new ArrayList<>()).add(entry);
         }
+        frames.put(id, Map.copyOf(entries));
         sequence = id;
     }
 
@@ -184,12 +188,77 @@ final class LiquidJournal {
         Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         frameEnds.clear();
         frameEnds.putAll(offsets);
+        frames.keySet().retainAll(retain);
         end = offsets.lastEntry().getValue();
         observedSize = end;
     }
 
     long nextGeneration() {
         return sequence + 1;
+    }
+
+    RecoveryPlan planRecovery(BlockPos root, Map<BlockPos, State> available, int budget) {
+        if (failed || root == null || available == null || available.get(root) == null) {
+            return new RecoveryPlan(RecoveryStatus.UNAVAILABLE, Map.of(), List.of());
+        }
+        var positions = new TreeSet<BlockPos>();
+        var pending = new TreeSet<BlockPos>();
+        var selected = new TreeSet<Long>();
+        var missing = new TreeSet<BlockPos>();
+        positions.add(root);
+        pending.add(root);
+        while (!pending.isEmpty()) {
+            BlockPos pos = pending.pollFirst();
+            State saved = available.get(pos);
+            if (saved == null) {
+                missing.add(pos);
+                continue;
+            }
+            for (var entry : history.getOrDefault(pos.asLong(), List.of())) {
+                long id = entry.after().revision();
+                if (entry.before().generation() != saved.generation()
+                        || !selected.add(id)) {
+                    continue;
+                }
+                if (selected.size() > budget) {
+                    return new RecoveryPlan(RecoveryStatus.BUDGET, Map.of(), List.of());
+                }
+                var frame = frames.get(id);
+                if (frame == null) {
+                    return new RecoveryPlan(RecoveryStatus.UNAVAILABLE, Map.of(), List.of());
+                }
+                for (long raw : frame.keySet()) {
+                    var member = BlockPos.of(raw);
+                    if (positions.add(member)) {
+                        pending.add(member);
+                    }
+                }
+            }
+        }
+        if (!missing.isEmpty()) {
+            return new RecoveryPlan(RecoveryStatus.MISSING, Map.of(), List.copyOf(missing));
+        }
+        var result = new TreeMap<BlockPos, State>();
+        for (var pos : positions) {
+            result.put(pos, available.get(pos));
+        }
+        for (long id : selected) {
+            for (var entry : frames.get(id).values()) {
+                var pos = BlockPos.of(entry.pos());
+                var current = result.get(pos);
+                if (current == null || current.generation() != entry.before().generation()) {
+                    return new RecoveryPlan(RecoveryStatus.CONFLICT, Map.of(), List.of());
+                }
+                if (current.revision() >= id) {
+                    continue;
+                }
+                if (!current.equals(entry.before())) {
+                    return new RecoveryPlan(RecoveryStatus.CONFLICT, Map.of(), List.of());
+                }
+                result.put(pos, entry.after());
+            }
+        }
+        return new RecoveryPlan(RecoveryStatus.READY, Map.copyOf(result), List.of());
     }
 
     State recover(BlockPos pos, State saved) {
@@ -200,7 +269,7 @@ final class LiquidJournal {
             }
             if (!entry.before().equals(result)) {
                 LOG.warn("Liquid recovery conflict at {} revision {}, retaining saved inventory", pos, result.revision());
-                break;
+                return saved;
             }
             result = entry.after();
         }

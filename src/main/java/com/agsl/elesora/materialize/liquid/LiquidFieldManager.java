@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 public final class LiquidFieldManager {
     private static final List<Direction> SPILL_ORDER = List.of(Direction.DOWN, Direction.NORTH,
@@ -175,6 +176,28 @@ public final class LiquidFieldManager {
         return rejectedVolume > 0.0
                 ? new ContentCell(rejectedVolume, rejected, cell.temperature())
                 : ContentCell.EMPTY;
+    }
+
+    public static boolean insertExact(ServerLevel level, BlockPos pos, ContentCell cell,
+                                      BooleanSupplier consume) {
+        if (level == null || pos == null || cell == null || cell.empty() || consume == null
+                || !level.hasChunkAt(pos) || Reservoir.entryAt(level, pos) != null) {
+            return false;
+        }
+        ContentField field = ContentField.get(level);
+        ContentCell before = field.cell(pos);
+        double capacity = capacity(level, pos);
+        if (cell.volume() > capacity - before.volume()) {
+            return false;
+        }
+        ContentCell after = LiquidTransfer.credit(ElementTableHolder.get(), before, cell);
+        if (after == null || !consume.getAsBoolean()) {
+            return false;
+        }
+        field.put(pos, after);
+        clearWaterlogged(level, pos);
+        sync(level, pos);
+        return true;
     }
 
     static double addBatch(ServerLevel level, BlockPos pos, CompositionData species,

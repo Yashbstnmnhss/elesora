@@ -8,6 +8,8 @@ import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.Optional;
+
 public final class FormPhysical {
     private FormPhysical() {
     }
@@ -33,11 +35,37 @@ public final class FormPhysical {
     }
 
     public static double mass(ElementTable table, CompositionData material, ResourceLocation form) {
-        if (table == null || material == null || material.empty() || form == null) {
-            return 0.0;
+        return quantity(table, material, form, 1).map(Quantity::mass).orElse(0.0);
+    }
+
+    public record Quantity(double moles, double mass) {
+    }
+
+    public static Optional<Quantity> quantity(ElementTable table, CompositionData material,
+                                               ResourceLocation form, int count) {
+        if (table == null || material == null || material.empty() || form == null || count <= 0) {
+            return Optional.empty();
         }
-        return CompoundMetrics.of(table, material.counts()).mass()
-                * FormConversion.units(form);
+        int units = FormConversion.units(form);
+        if (units <= 0 || material.counts().stream().anyMatch(atom -> atom.elementIndex() < 0
+                || atom.elementIndex() >= table.elements().size() || atom.count() <= 0)) {
+            return Optional.empty();
+        }
+        double moles = (double) units * count;
+        double mass = CompoundMetrics.of(table, material.counts()).mass() * moles;
+        if (!Double.isFinite(moles) || !Double.isFinite(mass) || mass <= 0.0) {
+            return Optional.empty();
+        }
+        return Optional.of(new Quantity(moles, mass));
+    }
+
+    public static Optional<Quantity> quantity(ItemStack stack, ElementTable table) {
+        FormMaterializer.Materialized materialized = FormMaterializer.extract(stack).orElse(null);
+        if (materialized == null || stack.has(ElesoraComponents.CONTENT_CELL.get())
+                || stack.has(ElesoraComponents.FINISH_ASSEMBLY.get())) {
+            return Optional.empty();
+        }
+        return quantity(table, materialized.material(), materialized.form(), stack.getCount());
     }
 
     public static double mass(ItemStack stack, ElementTable table) {

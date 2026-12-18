@@ -18,6 +18,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.dimension.DimensionType;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -62,9 +66,18 @@ public final class BindingSavedData extends SavedData {
     }
 
     public static BindingSavedData get(ServerLevel level) {
-        SavedData.Factory<BindingSavedData> factory = new SavedData.Factory<>(
-                BindingSavedData::new, BindingSavedData::load, DataFixTypes.LEVEL);
-        DimensionDataStorage storage = level.getDataStorage();
+        var folder = DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT));
+        return get(level.getDataStorage(), folder.resolve("data"));
+    }
+
+    public static BindingSavedData get(DimensionDataStorage storage, Path folder) {
+        SavedData.Factory<BindingSavedData> factory = new SavedData.Factory<>(() -> {
+            var path = folder.resolve(NAME + ".dat");
+            if (!Files.notExists(path)) {
+                throw new IllegalStateException("Refusing to overwrite unreadable binding snapshot " + path);
+            }
+            return new BindingSavedData();
+        }, BindingSavedData::load, DataFixTypes.LEVEL);
         return storage.computeIfAbsent(factory, NAME);
     }
 

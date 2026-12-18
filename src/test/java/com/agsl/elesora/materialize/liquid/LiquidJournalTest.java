@@ -94,6 +94,71 @@ class LiquidJournalTest {
     }
 
     @Test
+    void laterConflictKeepsOriginalSnapshotWithoutPartialReplay() {
+        Path path = dir.resolve("conflict.wal");
+        var journal = new LiquidJournal(path);
+        assertEquals(1, journal.commit(Map.of(LEFT, L), Map.of(LEFT, MID)));
+        var changedAfterFirst = new LiquidJournal.State(1, 1, LOW);
+        assertEquals(2, journal.commit(Map.of(LEFT, changedAfterFirst), Map.of(LEFT, FULL)));
+        var restarted = new LiquidJournal(path);
+        assertSame(L, restarted.recover(LEFT, L));
+        assertEquals(new LiquidJournal.State(1, 2, FULL), restarted.recover(LEFT, changedAfterFirst));
+    }
+
+    @Test
+    void groupRecoveryRequiresEveryMemberAndDoesNotPublishConflicts() {
+        Path path = dir.resolve("group.wal");
+        var journal = new LiquidJournal(path);
+        assertEquals(1, journal.commit(Map.of(LEFT, L, RIGHT, R), Map.of(LEFT, MID, RIGHT, MID)));
+        var restart = new LiquidJournal(path);
+        var missing = restart.planRecovery(LEFT, Map.of(LEFT, L), 10);
+        assertEquals(LiquidJournal.RecoveryStatus.MISSING, missing.status());
+        assertEquals(List.of(RIGHT), missing.missing());
+        assertTrue(missing.updates().isEmpty());
+        var conflict = restart.planRecovery(LEFT, Map.of(LEFT, L, RIGHT,
+                new LiquidJournal.State(1, 0, FULL)), 10);
+        assertEquals(LiquidJournal.RecoveryStatus.CONFLICT, conflict.status());
+        assertTrue(conflict.updates().isEmpty());
+        var replaced = restart.planRecovery(LEFT, Map.of(LEFT, L, RIGHT,
+                new LiquidJournal.State(2, 0, LOW)), 10);
+        assertEquals(LiquidJournal.RecoveryStatus.CONFLICT, replaced.status());
+        var ready = restart.planRecovery(LEFT, Map.of(LEFT, L, RIGHT,
+                new LiquidJournal.State(1, 1, MID)), 10);
+        assertEquals(LiquidJournal.RecoveryStatus.READY, ready.status());
+        assertEquals(Map.of(LEFT, new LiquidJournal.State(1, 1, MID),
+                RIGHT, new LiquidJournal.State(1, 1, MID)), ready.updates());
+        var newerRoot = restart.planRecovery(RIGHT, Map.of(LEFT, L, RIGHT,
+                new LiquidJournal.State(1, 1, MID)), 10);
+        assertEquals(LiquidJournal.RecoveryStatus.READY, newerRoot.status());
+        assertEquals(ready.updates(), newerRoot.updates());
+        assertEquals(LiquidJournal.RecoveryStatus.BUDGET,
+                restart.planRecovery(LEFT, Map.of(LEFT, L, RIGHT, R), 0).status());
+    }
+
+    @Test
+    void groupRecoveryChecksConnectedFramesBeforePublishing() {
+        Path path = dir.resolve("connected.wal");
+        var journal = new LiquidJournal(path);
+        assertEquals(1, journal.commit(Map.of(LEFT, L, RIGHT, R), Map.of(LEFT, MID, RIGHT, MID)));
+        var leftAfter = new LiquidJournal.State(1, 1, MID);
+        var other = LEFT.west();
+        var newMember = new LiquidJournal.State(1, 0, LOW);
+        assertEquals(2, journal.commit(Map.of(LEFT, leftAfter, other, newMember),
+                Map.of(LEFT, FULL, other, MID)));
+        var restart = new LiquidJournal(path);
+        var incomplete = restart.planRecovery(RIGHT, Map.of(LEFT, L, RIGHT, R), 10);
+        assertEquals(LiquidJournal.RecoveryStatus.MISSING, incomplete.status());
+        assertEquals(List.of(other), incomplete.missing());
+        var ready = restart.planRecovery(RIGHT, Map.of(LEFT, L, RIGHT, R, other, newMember), 10);
+        assertEquals(LiquidJournal.RecoveryStatus.READY, ready.status());
+        assertEquals(new LiquidJournal.State(1, 2, FULL), ready.updates().get(LEFT));
+        assertEquals(new LiquidJournal.State(1, 1, MID), ready.updates().get(RIGHT));
+        assertEquals(new LiquidJournal.State(1, 2, MID), ready.updates().get(other));
+        assertEquals(LiquidJournal.RecoveryStatus.BUDGET,
+                restart.planRecovery(RIGHT, Map.of(LEFT, L, RIGHT, R, other, newMember), 1).status());
+    }
+
+    @Test
     void incompleteFrameCannotAuthorizeEitherSide() throws IOException {
         Path path = dir.resolve("flow.wal");
         var before = Map.of(LEFT, L, RIGHT, R);

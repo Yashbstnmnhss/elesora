@@ -537,7 +537,19 @@ public final class GasGrid {
 
     public double absorb(double x, double y, double z, double radius, String formula,
                          double amount, Map<GasSubstance, Double> collected) {
-        if (!Double.isFinite(amount) || amount <= 0.0 || formula == null || formula.isEmpty()) {
+        return absorbMatching(x, y, z, radius, formula, null, amount, collected);
+    }
+
+    public double absorbIdentity(double x, double y, double z, double radius,
+                                 com.agsl.elesora.substance.compound.SpeciesIdentity identity,
+                                 double amount, Map<GasSubstance, Double> collected) {
+        return absorbMatching(x, y, z, radius, null, identity, amount, collected);
+    }
+
+    private double absorbMatching(double x, double y, double z, double radius, String formula,
+                                  com.agsl.elesora.substance.compound.SpeciesIdentity identity,
+                                  double amount, Map<GasSubstance, Double> collected) {
+        if (!Double.isFinite(amount) || amount <= 0.0 || identity == null && (formula == null || formula.isEmpty())) {
             return 0.0;
         }
         double radiusSq = radius * radius;
@@ -572,7 +584,7 @@ public final class GasGrid {
             }
             for (Map.Entry<GasSubstance, GasParcel> entry : ordered) {
                 GasParcel parcel = entry.getValue();
-                if (entry.getKey().formula().equals(formula) && remaining > 0.0) {
+                if ((identity != null ? entry.getKey().identity().equals(identity) : entry.getKey().formula().equals(formula)) && remaining > 0.0) {
                     double take = Math.min(parcel.moles(), remaining);
                     double delta = parcel.moles() - (parcel.moles() - take);
                     if (Math.abs(delta - take) > take * 1.0e-9) {
@@ -1033,6 +1045,23 @@ public final class GasGrid {
             }
         }
         return totals;
+    }
+
+    public Map<GasSubstance, Double> pressuresBySpecies(double x, double y, double z, double radius) {
+        Map<GasSubstance, Double> result = new LinkedHashMap<>();
+        double radiusSq = radius * radius;
+        for (Node node : nodes.values()) {
+            double dx = x - (node.x() + 0.5);
+            double dy = y - (node.y() + 0.5);
+            double dz = z - (node.z() + 0.5);
+            if (dx * dx + dy * dy + dz * dz <= radiusSq) {
+                for (var entry : node.parts().entrySet()) {
+                    result.merge(entry.getKey(), entry.getValue().moles() * node.temperature() * gasConstant()
+                            / volumeAt(node.x(), node.y(), node.z()), Double::sum);
+                }
+            }
+        }
+        return result;
     }
 
     public double partialPressure(double x, double y, double z, double radius, String formula) {

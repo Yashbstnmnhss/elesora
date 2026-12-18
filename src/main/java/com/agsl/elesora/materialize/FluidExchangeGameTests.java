@@ -26,6 +26,36 @@ import java.util.Map;
 public final class FluidExchangeGameTests {
     private FluidExchangeGameTests() {}
 
+    @GameTest(template = "empty", batch = "serial_chunk_receipts")
+    public static void chunkAndPlayerRecoverEitherSaveOrder(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var chunk = level.getChunkAt(helper.absolutePos(new BlockPos(1, 1, 1)));
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var type = ElesoraComponents.EXCHANGES.get();
+        var previous = chunk.getData(type).copy();
+        var personal = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).copy();
+        var held = new ItemStack(Items.HONEYCOMB, 2);
+        player.setItemInHand(InteractionHand.OFF_HAND, held);
+        var receipt = PlayerFluidExchange.prepare(level, chunk, player, type, held);
+        held.shrink(1);
+        receipt.commit(held);
+        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, personal);
+        held.setCount(2);
+        for (int expected : new int[]{1, 2}) {
+            if (expected == 2) {
+                chunk.setData(type, previous);
+            }
+            for (int i = 0; i < 2; i++) {
+                if (!PlayerFluidExchange.reconcileChunk(level, chunk, player, type)
+                        || player.getOffhandItem().getCount() != expected) {
+                    helper.fail("Chunk recovery mismatch " + expected);
+                    return;
+                }
+            }
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", batch = "serial_fluid_receipts")
     public static void bucketRecoveryChecksEverySlotBeforeChangingEither(GameTestHelper helper) {
         var level = helper.getLevel();

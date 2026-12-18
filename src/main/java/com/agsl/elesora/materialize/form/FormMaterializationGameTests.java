@@ -246,7 +246,7 @@ public final class FormMaterializationGameTests {
     public static void finishOffhandPlacementRoundTrip(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        BlockPos pos = helper.absolutePos(new BlockPos(10, 2, 10));
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
         level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
         CompositionData base = marked("B3", List.of(new ElementCount(0, 1, 3)), 11L);
@@ -287,9 +287,11 @@ public final class FormMaterializationGameTests {
             helper.fail("offhand provenance changed: " + stored);
             return;
         }
+        var existing = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos));
         level.removeBlock(pos, false);
         state.getBlock().playerDestroy(level, player, pos, state, null, new ItemStack(Items.DIAMOND_PICKAXE));
-        var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos)).stream().toList();
+        var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos)).stream()
+                .filter(entity -> !existing.contains(entity)).toList();
         if (drops.size() != 1 || !drops.getFirst().getItem().is(Items.WAXED_COPPER_BLOCK)
                 || drops.getFirst().getItem().getCount() != 1) {
             helper.fail("offhand harvest drop count wrong: " + drops.size());
@@ -620,7 +622,22 @@ public final class FormMaterializationGameTests {
             return;
         }
         var stock = result.copyWithCount(2);
-        var separated = FormMaterializer.separateOne(stock).orElseThrow();
+        var plan = FormMaterializer.planSeparation(stock).orElseThrow();
+        plan.preview().finish().shrink(1);
+        if (plan.commit(stock, false).isPresent() || stock.getCount() != 2) {
+            helper.fail("refused separation consumed source");
+            return;
+        }
+        var changed = stock.copyWithCount(1);
+        if (plan.commit(changed, true).isPresent() || changed.getCount() != 1) {
+            helper.fail("stale separation consumed changed source");
+            return;
+        }
+        var separated = plan.commit(stock, true).orElseThrow();
+        if (plan.commit(stock, true).isPresent()) {
+            helper.fail("separation committed twice");
+            return;
+        }
         if (stock.getCount() != 1 || !separated.base().is(Items.CANDLE)
                 || !separated.finish().is(Items.CYAN_DYE)
                 || !marker.equals(separated.finish().get(ElesoraComponents.COMPOSITION.get()))) {
@@ -1466,6 +1483,29 @@ public final class FormMaterializationGameTests {
         stack.set(ElesoraComponents.STRUCTURE.get(), new FormStructure(StructureKind.POLYCRYSTAL));
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(3, 3, 3));
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        var contents = stack.copy();
+        contents.set(ElesoraComponents.CONTENT_CELL.get(), ContentCell.of(material, 0.5, 0.25, 300));
+        var assembly = stack.copy();
+        assembly.set(ElesoraComponents.FINISH_ASSEMBLY.get(), new FinishAssembly(material, material, List.of()));
+        for (var protectedStack : List.of(contents, assembly)) {
+            var snapshot = protectedStack.copy();
+            if (FormThermal.overheatItem(level, table, protectedStack, pos, hot)
+                    || !ItemStack.matches(snapshot, protectedStack)) {
+                helper.fail("overheated item lost its independent contents or assembly");
+                return;
+            }
+        }
+        if (FormThermal.state(table, material, hot, 1.0).phase() == Phase.LIQUID) {
+            var occupied = ContentCell.of(material, 1.0, 0.75, 300);
+            ContentField.get(level).put(pos, occupied);
+            var probe = stack.copy();
+            if (FormThermal.overheatItem(level, table, probe, pos, hot)
+                    || probe.getCount() != 1 || !ContentField.get(level).cell(pos).equals(occupied)) {
+                helper.fail("overheated item changed when liquid target refused it");
+                return;
+            }
+        }
         ContentField.get(level).put(pos, ContentCell.EMPTY);
         ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5,
                 pos.getZ() + 0.5, stack);
@@ -1517,6 +1557,13 @@ public final class FormMaterializationGameTests {
                 || Math.abs(blockMass - ingotMass * 9.0) > 1.0e-6) {
             helper.fail("mass projection did not follow form units: block=" + blockMass
                     + " nineIngots=" + ingotMass * 9.0);
+            return;
+        }
+        var blockQuantity = FormPhysical.quantity(table, material, blockForm, 1).orElseThrow();
+        var ingotQuantity = FormPhysical.quantity(table, material, ingotForm, 9).orElseThrow();
+        if (blockQuantity.moles() != ingotQuantity.moles() || blockQuantity.mass() != ingotQuantity.mass()
+                || FormPhysical.quantity(table, material, ingotForm, 0).isPresent()) {
+            helper.fail("form calibration changed during equivalent conversion");
             return;
         }
         double blockVolume = FormPhysical.volume(blockForm);
