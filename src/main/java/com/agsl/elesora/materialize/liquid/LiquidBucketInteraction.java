@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.materialize.PlayerFluidExchange;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.content.ElesoraComponents;
@@ -55,10 +56,20 @@ public final class LiquidBucketInteraction {
                 }
                 pos = pos.relative(face);
             }
-            return pour(server, pos, player, hand, heldId, content);
+            var target = pos;
+            if (held.getCount() != 1 || !server.hasChunkAt(target)) {
+                return InteractionResult.FAIL;
+            }
+            return PlayerFluidExchange.execute(server, player, hand,
+                    () -> pour(server, target, player, hand, heldId, content));
         }
         if (!ContainerView.itemsForShell(heldId, "fluid").isEmpty()) {
-            return fill(server, pos, player, hand, heldId);
+            var target = pos;
+            if (!server.hasChunkAt(target)) {
+                return InteractionResult.FAIL;
+            }
+            return PlayerFluidExchange.execute(server, player, hand,
+                    () -> fill(server, target, player, hand, heldId));
         }
         return InteractionResult.PASS;
     }
@@ -118,17 +129,17 @@ public final class LiquidBucketInteraction {
         }
         ContentCell cell = LiquidFieldManager.cell(level, pos);
         if (cell.empty()) {
-            Reservoir.Extraction extraction = Reservoir.extract(level, pos, LiquidVolume.FULL);
-            if (extraction == null) {
+            var plan = Reservoir.preview(level, pos, LiquidVolume.FULL, ReservoirHeat.Selector.DOMINANT,
+                    ReservoirHeat.PhaseFilter.ANY);
+            if (plan == null) {
                 return InteractionResult.PASS;
             }
+            var extraction = plan.result();
             ResourceLocation filledId = matchingItem(candidates,
                     extraction.sample().composition().counts());
             Item filled = filledId == null ? null
                     : BuiltInRegistries.ITEM.getOptional(filledId).orElse(null);
-            if (filled == null) {
-                Reservoir.inject(level, pos, extraction.sample().composition(),
-                        extraction.volume(), extraction.sample().temperature());
+            if (filled == null || !plan.commit(level, pos)) {
                 return InteractionResult.PASS;
             }
             record(level, pos, hand, player, filled, extraction.cell());
@@ -156,7 +167,14 @@ public final class LiquidBucketInteraction {
                                Player player, Item filled, ContentCell content) {
         ItemStack result = new ItemStack(filled);
         result.set(ElesoraComponents.CONTENT_CELL.get(), content);
-        player.setItemInHand(hand, ItemUtils.createFilledResult(player.getItemInHand(hand), player, result));
+        var held = player.getItemInHand(hand);
+        if (!player.hasInfiniteMaterials() && held.getCount() > 1) {
+            int destination = player.getInventory().getFreeSlot();
+            player.getInventory().setItem(destination, result);
+            held.shrink(1);
+        } else {
+            player.setItemInHand(hand, ItemUtils.createFilledResult(held, player, result));
+        }
         playSound(level, pos, "bucket_fill");
     }
 

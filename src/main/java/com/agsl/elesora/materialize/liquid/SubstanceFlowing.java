@@ -12,8 +12,6 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Map;
 
 public abstract class SubstanceFlowing extends BaseFlowingFluid {
@@ -83,47 +81,11 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
         } else if (!level.getBlockState(below).isCollisionShapeFullBlock(level, below)) {
             return false;
         }
-        var neighbours = new ArrayList<SubstanceLiquidBlockEntity>(4);
-        for (Direction direction : Direction.Plane.HORIZONTAL) {
-            BlockPos next = pos.relative(direction);
-            if (level.hasChunkAt(next)
-                    && level.getBlockEntity(next) instanceof SubstanceLiquidBlockEntity other
-                    && other.cell().volume() + 1.0e-9 < volume) {
-                neighbours.add(other);
-            }
+        if (source.settled(level.getGameTime())) {
+            wake(level, pos);
+            return true;
         }
-        if (neighbours.isEmpty()) {
-            return false;
-        }
-        neighbours.sort(Comparator.comparingDouble(other -> other.cell().volume()));
-        double target = volume;
-        int count = 1;
-        for (var other : neighbours) {
-            if (other.cell().volume() >= target) {
-                break;
-            }
-            target += (other.cell().volume() - target) / ++count;
-        }
-        var recipients = neighbours.subList(0, count - 1);
-        if (!source.levelWith(recipients, target)) {
-            return false;
-        }
-        for (var recipient : recipients) {
-            wake(level, recipient.getBlockPos());
-        }
-        wake(level, pos);
-        for (Direction direction : Direction.values()) {
-            if (direction == Direction.DOWN) {
-                continue;
-            }
-            BlockPos next = pos.relative(direction);
-            if (level.hasChunkAt(next)
-                    && level.getBlockEntity(next) instanceof SubstanceLiquidBlockEntity donor
-                    && (direction == Direction.UP || donor.cell().volume() > target + 1.0e-9)) {
-                wake(level, next);
-            }
-        }
-        return true;
+        return source.levelNetwork(level);
     }
 
     private void wake(ServerLevel level, BlockPos pos) {

@@ -1,0 +1,167 @@
+package com.agsl.elesora.materialize;
+
+import com.agsl.elesora.materialize.gas.engine.GasSavedData;
+import com.agsl.elesora.materialize.liquid.ContentField;
+import com.agsl.elesora.materialize.liquid.ContentLedger;
+import com.agsl.elesora.materialize.liquid.HeatLedger;
+import com.agsl.elesora.materialize.liquid.ReservoirHeat;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.nio.file.Files;
+
+public final class FluidCheckpoint extends SavedData {
+    private static final String NAME = "elesora_fluids";
+    private final ContentField field;
+    private final ReservoirHeat reservoirs;
+    private final GasSavedData gas;
+    private final HeatLedger heat;
+    private final ContentLedger environment;
+    private CompoundTag exchanges = new CompoundTag();
+    private boolean exchanging;
+
+    CompoundTag history(String player) {
+        return exchanges.getCompound(player);
+    }
+
+    boolean begin() {
+        if (exchanging) {
+            return false;
+        }
+        exchanging = true;
+        return true;
+    }
+
+    void finish() {
+        exchanging = false;
+    }
+
+    void record(String player, CompoundTag history) {
+        exchanges.put(player, history);
+        setDirty();
+    }
+
+    FluidCheckpoint(ContentField field, ReservoirHeat reservoirs, GasSavedData gas,
+                    HeatLedger heat, ContentLedger environment) {
+        this.heat = heat;
+        this.environment = environment;
+        this.field = field;
+        this.reservoirs = reservoirs;
+        this.gas = gas;
+        for (FluidPart part : new FluidPart[]{field, reservoirs, gas, heat, environment}) {
+            part.attach(this);
+        }
+    }
+
+    public static FluidCheckpoint get(ServerLevel level) {
+        return level.getDataStorage().computeIfAbsent(
+                new Factory<>(() -> migrate(level), (tag, registries) -> {
+                    if (tag.getInt("version") == 1) {
+                        var result = new FluidCheckpoint(ContentField.load(tag.getCompound("field"), registries),
+                                ReservoirHeat.load(tag.getCompound("reservoirs"), registries),
+                                GasSavedData.load(tag.getCompound("gas"), registries),
+                                legacyHeat(level), legacyEnvironment(level));
+                        result.exchanges = tag.getCompound("exchanges").copy();
+                        result.setDirty();
+                        return result;
+                    }
+                    return load(tag, registries);
+                }), NAME);
+    }
+
+    private static void requireAbsent(ServerLevel level, String name) {
+        var path = DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT))
+                .resolve("data").resolve(name + ".dat");
+        if (!Files.notExists(path)) {
+            throw new IllegalStateException("Refusing to replace unreadable fluid inventory " + path);
+        }
+    }
+
+    private static <T extends FluidPart> T legacy(ServerLevel level, String name, Factory<T> factory) {
+        T value = level.getDataStorage().get(factory, name);
+        if (value != null) {
+            return value;
+        }
+        requireAbsent(level, name);
+        return factory.constructor().get();
+    }
+
+    private static HeatLedger legacyHeat(ServerLevel level) {
+        return legacy(level, "elesora_heat_ledger", new Factory<>(HeatLedger::new, HeatLedger::load));
+    }
+
+    private static ContentLedger legacyEnvironment(ServerLevel level) {
+        return legacy(level, "elesora_content_ledger", new Factory<>(ContentLedger::new, ContentLedger::load));
+    }
+
+    private static FluidCheckpoint migrate(ServerLevel level) {
+        requireAbsent(level, NAME);
+        var result = new FluidCheckpoint(
+                legacy(level, "elesora_liquid", new Factory<>(ContentField::new, ContentField::load)),
+                legacy(level, "elesora_reservoir_heat", new Factory<>(ReservoirHeat::new, ReservoirHeat::load)),
+                legacy(level, "elesora_gas", new Factory<>(GasSavedData::new, GasSavedData::load)),
+                legacyHeat(level), legacyEnvironment(level));
+        result.setDirty();
+        return result;
+    }
+
+    public ContentField field() {
+        return field;
+    }
+
+    public ReservoirHeat reservoirs() {
+        return reservoirs;
+    }
+
+    public HeatLedger heat() {
+        return heat;
+    }
+
+    public ContentLedger environment() {
+        return environment;
+    }
+
+    public GasSavedData gas() {
+        return gas;
+    }
+
+    @Override
+    public boolean isDirty() {
+        return !exchanging && (super.isDirty() || gas.needsSnapshot());
+    }
+
+    static FluidCheckpoint load(CompoundTag tag, HolderLookup.Provider registries) {
+        if (tag.getInt("version") != 2 || !tag.contains("exchanges", Tag.TAG_COMPOUND)
+                || !tag.getCompound("heat").contains("latent", Tag.TAG_DOUBLE)
+                || !tag.getCompound("environment").contains("environment_moles", Tag.TAG_DOUBLE)
+                || !tag.getCompound("field").contains("cells", Tag.TAG_LIST)
+                || !tag.getCompound("reservoirs").contains("states", Tag.TAG_LIST)
+                || !tag.getCompound("gas").contains("nodes", Tag.TAG_LIST)) {
+            throw new IllegalStateException("Incomplete or unsupported fluid checkpoint");
+        }
+        var result = new FluidCheckpoint(ContentField.load(tag.getCompound("field"), registries),
+                ReservoirHeat.load(tag.getCompound("reservoirs"), registries),
+                GasSavedData.load(tag.getCompound("gas"), registries),
+                HeatLedger.load(tag.getCompound("heat"), registries),
+                ContentLedger.load(tag.getCompound("environment"), registries));
+        result.exchanges = tag.getCompound("exchanges").copy();
+        return result;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putInt("version", 2);
+        tag.put("heat", heat.save(new CompoundTag(), registries));
+        tag.put("environment", environment.save(new CompoundTag(), registries));
+        tag.put("exchanges", exchanges.copy());
+        tag.put("field", field.save(new CompoundTag(), registries));
+        tag.put("reservoirs", reservoirs.save(new CompoundTag(), registries));
+        tag.put("gas", gas.save(new CompoundTag(), registries));
+        return tag;
+    }
+}

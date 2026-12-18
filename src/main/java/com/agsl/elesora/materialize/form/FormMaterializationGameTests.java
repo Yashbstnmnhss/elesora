@@ -23,6 +23,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
@@ -65,6 +66,184 @@ public final class FormMaterializationGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
+    public static void craftingCountsSlotsAndKeepsVariants(GameTestHelper helper) {
+        var grid = new SimpleContainer(2);
+        var first = new ItemStack(Items.COPPER_BLOCK, 1);
+        var second = new ItemStack(Items.COPPER_BLOCK, 1);
+        first.set(ElesoraComponents.COMPOSITION.get(), new CompositionData("A", List.of(new ElementCount(0, 1))));
+        second.set(ElesoraComponents.COMPOSITION.get(), new CompositionData("A", List.of(new ElementCount(0, 1, 1))));
+        grid.setItem(0, first);
+        grid.setItem(1, second);
+        var id = ResourceLocation.parse("minecraft:copper_block");
+        var one = CraftingComposition.compose(grid, id);
+        grid.setItem(0, first.copyWithCount(32));
+        var stacked = CraftingComposition.compose(grid, id);
+        if (!one.equals(stacked) || stacked.counts().size() != 2
+                || stacked.counts().getLast().variantId() != 1) {
+            helper.fail("crafting composition depends on stack size or lost a variant");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void replacementDoesNotInheritFinish(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        var assembled = new ItemStack(Items.WAXED_COPPER_BLOCK);
+        var grid = new SimpleContainer(new ItemStack(Items.COPPER_BLOCK), new ItemStack(Items.HONEYCOMB));
+        if (!CraftingComposition.attachFinish(grid, assembled)) {
+            helper.fail("Missing finish");
+            return;
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, assembled.copy());
+        player.setItemInHand(InteractionHand.OFF_HAND, assembled);
+        assembled.useOn(new UseOnContext(player, InteractionHand.OFF_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos.below()), Direction.UP, pos.below(), false)));
+        var tag = level.getChunkAt(pos).getData(ElesoraComponents.PLACED_FINISH);
+        String key = Long.toString(pos.asLong());
+        if (!tag.contains(key) || !assembled.isEmpty() || player.getMainHandItem().getCount() != 1) {
+            helper.fail("Offhand provenance missing");
+            return;
+        }
+        level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos, Blocks.WAXED_COPPER_BLOCK.defaultBlockState());
+        var state = level.getBlockState(pos);
+        level.removeBlock(pos, false);
+        state.getBlock().playerDestroy(level, player, pos, state, null, new ItemStack(Items.DIAMOND_PICKAXE));
+        var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos));
+        if (tag.contains(key) || drops.size() != 1 || drops.getFirst().getItem().has(ElesoraComponents.FINISH_ASSEMBLY.get())) {
+            helper.fail("A replacement inherited another block's finish");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void scrapingKeepsTheOriginalBase(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        var base = new ItemStack(Items.COPPER_BLOCK);
+        var material = new CompositionData("base", List.of(new ElementCount(0, 1, 3)));
+        var film = new CompositionData("film", List.of(new ElementCount(0, 1, 4)));
+        base.set(ElesoraComponents.COMPOSITION.get(), material);
+        var wax = new ItemStack(Items.HONEYCOMB);
+        wax.set(ElesoraComponents.COMPOSITION.get(), film);
+        level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        var chunk = level.getChunkAt(pos);
+        var tag = chunk.getData(ElesoraComponents.PLACED_FINISH);
+        long before = residueUnits(tag);
+        for (var item : List.of(base, wax, new ItemStack(Items.IRON_AXE))) {
+            var target = item == base ? pos.below() : pos;
+            player.setItemInHand(InteractionHand.MAIN_HAND, item);
+            item.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(target), Direction.UP, target, false)));
+        }
+        var state = level.getBlockState(pos);
+        if (!state.is(Blocks.COPPER_BLOCK) || !base.isEmpty() || !wax.isEmpty()) {
+            helper.fail("Expected one placement, coating and scrape");
+            return;
+        }
+        level.removeBlock(pos, false);
+        state.getBlock().playerDestroy(level, player, pos, state, null, new ItemStack(Items.DIAMOND_PICKAXE));
+        var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos));
+        if (drops.size() != 1 || !material.equals(drops.getFirst().getItem().get(ElesoraComponents.COMPOSITION.get()))
+                || residueUnits(tag) != before + 1) {
+            helper.fail("Scrape changed base or residue " + tag);
+            return;
+        }
+        helper.succeed();
+    }
+
+    private static long residueUnits(CompoundTag tag) {
+        var rows = tag.getList("residue", Tag.TAG_COMPOUND);
+        long units = 0;
+        for (int i = 0; i < rows.size(); i++) {
+            units += rows.getCompound(i).getLong("units");
+        }
+        return units;
+    }
+
+    @GameTest(template = "empty")
+    public static void placedFinishSurvivesHarvest(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var marker = new CompositionData("trace", List.of(new ElementCount(0, 1, 2)));
+        for (boolean direct : List.of(false, true)) {
+            var pos = helper.absolutePos(new BlockPos(direct ? 3 : 1, 2, 2));
+            var target = direct ? pos : pos.below();
+            level.setBlockAndUpdate(target, direct ? Blocks.COPPER_BLOCK.defaultBlockState()
+                    : Blocks.STONE.defaultBlockState());
+            var wax = new ItemStack(Items.HONEYCOMB);
+            wax.set(ElesoraComponents.COMPOSITION.get(), marker);
+            var assembled = new ItemStack(Items.WAXED_COPPER_BLOCK);
+            if (!CraftingComposition.attachFinish(new SimpleContainer(new ItemStack(Items.COPPER_BLOCK), wax), assembled)) {
+                helper.fail("Missing finish projection");
+                return;
+            }
+            var hand = (direct ? wax : assembled).copyWithCount(2);
+            player.setItemInHand(InteractionHand.MAIN_HAND, hand);
+            var hit = new BlockHitResult(Vec3.atCenterOf(target), Direction.UP, target, false);
+            hand.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            var state = level.getBlockState(pos);
+            if (!state.is(Blocks.WAXED_COPPER_BLOCK) || hand.getCount() != 1) {
+                helper.fail("Placement did not consume exactly one input, direct=" + direct);
+                return;
+            }
+            level.removeBlock(pos, false);
+            state.getBlock().playerDestroy(level, player, pos, state, null, new ItemStack(Items.DIAMOND_PICKAXE));
+            var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos))
+                    .stream().filter(entity -> entity.getItem().is(Items.WAXED_COPPER_BLOCK)).toList();
+            if (drops.size() != 1 || !ItemStack.isSameItemSameComponents(assembled, drops.getFirst().getItem())) {
+                helper.fail("Finish lost at harvest, direct=" + direct + " drops=" + drops.size());
+                return;
+            }
+            drops.getFirst().discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void dyedAssemblyRoundTrip(GameTestHelper helper) {
+        var grid = new SimpleContainer(2);
+        var marker = new CompositionData("trace", List.of(new ElementCount(0, 1, 2)));
+        var dye = new ItemStack(Items.CYAN_DYE);
+        dye.set(ElesoraComponents.COMPOSITION.get(), marker);
+        grid.setItem(0, dye);
+        grid.setItem(1, new ItemStack(Items.CANDLE));
+        var result = new ItemStack(Items.CYAN_CANDLE);
+        if (!CraftingComposition.attachFinish(grid, result)) {
+            helper.fail("Missing recipe-derived finish");
+            return;
+        }
+        var bad = result.copy();
+        bad.set(ElesoraComponents.COMPOSITION.get(), marker);
+        if (FormMaterializer.separateOne(bad).isPresent() || bad.getCount() != 1) {
+            helper.fail("Conflicting assembly was consumed");
+            return;
+        }
+        var stock = result.copyWithCount(2);
+        var separated = FormMaterializer.separateOne(stock).orElseThrow();
+        if (stock.getCount() != 1 || !separated.base().is(Items.CANDLE)
+                || !separated.finish().is(Items.CYAN_DYE)
+                || !marker.equals(separated.finish().get(ElesoraComponents.COMPOSITION.get()))) {
+            helper.fail("Finish identity or quantity changed");
+            return;
+        }
+        grid.setItem(0, separated.base());
+        grid.setItem(1, separated.finish());
+        var again = new ItemStack(Items.CYAN_CANDLE);
+        if (!CraftingComposition.attachFinish(grid, again) || !ItemStack.isSameItemSameComponents(result, again)) {
+            helper.fail("Reassembled item differs from original");
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
     public static void finishFollowsActualSlots(GameTestHelper helper) {
         var grid = new SimpleContainer(2);
         var base = new ItemStack(Items.COPPER_BLOCK, 5);
@@ -83,6 +262,17 @@ public final class FormMaterializationGameTests {
                 || !parts.counts().equals(result.get(ElesoraComponents.COMPOSITION.get()).counts())
                 || finish.getCount() != 3 || base.getCount() != 5 || CraftingComposition.attachFinish(grid, result)) {
             helper.fail("finish identity, count or one-time attachment changed");
+            return;
+        }
+        grid.setItem(1, new ItemStack(Items.COPPER_DOOR));
+        var door = new ItemStack(Items.WAXED_COPPER_DOOR);
+        if (!CraftingComposition.attachFinish(grid, door)) {
+            helper.fail("finish was bound to the family block instead of the door");
+            return;
+        }
+        grid.setItem(1, base);
+        if (CraftingComposition.attachFinish(grid, new ItemStack(Items.WAXED_COPPER_DOOR))) {
+            helper.fail("wrong shape accepted as finish substrate");
             return;
         }
         helper.succeed();

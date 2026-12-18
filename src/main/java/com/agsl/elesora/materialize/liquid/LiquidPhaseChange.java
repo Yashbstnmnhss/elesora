@@ -11,6 +11,8 @@ import net.minecraft.server.level.ServerLevel;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 
 public final class LiquidPhaseChange {
@@ -65,14 +67,22 @@ public final class LiquidPhaseChange {
 
     static boolean deposit(ServerLevel level, BlockPos pos, ElementTable table,
                            Map<CompositionData, Double> vapor, double temperature) {
+        return deposit(level, pos, table, vapor, temperature, () -> true);
+    }
+
+    private static boolean deposit(ServerLevel level, BlockPos pos, ElementTable table,
+                                   Map<CompositionData, Double> vapor, double temperature, BooleanSupplier consume) {
         Map<GasSubstance, Double> batch = new LinkedHashMap<>();
         vapor.forEach((key, n) -> batch.merge(GasSubstance.of(table, key.identity()), n, Double::sum));
         return FieldManager.state(level).gasGrid().tryDeposit(pos.getX(), pos.getY() + 1, pos.getZ(),
-                batch, temperature);
+                batch, temperature, consume);
     }
 
-    static ContentCell vaporize(ServerLevel level, BlockPos pos, ElementTable table,
-                                Transfer split, double temperature) {
+    static boolean vaporize(ServerLevel level, BlockPos pos, ElementTable table,
+                            Transfer split, double temperature, Predicate<ContentCell> consume) {
+        if (split.vapor().isEmpty()) {
+            return false;
+        }
         double atomMoles = 0.0;
         for (var entry : split.vapor().entrySet()) {
             atomMoles += entry.getValue() * atoms(entry.getKey().counts());
@@ -80,7 +90,7 @@ public final class LiquidPhaseChange {
         ContentCell remaining = split.remaining();
         ContentCell cooled = remaining.empty() ? ContentCell.EMPTY
                 : remaining.withTemperature(remaining.temperature() - latentDelta(table, remaining, atomMoles));
-        return deposit(level, pos, table, split.vapor(), temperature) ? cooled : split.source();
+        return deposit(level, pos, table, split.vapor(), temperature, () -> consume.test(cooled));
     }
 
     static double latentDelta(ElementTable table, ContentCell cell, double atomMoles) {

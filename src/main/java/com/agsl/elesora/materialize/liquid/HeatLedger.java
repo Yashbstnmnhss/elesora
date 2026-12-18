@@ -11,16 +11,17 @@ import com.agsl.elesora.materialize.gas.engine.GasParcel;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
+import com.agsl.elesora.materialize.FluidCheckpoint;
+import com.agsl.elesora.materialize.FluidPart;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
 
-public final class HeatLedger extends SavedData {
-    private static final String NAME = "elesora_heat_ledger";
+public final class HeatLedger extends FluidPart {
+
     private static final String LATENT = "latent";
     private static final String ENVIRONMENT = "environment";
 
@@ -35,8 +36,7 @@ public final class HeatLedger extends SavedData {
     private double environment;
 
     public static HeatLedger get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(HeatLedger::new, HeatLedger::load), NAME);
+        return FluidCheckpoint.get(level).heat();
     }
 
     public static Report report(ServerLevel level) {
@@ -53,7 +53,7 @@ public final class HeatLedger extends SavedData {
         }
         double gas = 0.0;
         double gasPhase = HeatRules.Holder.get().phaseSpecific().getOrDefault("gas", 1.0);
-        for (GasGrid.Node node : FieldManager.state(level).gasNodes()) {
+        for (GasGrid.Node node : FieldManager.state(level).gasGrid().inventory()) {
             double capacity = 0.0;
             for (Map.Entry<GasSubstance, GasParcel> part : node.parts().entrySet()) {
                 GasSubstance substance = part.getKey();

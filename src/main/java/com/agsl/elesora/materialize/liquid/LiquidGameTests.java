@@ -27,6 +27,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -853,6 +854,104 @@ public final class LiquidGameTests {
     private static CompositionData species(ElementTable table, int element) {
         List<ElementCount> counts = List.of(new ElementCount(element, 2));
         return new CompositionData(GasSubstance.of(table, counts).formula(), counts);
+    }
+
+    @GameTest(template = "empty")
+    public static void resumeRepairsStaleViewsWithoutReplayingFlow(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER);
+        var table = ElementTableHolder.get();
+        var counts = List.of(new ElementCount(0, 2));
+        place(level, pos, counts, LiquidProperties.of(table, counts));
+        var holder = (SubstanceLiquidBlockEntity) level.getBlockEntity(pos);
+        var inventory = ContentCell.of(holder.composition(), 0.5, 0.25, 310);
+        holder.setCell(inventory);
+        level.setBlock(pos, level.getBlockState(pos).setValue(LiquidBlock.LEVEL, 0), 2);
+        LiquidCellArchive.update(level, pos, Double.NaN);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            LiquidCellIndex.loaded(level, pos);
+            LiquidCellIndex.resume(level);
+            double expected = HeatCapacity.of(table, inventory) * inventory.temperature();
+            if (level.getBlockState(pos).getValue(LiquidBlock.LEVEL) != LiquidVolume.toLevel(0.25)
+                    || !inventory.equals(holder.cell()) || LiquidCellArchive.heatAt(level, pos) != expected) {
+                helper.fail("Resume failed to reconcile liquid state");
+                return;
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void reservoirGravityConservesHeatAndMoles(GameTestHelper helper) {
+        var table = ElementTableHolder.get();
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(CENTER);
+        level.setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());
+        var rule = Reservoir.entryAt(level, pos);
+        var species = ReservoirHeat.compositionOf(rule);
+        var field = ContentField.get(level);
+        var saved = ReservoirHeat.state(level, rule, pos);
+        var initial = new ReservoirHeat.State(300000, 100, 100, 300, 1000, 0, Map.of(species, 1.0));
+        var top = ContentCell.fromVolume(table, species, 0.25, 300);
+        var bottom = ContentCell.fromVolume(table, species, 0.125, 300);
+        try {
+            ReservoirHeat.set(level, rule, pos, initial);
+            field.put(pos.above(), top);
+            field.put(pos.below(), bottom);
+            if (!Reservoir.gravity(level, field, pos.above(), top, true)
+                    || !field.cell(pos.above()).empty()
+                    || !Reservoir.gravity(level, field, pos.below(), bottom, false)) {
+                helper.fail("Gravity exchange failed top=" + field.cell(pos.above()) + " bottom="
+                        + field.cell(pos.below()) + " reservoir=" + ReservoirHeat.state(level, rule, pos));
+                return;
+            }
+            var after = ReservoirHeat.state(level, rule, pos);
+            var delivered = field.cell(pos.below());
+            double initialHeat = initial.heat() + (HeatCapacity.of(table, top) + HeatCapacity.of(table, bottom)) * 300;
+            double finalHeat = after.heat() + HeatCapacity.of(table, delivered) * delivered.temperature();
+            if (after.volume() != initial.volume()
+                    || Math.abs(initialHeat - finalHeat) > 1.0e-6
+                    || Math.abs(delivered.totalMoles() - top.totalMoles() - bottom.totalMoles()) > 1.0e-9
+                    || Reservoir.gravity(level, field, pos.below(), delivered, false)) {
+                helper.fail("Reservoir boundary created or lost material or heat");
+                return;
+            }
+            helper.succeed();
+        } finally {
+            field.put(pos.above(), ContentCell.EMPTY);
+            field.put(pos.below(), ContentCell.EMPTY);
+            ReservoirHeat.set(level, rule, pos, saved);
+        }
+    }
+
+    @GameTest(template = "empty")
+    public static void jointReservoirSettlement(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(CENTER);
+        var counts = List.of(new ElementCount(0, 2));
+        var material = LiquidProperties.of(ElementTableHolder.get(), counts);
+        var holders = new ArrayList<SubstanceLiquidBlockEntity>();
+        for (var pos : List.of(center.west(), center, center.east())) {
+            level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 3);
+            place(level, pos, counts, material);
+            var holder = (SubstanceLiquidBlockEntity) level.getBlockEntity(pos);
+            double volume = pos.equals(center) ? 0.25 : 1.0;
+            holder.setCell(new ContentCell(volume, Map.of(holder.composition(), volume), 300));
+            holders.add(holder);
+        }
+        if (!holders.get(1).levelNetwork(level) || holders.getFirst().levelNetwork(level)) {
+            helper.fail("Expected one settlement, including both donors");
+            return;
+        }
+        for (var holder : holders) {
+            if (Math.abs(holder.cell().volume() - 0.75) > 1.0e-9
+                    || Math.abs(holder.cell().moles().values().stream().mapToDouble(Double::doubleValue).sum()
+                    - 0.75) > 1.0e-9) {
+                helper.fail("Unbalanced joint settlement");
+                return;
+            }
+        }
+        helper.succeed();
     }
 
     private static double density(ElementTable table, int element) {

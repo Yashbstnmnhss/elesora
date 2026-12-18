@@ -75,6 +75,9 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.EventPriority;
+import com.agsl.elesora.platform.FinishInteractions;
+import com.agsl.elesora.materialize.PlayerFluidExchange;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
@@ -82,6 +85,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.level.ChunkWatchEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -112,6 +116,18 @@ public class Elesora {
         PredicateConditions.register(modEventBus);
         modEventBus.addListener(ModNetworking::register);
         NeoForge.EVENT_BUS.addListener(CraftingComposition::onCrafted);
+        NeoForge.EVENT_BUS.addListener(PlayerFluidExchange::login);
+        NeoForge.EVENT_BUS.addListener((ChunkWatchEvent.Sent event) -> {
+            if (!PlayerFluidExchange.reconcileChunk(event.getLevel(), event.getChunk(), event.getPlayer(),
+                    ElesoraComponents.EXCHANGES.get())) {
+                LOGGER.warn("Inventory mismatch for {} in {} at {}", event.getPlayer().getUUID(),
+                        event.getLevel().dimension().location(), event.getPos());
+            }
+        });
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::begin);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::place);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::notifyPlacement);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::drops);
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RulesReloadListener.INSTANCE));
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(com.agsl.elesora.notation.NotationRulesReloadListener.INSTANCE));
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> registerCommands(event.getDispatcher()));
@@ -119,6 +135,7 @@ public class Elesora {
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
             FieldManager.tick(event.getServer());
             for (net.minecraft.server.level.ServerLevel level : event.getServer().getAllLevels()) {
+                FinishInteractions.flush(level);
                 com.agsl.elesora.materialize.liquid.LiquidFieldTicker.tick(level);
                 FormItemHeat.tick(level);
                 FormThermal.tickWorld(level);
@@ -173,6 +190,7 @@ public class Elesora {
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent event) -> {
                     if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel notified) {
+                        FieldManager.invalidateSeals(notified);
                         com.agsl.elesora.materialize.liquid.ReservoirBody.invalidate(notified,
                                 event.getPos());
                     }

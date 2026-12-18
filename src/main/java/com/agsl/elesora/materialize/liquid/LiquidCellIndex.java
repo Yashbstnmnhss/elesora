@@ -29,6 +29,16 @@ public final class LiquidCellIndex {
         if (pending == null) {
             return;
         }
+        try {
+            wakeLoaded(level, pending);
+        } catch (RuntimeException failure) {
+            RESUMING.computeIfAbsent(level.dimension().location().toString(),
+                    ignored -> ConcurrentHashMap.newKeySet()).addAll(pending);
+            throw failure;
+        }
+    }
+
+    private static void wakeLoaded(ServerLevel level, Set<Long> pending) {
         Set<BlockPos> wake = new TreeSet<>();
         for (long raw : pending) {
             BlockPos pos = BlockPos.of(raw);
@@ -43,6 +53,9 @@ public final class LiquidCellIndex {
         for (BlockPos pos : wake) {
             if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
                     && !holder.cell().empty()) {
+                if (pending.contains(pos.asLong())) {
+                    holder.resumeInventory(level);
+                }
                 var fluid = level.getFluidState(pos).getType();
                 level.scheduleTick(pos, fluid, fluid.getTickDelay(level));
             }

@@ -40,6 +40,77 @@ public final class Reservoir {
         return true;
     }
 
+    record Exchange(ContentCell field, ReservoirHeat.State reservoir) {}
+
+    static Exchange planGravity(ElementTable table, ContentCell cell, ReservoirHeat.State state, boolean intoReservoir) {
+        if (cell.empty() || cell.moles().size() != 1 || state.species().size() != 1
+                || !(state.volume() > 0.0) || !(state.baseVolume() > 0.0)) {
+            return null;
+        }
+        var species = state.dominant();
+        if (!cell.moles().containsKey(species)) {
+            return null;
+        }
+        double concentration = ContentCell.molesPerVolume(table, species);
+        if (!(concentration > 0.0) || !Double.isFinite(concentration)) {
+            return null;
+        }
+        double requested = intoReservoir ? cell.totalMoles() / concentration
+                : Math.min(state.volume() - state.baseVolume(), LiquidVolume.FULL - cell.volume());
+        if (!(requested > 0.0) || !Double.isFinite(requested)) {
+            return null;
+        }
+        double volume = state.volume() + (intoReservoir ? requested : -requested);
+        double moved = Math.abs(volume - state.volume()) * concentration;
+        if (!(moved > 0.0) || Math.abs(moved - requested * concentration) > moved * 1.0e-9) {
+            return null;
+        }
+        ContentCell next = ContentCell.EMPTY;
+        if (!intoReservoir) {
+            double capacity = state.heatCapacity() * volume / state.baseVolume()
+                    + moved * HeatCapacity.of(table, species);
+            double temperature = state.heat() / capacity;
+            if (!Double.isFinite(temperature) || HeatRules.Holder.get().clamp(temperature) != temperature) {
+                return null;
+            }
+            next = LiquidTransfer.credit(table, cell,
+                    ContentCell.of(species, moved, state.volume() - volume, temperature));
+        }
+        if (next == null) {
+            return null;
+        }
+        double heat = HeatCapacity.of(table, cell) * cell.temperature()
+                - HeatCapacity.of(table, next) * next.temperature();
+        var updated = new ReservoirHeat.State(state.heat() + heat, volume, state.baseVolume(),
+                state.baseTemperature(), state.heatCapacity(), state.recharge(), state.species());
+        if (!Double.isFinite(updated.temperature()) || HeatRules.Holder.get().clamp(updated.temperature()) != updated.temperature()
+                || Math.abs((updated.heat() - state.heat()) - heat) > Math.abs(heat) * 1.0e-9) {
+            return null;
+        }
+        return new Exchange(next, updated);
+    }
+
+    static boolean gravity(ServerLevel level, ContentField field, BlockPos pos, ContentCell cell,
+                           boolean intoReservoir) {
+        BlockPos other = intoReservoir ? pos.below() : pos.above();
+        if (!level.hasChunkAt(other) || level.getFluidState(other).isEmpty()
+                || !level.getBlockState(other).getCollisionShape(level, other).isEmpty()) {
+            return false;
+        }
+        var rule = entryAt(level, other);
+        if (rule == null) {
+            return false;
+        }
+        var current = ReservoirHeat.state(level, rule, other);
+        var plan = planGravity(ElementTableHolder.get(), cell, current, intoReservoir);
+        if (plan == null || field.cell(pos) != cell || ReservoirHeat.state(level, rule, other) != current) {
+            return false;
+        }
+        ReservoirHeat.set(level, rule, other, plan.reservoir());
+        field.put(pos, plan.field());
+        return true;
+    }
+
     public record Extraction(Sample sample, double volume) {
         public ContentCell cell() {
             return ContentCell.fromVolume(ElementTableHolder.get(), sample.composition(), volume,
@@ -145,6 +216,24 @@ public final class Reservoir {
     public static Extraction extract(ServerLevel level, BlockPos pos, double volume,
                                      ReservoirHeat.Selector selector,
                                      ReservoirHeat.PhaseFilter phaseFilter) {
+        var plan = preview(level, pos, volume, selector, phaseFilter);
+        return plan != null && plan.commit(level, pos) ? plan.result() : null;
+    }
+
+    record Withdrawal(ReservoirRules.Entry entry, ReservoirHeat.State before,
+                      ReservoirHeat.State after, Extraction result) {
+        boolean commit(ServerLevel level, BlockPos pos) {
+            if (!level.hasChunkAt(pos) || entryAt(level, pos) != entry
+                    || ReservoirHeat.state(level, entry, pos) != before) {
+                return false;
+            }
+            ReservoirHeat.set(level, entry, pos, after);
+            return true;
+        }
+    }
+
+    static Withdrawal preview(ServerLevel level, BlockPos pos, double volume,
+                              ReservoirHeat.Selector selector, ReservoirHeat.PhaseFilter phaseFilter) {
         ReservoirRules.Entry entry = entryAt(level, pos);
         if (entry == null || ElementTableHolder.get() == null) {
             return null;
@@ -164,8 +253,7 @@ public final class Reservoir {
         if (sample == null) {
             return null;
         }
-        ReservoirHeat.set(level, entry, pos, extraction.state());
-        return new Extraction(sample, extraction.volume());
+        return new Withdrawal(entry, state, extraction.state(), new Extraction(sample, extraction.volume()));
     }
 
     private static Sample sample(ReservoirRules.Entry entry, ReservoirHeat.State state,

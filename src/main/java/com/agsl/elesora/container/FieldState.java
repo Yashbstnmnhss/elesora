@@ -44,7 +44,8 @@ public final class FieldState {
     FieldState(ServerLevel level) {
         this.level = level;
         this.ambient = AmbientSampler.sample(level, level.getSharedSpawnPos());
-        GasSavedData.get(level).applyTo(gas);
+        gas.refreshAvailability(this::unavailable);
+        GasSavedData.get(level).bind(gas);
     }
 
     public Map<GasSubstance, Double> collectGas(BlockPos pos, double radius, String formula,
@@ -116,7 +117,7 @@ public final class FieldState {
             scanTimer = SCAN_INTERVAL;
         }
         gas.setBudget(FieldManager.particleBudget());
-        gas.setDecay(FieldManager.particleDecay());
+        gas.refreshAvailability(this::unavailable);
         gas.configure(GasRulesHolder.get());
         displaceBlockedGas();
         gas.tick(ambient.temperature(), this::conductance, this::freeVolume);
@@ -128,20 +129,19 @@ public final class FieldState {
     }
 
     private void ventAndPush() {
-        List<GasGrid.Body> bodies = gas.bodies();
-        for (GasGrid.Body body : bodies) {
-            if (body.amount() <= 0.0) {
-                continue;
-            }
-            if (body.amount() < 0.02) {
-                gas.ventBoundary(body, GasRulesHolder.get().boundaryVentRate(),
-                        this::conductance);
-                continue;
-            }
-            boolean sealed = sealOf(body) != Seal.OPEN;
-            if (!sealed && GasRulesHolder.get().boundaryVent()) {
-                gas.ventBoundary(body, GasRulesHolder.get().boundaryVentRate(),
-                        this::conductance);
+        var rules = GasRulesHolder.get();
+        double decay = FieldManager.particleDecay();
+        if (rules.boundaryVent() || decay > 0.0) {
+            for (GasGrid.Body body : gas.transportBodies(this::conductance)) {
+                if (sealOf(body) != Seal.OPEN) {
+                    continue;
+                }
+                if (decay > 0.0) {
+                    gas.ventBody(body, decay);
+                }
+                if (rules.boundaryVent()) {
+                    gas.ventBoundary(body, rules.boundaryVentRate(), this::conductance);
+                }
             }
         }
         pushAtNodes();
@@ -182,8 +182,14 @@ public final class FieldState {
         }
     }
 
+    void invalidateSeals() {
+        sealedCache.clear();
+        sealedExpiry.clear();
+    }
+
     private Seal sealOf(GasGrid.Body body) {
-        BlockPos center = BlockPos.containing(body.centerX(), body.centerY(), body.centerZ());
+        var origin = body.nodes().getFirst();
+        BlockPos center = new BlockPos(origin.x(), origin.y(), origin.z());
         long key = center.asLong();
         long now = level.getGameTime();
         Long expiry = sealedExpiry.get(key);
@@ -201,6 +207,9 @@ public final class FieldState {
         } else {
             value = Seal.LARGE;
         }
+        if (sealedCache.size() >= gas.budget()) {
+            invalidateSeals();
+        }
         sealedCache.put(key, value);
         sealedExpiry.put(key, now + 20);
         return value;
@@ -210,7 +219,14 @@ public final class FieldState {
         return solidForGas(BlockPos.containing(x, y, z));
     }
 
+    private boolean unavailable(int x, int y, int z) {
+        return level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null;
+    }
+
     private boolean solidForGas(BlockPos pos) {
+        if (!level.hasChunkAt(pos)) {
+            return true;
+        }
         BlockState state = level.getBlockState(pos);
         if (state.getBlock() instanceof DoorBlock
                 || state.getBlock() instanceof TrapDoorBlock

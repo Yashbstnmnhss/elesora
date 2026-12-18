@@ -7,6 +7,9 @@ import com.agsl.elesora.materialize.form.FormStructure;
 import com.agsl.elesora.materialize.form.HeatData;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.nbt.CompoundTag;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.minecraft.core.registries.Registries;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -41,10 +44,21 @@ public final class ElesoraComponents {
                     .persistent(FormStructure.CODEC)
                     .networkSynchronized(FormStructure.STREAM_CODEC));
 
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Elesora.MODID);
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<CompoundTag>> PLACED_FINISH =
+            ATTACHMENTS.register("placed_finish", () -> AttachmentType.builder(() -> new CompoundTag())
+                    .serialize(CompoundTag.CODEC, tag -> !tag.isEmpty()).build());
+
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<CompoundTag>> EXCHANGES =
+            ATTACHMENTS.register("inventory_exchanges", () -> AttachmentType.builder(() -> new CompoundTag())
+                    .serialize(CompoundTag.CODEC, tag -> !tag.isEmpty()).build());
+
     private ElesoraComponents() {
     }
 
     public static void register(IEventBus bus) {
         COMPONENTS.register(bus);
+        ATTACHMENTS.register(bus);
     }
 }

@@ -8,12 +8,38 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class LiquidBatchTest {
     private static final CompositionData A = new CompositionData("a", List.of(new ElementCount(0, 1)));
     private static final CompositionData B = new CompositionData("b", List.of(new ElementCount(0, 1, 1)));
+
+    @Test
+    void fourWayFlowDoesNotEmptyOrOverfillTheCenter() {
+        var center = BlockPos.ZERO;
+        var adjacent = List.of(center.west(), center.north(), center.south(), center.east());
+        var outward = adjacent.stream().map(p -> new LiquidBatch.Request(center, p, 0.4, 1)).toList();
+        var initial = Map.of(center, ContentCell.of(A, 5, 1));
+        var next = LiquidBatch.spread(null, initial, outward);
+        assertEquals(next, LiquidBatch.spread(null, initial, outward.reversed()));
+        assertEquals(5, next.size());
+        for (var cell : next.values()) {
+            assertEquals(0.2, cell.volume(), 1e-12);
+            assertEquals(1.0, cell.totalMoles(), 1e-12);
+        }
+        var inward = adjacent.stream().map(p -> new LiquidBatch.Request(p, center, 0.4, 1)).toList();
+        var donors = new TreeMap<BlockPos, ContentCell>();
+        adjacent.forEach(p -> donors.put(p, ContentCell.of(B, 5, 1)));
+        var filled = LiquidBatch.spread(null, donors, inward);
+        for (var cell : filled.values()) {
+            assertEquals(0.8, cell.volume(), 1e-12);
+            assertEquals(4.0, cell.totalMoles(), 1e-12);
+        }
+        var fall = new LiquidBatch.Request(center, center.below(), 1, 1);
+        assertTrue(LiquidBatch.spread(null, initial, List.of(fall)).get(center).empty());
+    }
 
     @Test
     void competingDonorsShareInitialSpaceAndNewArrivalsDoNotLeave() {

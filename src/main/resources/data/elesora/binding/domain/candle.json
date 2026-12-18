@@ -1,6 +1,6 @@
 {
   "id": "elesora:candle",
-  "relation": "exact",
+  "relation": "finish",
   "base": "minecraft:candle",
   "members": [
     "#minecraft:candles"

@@ -1,12 +1,13 @@
 package com.agsl.elesora.materialize.gas.engine;
 
 import com.agsl.elesora.substance.compound.SpeciesIdentity;
+import com.agsl.elesora.materialize.FluidCheckpoint;
+import com.agsl.elesora.materialize.FluidPart;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -14,19 +15,27 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public final class GasSavedData extends SavedData {
-    private static final String NAME = "elesora_gas";
+public final class GasSavedData extends FluidPart {
+
     private static final String NODES = "nodes";
 
     private List<GasGrid.Node> nodes = List.of();
+    private GasGrid live;
+
+    public void bind(GasGrid grid) {
+        applyTo(grid);
+        live = grid;
+    }
+
+    public boolean needsSnapshot() {
+        return live != null && (live.inventorySize() != 0 || !nodes.isEmpty());
+    }
 
     public GasSavedData() {
     }
 
     public static GasSavedData get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(GasSavedData::new, GasSavedData::load),
-                NAME);
+        return FluidCheckpoint.get(level).gas();
     }
 
     public static GasSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
@@ -61,6 +70,9 @@ public final class GasSavedData extends SavedData {
     @Override
     public @NotNull CompoundTag save(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
         ListTag list = new ListTag();
+        if (live != null) {
+            nodes = live.inventory();
+        }
         for (GasGrid.Node node : nodes) {
             CompoundTag entry = new CompoundTag();
             entry.putInt("x", node.x());
@@ -94,7 +106,7 @@ public final class GasSavedData extends SavedData {
     }
 
     public void capture(GasGrid grid) {
-        nodes = grid.nodes();
+        nodes = grid.inventory();
         setDirty();
     }
 

@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.content.ElesoraComponents;
+import com.agsl.elesora.materialize.PlayerFluidExchange;
 import com.agsl.elesora.binding.CompositionData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -25,6 +26,18 @@ public class CompoundSampleItem extends Item implements ContentCarrier {
         if (!(level instanceof ServerLevel server)) {
             return InteractionResult.PASS;
         }
+        if (context.getItemInHand().getCount() != 1 || !server.hasChunkAt(pos)) {
+            return InteractionResult.FAIL;
+        }
+        if (server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity) {
+            return PlayerFluidExchange.fromBlock(server, server.getChunkAt(pos), context.getPlayer(),
+                    ElesoraComponents.EXCHANGES.get(), context.getItemInHand(), () -> exchange(context, server, pos));
+        }
+        return PlayerFluidExchange.execute(server, context.getPlayer(), context.getHand(),
+                () -> exchange(context, server, pos));
+    }
+
+    private InteractionResult exchange(UseOnContext context, ServerLevel server, BlockPos pos) {
         ItemStack stack = context.getItemInHand();
         CompositionData stored = stack.get(ElesoraComponents.COMPOSITION.get());
         ContentCell cell = stack.get(ElesoraComponents.CONTENT_CELL.get());

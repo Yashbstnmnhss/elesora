@@ -1,15 +1,54 @@
 package com.agsl.elesora.materialize.gas.engine;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class GasDepositTest {
+    @Test
+    void unloadedNodesAreFrozenAndOnlyResumeOnceAfterSave() {
+        var grid = new GasGrid();
+        var trace = GasSubstance.synthetic(12, 1.2);
+        assertTrue(grid.tryDeposit(16, 64, 0, Map.of(trace, 1e-10), 550));
+        var original = grid.nodeAt(16, 64, 0);
+        grid.refreshAvailability((x, y, z) -> x >= 16);
+        assertEquals(0, grid.size());
+        assertFalse(grid.tryDeposit(16, 64, 0, Map.of(trace, 1.0), 310));
+        assertEquals(0.0, grid.absorb(15.5, 64, 0, 4, trace.formula(), 1));
+        grid.setDecay(0.3);
+        grid.tick(280, (GasGrid.Conductance) null);
+        assertEquals(List.of(original), grid.inventory());
+        var archive = new GasSavedData();
+        archive.capture(grid);
+        var restored = new GasGrid();
+        restored.refreshAvailability((x, y, z) -> x >= 16);
+        GasSavedData.load(archive.save(new CompoundTag(), null), null).applyTo(restored);
+        assertEquals(0, restored.size());
+        assertEquals(List.of(original), restored.inventory());
+        restored.refreshAvailability((x, y, z) -> false);
+        restored.refreshAvailability((x, y, z) -> false);
+        assertEquals(List.of(original), restored.nodes());
+        assertEquals(restored.nodes(), restored.inventory());
+    }
+
+    @Test
+    void nearbyCloudsSeparatedByWallRemainSeparateForVenting() {
+        var grid = new GasGrid();
+        var gas = GasSubstance.synthetic(3, 1.0);
+        assertTrue(grid.tryDeposit(0, 0, 0, Map.of(gas, 1e-10), 300));
+        assertTrue(grid.tryDeposit(1, 0, 0, Map.of(gas, 2.0), 300));
+        var separated = grid.transportBodies((x, y, z, a, b, c) -> 0);
+        assertEquals(2, separated.size());
+        assertEquals(1, grid.transportBodies((x, y, z, a, b, c) -> 1).size());
+        grid.ventBoundary(separated.getFirst(), 0.25, (x, y, z, a, b, c) -> 0);
+        assertEquals(1e-10, grid.nodeAt(0, 0, 0).amount());
+    }
+
     @Test
     void traceTravelsWithCarrierWithoutOverdrawingOrEvicting() {
         var grid = new GasGrid();
@@ -53,6 +92,21 @@ class GasDepositTest {
             restored.tick(300, (GasGrid.Conductance) null);
         }
         assertEquals(1e-10, restored.nodes().stream().mapToDouble(GasGrid.Node::amount).sum(), 1e-22);
+    }
+
+    @Test
+    void nestedSourceCannotOverwriteStagedCredit() {
+        var grid = new GasGrid();
+        var gas = GasSubstance.synthetic(4, 1.0);
+        assertTrue(grid.tryDeposit(0, 0, 0, Map.of(gas, 1.0), 300, () -> {
+            assertFalse(grid.tryDistribute(List.of(BlockPos.ZERO), gas, 2.0, 300));
+            return true;
+        }));
+        assertEquals(1.0, grid.nodeAt(0, 0, 0).amount());
+        assertThrows(IllegalStateException.class, () -> grid.tryDeposit(0, 0, 0, Map.of(gas, 2.0), 300,
+                () -> { throw new IllegalStateException(); }));
+        assertTrue(grid.tryDeposit(0, 0, 0, Map.of(gas, 3.0), 300));
+        assertEquals(4.0, grid.nodeAt(0, 0, 0).amount());
     }
 
     @Test

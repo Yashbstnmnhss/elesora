@@ -614,3 +614,8 @@ data/elesora/
 `rules/reservoir.json` 的每个边界可选 `irrigation_radius`（水平格数，省略即不灌溉）。按该条目的绑定组成匹配有限液体，沿用 `medium_fraction` 和 `rules/fluid.json` 的 `phase.hot_temperature`。重载后下一次液体更新会重新评估区域。
 
 手持 Form 投料复用 `rules/form_kinetics.json` 的 `reaction_moles` 和绑定体积。溶液、熔液共享 `rules/reservoir.json` 的 `solubility` 与活度参数。分液时不跨层补满样品瓶。
+
+
+### finish 辅料推导
+
+在 binding/domain 下使用 relation=finish，给出 base、members。显式 parts 沿用原逻辑。省略 parts 时，每个成员需要唯一单产出双槽 crafting 配方，两槽均为单候选且恰好一份基底，另一份独立辅料。secondary 见证须指向基底。自引用、余物或缺失组成不产生推导凭据。可参考 candle.json。reload 后已有物品的输入序列必须与新投影一致才允许拆分。

@@ -6,6 +6,8 @@ import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
+import com.agsl.elesora.materialize.FluidCheckpoint;
+import com.agsl.elesora.materialize.FluidPart;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -13,7 +15,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -23,8 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-public final class ReservoirHeat extends SavedData {
-    private static final String NAME = "elesora_reservoir_heat";
+public final class ReservoirHeat extends FluidPart {
+
     private static final String STATES = "states";
 
     public enum Selector {
@@ -284,8 +285,7 @@ public final class ReservoirHeat extends SavedData {
     private final Map<String, Long> representatives = new LinkedHashMap<>();
 
     public static ReservoirHeat get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(ReservoirHeat::new, ReservoirHeat::load), NAME);
+        return FluidCheckpoint.get(level).reservoirs();
     }
 
     public static State state(ServerLevel level, ReservoirRules.Entry entry, BlockPos pos) {

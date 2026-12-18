@@ -5,17 +5,42 @@ import net.minecraft.core.BlockPos;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.TreeSet;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 final class LiquidBatch {
     record Request(BlockPos from, BlockPos to, double volume, double capacity) {}
     private record Delivery(BlockPos to, ContentCell portion, double capacity) {}
 
     private LiquidBatch() {}
+
+    static Map<BlockPos, ContentCell> spread(ElementTable table, Map<BlockPos, ContentCell> initial,
+                                              List<Request> requests) {
+        Map<BlockPos, Integer> outgoing = new TreeMap<>();
+        Map<BlockPos, Integer> incoming = new TreeMap<>();
+        for (var edge : requests) {
+            if (edge.from().getY() == edge.to().getY()) {
+                outgoing.merge(edge.from(), 1, Integer::sum);
+                incoming.merge(edge.to(), 1, Integer::sum);
+            }
+        }
+        List<Request> bounded = new ArrayList<>(requests.size());
+        for (var edge : requests) {
+            if (edge.from().getY() != edge.to().getY()) {
+                bounded.add(edge);
+                continue;
+            }
+            double difference = initial.getOrDefault(edge.from(), ContentCell.EMPTY).volume()
+                    - initial.getOrDefault(edge.to(), ContentCell.EMPTY).volume();
+            int degree = outgoing.get(edge.from()) + incoming.get(edge.to());
+            bounded.add(new Request(edge.from(), edge.to(), Math.min(edge.volume(), difference / degree),
+                    edge.capacity()));
+        }
+        return solve(table, initial, bounded);
+    }
 
     static Map<BlockPos, ContentCell> solve(ElementTable table, Map<BlockPos, ContentCell> initial,
                                              List<Request> requests) {

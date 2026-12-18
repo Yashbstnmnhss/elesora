@@ -25,9 +25,12 @@ public final class GasGrid {
             {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}
     };
     private final Map<Long, Node> nodes = new TreeMap<>();
+    private final Map<Long, Node> paused = new TreeMap<>();
+    private Collider unavailable = (x, y, z) -> false;
     private final Map<Long, double[]> velocities = new HashMap<>();
     private final Map<Long, Double> volumes = new HashMap<>();
     private int budget = 512;
+    private boolean committingSource;
     private double decayPerTick = 0.0;
     private double diffusion = 0.05;
     private double turbulence = 0.004;
@@ -344,17 +347,52 @@ public final class GasGrid {
         return List.copyOf(nodes.values());
     }
 
+    public int inventorySize() {
+        return nodes.size() + paused.size();
+    }
+
+    public List<Node> inventory() {
+        if (paused.isEmpty()) {
+            return nodes();
+        }
+        Map<Long, Node> all = new TreeMap<>(paused);
+        all.putAll(nodes);
+        return List.copyOf(all.values());
+    }
+
+    public void refreshAvailability(Collider unavailable) {
+        this.unavailable = Objects.requireNonNull(unavailable);
+        moveAvailability(paused, nodes, false);
+        moveAvailability(nodes, paused, true);
+    }
+
+    private void moveAvailability(Map<Long, Node> from, Map<Long, Node> to, boolean blocked) {
+        var iterator = from.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            Node node = entry.getValue();
+            if (unavailable.blocked(node.x(), node.y(), node.z()) == blocked) {
+                to.put(entry.getKey(), node);
+                iterator.remove();
+                volumes.remove(entry.getKey());
+                velocities.remove(entry.getKey());
+            }
+        }
+    }
+
     public void load(List<Node> loaded) {
-        nodes.clear();
+        clear();
         for (Node node : loaded) {
             if (node.amount() > 0.0 && Double.isFinite(node.amount())) {
-                nodes.put(key(node.x(), node.y(), node.z()), node);
+                var destination = unavailable.blocked(node.x(), node.y(), node.z()) ? paused : nodes;
+                destination.put(key(node.x(), node.y(), node.z()), node);
             }
         }
     }
 
     public void clear() {
         nodes.clear();
+        paused.clear();
         velocities.clear();
     }
 
@@ -384,11 +422,19 @@ public final class GasGrid {
     public boolean tryDeposit(int x, int y, int z, Map<GasSubstance, Double> amounts, double temperature,
                               BooleanSupplier consume) {
         Node candidate = preview(x, y, z, amounts, temperature);
-        if (candidate == null || !consume.getAsBoolean()) {
+        if (candidate == null) {
             return false;
         }
-        nodes.put(key(x, y, z), candidate);
-        return true;
+        committingSource = true;
+        try {
+            if (!consume.getAsBoolean()) {
+                return false;
+            }
+            nodes.put(key(x, y, z), candidate);
+            return true;
+        } finally {
+            committingSource = false;
+        }
     }
 
     public boolean tryDistribute(List<BlockPos> targets, GasSubstance gas, double moles, double temperature) {
@@ -417,7 +463,8 @@ public final class GasGrid {
     private Node preview(int x, int y, int z, Map<GasSubstance, Double> amounts, double temperature) {
         long address = key(x, y, z);
         Node prior = nodes.get(address);
-        if (amounts.isEmpty() || !Double.isFinite(temperature) || temperature <= 0.0
+        if (committingSource || paused.containsKey(address) || unavailable.blocked(x, y, z)
+                || amounts.isEmpty() || !Double.isFinite(temperature) || temperature <= 0.0
                 || (prior == null && nodes.size() >= budget)) {
             return null;
         }
@@ -776,7 +823,8 @@ public final class GasGrid {
     private void move(Map<Long, Node> next, Node source, int x, int y, int z,
                       Map<GasSubstance, GasParcel> requested, double temperature, double ambient) {
         Node target = next.get(key(x, y, z));
-        if (target == source || (target == null && next.size() >= budget) || !Double.isFinite(temperature)) {
+        if (unavailable.blocked(x, y, z) || paused.containsKey(key(x, y, z))
+                || target == source || (target == null && next.size() >= budget) || !Double.isFinite(temperature)) {
             return;
         }
         Map<GasSubstance, GasParcel> accepted = new LinkedHashMap<>();
@@ -1017,6 +1065,9 @@ public final class GasGrid {
     }
 
     public void relocate(int x, int y, int z, int tx, int ty, int tz) {
+        if (unavailable.blocked(tx, ty, tz) || paused.containsKey(key(tx, ty, tz))) {
+            return;
+        }
         Long sourceKey = key(x, y, z);
         Node node = nodes.remove(sourceKey);
         if (node == null) {
@@ -1033,10 +1084,18 @@ public final class GasGrid {
     }
 
     public List<Body> bodies() {
+        return mergeBodies(components(null, BODY_THRESHOLD));
+    }
+
+    public List<Body> transportBodies(Conductance conductance) {
+        return components(Objects.requireNonNull(conductance), 0.0);
+    }
+
+    private List<Body> components(Conductance conductance, double threshold) {
         List<Body> bodies = new ArrayList<>();
         Set<Long> visited = new HashSet<>();
         for (Node node : nodes.values()) {
-            if (node.amount() < BODY_THRESHOLD) {
+            if (node.amount() < threshold) {
                 continue;
             }
             Long start = key(node.x(), node.y(), node.z());
@@ -1054,7 +1113,8 @@ public final class GasGrid {
                     int y = current.y() + direction[1];
                     int z = current.z() + direction[2];
                     Node neighbor = nodes.get(key(x, y, z));
-                    if (neighbor == null || neighbor.amount() < BODY_THRESHOLD) {
+                    if (neighbor == null || neighbor.amount() < threshold
+                            || conductance != null && !(conductance.between(current.x(), current.y(), current.z(), x, y, z) > 0)) {
                         continue;
                     }
                     if (visited.add(key(x, y, z))) {
@@ -1064,7 +1124,7 @@ public final class GasGrid {
             }
             bodies.add(body(members));
         }
-        return mergeBodies(bodies);
+        return List.copyOf(bodies);
     }
 
     public void ventBody(Body body, double fraction) {

@@ -2,6 +2,8 @@ package com.agsl.elesora.binding.domain;
 
 import com.agsl.elesora.binding.CompositionSolver;
 import com.agsl.elesora.binding.PartLedger;
+import com.agsl.elesora.binding.RecipeGraph;
+import com.agsl.elesora.binding.form.FormProjection;
 import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
@@ -22,6 +24,7 @@ import java.util.regex.Pattern;
 
 public final class Domains {
     private static volatile Map<ResourceLocation, List<ResourceLocation>> assemblies = Map.of();
+    private static volatile Set<ResourceLocation> substrates = Set.of();
     private static volatile Map<ResourceLocation, ResourceLocation> exactBases = Map.of();
     private static volatile Set<ResourceLocation> exactMembers = Set.of();
     private static volatile Set<ResourceLocation> formMembers = Set.of();
@@ -46,8 +49,62 @@ public final class Domains {
         return resistances.getOrDefault(id, 0.0);
     }
 
+    public static boolean isSubstrate(ResourceLocation id) {
+        return substrates.contains(id);
+    }
+
     public static List<ResourceLocation> assemblySlots(ResourceLocation id) {
         return assemblies.getOrDefault(id, List.of());
+    }
+
+    static List<ResourceLocation> inferFinish(ResourceLocation output, ResourceLocation base,
+                                               List<RecipeGraph.Edge> edges) {
+        if (edges.size() != 1) {
+            return List.of();
+        }
+        var edge = edges.getFirst();
+        if (!output.equals(edge.output()) || edge.selfReferential() || edge.count() != 1
+                || !"minecraft:crafting".equals(edge.type()) || edge.slots().size() != 2
+                || edge.secondary() && !base.toString().equals(edge.witness())) {
+            return List.of();
+        }
+        var slots = new ArrayList<>(edge.slots());
+        if (!slots.remove(new RecipeGraph.Slot(List.of(base)))) {
+            return List.of();
+        }
+        var ids = slots.getFirst().candidates();
+        return ids.size() == 1 && !ids.contains(base) && !ids.contains(output) ? List.copyOf(ids) : List.of();
+    }
+
+    static ResourceLocation finishBase(ResourceLocation output, ResourceLocation declared,
+                                       List<ResourceLocation> parts, List<RecipeGraph.Edge> edges) {
+        Set<ResourceLocation> candidates = new LinkedHashSet<>();
+        for (var edge : edges) {
+            if (!output.equals(edge.output()) || edge.selfReferential()
+                    || edge.count() != 1 || edge.slots().size() != parts.size() + 1) {
+                continue;
+            }
+            List<RecipeGraph.Slot> remainder = new ArrayList<>(edge.slots());
+            for (ResourceLocation part : parts) {
+                if (!remainder.remove(new RecipeGraph.Slot(List.of(part)))) {
+                    break;
+                }
+            }
+            if (remainder.size() == 1) {
+                var options = remainder.getFirst().candidates();
+                if (options.size() != 1 || options.contains(output) || parts.contains(options.getFirst())) {
+                    return null;
+                }
+                if (edge.secondary() && !options.getFirst().toString().equals(edge.witness())) {
+                    return null;
+                }
+                candidates.add(options.getFirst());
+            }
+        }
+        if (candidates.isEmpty()) {
+            return declared;
+        }
+        return candidates.size() == 1 ? candidates.iterator().next() : null;
     }
 
     public static Report apply() {
@@ -77,13 +134,22 @@ public final class Domains {
                         next.put(member, spec.resistance());
                     }
                     if (!isForm && spec.base() != null && !extraParts.isEmpty()) {
+                        ResourceLocation baseId = finishBase(member, spec.base(), extraParts,
+                                RecipeGraph.edgesOf(member));
+                        var formId = FormProjection.of(member);
+                        if (baseId == null || formId.status() != FormProjection.Status.OK
+                                || !formId.equals(FormProjection.of(baseId))
+                                || CompositionStore.get(baseId).isEmpty()
+                                || extraParts.stream().anyMatch(id -> CompositionStore.get(id).isEmpty())) {
+                            continue;
+                        }
                         List<ResourceLocation> parts = new ArrayList<>();
-                        parts.add(spec.base());
+                        parts.add(baseId);
                         parts.addAll(extraParts);
                         PartLedger.put(member, parts);
                         explicit.put(member, List.copyOf(parts));
                         List<ElementCount> merged =
-                                CompositionStore.get(spec.base());
+                                CompositionStore.get(baseId);
                         for (ResourceLocation part : extraParts) {
                             merged = BindingSolver.merge(
                                     merged, CompositionStore.get(part));
@@ -123,6 +189,14 @@ public final class Domains {
                     continue;
                 }
                 List<ResourceLocation> finishParts = trace ? List.of() : resolve(spec.parts());
+                if ("finish".equalsIgnoreCase(spec.relation()) && spec.parts().isEmpty()) {
+                    finishParts = inferFinish(member, spec.base(), RecipeGraph.edgesOf(member));
+                    if (finishParts.isEmpty() || CompositionStore.get(finishParts.getFirst()).isEmpty()
+                            || BuiltInRegistries.ITEM.get(spec.base()).hasCraftingRemainingItem()
+                            || BuiltInRegistries.ITEM.get(finishParts.getFirst()).hasCraftingRemainingItem()) {
+                        continue;
+                    }
+                }
                 List<ElementCount> mergedBase = base;
                 for (ResourceLocation part : finishParts) {
                     mergedBase = BindingSolver.merge(
@@ -156,6 +230,13 @@ public final class Domains {
                 applied++;
             }
         }
+        Set<ResourceLocation> supported = new LinkedHashSet<>();
+        for (var parts : explicit.values()) {
+            if (parts.size() == 2) {
+                supported.add(parts.getFirst());
+            }
+        }
+        substrates = Set.copyOf(supported);
         assemblies = Map.copyOf(explicit);
         exactBases = Map.copyOf(bases);
         exactMembers = Collections.unmodifiableSet(members);

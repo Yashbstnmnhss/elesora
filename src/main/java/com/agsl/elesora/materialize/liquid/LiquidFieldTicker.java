@@ -87,6 +87,7 @@ public final class LiquidFieldTicker {
         }
         ContentField field = ContentField.get(level);
         int budget = EVAPORATION_BUDGET;
+        HeatLedger.Report ledgerBefore = null;
         TreeSet<BlockPos> changed = new TreeSet<>();
         for (Map.Entry<BlockPos, ContentCell> entry : field.snapshot().entrySet()) {
             if (!level.hasChunkAt(entry.getKey())) {
@@ -123,13 +124,21 @@ public final class LiquidFieldTicker {
             if (split.vapor().isEmpty()) {
                 continue;
             }
-            HeatLedger.Report ledgerBefore = HeatLedger.report(level);
-            ContentCell remaining = LiquidPhaseChange.vaporize(level, pos, table, split, temperature);
-            if (remaining == split.source()) {
+            if (ledgerBefore == null) {
+                ledgerBefore = HeatLedger.report(level);
+            }
+            if (!LiquidPhaseChange.vaporize(level, pos, table, split, temperature, remaining -> {
+                if (field.cell(pos) != split.source()) {
+                    return false;
+                }
+                field.put(pos, remaining);
+                return true;
+            })) {
                 continue;
             }
-            field.put(pos, remaining);
             changed.add(pos);
+        }
+        if (!changed.isEmpty()) {
             HeatLedger.balanceSensible(level, ledgerBefore);
         }
         syncChanged(level, changed);
@@ -262,7 +271,7 @@ public final class LiquidFieldTicker {
         if (requests.isEmpty()) {
             return;
         }
-        var updates = LiquidBatch.solve(ElementTableHolder.get(), initial, requests);
+        var updates = LiquidBatch.spread(ElementTableHolder.get(), initial, requests);
         field.putAll(updates);
         for (var pos : updates.keySet()) {
             LiquidFieldManager.clearWaterlogged(level, pos);
@@ -292,12 +301,20 @@ public final class LiquidFieldTicker {
             changed.add(pos);
             return;
         }
+        if (Reservoir.gravity(level, field, pos, cell, true)) {
+            changed.add(pos);
+            return;
+        }
         if (open(level, field, below)) {
             release(level, field, pos, below, cell, changed);
             return;
         }
         if (!level.getBlockState(below).isCollisionShapeFullBlock(level, below)
                 && request(level, field, pos, below, cell.volume(), requests)) {
+            return;
+        }
+        if (cell.volume() < LiquidVolume.FULL && Reservoir.gravity(level, field, pos, cell, false)) {
+            changed.add(pos);
             return;
         }
         if (cell.volume() <= LiquidVolume.FULL / LiquidVolume.LEVELS) {

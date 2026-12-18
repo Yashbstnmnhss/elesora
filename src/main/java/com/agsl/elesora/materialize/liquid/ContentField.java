@@ -3,13 +3,14 @@ package com.agsl.elesora.materialize.liquid;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.materialize.FluidCheckpoint;
+import com.agsl.elesora.materialize.FluidPart;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.FarmlandWaterManager;
 import net.neoforged.neoforge.common.ticket.AABBTicket;
@@ -21,8 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-public final class ContentField extends SavedData {
-    private static final String NAME = "elesora_liquid";
+public final class ContentField extends FluidPart {
+
     private static final String CELLS = "cells";
 
     private final Map<BlockPos, ContentCell> cells = new TreeMap<>();
@@ -81,8 +82,7 @@ public final class ContentField extends SavedData {
     }
 
     public static ContentField get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(ContentField::new, ContentField::load), NAME);
+        return FluidCheckpoint.get(level).field();
     }
 
     public static CompoundTag writeCell(ContentCell cell) {

@@ -1,0 +1,273 @@
+package com.agsl.elesora.materialize.liquid;
+
+import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.storage.LevelResource;
+import org.slf4j.Logger;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.WeakHashMap;
+import java.util.zip.CRC32C;
+
+final class LiquidJournal {
+    private static final Logger LOG = LogUtils.getLogger();
+    private static final Map<ServerLevel, LiquidJournal> OPEN = new WeakHashMap<>();
+    private static final int MAGIC = 0x454C4A31;
+    private static final int MAX_FRAME = 4 << 20;
+    private static final long MAX_FILE = 64L << 20;
+    private final Path file;
+    private final Map<Long, List<Entry>> history = new TreeMap<>();
+    private final Map<Long, Long> frameEnds = new TreeMap<>();
+    private long startupSequence;
+    private boolean acknowledged;
+    private long observedSize;
+    private long end;
+    private long sequence;
+    private boolean failed;
+
+    record State(long generation, long revision, ContentCell cell) {}
+    record Entry(long pos, State before, State after) {}
+
+    static LiquidJournal get(ServerLevel level) {
+        return OPEN.computeIfAbsent(level, key -> new LiquidJournal(DimensionType.getStorageFolder(
+                key.dimension(), key.getServer().getWorldPath(LevelResource.ROOT))
+                .resolve("data/elesora_liquid.wal")));
+    }
+
+    LiquidJournal(Path file) {
+        this.file = file;
+        if (Files.notExists(file)) {
+            return;
+        }
+        try (var input = new RandomAccessFile(file.toFile(), "r")) {
+            if (input.length() > MAX_FILE) {
+                throw new IOException("Liquid journal over budget");
+            }
+            while (input.length() - end >= 16) {
+                int magic = input.readInt();
+                int size = input.readInt();
+                int inverse = input.readInt();
+                int checksum = input.readInt();
+                if (magic != MAGIC || size != ~inverse || size <= 0 || size > MAX_FRAME) {
+                    throw new IOException("Invalid liquid frame header");
+                }
+                if (input.length() - input.getFilePointer() < size) {
+                    break;
+                }
+                byte[] payload = new byte[size];
+                input.readFully(payload);
+                if (checksum != checksum(payload)) {
+                    throw new IOException("Liquid frame checksum mismatch");
+                }
+                try (var data = new DataInputStream(new ByteArrayInputStream(payload))) {
+                    var frame = NbtIo.read(data, NbtAccounter.create(16L << 20));
+                    if (data.available() != 0) {
+                        throw new IOException("Trailing liquid frame data");
+                    }
+                    index(frame);
+                }
+                end = input.getFilePointer();
+                frameEnds.put(sequence, end);
+            }
+            startupSequence = sequence;
+            observedSize = input.length();
+        } catch (IOException | RuntimeException error) {
+            fail(error);
+        }
+    }
+
+    private void fail(Exception error) {
+        failed = true;
+        LOG.error("Suspending cross-chunk liquid commits at {} offset {}", file, end, error);
+    }
+
+    private static int checksum(byte[] bytes) {
+        var crc = new CRC32C();
+        crc.update(bytes);
+        return (int) crc.getValue();
+    }
+
+    private void index(CompoundTag frame) throws IOException {
+        long id = frame.getLong("id");
+        ListTag rows = frame.getList("cells", Tag.TAG_COMPOUND);
+        if (id <= sequence || rows.isEmpty() || rows.size() > 64) {
+            throw new IOException("Invalid liquid frame sequence or size");
+        }
+        var entries = new TreeMap<Long, Entry>();
+        for (int i = 0; i < rows.size(); i++) {
+            var row = rows.getCompound(i);
+            long pos = row.getLong("pos");
+            long generation = row.getLong("generation");
+            var before = new State(generation, row.getLong("previous"), ContentField.readCell(row.getCompound("before")));
+            var after = new State(generation, id, ContentField.readCell(row.getCompound("after")));
+            if (before.revision() >= id || before.cell().empty() || after.cell().empty()
+                    || entries.put(pos, new Entry(pos, before, after)) != null) {
+                throw new IOException("Invalid liquid transaction member");
+            }
+        }
+        for (var entry : entries.values()) {
+            history.computeIfAbsent(entry.pos(), key -> new ArrayList<>()).add(entry);
+        }
+        sequence = id;
+    }
+
+    void acknowledgeLoaded(BlockPos pos, State saved) {
+        var entries = history.get(pos.asLong());
+        if (entries == null || saved.revision() <= 0 || saved.revision() > startupSequence) {
+            return;
+        }
+        if (entries.removeIf(entry -> entry.after().generation() == saved.generation()
+                && entry.after().revision() <= saved.revision())) {
+            acknowledged = true;
+        }
+        if (entries.isEmpty()) {
+            history.remove(pos.asLong());
+        }
+    }
+
+    private void verifyLength(RandomAccessFile current) throws IOException {
+        if (current.length() != observedSize) {
+            throw new IOException("Liquid journal changed externally");
+        }
+    }
+
+    void compact() throws IOException {
+        if (!acknowledged || failed) {
+            return;
+        }
+        var retain = new TreeSet<Long>();
+        retain.add(sequence);
+        history.values().forEach(entries -> entries.forEach(entry -> retain.add(entry.after().revision())));
+        acknowledged = false;
+        if (retain.size() == frameEnds.size()) {
+            return;
+        }
+        Path temp = file.resolveSibling(file.getFileName() + ".compact");
+        var offsets = new TreeMap<Long, Long>();
+        try (var input = new RandomAccessFile(file.toFile(), "r");
+             var output = new RandomAccessFile(temp.toFile(), "rw")) {
+            verifyLength(input);
+            output.setLength(0);
+            long start = 0;
+            for (var entry : frameEnds.entrySet()) {
+                if (retain.contains(entry.getKey())) {
+                    input.seek(start);
+                    byte[] bytes = new byte[Math.toIntExact(entry.getValue() - start)];
+                    input.readFully(bytes);
+                    output.write(bytes);
+                    offsets.put(entry.getKey(), output.getFilePointer());
+                }
+                start = entry.getValue();
+            }
+            output.getChannel().force(true);
+        }
+        Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        frameEnds.clear();
+        frameEnds.putAll(offsets);
+        end = offsets.lastEntry().getValue();
+        observedSize = end;
+    }
+
+    long nextGeneration() {
+        return sequence + 1;
+    }
+
+    State recover(BlockPos pos, State saved) {
+        State result = saved;
+        for (var entry : history.getOrDefault(pos.asLong(), List.of())) {
+            if (entry.after().revision() <= result.revision() || entry.before().generation() != result.generation()) {
+                continue;
+            }
+            if (!entry.before().equals(result)) {
+                LOG.warn("Liquid recovery conflict at {} revision {}, retaining saved inventory", pos, result.revision());
+                break;
+            }
+            result = entry.after();
+        }
+        return result;
+    }
+
+    long commit(Map<BlockPos, State> before, Map<BlockPos, ContentCell> after) {
+        if (failed || before.isEmpty() || before.size() > 64 || !before.keySet().equals(after.keySet())) {
+            return 0;
+        }
+        var rows = new ListTag();
+        for (var entry : new TreeMap<>(before).entrySet()) {
+            var pos = entry.getKey();
+            var state = entry.getValue();
+            if (state.revision() > sequence || state.cell().empty() || after.get(pos).empty()) {
+                return 0;
+            }
+            var previous = history.get(pos.asLong());
+            if (previous != null && !previous.isEmpty()) {
+                var latest = previous.getLast().after();
+                if (latest.generation() == state.generation() && latest.revision() > state.revision()) {
+                    return 0;
+                }
+            }
+            var row = new CompoundTag();
+            row.putLong("pos", pos.asLong());
+            row.putLong("generation", state.generation());
+            row.putLong("previous", state.revision());
+            row.put("before", ContentField.writeCell(state.cell()));
+            row.put("after", ContentField.writeCell(after.get(pos)));
+            rows.add(row);
+        }
+        var frame = new CompoundTag();
+        frame.putLong("id", sequence + 1);
+        frame.put("cells", rows);
+        try {
+            var bytes = new ByteArrayOutputStream();
+            try (var data = new DataOutputStream(bytes)) {
+                NbtIo.write(frame, data);
+            }
+            byte[] payload = bytes.toByteArray();
+            if (end >= MAX_FRAME) {
+                compact();
+            }
+            if (payload.length > MAX_FRAME || end + 16 + payload.length > MAX_FILE) {
+                throw new IOException("Liquid journal budget exhausted");
+            }
+            Files.createDirectories(file.getParent());
+            try (var output = new RandomAccessFile(file.toFile(), "rw")) {
+                verifyLength(output);
+                output.setLength(end);
+                output.seek(end);
+                output.writeInt(MAGIC);
+                output.writeInt(payload.length);
+                output.writeInt(~payload.length);
+                output.writeInt(checksum(payload));
+                output.write(payload);
+                output.getChannel().force(true);
+                end = output.getFilePointer();
+                observedSize = end;
+            }
+            index(frame);
+            frameEnds.put(sequence, end);
+            return sequence;
+        } catch (IOException | RuntimeException error) {
+            fail(error);
+            return 0;
+        }
+    }
+}

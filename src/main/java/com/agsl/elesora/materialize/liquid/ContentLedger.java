@@ -1,14 +1,15 @@
 package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.container.FieldManager;
+import com.agsl.elesora.materialize.FluidCheckpoint;
+import com.agsl.elesora.materialize.FluidPart;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.NotNull;
 
-public final class ContentLedger extends SavedData {
-    private static final String NAME = "elesora_content_ledger";
+public final class ContentLedger extends FluidPart {
+
     private static final String ENVIRONMENT_MOLES = "environment_moles";
     private static final String ENVIRONMENT_VOLUME = "environment_volume";
 
@@ -16,8 +17,7 @@ public final class ContentLedger extends SavedData {
     private double environmentVolume;
 
     public static ContentLedger get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(ContentLedger::new, ContentLedger::load), NAME);
+        return FluidCheckpoint.get(level).environment();
     }
 
     public static void addEnvironment(ServerLevel level, double moles, double volume) {

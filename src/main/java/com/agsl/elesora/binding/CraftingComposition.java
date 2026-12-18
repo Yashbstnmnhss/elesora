@@ -6,6 +6,7 @@ import com.agsl.elesora.binding.domain.Domains;
 import com.agsl.elesora.binding.compile.Conservation;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.ElementVariantKey;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -96,7 +97,7 @@ public final class CraftingComposition {
         if (table == null) {
             return CompositionData.EMPTY;
         }
-        Map<Integer, Double> mixture = new TreeMap<>();
+        Map<ElementVariantKey, Double> mixture = new TreeMap<>();
         boolean traced = false;
         boolean any = false;
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
@@ -113,13 +114,13 @@ public final class CraftingComposition {
             if (data != null && !data.empty()) {
                 traced = true;
             }
-            double weight = weightOf(table, id, counts) * stack.getCount();
+            double weight = weightOf(table, id, counts);
             int atoms = atoms(counts);
             if (atoms <= 0) {
                 continue;
             }
             for (ElementCount count : counts) {
-                mixture.merge(count.elementIndex(), weight * count.count() / atoms, Double::sum);
+                mixture.merge(ElementVariantKey.of(count), weight * count.count() / atoms, Double::sum);
             }
             any = true;
         }
@@ -185,23 +186,23 @@ public final class CraftingComposition {
         return compose(container, outputId, true).formula();
     }
 
-    private static List<ElementCount> restrict(List<ElementCount> base, Map<Integer, Double> mixture) {
-        Map<Integer, Double> kept = new TreeMap<>();
+    private static List<ElementCount> restrict(List<ElementCount> base, Map<ElementVariantKey, Double> mixture) {
+        Map<ElementVariantKey, Double> kept = new TreeMap<>();
         double total = 0.0;
-        for (Map.Entry<Integer, Double> entry : mixture.entrySet()) {
+        for (Map.Entry<ElementVariantKey, Double> entry : mixture.entrySet()) {
             if (entry.getValue() <= 0.0) {
                 continue;
             }
-            if (base.isEmpty() || contains(base, entry.getKey())) {
+            if (base.isEmpty() || contains(base, entry.getKey().elementIndex())) {
                 kept.put(entry.getKey(), entry.getValue());
                 total += entry.getValue();
             }
         }
         if (kept.isEmpty()) {
-            List<Map.Entry<Integer, Double>> ranked = new ArrayList<>(mixture.entrySet());
+            List<Map.Entry<ElementVariantKey, Double>> ranked = new ArrayList<>(mixture.entrySet());
             ranked.sort((left, right) -> {
                 int byValue = Double.compare(right.getValue(), left.getValue());
-                return byValue != 0 ? byValue : Integer.compare(left.getKey(), right.getKey());
+                return byValue != 0 ? byValue : left.getKey().compareTo(right.getKey());
             });
             for (int i = 0; i < Math.min(3, ranked.size()); i++) {
                 kept.put(ranked.get(i).getKey(), ranked.get(i).getValue());
@@ -211,9 +212,9 @@ public final class CraftingComposition {
         if (total <= 0.0) {
             return List.of();
         }
-        Map<Integer, Integer> counts = new TreeMap<>();
-        for (Map.Entry<Integer, Double> entry : kept.entrySet()) {
-            counts.put(entry.getKey(), Math.max(1, (int) Math.round(8 * entry.getValue() / total)));
+        List<ElementCount> counts = new ArrayList<>();
+        for (Map.Entry<ElementVariantKey, Double> entry : kept.entrySet()) {
+            counts.add(entry.getKey().withCount(Math.max(1, (int) Math.round(8 * entry.getValue() / total))));
         }
         return Conservation.normalise(counts);
     }

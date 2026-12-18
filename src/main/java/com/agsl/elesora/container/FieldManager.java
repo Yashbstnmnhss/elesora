@@ -37,19 +37,23 @@ public final class FieldManager {
         return STATES.computeIfAbsent(level.dimension(), key -> new FieldState(level));
     }
 
+    public static void invalidateSeals(ServerLevel level) {
+        FieldState field = STATES.get(level.dimension());
+        if (field != null) {
+            field.invalidateSeals();
+        }
+    }
+
     public static void tick(MinecraftServer server) {
         for (ServerLevel level : server.getAllLevels()) {
             FieldState state = state(level);
             state.tick();
-            if (level.getGameTime() % 200 == 0) {
-                GasSavedData.get(level).capture(state.gasGrid());
-            }
         }
     }
 
     public static void saveAll(MinecraftServer server) {
         for (ServerLevel level : server.getAllLevels()) {
-            GasSavedData.get(level).capture(state(level).gasGrid());
+            GasSavedData.get(level).setDirty();
         }
     }
 
