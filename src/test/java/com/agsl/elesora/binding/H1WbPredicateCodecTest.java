@@ -238,6 +238,7 @@ class H1WbPredicateCodecTest {
             assertTrue(capture.lines().stream()
                     .noneMatch(line -> line.contains("predicate reference")
                             || line.contains("predicate nesting")));
+            PredicateSpecs.set(loaded);
             assertNull(flatten(loaded.get(id("elesora:missing_ref"))));
             assertTrue(capture.warned(
                     "predicate reference 'elesora:absent_probe' not found under data/elesora/preds"));
