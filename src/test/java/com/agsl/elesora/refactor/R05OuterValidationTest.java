@@ -435,4 +435,146 @@ class R05OuterValidationTest {
         assertEquals(current, after.getLong("fingerprint"));
         record("case-e-stale-fingerprint", trace);
     }
+
+    private record Attempt(String decision, boolean overwritten, String exception,
+                           byte[] before, byte[] after) {
+    }
+
+    private static Path dat(Path dir) {
+        return dir.resolve(NAME + ".dat");
+    }
+
+    private static byte[] rawOrMissing(Path dir) throws IOException {
+        Path file = dat(dir);
+        return Files.exists(file) ? Files.readAllBytes(file) : null;
+    }
+
+    private static String hashOrMissing(byte[] bytes) {
+        return bytes == null ? "missing" : hash(bytes);
+    }
+
+    private static CompoundTag badSaveData(long fingerprint) {
+        CompoundTag data = baseTag(SEED, fingerprint, 30, 1);
+        ListTag comps = new ListTag();
+        comps.add(composition(TARGET.toString(), new Count(3, 2, -1)));
+        data.put("compositions", comps);
+        addPartsAndRoots(data);
+        return data;
+    }
+
+    private static Attempt loadAndInit(Path dir, List<String> trace) throws IOException {
+        byte[] before = rawOrMissing(dir);
+        trace.add("file(before)=" + hashOrMissing(before));
+        DimensionDataStorage storage = storage(dir);
+        BindingSavedData bindings = loadViaStorage(storage);
+        long fingerprint = currentFingerprint();
+        BindingSavedData.VersionDecision decision = bindings.decide(
+                TABLE.seed(), SALT, VersionInput.of(
+                        RulesReloadListener.contentHash(), RecipeGraph.fingerprint()));
+        trace.add("fingerprint(current)=" + fingerprint);
+        trace.add("decision=" + decision.decision() + " detail=" + decision.detail());
+        trace.add("loaded seed=" + bindings.seed() + " schema=" + bindings.schema()
+                + " compositions=" + bindings.compositions()
+                + " hasSnapshot=" + bindings.hasSnapshot()
+                + " seedMatches=" + bindings.seedMatches(TABLE.seed())
+                + " matches=" + bindings.matches(TABLE.seed(), fingerprint));
+        String exception = null;
+        try {
+            boolean rebuilt = runInit(bindings, storage, dir, trace);
+            trace.add("rebuilt=" + rebuilt);
+        } catch (Throwable error) {
+            exception = error.getClass().getName() + ": " + error.getMessage();
+            trace.add("init exception=" + exception);
+        }
+        try {
+            IOUtilities.waitUntilIOWorkerComplete();
+        } catch (Throwable error) {
+            String wait = error.getClass().getName() + ": " + error.getMessage();
+            trace.add("io wait exception=" + wait);
+            if (exception == null) {
+                exception = wait;
+            }
+        }
+        byte[] after = rawOrMissing(dir);
+        trace.add("file(after)=" + hashOrMissing(after));
+        boolean overwritten = before != null
+                && (after == null || !java.util.Arrays.equals(before, after));
+        trace.add("overwritten=" + overwritten);
+        return new Attempt(decision.decision().name(), overwritten, exception, before, after);
+    }
+
+    @Test
+    void truncatedDatIsNotRebuiltOver() throws Exception {
+        Path dir = Files.createDirectories(temp.resolve("case_f"));
+        writeDat(dir, badSaveData(currentFingerprint()));
+        byte[] full = raw(dir);
+        Files.write(dat(dir), java.util.Arrays.copyOf(full, full.length / 2));
+        List<String> trace = new ArrayList<>();
+        trace.add("case=F truncated-dat original=" + hash(full));
+        assertThrows(Exception.class, () -> NbtIo.readCompressed(
+                dat(dir), NbtAccounter.unlimitedHeap()));
+        trace.add("NbtIo.readCompressed(truncated) -> throws");
+        Attempt attempt = loadAndInit(dir, trace);
+        trace.add("DEFECT if overwritten: truncated bad file replaced by rebuilt snapshot");
+        record("case-f-truncated", trace);
+        assertFalse(attempt.overwritten(),
+                "truncated bad save must not be rebuilt over; decision=" + attempt.decision());
+    }
+
+    @Test
+    void readOnlyBadFileIsNotRebuiltOver() throws Exception {
+        Path dir = Files.createDirectories(temp.resolve("case_g"));
+        writeDat(dir, badSaveData(currentFingerprint()));
+        Path file = dat(dir);
+        java.io.File fileHandle = file.toFile();
+        List<String> trace = new ArrayList<>();
+        trace.add("case=G read-only-bad-file");
+        assertTrue(fileHandle.setReadOnly(), "fixture file must be read-only");
+        trace.add("writable(before)=" + Files.isWritable(file));
+        try {
+            Attempt attempt = loadAndInit(dir, trace);
+            trace.add("DEFECT if overwritten: read-only bad file replaced by rebuilt snapshot");
+            record("case-g-read-only", trace);
+            assertFalse(attempt.overwritten(),
+                    "read-only bad save must not be rebuilt over; decision=" + attempt.decision());
+        } finally {
+            assertTrue(fileHandle.setWritable(true));
+        }
+    }
+
+    @Test
+    void sameBadFileLoadedTwiceIsNotRebuiltOver() throws Exception {
+        Path dir = Files.createDirectories(temp.resolve("case_h"));
+        writeDat(dir, badSaveData(currentFingerprint()));
+        byte[] original = raw(dir);
+        List<String> trace = new ArrayList<>();
+        trace.add("case=H bad-file-loaded-twice original=" + hash(original));
+        Attempt first = loadAndInit(dir, trace);
+        trace.add("load#1 decision=" + first.decision() + " overwritten=" + first.overwritten());
+        Files.write(dat(dir), original);
+        trace.add("fixture restored to original bad bytes before load#2 file=" + hash(raw(dir)));
+        Attempt second = loadAndInit(dir, trace);
+        trace.add("load#2 decision=" + second.decision() + " overwritten=" + second.overwritten());
+        trace.add("DEFECT if overwritten: repeated load rebuilt over the same bad file");
+        record("case-h-repeat-load", trace);
+        assertFalse(first.overwritten(), "first load must not rebuild over bad file");
+        assertFalse(second.overwritten(), "second load must not rebuild over bad file");
+    }
+
+    @Test
+    void missingFileFreshWorldCreatesSnapshotWithoutOverwriting() throws Exception {
+        Path dir = Files.createDirectories(temp.resolve("case_i"));
+        List<String> trace = new ArrayList<>();
+        trace.add("case=I missing-file-fresh-world file(before)=" + hashOrMissing(rawOrMissing(dir)));
+        assertFalse(Files.exists(dat(dir)));
+        Attempt attempt = loadAndInit(dir, trace);
+        CompoundTag after = readData(dir);
+        trace.add("created schema=" + after.getInt("schema") + " seed=" + after.getLong("seed")
+                + " fingerprint=" + after.getLong("fingerprint"));
+        record("case-i-missing-file", trace);
+        assertFalse(attempt.overwritten(), "no pre-existing file to overwrite");
+        assertTrue(Files.exists(dat(dir)), "fresh world snapshot must be created");
+        assertEquals(30, after.getInt("schema"));
+        assertEquals(SEED, after.getLong("seed"));
+    }
 }
