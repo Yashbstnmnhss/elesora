@@ -237,3 +237,12 @@ cell.mixture(); // 期望保留两个变体
 - 测试/性能：`e86caa5`（H1DropLifecycleGameTests + H1DropPerfBenchmark），瓶颈为每观察者一次 AABB 查询（比纯聚合贵 950–2280 倍），详见 `build/h1-drop-perf-report.md`。
 
 > 三项 H1 都只提交最小反例与待决定问题，未修改生产代码、未改写存档 schema、未自行把整个模块交给强模型。普通模型继续按 `REFACTOR.md` 推进不依赖这些决定的任务。
+
+### D8 PlayerFluidExchange.plan 边界末条记录 id 类型未校验（掉落物交接）
+
+- 调用点：`PlayerFluidExchange.java:230-231` 用 `last(world).getLong("id")` / `last(local).getLong("id")` 取边界记录编号；`id` 缺失或为 String/Double 时 `getLong` 返回 `0`，且后文 `row.contains("id", Tag.TAG_LONG)` 只检查被重放的日志行，不检查世界/玩家历史最后一笔。
+- 最小输入：世界历史有 3 笔有效事务（id 1/2/3），玩家历史为 id1 前缀，预置非空 staged 计划；删除世界最后一笔的 `"id"`（或改为 `"3"` 字符串）。`plan(world, local, staged, read)` 把 target 当成 0，`Math.min(0,1)==0` 跳过锚点校验，随后按 id1 倒退返回 `true`，并把 staged 填成 `SLOT_A/B = state(...,0)`。
+- 对称情况：删除/改字符串化玩家历史最后一笔的 `"id"`，`plan` 以 current=0 前向重放 3 笔世界事务并返回 `true`，staged 最终为 `state(...,3)`。
+- `putInt("id", 3)` 子项当前返回 `false`（回放行类型检查），但缺失与 String 已证实漏检。
+- 预期：边界记录缺失 id 或非 `TAG_LONG` 时返回 `false`，staged 保持原样。
+- 现有证据：`H1DropExchangePlanTest.boundaryRecordIdCurrentlyAcceptedWhenMissingOrString`（提交 `91fc800`，按当前行为断言并标 DEFECT for H1）；`H1DropExchangePlanGameTests` 3 个真实登录 GameTest 全过（`runGameTestServer` 242/242）。普通模型未改生产、未自行升级；请 H1 决定边界 id 校验。
