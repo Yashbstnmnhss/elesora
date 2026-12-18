@@ -71,6 +71,9 @@ public final class LiquidCarrier {
     }
 
     public static CompositionData sampleOf(ContentCell cell) {
+        if (cell == null || cell.empty() || cell.moles().isEmpty()) {
+            return CompositionData.EMPTY;
+        }
         if (cell.moles().size() == 1) {
             return cell.moles().keySet().iterator().next();
         }

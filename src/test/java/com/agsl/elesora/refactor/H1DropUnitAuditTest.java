@@ -45,7 +45,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class H1DropUnitAuditTest {
@@ -143,8 +142,9 @@ class H1DropUnitAuditTest {
         assertFalse(cell.empty() == false);
         assertEquals(0.0, cell.volume(), EPS);
         assertEquals(0.0, cell.totalMoles(), EPS);
-        Exception failure = assertThrows(Exception.class, () -> LiquidCarrier.sampleOf(cell));
-        record("emptyContainer", "sampleOf(EMPTY) UNRESOLVED=" + failure.getClass().getName());
+        assertEquals(CompositionData.EMPTY, LiquidCarrier.sampleOf(cell));
+        assertEquals(CompositionData.EMPTY, LiquidCarrier.sampleOf(null));
+        record("emptyContainer", "sampleOf(EMPTY) returns empty composition");
         Binding binding = probe("emptyContainer", "minecraft:glass_bottle",
                 "elesora:empty_shell", new ElementCount(0, 1));
         record("emptyContainer", "shellMassFromBinding="

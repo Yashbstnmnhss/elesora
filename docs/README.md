@@ -19,6 +19,8 @@
 - [玩法选择、视觉质感、公理反例和代码实现路线](PLAYABILITY.md)
 - [重构实施手册 · R01–R49 普通模型任务与 H1–H3 强模型专单](REFACTOR.md)
 - [H1 身份与守恒实施记录、普通模型返工单](H1-IMPLEMENTATION.md)
+- [普通模型长期工作手册：细分任务、证据与人工参与](ORDINARY-MODEL-WORKBOOK.md)
+- [跨格恢复：目标版本源码证据与隔离实验](CROSS-CHUNK-RECOVERY-EVIDENCE.md)
 
 - [全系统评审、优先级与模型分工](SYSTEM_REVIEW.md)
 - [已确认方向与待讨论选择](systems/DECISIONS.md#review-questions)

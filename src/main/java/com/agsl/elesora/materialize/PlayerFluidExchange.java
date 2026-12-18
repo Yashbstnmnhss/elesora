@@ -38,8 +38,18 @@ public final class PlayerFluidExchange {
     public record ChunkReceipt(ServerLevel level, LevelChunk chunk, Player player, AttachmentType<CompoundTag> type,
                                int index, ItemStack before) {
         public boolean aligned() {
-            var world = chunk.getData(type).getCompound(player.getStringUUID());
-            return last(world).equals(last(persisted(player).getCompound(key(level, chunk))));
+            if (!persistedValid(player)) {
+                return false;
+            }
+            var book = chunk.getData(type);
+            var personal = persisted(player);
+            if (!historySlotValid(book, player.getStringUUID())
+                    || !historySlotValid(personal, key(level, chunk))) {
+                return false;
+            }
+            var world = book.getCompound(player.getStringUUID());
+            var local = personal.getCompound(key(level, chunk));
+            return writableBoundary(world) && validBoundary(local) && last(world).equals(last(local));
         }
 
         public void commit(ItemStack after) {
@@ -92,12 +102,18 @@ public final class PlayerFluidExchange {
 
     public static boolean reconcileChunk(ServerLevel level, LevelChunk chunk, Player player,
                                          AttachmentType<CompoundTag> type) {
+        if (!persistedValid(player)) {
+            return false;
+        }
         if (!chunk.hasData(type) && !player.getPersistentData().contains(Player.PERSISTED_NBT_TAG)) {
             return true;
         }
         var owner = key(level, chunk);
         if (!chunk.hasData(type) && !player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).contains(owner)) {
             return true;
+        }
+        if (chunk.hasData(type) && !historySlotValid(chunk.getData(type), player.getStringUUID())) {
+            return false;
         }
         var world = chunk.hasData(type) ? chunk.getData(type).getCompound(player.getStringUUID()) : new CompoundTag();
         return reconcile(level, player, owner, world);
@@ -111,6 +127,12 @@ public final class PlayerFluidExchange {
         return data.getCompound(Player.PERSISTED_NBT_TAG);
     }
 
+    private static boolean persistedValid(Player player) {
+        var data = player.getPersistentData();
+        return !data.contains(Player.PERSISTED_NBT_TAG)
+                || data.contains(Player.PERSISTED_NBT_TAG, Tag.TAG_COMPOUND);
+    }
+
     private static CompoundTag slot(ItemStack stack, ServerLevel level) {
         return (CompoundTag) stack.saveOptional(level.registryAccess());
     }
@@ -120,7 +142,33 @@ public final class PlayerFluidExchange {
         return entries.isEmpty() ? new CompoundTag() : entries.getCompound(entries.size() - 1);
     }
 
+    static boolean historySlotValid(CompoundTag owner, String key) {
+        return !owner.contains(key) || owner.contains(key, Tag.TAG_COMPOUND);
+    }
+
+    private static boolean validBoundary(CompoundTag history) {
+        if (!history.contains("entries")) {
+            return history.isEmpty();
+        }
+        if (!(history.get("entries") instanceof ListTag entries)
+                || !entries.isEmpty() && entries.getElementType() != Tag.TAG_COMPOUND) {
+            return false;
+        }
+        if (entries.isEmpty()) {
+            return true;
+        }
+        var boundary = entries.getCompound(entries.size() - 1);
+        return boundary.contains("id", Tag.TAG_LONG) && boundary.getLong("id") > 0;
+    }
+
+    private static boolean writableBoundary(CompoundTag history) {
+        return validBoundary(history) && last(history).getLong("id") < Long.MAX_VALUE;
+    }
+
     static CompoundTag append(CompoundTag history, ListTag changes) {
+        if (!validBoundary(history)) {
+            throw new IllegalArgumentException("Invalid fluid exchange history");
+        }
         var entries = history.getList("entries", Tag.TAG_COMPOUND).copy();
         var row = new CompoundTag();
         row.putLong("id", Math.incrementExact(last(history).getLong("id")));
@@ -139,6 +187,9 @@ public final class PlayerFluidExchange {
         if (player == null || player.hasInfiniteMaterials()) {
             return operation.get();
         }
+        if (!persistedValid(player)) {
+            return InteractionResult.FAIL;
+        }
         var inventory = player.getInventory();
         int held = hand == InteractionHand.MAIN_HAND ? inventory.selected : Inventory.SLOT_OFFHAND;
         int free = inventory.getItem(held).getCount() > 1 ? inventory.getFreeSlot() : -1;
@@ -149,7 +200,10 @@ public final class PlayerFluidExchange {
         String id = player.getStringUUID();
         var history = checkpoint.history(id);
         var personal = persisted(player);
-        if (!last(history).equals(last(personal.getCompound(key(level)))) || !checkpoint.begin()) {
+        var local = personal.getCompound(key(level));
+        if (!checkpoint.historyValid(id) || !historySlotValid(personal, key(level))
+                || !writableBoundary(history) || !validBoundary(local)
+                || !last(history).equals(last(local)) || !checkpoint.begin()) {
             return InteractionResult.FAIL;
         }
         try {
@@ -195,12 +249,23 @@ public final class PlayerFluidExchange {
     }
 
     public static boolean reconcile(ServerLevel level, Player player) {
-        return reconcile(level, player, key(level), FluidCheckpoint.get(level).history(player.getStringUUID()));
+        var checkpoint = FluidCheckpoint.get(level);
+        return checkpoint.historyValid(player.getStringUUID())
+                && reconcile(level, player, key(level), checkpoint.history(player.getStringUUID()));
     }
 
     private static boolean reconcile(ServerLevel level, Player player, String owner, CompoundTag world) {
+        if (!persistedValid(player)) {
+            return false;
+        }
         var personal = persisted(player);
+        if (!historySlotValid(personal, owner)) {
+            return false;
+        }
         var local = personal.getCompound(owner);
+        if (!validBoundary(world) || !validBoundary(local)) {
+            return false;
+        }
         if (last(world).equals(last(local))) {
             return true;
         }
@@ -227,6 +292,9 @@ public final class PlayerFluidExchange {
 
     static boolean plan(CompoundTag world, CompoundTag local, Map<Integer, CompoundTag> staged,
                         IntFunction<CompoundTag> read) {
+        if (!validBoundary(world) || !validBoundary(local)) {
+            return false;
+        }
         long target = last(world).getLong("id");
         long current = last(local).getLong("id");
         boolean forward = target > current;

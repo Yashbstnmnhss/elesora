@@ -10,6 +10,8 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -240,6 +242,58 @@ public final class H1DropExchangePlanGameTests {
         entries = wrongType.getList("entries", Tag.TAG_COMPOUND);
         entries.getCompound(1).putString("id", "2");
         if (!checkRejectedLogin(helper, level, stacks, history, wrongType, "wrong id type")) {
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "serial_h1_drop_exchange_plan_corrupt_boundary")
+    public static void matchingCorruptHistoriesCannotAuthorizeExchange(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = newPlayer(level);
+        var stacks = stacks();
+        var history = history(level, stacks).one().copy();
+        history.getList("entries", Tag.TAG_COMPOUND).getCompound(0).remove("id");
+        fillBaseline(player, stacks.a1(), stacks.b1());
+        var before = snapshot(player);
+        var checkpoint = FluidCheckpoint.get(level);
+        checkpoint.record(player.getStringUUID(), history.copy());
+        setPersistedHistory(player, owner(level), history);
+        if (PlayerFluidExchange.reconcile(level, player)) {
+            helper.fail("matching corrupt histories were accepted");
+            return;
+        }
+        var called = new boolean[1];
+        var result = PlayerFluidExchange.execute(level, player, InteractionHand.MAIN_HAND, () -> {
+            called[0] = true;
+            return InteractionResult.CONSUME;
+        });
+        if (result != InteractionResult.FAIL || called[0] || !sameSnapshot(player, before)
+                || !persistedHistory(player, owner(level)).equals(history)) {
+            helper.fail("corrupt history allowed an operation or changed inventory");
+            return;
+        }
+        player.getPersistentData().putString(Player.PERSISTED_NBT_TAG, "corrupt");
+        if (PlayerFluidExchange.reconcile(level, player)
+                || PlayerFluidExchange.execute(level, player, InteractionHand.MAIN_HAND, () -> {
+                    called[0] = true;
+                    return InteractionResult.CONSUME;
+                }) != InteractionResult.FAIL || called[0] || !sameSnapshot(player, before)
+                || !player.getPersistentData().getString(Player.PERSISTED_NBT_TAG).equals("corrupt")) {
+            helper.fail("corrupt persisted data was treated as empty history");
+            return;
+        }
+        var maxed = history(level, stacks).one().copy();
+        maxed.getList("entries", Tag.TAG_COMPOUND).getCompound(0).putLong("id", Long.MAX_VALUE);
+        checkpoint.record(player.getStringUUID(), maxed.copy());
+        player.getPersistentData().remove(Player.PERSISTED_NBT_TAG);
+        setPersistedHistory(player, owner(level), maxed);
+        if (!PlayerFluidExchange.reconcile(level, player)
+                || PlayerFluidExchange.execute(level, player, InteractionHand.MAIN_HAND, () -> {
+                    called[0] = true;
+                    return InteractionResult.CONSUME;
+                }) != InteractionResult.FAIL || called[0] || !sameSnapshot(player, before)) {
+            helper.fail("exhausted sequence authorized an unrecordable operation");
             return;
         }
         helper.succeed();

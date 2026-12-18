@@ -1,5 +1,6 @@
 package com.agsl.elesora.materialize.liquid;
 
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -22,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -37,6 +39,8 @@ final class LiquidJournal {
     private static final long MAX_FILE = 64L << 20;
     private final Path file;
     private final Map<Long, List<Entry>> history = new TreeMap<>();
+    private final Map<Long, List<Entry>> frameMembers = new TreeMap<>();
+    private final Map<Long, Integer> unacknowledged = new TreeMap<>();
     private final Map<Long, Map<Long, Entry>> frames = new TreeMap<>();
     private final Map<Long, Long> frameEnds = new TreeMap<>();
     private long startupSequence;
@@ -111,6 +115,11 @@ final class LiquidJournal {
     }
 
     private void index(CompoundTag frame) throws IOException {
+        if (!frame.contains("id", Tag.TAG_LONG)
+                || !(frame.get("cells") instanceof ListTag cells)
+                || !cells.isEmpty() && cells.getElementType() != Tag.TAG_COMPOUND) {
+            throw new IOException("Invalid liquid frame fields");
+        }
         long id = frame.getLong("id");
         ListTag rows = frame.getList("cells", Tag.TAG_COMPOUND);
         if (id <= sequence || rows.isEmpty() || rows.size() > 64) {
@@ -119,20 +128,75 @@ final class LiquidJournal {
         var entries = new TreeMap<Long, Entry>();
         for (int i = 0; i < rows.size(); i++) {
             var row = rows.getCompound(i);
+            if (!row.contains("pos", Tag.TAG_LONG) || !row.contains("generation", Tag.TAG_LONG)
+                    || !row.contains("previous", Tag.TAG_LONG) || !row.contains("before", Tag.TAG_COMPOUND)
+                    || !row.contains("after", Tag.TAG_COMPOUND)
+                    || !validCell(row.getCompound("before")) || !validCell(row.getCompound("after"))) {
+                throw new IOException("Invalid liquid transaction fields");
+            }
             long pos = row.getLong("pos");
             long generation = row.getLong("generation");
             var before = new State(generation, row.getLong("previous"), ContentField.readCell(row.getCompound("before")));
             var after = new State(generation, id, ContentField.readCell(row.getCompound("after")));
-            if (before.revision() >= id || before.cell().empty() || after.cell().empty()
+            if (before.revision() >= id || after.cell().empty()
                     || entries.put(pos, new Entry(pos, before, after)) != null) {
                 throw new IOException("Invalid liquid transaction member");
             }
         }
         for (var entry : entries.values()) {
             history.computeIfAbsent(entry.pos(), key -> new ArrayList<>()).add(entry);
+            frameMembers.computeIfAbsent(entry.pos(), key -> new ArrayList<>()).add(entry);
         }
         frames.put(id, Map.copyOf(entries));
+        unacknowledged.put(id, entries.size());
         sequence = id;
+    }
+
+    private static boolean validCell(CompoundTag cell) {
+        if (!cell.contains("volume", Tag.TAG_DOUBLE) || !cell.contains("temperature", Tag.TAG_DOUBLE)
+                || !(cell.get("species") instanceof ListTag species)
+                || !species.isEmpty() && species.getElementType() != Tag.TAG_COMPOUND) {
+            return false;
+        }
+        double volume = cell.getDouble("volume");
+        if (!Double.isFinite(volume) || volume < 0.0 || volume > LiquidVolume.FULL
+                || !Double.isFinite(cell.getDouble("temperature"))) {
+            return false;
+        }
+        var identities = new HashSet<SpeciesIdentity>();
+        for (int i = 0; i < species.size(); i++) {
+            var part = species.getCompound(i);
+            if (!part.contains("moles", Tag.TAG_DOUBLE) || !part.contains("formula", Tag.TAG_STRING)
+                    || !(part.get("counts") instanceof ListTag counts)
+                    || counts.isEmpty() || counts.getElementType() != Tag.TAG_COMPOUND
+                    || part.contains("structure_hash") && !part.contains("structure_hash", Tag.TAG_LONG)) {
+                return false;
+            }
+            if (!Double.isFinite(part.getDouble("moles")) || part.getDouble("moles") <= 0.0) {
+                return false;
+            }
+            var atoms = new HashSet<Long>();
+            for (int j = 0; j < counts.size(); j++) {
+                var count = counts.getCompound(j);
+                if (!count.contains("element", Tag.TAG_INT) || !count.contains("variant", Tag.TAG_INT)
+                        || !count.contains("count", Tag.TAG_INT) || count.getInt("element") < 0
+                        || count.getInt("variant") < 0 || count.getInt("count") <= 0) {
+                    return false;
+                }
+                long key = ((long) count.getInt("element") << 32) | (count.getInt("variant") & 0xffffffffL);
+                if (!atoms.add(key)) {
+                    return false;
+                }
+            }
+            try {
+                if (!identities.add(LiquidSpeciesTag.read(part).identity())) {
+                    return false;
+                }
+            } catch (RuntimeException invalid) {
+                return false;
+            }
+        }
+        return true;
     }
 
     void acknowledgeLoaded(BlockPos pos, State saved) {
@@ -140,8 +204,13 @@ final class LiquidJournal {
         if (entries == null || saved.revision() <= 0 || saved.revision() > startupSequence) {
             return;
         }
-        if (entries.removeIf(entry -> entry.after().generation() == saved.generation()
-                && entry.after().revision() <= saved.revision())) {
+        if (entries.removeIf(entry -> {
+            if (entry.after().generation() != saved.generation() || entry.after().revision() > saved.revision()) {
+                return false;
+            }
+            unacknowledged.computeIfPresent(entry.after().revision(), (id, count) -> count - 1);
+            return true;
+        })) {
             acknowledged = true;
         }
         if (entries.isEmpty()) {
@@ -189,6 +258,9 @@ final class LiquidJournal {
         frameEnds.clear();
         frameEnds.putAll(offsets);
         frames.keySet().retainAll(retain);
+        unacknowledged.keySet().retainAll(retain);
+        frameMembers.values().forEach(entries -> entries.removeIf(entry -> !retain.contains(entry.after().revision())));
+        frameMembers.values().removeIf(List::isEmpty);
         end = offsets.lastEntry().getValue();
         observedSize = end;
     }
@@ -214,9 +286,10 @@ final class LiquidJournal {
                 missing.add(pos);
                 continue;
             }
-            for (var entry : history.getOrDefault(pos.asLong(), List.of())) {
+            for (var entry : frameMembers.getOrDefault(pos.asLong(), List.of())) {
                 long id = entry.after().revision();
-                if (entry.before().generation() != saved.generation()
+                if (unacknowledged.getOrDefault(id, 0) == 0
+                        || entry.before().generation() != saved.generation()
                         || !selected.add(id)) {
                     continue;
                 }
@@ -262,6 +335,9 @@ final class LiquidJournal {
     }
 
     State recover(BlockPos pos, State saved) {
+        if (failed) {
+            return saved;
+        }
         State result = saved;
         for (var entry : history.getOrDefault(pos.asLong(), List.of())) {
             if (entry.after().revision() <= result.revision() || entry.before().generation() != result.generation()) {
@@ -284,7 +360,7 @@ final class LiquidJournal {
         for (var entry : new TreeMap<>(before).entrySet()) {
             var pos = entry.getKey();
             var state = entry.getValue();
-            if (state.revision() > sequence || state.cell().empty() || after.get(pos).empty()) {
+            if (state.revision() > sequence || after.get(pos).empty()) {
                 return 0;
             }
             var previous = history.get(pos.asLong());
@@ -298,8 +374,13 @@ final class LiquidJournal {
             row.putLong("pos", pos.asLong());
             row.putLong("generation", state.generation());
             row.putLong("previous", state.revision());
-            row.put("before", ContentField.writeCell(state.cell()));
-            row.put("after", ContentField.writeCell(after.get(pos)));
+            var beforeCell = ContentField.writeCell(state.cell());
+            var afterCell = ContentField.writeCell(after.get(pos));
+            if (!validCell(beforeCell) || !validCell(afterCell)) {
+                return 0;
+            }
+            row.put("before", beforeCell);
+            row.put("after", afterCell);
             rows.add(row);
         }
         var frame = new CompoundTag();

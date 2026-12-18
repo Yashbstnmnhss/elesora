@@ -7,6 +7,7 @@ import com.agsl.elesora.materialize.liquid.HeatLedger;
 import com.agsl.elesora.materialize.liquid.ReservoirHeat;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -27,6 +28,10 @@ public final class FluidCheckpoint extends SavedData {
 
     CompoundTag history(String player) {
         return exchanges.getCompound(player);
+    }
+
+    boolean historyValid(String player) {
+        return PlayerFluidExchange.historySlotValid(exchanges, player);
     }
 
     boolean begin() {
@@ -62,13 +67,7 @@ public final class FluidCheckpoint extends SavedData {
         return level.getDataStorage().computeIfAbsent(
                 new Factory<>(() -> migrate(level), (tag, registries) -> {
                     if (tag.getInt("version") == 1) {
-                        var result = new FluidCheckpoint(ContentField.load(tag.getCompound("field"), registries),
-                                ReservoirHeat.load(tag.getCompound("reservoirs"), registries),
-                                GasSavedData.load(tag.getCompound("gas"), registries),
-                                legacyHeat(level), legacyEnvironment(level));
-                        result.exchanges = tag.getCompound("exchanges").copy();
-                        result.setDirty();
-                        return result;
+                        return migrateVersionOne(tag, registries, legacyHeat(level), legacyEnvironment(level));
                     }
                     return load(tag, registries);
                 }), NAME);
@@ -139,9 +138,7 @@ public final class FluidCheckpoint extends SavedData {
         if (tag.getInt("version") != 2 || !tag.contains("exchanges", Tag.TAG_COMPOUND)
                 || !tag.getCompound("heat").contains("latent", Tag.TAG_DOUBLE)
                 || !tag.getCompound("environment").contains("environment_moles", Tag.TAG_DOUBLE)
-                || !tag.getCompound("field").contains("cells", Tag.TAG_LIST)
-                || !tag.getCompound("reservoirs").contains("states", Tag.TAG_LIST)
-                || !tag.getCompound("gas").contains("nodes", Tag.TAG_LIST)) {
+                || !validInventoryLists(tag)) {
             throw new IllegalStateException("Incomplete or unsupported fluid checkpoint");
         }
         var result = new FluidCheckpoint(ContentField.load(tag.getCompound("field"), registries),
@@ -150,6 +147,34 @@ public final class FluidCheckpoint extends SavedData {
                 HeatLedger.load(tag.getCompound("heat"), registries),
                 ContentLedger.load(tag.getCompound("environment"), registries));
         result.exchanges = tag.getCompound("exchanges").copy();
+        return result;
+    }
+
+    private static boolean compoundList(CompoundTag parent, String name, String list) {
+        if (!parent.contains(name, Tag.TAG_COMPOUND)
+                || !(parent.getCompound(name).get(list) instanceof ListTag entries)) {
+            return false;
+        }
+        return entries.isEmpty() || entries.getElementType() == Tag.TAG_COMPOUND;
+    }
+
+    private static boolean validInventoryLists(CompoundTag tag) {
+        return compoundList(tag, "field", "cells")
+                && compoundList(tag, "reservoirs", "states")
+                && compoundList(tag, "gas", "nodes");
+    }
+
+    static FluidCheckpoint migrateVersionOne(CompoundTag tag, HolderLookup.Provider registries,
+                                              HeatLedger heat, ContentLedger environment) {
+        if (tag.getInt("version") != 1 || !validInventoryLists(tag)
+                || tag.contains("exchanges") && !tag.contains("exchanges", Tag.TAG_COMPOUND)) {
+            throw new IllegalStateException("Incomplete or unsupported legacy fluid checkpoint");
+        }
+        var result = new FluidCheckpoint(ContentField.load(tag.getCompound("field"), registries),
+                ReservoirHeat.load(tag.getCompound("reservoirs"), registries),
+                GasSavedData.load(tag.getCompound("gas"), registries), heat, environment);
+        result.exchanges = tag.getCompound("exchanges").copy();
+        result.setDirty();
         return result;
     }
 

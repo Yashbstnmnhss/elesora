@@ -16,11 +16,11 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -215,14 +215,40 @@ class FluidCheckpointTest {
     }
 
     private static FluidCheckpoint migrate(CompoundTag v1, CompoundTag history) {
-        var result = new FluidCheckpoint(
-                ContentField.load(v1.getCompound("field"), null),
-                ReservoirHeat.load(v1.getCompound("reservoirs"), null),
-                GasSavedData.load(v1.getCompound("gas"), null),
-                HeatLedger.load(legacyHeat(), null),
-                ContentLedger.load(legacyEnvironment(), null));
-        result.record("player", history);
-        return result;
+        var input = v1.copy();
+        var exchanges = new CompoundTag();
+        exchanges.put("player", history.copy());
+        input.put("exchanges", exchanges);
+        return FluidCheckpoint.migrateVersionOne(input, null,
+                HeatLedger.load(legacyHeat(), null), ContentLedger.load(legacyEnvironment(), null));
+    }
+
+    @Test
+    void checkpointRejectsMalformedInventoryListsAndLegacyExchangeHistory() {
+        var malformedList = new ListTag();
+        malformedList.add(StringTag.valueOf("invalid"));
+        for (var key : List.of("field", "reservoirs", "gas")) {
+            var listKey = switch (key) {
+                case "field" -> "cells";
+                case "reservoirs" -> "states";
+                default -> "nodes";
+            };
+            var legacy = versionOneSave();
+            legacy.getCompound(key).put(listKey, malformedList.copy());
+            assertThrows(IllegalStateException.class, () -> FluidCheckpoint.migrateVersionOne(legacy, null,
+                    new HeatLedger(), new ContentLedger()));
+            var current = versionTwoSave();
+            current.getCompound(key).put(listKey, malformedList.copy());
+            assertThrows(IllegalStateException.class, () -> FluidCheckpoint.load(current, null));
+        }
+        var malformedHistory = versionOneSave();
+        malformedHistory.putString("exchanges", "invalid");
+        assertThrows(IllegalStateException.class, () -> FluidCheckpoint.migrateVersionOne(malformedHistory, null,
+                new HeatLedger(), new ContentLedger()));
+        var absentHistory = versionOneSave();
+        var migrated = FluidCheckpoint.migrateVersionOne(absentHistory, null, new HeatLedger(), new ContentLedger());
+        assertTrue(migrated.history("player").isEmpty());
+        assertEquals(2.0, migrated.field().cell(OLD_FIELD_POS).totalMoles(), 0.0);
     }
 
     private static CompoundTag versionTwoSave() {
@@ -469,5 +495,15 @@ class FluidCheckpointTest {
         slots.add(slots.getCompound(0).copy());
         assertFalse(PlayerFluidExchange.plan(duplicate, zero, staged, slot -> stack(0)));
         assertEquals(Map.of(7, stack(8)), staged);
+    }
+
+    @Test
+    void invalidOwnerHistoryCannotBecomeEmptyHistory() {
+        var owner = new CompoundTag();
+        assertTrue(PlayerFluidExchange.historySlotValid(owner, "player"));
+        owner.putString("player", "damaged");
+        assertFalse(PlayerFluidExchange.historySlotValid(owner, "player"));
+        owner.put("player", new CompoundTag());
+        assertTrue(PlayerFluidExchange.historySlotValid(owner, "player"));
     }
 }

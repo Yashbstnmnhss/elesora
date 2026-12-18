@@ -181,27 +181,19 @@ class H1DropExchangePlanTest {
     }
 
     @Test
-    void boundaryRecordIdCurrentlyAcceptedWhenMissingOrString() {
+    void boundaryRecordIdMustBeLongOnBothSides() {
         var history = history();
         var preset = Map.of(SLOT_OTHER, state("preset", 5));
         assertAll("boundary ids",
                 () -> {
                     var missingWorld = history.three().copy();
                     entry(missingWorld, 2).remove("id");
-                    var staged = new TreeMap<>(preset);
-                    assertTrue(PlayerFluidExchange.plan(missingWorld, history.one(), staged, stateAt(1)),
-                            "DEFECT for H1: missing final world id reads as 0 and plan returns true");
-                    assertEquals(Map.of(SLOT_OTHER, state("preset", 5),
-                            SLOT_A, state("A", 0), SLOT_B, state("B", 0)), staged);
+                    assertRejected(missingWorld, history.one(), stateAt(1), preset);
                 },
                 () -> {
                     var wrongWorld = history.three().copy();
                     entry(wrongWorld, 2).putString("id", "3");
-                    var staged = new TreeMap<>(preset);
-                    assertTrue(PlayerFluidExchange.plan(wrongWorld, history.one(), staged, stateAt(1)),
-                            "DEFECT for H1: string final world id reads as 0 and plan returns true");
-                    assertEquals(Map.of(SLOT_OTHER, state("preset", 5),
-                            SLOT_A, state("A", 0), SLOT_B, state("B", 0)), staged);
+                    assertRejected(wrongWorld, history.one(), stateAt(1), preset);
                 },
                 () -> {
                     var wrongIntWorld = history.three().copy();
@@ -211,20 +203,28 @@ class H1DropExchangePlanTest {
                 () -> {
                     var missingLocal = history.one().copy();
                     entry(missingLocal, 0).remove("id");
-                    var staged = new TreeMap<>(preset);
-                    assertTrue(PlayerFluidExchange.plan(history.three(), missingLocal, staged, stateAt(0)),
-                            "DEFECT for H1: missing final local id reads as 0 and plan returns true");
-                    assertEquals(Map.of(SLOT_OTHER, state("preset", 5),
-                            SLOT_A, state("A", 3), SLOT_B, state("B", 3)), staged);
+                    assertRejected(history.three(), missingLocal, stateAt(0), preset);
                 },
                 () -> {
                     var wrongLocal = history.one().copy();
                     entry(wrongLocal, 0).putString("id", "1");
-                    var staged = new TreeMap<>(preset);
-                    assertTrue(PlayerFluidExchange.plan(history.three(), wrongLocal, staged, stateAt(0)),
-                            "DEFECT for H1: string final local id reads as 0 and plan returns true");
-                    assertEquals(Map.of(SLOT_OTHER, state("preset", 5),
-                            SLOT_A, state("A", 3), SLOT_B, state("B", 3)), staged);
+                    assertRejected(history.three(), wrongLocal, stateAt(0), preset);
+                },
+                () -> {
+                    var zeroWorld = history.three().copy();
+                    entry(zeroWorld, 2).putLong("id", 0L);
+                    assertRejected(zeroWorld, history.one(), stateAt(1), preset);
+                },
+                () -> {
+                    var invalidList = new CompoundTag();
+                    invalidList.putString("entries", "corrupt");
+                    assertRejected(invalidList, history.one(), stateAt(1), preset);
+                    assertRejected(history.three(), invalidList, stateAt(0), preset);
+                },
+                () -> {
+                    var missingList = new CompoundTag();
+                    missingList.putLong("id", 3L);
+                    assertRejected(missingList, history.one(), stateAt(1), preset);
                 });
     }
 }

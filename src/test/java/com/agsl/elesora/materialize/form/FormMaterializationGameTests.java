@@ -1584,8 +1584,18 @@ public final class FormMaterializationGameTests {
         }
         ItemStack stack = FormMaterializer.blockItem(blockForm, material).orElse(null);
         if (stack == null || Math.abs(FormPhysical.volume(stack) - blockVolume) > 1.0e-9
-                || Math.abs(FormPhysical.mass(stack, table) - blockMass) > 1.0e-6) {
+                || FormPhysical.quantity(stack, table).isEmpty()
+                || Math.abs(FormPhysical.quantity(stack, table).orElseThrow().mass() - blockMass) > 1.0e-6) {
             helper.fail("stack physical projection mismatch");
+            return;
+        }
+        ItemStack withContent = stack.copy();
+        withContent.set(ElesoraComponents.CONTENT_CELL.get(), ContentCell.of(material, 1.0, 0.5));
+        ItemStack withFinish = stack.copy();
+        withFinish.set(ElesoraComponents.FINISH_ASSEMBLY.get(), new FinishAssembly(material, material, List.of()));
+        if (FormPhysical.quantity(withContent, table).isPresent()
+                || FormPhysical.quantity(withFinish, table).isPresent()) {
+            helper.fail("physical projection must be unknown for stacks with separate contents or finish");
             return;
         }
         double unitVolume = blockVolume / blockUnits;

@@ -5,10 +5,18 @@ import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -18,6 +26,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Consumer;
+import java.util.zip.CRC32C;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -42,6 +52,121 @@ class LiquidJournalTest {
     private static final double EPS = 1.0e-9;
 
     @TempDir Path dir;
+
+    @Test
+    void acknowledgedMemberStillFindsUnconfirmedTransactionPeers() throws IOException {
+        Path path = dir.resolve("acknowledged-root.wal");
+        var journal = new LiquidJournal(path);
+        assertEquals(1, journal.commit(Map.of(LEFT, L, RIGHT, R), Map.of(LEFT, MID, RIGHT, MID)));
+        var done = new LiquidJournal.State(1, 1, MID);
+        var restart = new LiquidJournal(path);
+        restart.acknowledgeLoaded(LEFT, done);
+        var missing = restart.planRecovery(LEFT, Map.of(LEFT, done), 10);
+        assertEquals(LiquidJournal.RecoveryStatus.MISSING, missing.status());
+        assertEquals(List.of(RIGHT), missing.missing());
+        assertTrue(missing.updates().isEmpty());
+        var ready = restart.planRecovery(LEFT, Map.of(LEFT, done, RIGHT, R), 10);
+        assertEquals(LiquidJournal.RecoveryStatus.READY, ready.status());
+        assertEquals(done, ready.updates().get(LEFT));
+        assertEquals(done, ready.updates().get(RIGHT));
+        restart.acknowledgeLoaded(RIGHT, done);
+        assertEquals(LiquidJournal.RecoveryStatus.READY,
+                restart.planRecovery(LEFT, Map.of(LEFT, done), 10).status());
+        restart.compact();
+        assertEquals(LiquidJournal.RecoveryStatus.READY,
+                restart.planRecovery(LEFT, Map.of(LEFT, done), 10).status());
+    }
+
+    @Test
+    void validChecksumDoesNotMakeMalformedTransactionFieldsRecoverable() throws IOException {
+        Path path = dir.resolve("malformed-fields.wal");
+        assertEquals(1, new LiquidJournal(path).commit(Map.of(LEFT, L, RIGHT, R),
+                Map.of(LEFT, MID, RIGHT, MID)));
+        byte[] original = Files.readAllBytes(path);
+        List<Consumer<CompoundTag>> mutations = List.of(
+                frame -> frame.putString("id", "1"),
+                frame -> frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0).remove("pos"),
+                frame -> frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0).putString("generation", "1"),
+                frame -> frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0).remove("previous"),
+                frame -> frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0).remove("before"),
+                frame -> frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                        .getCompound("before").remove("species"),
+                frame -> frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                        .getCompound("after").getList("species", Tag.TAG_COMPOUND)
+                        .getCompound(0).remove("moles"),
+                frame -> frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                        .getCompound("after").getList("species", Tag.TAG_COMPOUND)
+                        .getCompound(0).getList("counts", Tag.TAG_COMPOUND).getCompound(0).remove("count"),
+                frame -> frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                        .getCompound("before").putDouble("volume", Double.NaN),
+                frame -> frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                        .getCompound("before").putDouble("volume", 2.0),
+                frame -> frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                        .getCompound("before").putDouble("temperature", Double.POSITIVE_INFINITY),
+                frame -> frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                        .getCompound("before").getList("species", Tag.TAG_COMPOUND)
+                        .getCompound(0).putDouble("moles", Double.NaN),
+                frame -> frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                        .getCompound("before").getList("species", Tag.TAG_COMPOUND)
+                        .getCompound(0).putDouble("moles", -1.0),
+                frame -> frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                        .getCompound("before").getList("species", Tag.TAG_COMPOUND)
+                        .getCompound(0).getList("counts", Tag.TAG_COMPOUND).getCompound(0).putInt("count", 0),
+                frame -> {
+                    var species = frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                            .getCompound("before").getList("species", Tag.TAG_COMPOUND);
+                    species.add(species.getCompound(0).copy());
+                },
+                frame -> {
+                    var counts = frame.getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                            .getCompound("before").getList("species", Tag.TAG_COMPOUND)
+                            .getCompound(0).getList("counts", Tag.TAG_COMPOUND);
+                    counts.add(counts.getCompound(0).copy());
+                });
+        for (var mutation : mutations) {
+            CompoundTag frame;
+            try (var input = new DataInputStream(new ByteArrayInputStream(original, 16, original.length - 16))) {
+                frame = NbtIo.read(input, NbtAccounter.create(16L << 20));
+            }
+            mutation.accept(frame);
+            var bytes = new ByteArrayOutputStream();
+            try (var output = new DataOutputStream(bytes)) {
+                NbtIo.write(frame, output);
+            }
+            byte[] payload = bytes.toByteArray();
+            var crc = new CRC32C();
+            crc.update(payload);
+            try (var output = new DataOutputStream(Files.newOutputStream(path))) {
+                output.writeInt(0x454C4A31);
+                output.writeInt(payload.length);
+                output.writeInt(~payload.length);
+                output.writeInt((int) crc.getValue());
+                output.write(payload);
+            }
+            byte[] corrupted = Files.readAllBytes(path);
+            var restart = new LiquidJournal(path);
+            var plan = restart.planRecovery(LEFT, Map.of(LEFT, L, RIGHT, R), 10);
+            assertEquals(LiquidJournal.RecoveryStatus.UNAVAILABLE, plan.status());
+            assertTrue(plan.updates().isEmpty());
+            assertSame(L, restart.recover(LEFT, L));
+            assertEquals(0, restart.commit(Map.of(LEFT, L, RIGHT, R), Map.of(LEFT, MID, RIGHT, MID)));
+            assertArrayEquals(corrupted, Files.readAllBytes(path));
+        }
+    }
+
+    @Test
+    void rejectsInvalidCellsBeforeWritingTheJournal() throws IOException {
+        Path path = dir.resolve("invalid-before-write.wal");
+        var journal = new LiquidJournal(path);
+        assertEquals(1, journal.commit(Map.of(LEFT, L, RIGHT, R), Map.of(LEFT, MID, RIGHT, MID)));
+        byte[] original = Files.readAllBytes(path);
+        var invalid = new ContentCell(0.5, Map.of(A, Double.POSITIVE_INFINITY), 325);
+        var before = Map.of(LEFT, new LiquidJournal.State(1, 1, MID),
+                RIGHT, new LiquidJournal.State(1, 1, MID));
+        assertEquals(0, journal.commit(before, Map.of(LEFT, invalid, RIGHT, MID)));
+        assertArrayEquals(original, Files.readAllBytes(path));
+        assertEquals(2, journal.commit(before, Map.of(LEFT, FULL, RIGHT, LOW)));
+    }
 
     @Test
     void eitherChunkMayHaveReachedDiskFirst() {
@@ -138,6 +263,23 @@ class LiquidJournalTest {
         assertEquals(ready.updates(), newerRoot.updates());
         assertEquals(LiquidJournal.RecoveryStatus.BUDGET,
                 restart.planRecovery(LEFT, Map.of(LEFT, L, RIGHT, R), 0).status());
+    }
+
+    @Test
+    void emptyRecipientIsARecoverableBeforeState() {
+        Path path = dir.resolve("empty-recipient.wal");
+        var empty = new LiquidJournal.State(1, 0, ContentCell.EMPTY);
+        var journal = new LiquidJournal(path);
+        assertEquals(1, journal.commit(Map.of(LEFT, L, RIGHT, empty), Map.of(LEFT, LOW, RIGHT, LOW)));
+        var restart = new LiquidJournal(path);
+        var newerLeft = new LiquidJournal.State(1, 1, LOW);
+        var planned = restart.planRecovery(RIGHT, Map.of(LEFT, newerLeft, RIGHT, empty), 10);
+        assertEquals(LiquidJournal.RecoveryStatus.READY, planned.status());
+        assertEquals(new LiquidJournal.State(1, 1, LOW), planned.updates().get(RIGHT));
+        assertEquals(newerLeft, planned.updates().get(LEFT));
+        assertEquals(new LiquidJournal.State(1, 1, LOW), restart.recover(RIGHT, empty));
+        assertEquals(LiquidJournal.RecoveryStatus.MISSING,
+                restart.planRecovery(RIGHT, Map.of(RIGHT, empty), 10).status());
     }
 
     @Test
@@ -703,13 +845,13 @@ class LiquidJournalTest {
             assertEquals(0, damaged.commit(s2, third));
             assertArrayEquals(damagedBytes, Files.readAllBytes(tail));
             for (BlockPos pos : positions) {
-                assertEquals(s2.get(pos), damaged.recover(pos, s0.get(pos)));
+                assertSame(s0.get(pos), damaged.recover(pos, s0.get(pos)));
                 assertSame(s2.get(pos), damaged.recover(pos, s2.get(pos)));
             }
             var unavailable = damaged.planRecovery(WEST, new LinkedHashMap<>(s0), 10);
             assertEquals(LiquidJournal.RecoveryStatus.UNAVAILABLE, unavailable.status());
             assertTrue(unavailable.updates().isEmpty());
-            System.out.println("WAL3 corruptTail offset=" + offset + " recoverRev=2 plan=UNAVAILABLE commit=0");
+            System.out.println("WAL3 corruptTail offset=" + offset + " recover=unchanged plan=UNAVAILABLE commit=0");
         }
         for (BlockPos pos : positions) {
             System.out.println("WAL3 cells pos=" + pos.getX() + "," + pos.getY() + "," + pos.getZ()

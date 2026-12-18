@@ -68,14 +68,6 @@ public final class FormPhysical {
         return quantity(table, materialized.material(), materialized.form(), stack.getCount());
     }
 
-    public static double mass(ItemStack stack, ElementTable table) {
-        FormMaterializer.Materialized materialized = FormMaterializer.extract(stack).orElse(null);
-        if (materialized == null) {
-            return 0.0;
-        }
-        return mass(table, materialized.material(), materialized.form()) * stack.getCount();
-    }
-
     public static double density(ElementTable table, CompositionData material, ResourceLocation form) {
         double volume = volume(form);
         return volume <= 1.0e-9 ? 0.0 : mass(table, material, form) / volume;
