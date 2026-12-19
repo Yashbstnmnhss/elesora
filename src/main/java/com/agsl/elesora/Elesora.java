@@ -22,6 +22,7 @@ import com.agsl.elesora.materialize.form.FormItemHeat;
 import com.agsl.elesora.materialize.form.FormThermal;
 import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
+import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
 import com.agsl.elesora.platform.firework.FireworkServer;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.platform.network.ElementTablePayload;
@@ -214,10 +215,10 @@ public class Elesora {
                         return;
                     }
                     boolean plainFluid = !state.getFluidState().isEmpty()
-                            && !com.agsl.elesora.materialize.liquid.LiquidFieldManager
+                            && !LiquidFieldManager
                             .waterlogged(state);
                     if (!state.isAir() && !plainFluid
-                            && com.agsl.elesora.materialize.liquid.LiquidFieldManager.canHold(level, pos)) {
+                            && LiquidFieldManager.canHold(level, pos)) {
                         return;
                     }
                     field.put(pos, com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
@@ -241,9 +242,9 @@ public class Elesora {
                             field.put(pos, cell);
                         }
                     } else {
-                        com.agsl.elesora.materialize.liquid.LiquidFieldManager.spill(level, pos, cell);
+                        LiquidFieldManager.spill(level, pos, cell);
                     }
-                    com.agsl.elesora.materialize.liquid.LiquidFieldManager.sync(level, pos);
+                    LiquidFieldManager.sync(level, pos);
                 });
 
         NeoForge.EVENT_BUS.addListener(
@@ -263,13 +264,13 @@ public class Elesora {
                         }
                         if (!(event.getPlacedBlock().getBlock()
                                 instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock)
-                                && !com.agsl.elesora.materialize.liquid.LiquidFieldManager
+                                && !LiquidFieldManager
                                 .canHold(placed, event.getPos())) {
                             com.agsl.elesora.materialize.liquid.ContentCell displaced =
                                     com.agsl.elesora.materialize.liquid.ContentField
                                             .get(placed).cell(event.getPos());
                             if (!displaced.empty()) {
-                                com.agsl.elesora.materialize.liquid.LiquidFieldManager.spill(
+                                LiquidFieldManager.spill(
                                         placed, event.getPos(), displaced);
                             }
                         }
@@ -1501,7 +1502,7 @@ public class Elesora {
             source.sendFailure(Component.literal("no element table"));
             return 0;
         }
-        if (!com.agsl.elesora.materialize.liquid.LiquidFieldManager.canHold(level, pos)) {
+        if (!LiquidFieldManager.canHold(level, pos)) {
             source.sendFailure(Component.literal("block cannot hold liquid at "
                     + pos.toShortString()));
             return 0;
@@ -1519,10 +1520,10 @@ public class Elesora {
         }
         String text = com.agsl.elesora.materialize.gas.engine.GasSubstance.of(table, counts)
                 .formula();
-        double rejected = com.agsl.elesora.materialize.liquid.LiquidFieldManager.add(level, pos,
+        double rejected = LiquidFieldManager.add(level, pos,
                 new com.agsl.elesora.binding.CompositionData(text, counts), atoms, 1.0);
         com.agsl.elesora.materialize.liquid.ContentCell cell =
-                com.agsl.elesora.materialize.liquid.LiquidFieldManager.cell(level, pos);
+                LiquidFieldManager.cell(level, pos);
         source.sendSuccess(() -> Component.literal("liquid cell " + text
                 + " volume=" + Math.round(cell.volume() * 1000.0) / 1000.0
                 + " species=" + cell.moles().size()
@@ -1611,7 +1612,7 @@ public class Elesora {
             source.sendFailure(Component.literal("element table too small"));
             return 0;
         }
-        if (!com.agsl.elesora.materialize.liquid.LiquidFieldManager.canHold(level, pos)) {
+        if (!LiquidFieldManager.canHold(level, pos)) {
             source.sendFailure(Component.literal("block cannot hold liquid at "
                     + pos.toShortString()));
             return 0;
@@ -1648,12 +1649,12 @@ public class Elesora {
         field.put(pos.above(), com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
         field.put(pos.below(), com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
         double cap = com.agsl.elesora.materialize.liquid.ContentCapacity.of(level, pos);
-        com.agsl.elesora.materialize.liquid.LiquidFieldManager.add(level, pos,
+        LiquidFieldManager.add(level, pos,
                 species(table, firstCounts), 2.0, cap * 0.5);
-        com.agsl.elesora.materialize.liquid.LiquidFieldManager.add(level, pos,
+        LiquidFieldManager.add(level, pos,
                 species(table, secondCounts), 2.0, cap * 0.5);
         com.agsl.elesora.materialize.liquid.ContentCell cell =
-                com.agsl.elesora.materialize.liquid.LiquidFieldManager.cell(level, pos);
+                LiquidFieldManager.cell(level, pos);
         int layers = com.agsl.elesora.materialize.liquid.LiquidLayers
                 .of(table, cell).size();
         source.sendSuccess(() -> Component.literal("liquid layers species="
