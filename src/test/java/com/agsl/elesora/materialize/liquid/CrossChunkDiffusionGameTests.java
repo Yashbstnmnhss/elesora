@@ -56,31 +56,38 @@ public final class CrossChunkDiffusionGameTests {
         ContentCell eastCell = new ContentCell(0.5, Map.of(first, 0.1, second, 0.4), 350.0);
         SubstanceLiquidBlockEntity west = placeCell(level, WEST, westCell);
         SubstanceLiquidBlockEntity east = placeCell(level, EAST, eastCell);
-        if (!check(helper, Miscibility.miscible(table, westCell, eastCell),
-                "fixture species are not miscible, no transfer would happen")) {
-            return;
-        }
-        west.diffuse(level);
-        ContentCell westAfter = west.cell();
-        ContentCell eastAfter = east.cell();
-        for (CompositionData species : List.of(first, second)) {
-            double before = amount(westCell, species) + amount(eastCell, species);
-            double after = amount(westAfter, species) + amount(eastAfter, species);
-            if (!check(helper, Math.abs(before - after) <= EPSILON * Math.max(1.0, before),
-                    "species not conserved: " + species + " " + before + " -> " + after)) {
+        try {
+            if (!check(helper, Miscibility.miscible(table, westCell, eastCell),
+                    "fixture species are not miscible, no transfer would happen")) {
                 return;
             }
+            west.diffuse(level);
+            ContentCell westAfter = west.cell();
+            ContentCell eastAfter = east.cell();
+            for (CompositionData species : List.of(first, second)) {
+                double before = amount(westCell, species) + amount(eastCell, species);
+                double after = amount(westAfter, species) + amount(eastAfter, species);
+                if (!check(helper, Math.abs(before - after) <= EPSILON * Math.max(1.0, before),
+                        "species not conserved: " + species + " " + before + " -> " + after)) {
+                    return;
+                }
+            }
+            double volumeBefore = westCell.volume() + eastCell.volume();
+            double volumeAfter = westAfter.volume() + eastAfter.volume();
+            if (!check(helper, Math.abs(volumeBefore - volumeAfter) <= EPSILON,
+                    "volume not conserved: " + volumeBefore + " -> " + volumeAfter)) {
+                return;
+            }
+            Elesora.LOGGER.info("CROSS_CHUNK_DIFFUSION west={} east={} "
+                            + "note=target written before source, no crash recovery",
+                    westAfter, eastAfter);
+            helper.succeed();
+        } finally {
+            for (BlockPos pos : List.of(WEST, EAST, WEST.below(), EAST.below())) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                ContentField.get(level).put(pos, ContentCell.EMPTY);
+            }
         }
-        double volumeBefore = westCell.volume() + eastCell.volume();
-        double volumeAfter = westAfter.volume() + eastAfter.volume();
-        if (!check(helper, Math.abs(volumeBefore - volumeAfter) <= EPSILON,
-                "volume not conserved: " + volumeBefore + " -> " + volumeAfter)) {
-            return;
-        }
-        Elesora.LOGGER.info("CROSS_CHUNK_DIFFUSION west={} east={} "
-                        + "note=target written before source, no crash recovery",
-                westAfter, eastAfter);
-        helper.succeed();
     }
 
     private static CompositionData species(ElementTable table, int element, int variant, int count) {
