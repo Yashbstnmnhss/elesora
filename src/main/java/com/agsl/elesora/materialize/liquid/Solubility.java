@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.liquid;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.substance.compound.CompoundMetrics;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
 
 import java.util.*;
@@ -143,14 +144,14 @@ public final class Solubility {
         double weighted = 0.0;
         int total = 0;
         for (ElementCount count : species.counts()) {
-            com.agsl.elesora.substance.element.Element element = table.at(count.elementIndex());
+            Element element = table.at(count.elementIndex());
             weighted += count.count() * elementDelta(element);
             total += count.count();
         }
         return total <= 0 ? 0.0 : weighted / total;
     }
 
-    public static double elementDelta(com.agsl.elesora.substance.element.Element element) {
+    public static double elementDelta(Element element) {
         if (element == null) {
             return 0.0;
         }
@@ -358,7 +359,7 @@ public final class Solubility {
             return indices;
         }
         for (int index = 0; index < table.elements().size(); index++) {
-            com.agsl.elesora.substance.element.Element element = table.at(index);
+            Element element = table.at(index);
             if (element.period() == period && element.group() == group) {
                 indices.add(index);
             }
