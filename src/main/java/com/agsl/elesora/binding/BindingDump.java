@@ -8,6 +8,10 @@ import com.agsl.elesora.binding.form.FormProjection;
 import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.query.BindingView;
 import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.view.ContainerContentSpec;
+import com.agsl.elesora.binding.view.ContainerView;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -39,7 +43,7 @@ public final class BindingDump {
                         + "\tOPAQUE\t\t\t0\t\topaque\t-\t\t\t0.00\t0.0\t-");
                 continue;
             }
-            List<com.agsl.elesora.substance.compound.ElementCount> counts = CompositionStore.get(id);
+            List<ElementCount> counts = CompositionStore.get(id);
             Set<Integer> formulaElements = new HashSet<>();
             for (var count : counts) {
                 formulaElements.add(count.elementIndex());
@@ -73,8 +77,8 @@ public final class BindingDump {
                     + "\t" + ViewKeys.soundOf(id, BuiltInRegistries.ITEM.get(id).getDefaultInstance())
                     + "\t" + Domains.resistanceOf(id)
                     + "\t" + Math.round(VolumeModel.volumeOf(id) * 1000.0) / 1000.0
-                    + "\t" + (com.agsl.elesora.binding.StructureSpec.Holder.match(id) == null
-                    ? "-" : com.agsl.elesora.binding.StructureSpec.Holder.match(id).name())
+                    + "\t" + (StructureSpec.Holder.match(id) == null
+                    ? "-" : StructureSpec.Holder.match(id).name())
                     + "\t" + formOf(id));
         }
         Path file = directory.resolve("elesora").resolve("bind_dump.tsv");
@@ -98,14 +102,14 @@ public final class BindingDump {
     }
 
     private static boolean contentPartsMismatch(ResourceLocation id) {
-        com.agsl.elesora.binding.view.ContainerView.Content content =
-                com.agsl.elesora.binding.view.ContainerView.of(id);
+        ContainerView.Content content =
+                ContainerView.of(id);
         if (!content.present() || content.shellId() == null) {
             return false;
         }
-        var table = com.agsl.elesora.substance.element.ElementTableHolder.get();
+        var table = ElementTableHolder.get();
         var shell = CompositionStore.get(content.shellId());
-        var contentComposition = com.agsl.elesora.binding.view.ContainerContentSpec
+        var contentComposition = ContainerContentSpec
                 .composition(table, content.content()).orElse(List.of());
         var expected = BindingSolver.merge(shell, contentComposition);
         var stored = CompositionStore.get(id);
