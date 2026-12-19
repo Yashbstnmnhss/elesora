@@ -93,6 +93,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
@@ -100,7 +102,12 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.EventPriority;
@@ -178,7 +185,7 @@ public class Elesora {
             }
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.EntityTickEvent.Post event) -> {
-            if (event.getEntity() instanceof net.minecraft.world.entity.LivingEntity living) {
+            if (event.getEntity() instanceof LivingEntity living) {
                 LiquidImmersion.tick(living);
             }
         });
@@ -188,7 +195,7 @@ public class Elesora {
                         AbsorbentSpec.Holder.match(
                                 server.getBlockState(event.getPos()).getBlock());
                 if (absorbent != null) {
-                    net.minecraft.world.InteractionResult squeezed =
+                    InteractionResult squeezed =
                             SpongeContent.squeeze(
                                     server, event.getPos(), event.getEntity(), event.getHand(),
                                     absorbent);
@@ -258,7 +265,7 @@ public class Elesora {
                         BlockState fluid =
                                 ModFluids.SUBSTANCE.get()
                                         .defaultFluidState().createLegacyBlock();
-                        fluid = fluid.setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL,
+                        fluid = fluid.setValue(LiquidBlock.LEVEL,
                                 LiquidVolume.toLevel(
                                         cell.volume()));
                         level.setBlock(pos, fluid, 3);
@@ -278,13 +285,13 @@ public class Elesora {
                 (net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) -> {
                     ReservoirBody.clear();
                     if (event.getLevel() instanceof ServerLevel placed) {
-                        net.minecraft.resources.ResourceLocation dimension = placed.dimension().location();
+                        ResourceLocation dimension = placed.dimension().location();
                         SourceBlocks.setDimension(dimension);
                         try {
-                            net.minecraft.world.item.Item item = event.getPlacedBlock()
+                            Item item = event.getPlacedBlock()
                                     .getBlock().asItem();
-                            net.minecraft.resources.ResourceLocation itemId =
-                                    net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+                            ResourceLocation itemId =
+                                    BuiltInRegistries.ITEM.getKey(item);
                             LOGGER.debug("field source weight {}@{} = {}", itemId, dimension,
                                     SourceBlocks.yieldOf(itemId, placed));
                         } catch (RuntimeException ignored) {
@@ -1444,9 +1451,9 @@ public class Elesora {
     private static BlockPos containerTarget(CommandSourceStack source) {
         var player = source.getPlayer();
         if (player != null) {
-            net.minecraft.world.phys.HitResult hit = player.pick(6.0, 1.0F, false);
-            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
-                return ((net.minecraft.world.phys.BlockHitResult) hit).getBlockPos();
+            HitResult hit = player.pick(6.0, 1.0F, false);
+            if (hit.getType() == HitResult.Type.BLOCK) {
+                return ((BlockHitResult) hit).getBlockPos();
             }
         }
         return BlockPos.containing(source.getPosition());
@@ -1612,9 +1619,9 @@ public class Elesora {
         BlockState containerState =
                 containerBlock.defaultBlockState();
         if (rules.waterlogged() && containerState.hasProperty(
-                net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)) {
+                BlockStateProperties.WATERLOGGED)) {
             containerState = containerState.setValue(
-                    net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED,
+                    BlockStateProperties.WATERLOGGED,
                     true);
         }
         for (DebugSceneRules.Offset offset
@@ -1691,7 +1698,7 @@ public class Elesora {
     }
 
     private static double layerPolarity(ElementTable table, int element) {
-        java.util.List<ElementCount> counts = List.of(
+        List<ElementCount> counts = List.of(
                 new ElementCount(element, 2));
         return Solubility.polarityOf(table,
                 new CompositionData(
@@ -1806,7 +1813,7 @@ public class Elesora {
             holder.setContent(new CompositionData(text, counts), properties);
             entity = true;
         } else if (level.getBlockState(pos).getBlock()
-                instanceof net.minecraft.world.level.block.EntityBlock block) {
+                instanceof EntityBlock block) {
             var created = block.newBlockEntity(pos, level.getBlockState(pos));
             if (created instanceof SubstanceLiquidBlockEntity holder) {
                 level.setBlockEntity(created);
