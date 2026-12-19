@@ -108,6 +108,15 @@ class LiquidJournalPerfBenchmark {
             assertEquals(rate * WINDOWS + 1, restart.nextGeneration());
         }
         long compactBefore = Files.size(path);
+        int planBudget = rate * WINDOWS + 1;
+        var planner = new LiquidJournal(path);
+        List<Long> planNsBefore = new ArrayList<>();
+        Map<BlockPos, LiquidJournal.RecoveryPlan> plansBefore = new TreeMap<>();
+        for (BlockPos pos : POSITIONS) {
+            long start = System.nanoTime();
+            plansBefore.put(pos, planner.planRecovery(pos, before, planBudget));
+            planNsBefore.add(System.nanoTime() - start);
+        }
         var compactor = new LiquidJournal(path);
         for (BlockPos pos : POSITIONS) {
             compactor.acknowledgeLoaded(pos, before.get(pos));
@@ -115,6 +124,16 @@ class LiquidJournalPerfBenchmark {
         compactor.compact();
         long compactAfter = Files.size(path);
         var compacted = new LiquidJournal(path);
+        List<Long> planNsAfter = new ArrayList<>();
+        boolean plansAgree = true;
+        for (BlockPos pos : POSITIONS) {
+            long start = System.nanoTime();
+            var plan = compacted.planRecovery(pos, before, planBudget);
+            planNsAfter.add(System.nanoTime() - start);
+            plansAgree &= plan.status() == plansBefore.get(pos).status()
+                    && unchanged(plan, before) && unchanged(plansBefore.get(pos), before);
+        }
+        assertEquals(true, plansAgree, "compaction changed recovery plan semantics");
         for (BlockPos pos : POSITIONS) {
             assertEquals(before.get(pos), compacted.recover(pos, before.get(pos)));
         }
@@ -122,8 +141,21 @@ class LiquidJournalPerfBenchmark {
         var probeState = compacted.recover(probe, initialStates.get(probe));
         boolean probeReturnsFinal = probeState.equals(before.get(probe));
         return new TierResult(rate, WINDOWS, WINDOWS * rate, batchNs, windowNs, frameBytes,
-                restartNs, heapBefore, heapAfter, allocBefore, allocAfter, compactBefore, compactAfter,
+                restartNs, planNsBefore, planNsAfter, planBudget,
+                heapBefore, heapAfter, allocBefore, allocAfter, compactBefore, compactAfter,
                 probeReturnsFinal);
+    }
+
+    private static boolean unchanged(LiquidJournal.RecoveryPlan plan, Map<BlockPos, LiquidJournal.State> disk) {
+        if (plan.status() != LiquidJournal.RecoveryStatus.READY) {
+            return false;
+        }
+        for (var entry : plan.updates().entrySet()) {
+            if (!entry.getValue().equals(disk.get(entry.getKey()))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static long sizeOf(Path path) throws IOException {
@@ -193,7 +225,12 @@ class LiquidJournalPerfBenchmark {
         appendStat(out, "frameBytes", r.frameBytes, 1.0);
         out.append(",\n");
         appendStat(out, "restartMs", r.restartNs, 1.0e-6);
+        out.append(",\n");
+        appendStat(out, "planBeforeMs", r.planNsBefore, 1.0e-6);
+        out.append(",\n");
+        appendStat(out, "planAfterMs", r.planNsAfter, 1.0e-6);
         out.append("\n      },\n");
+        out.append("      \"planBudget\": ").append(r.planBudget).append(",\n");
         out.append("      \"heapUsedBefore\": ").append(r.heapBefore).append(",\n");
         out.append("      \"heapUsedAfter\": ").append(r.heapAfter).append(",\n");
         out.append("      \"threadAllocatedBefore\": ").append(r.allocBefore).append(",\n");
@@ -248,6 +285,7 @@ class LiquidJournalPerfBenchmark {
 
     private record TierResult(int rate, int windows, int totalBatches, List<Long> batchNs,
                               List<Long> windowNs, List<Long> frameBytes, List<Long> restartNs,
+                              List<Long> planNsBefore, List<Long> planNsAfter, int planBudget,
                               long heapBefore, long heapAfter, long allocBefore, long allocAfter,
                               long compactBefore, long compactAfter, boolean probeReturnsFinal) {
     }
