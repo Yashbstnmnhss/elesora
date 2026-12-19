@@ -1,5 +1,6 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.binding.domain.Domains;
 import net.minecraft.resources.ResourceLocation;
 
 import java.io.IOException;
@@ -25,7 +26,7 @@ public final class BindingSanity {
             if (row.length < 12) {
                 continue;
             }
-            if (com.agsl.elesora.binding.domain.Domains.isExactMember(ResourceLocation.parse(row[1]))) {
+            if (Domains.isExactMember(ResourceLocation.parse(row[1]))) {
                 byFormula.computeIfAbsent(row[2], key -> new ArrayList<>()).add(row);
             }
         }
@@ -38,18 +39,18 @@ public final class BindingSanity {
             int elements = parseInt(row[3]);
             int slots = parseInt(row[9]);
             if (isSubstance(primitive) && elements > 3
-                    && com.agsl.elesora.binding.domain.Domains.isExactMember(ResourceLocation.parse(id))) {
+                    && Domains.isExactMember(ResourceLocation.parse(id))) {
                 add(findings, categories, "soup", id, row[2] + " elements=" + elements);
             }
             if ("COMPOSITE".equals(primitive) && slots >= 2 && row[10].isBlank()
-                    && com.agsl.elesora.binding.domain.Domains.isExactMember(
+                    && Domains.isExactMember(
                     ResourceLocation.parse(id))) {
                 add(findings, categories, "thin_composite", id, row[2] + " slots=" + slots);
             }
             if (isBlockTab(row[0]) && !"SOLID".equals(row[5]) && !"OPAQUE".equals(primitive)) {
                 add(findings, categories, "phase", id, row[2] + " phase=" + row[5] + " tab=" + row[0]);
             }
-            if (com.agsl.elesora.binding.domain.Domains.isFormMember(ResourceLocation.parse(id))
+            if (Domains.isFormMember(ResourceLocation.parse(id))
                     && row.length > 16 && parseDouble(row[16]) <= 0.0) {
                 add(findings, categories, "form_volume", id, row[2]);
             }
