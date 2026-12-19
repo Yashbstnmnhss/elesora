@@ -1,8 +1,7 @@
-# G20 证据：作物与耕地的 1.21.1 原版行为（第一批）
+# G20 证据：作物与耕地的 1.21.1 原版行为
 
-状态：部分完成。基线 `d6136d5`。工具：`mc-ai-coding.get_minecraft_source`，MC 1.21.1，mojmap。
-已取证：小麦作物、耕地、蜜蜂授粉。未取证：村民收割、种子携带组件（标为未知，不猜）。
-本文件只记录**原版事实**，不代表 Elesora 已实现对应玩法。
+状态：已完成第一批（小麦作物、耕地、蜜蜂授粉、村民农夫收割与补种、种子注册）。基线 `d6136d5`。工具：`mc-ai-coding.get_minecraft_source`，MC 1.21.1，mojmap。
+本文件只记录**原版事实**，不代表 Elesora 已实现对应玩法；未取证项在末尾单列。
 
 ## 小麦（`net.minecraft.world.level.block.CropBlock`）
 
@@ -34,10 +33,25 @@
   - 随后粒子事件并 `setBlockAndUpdate`。
 - 结论：蜜蜂只改 blockstate 的 age，不改变任何化学组成；Elesora 的 `AGE` 不参与组成（DECISIONS C6）。
 
+## 村民农夫收割与补种（`net.minecraft.world.entity.ai.behavior.HarvestFarmland`）
+
+- 前置：`mobGriefing` 游戏规则开启、职业为 `FARMER`；在 3×3×3 范围内找“满龄作物”或“耕地上方空气”（`:49-86`）。
+- tick（`:102-158`）：靠近目标且冷却到期时：
+  - 满龄 `CropBlock` → `destroyBlock(pos, true, villager)`（原版正常掉落，无工具）；
+  - 上方为空气 + 下方是 `FarmBlock` + 村民持有种子 → 从背包找 `ItemTags.VILLAGER_PLANTABLE_SEEDS` 且为 `BlockItem` 的栈，`setBlockAndUpdate(defaultBlockState())`（age 0）、播放音效、数量减 1（`:112-142`）；
+  - 作物未满龄则从候选移除。
+- 行为最多持续 200 tick（`:160-162`）。
+- 结论：村民只操作 blockstate 与物品数量，不产生/转移任何化学组成；掉落的作物走原版 loot。
+
+## 种子携带组件（`net.minecraft.world.item.Items`，1.21.1）
+
+- `WHEAT_SEEDS = registerItem("wheat_seeds", new ItemNameBlockItem(Blocks.WHEAT, new Item.Properties()))`（`Items.java:1031`）——**没有额外数据组件**（无 food、无组成）。
+- `BONE_MEAL = registerItem("bone_meal", new BoneMealItem(new Item.Properties()))`（`:1298`）。
+- 因此原版种子本身不携带组成数据；Elesora 的 `COMPOSITION` 是运行时绑定附加的组件，不是原版种子数据。不能把“拾取资格”或物品名当作保留的组成。
+
 ## 未取证（保持未知）
 
-- 村民农夫收割：本轮未在 Villager 源码中找到对应 goal（`Villager.java` 只有 `hasFarmSeeds`），未猜测类名，需继续按 1.21.1 源码定位。
-- 种子携带组件：未核对 `WHEAT_SEEDS` 等物品的 1.21.1 数据组件，不能断言“仅拾取资格”或任何保留数据。
+- 无。本批已覆盖小麦、耕地、蜜蜂、村民农夫、种子注册；仍未取证的是小麦 loot table 的逐项掉落。
 
 ## 未覆盖
 
