@@ -12,6 +12,7 @@
 | `LiquidConservationTest` | 纯函数 | 1 | 2 | 无 | 无 | 质量份额分配、满格返回全部余量 |
 | `LiquidJournalTest` | 文件级 | 1–3 | 3 | 真实跨区块坐标（含负坐标） | **真实 WAL 文件**（临时目录、重开、截断、损坏、压缩） | 三帧恢复、乱序确认、预算、压缩后未确认成员 |
 | `H1WbDualSourceGameTests` | GameTest | 3（两源 + 接收） | 2 | 同区块两例 + **x=15/16 跨区块** | 无（仅已加载区块） | `sameChunkTwoSourcesEmptyReceiverSameTick`、`sameChunkTwoSourcesInsufficientCapacity`、`crossChunkTwoSourcesEmptyReceiver` |
+| `CrossChunkDiffusionGameTests` | GameTest | 2（相邻液格） | 2 | **x=15/16 跨区块** | 无（区块强制加载，不涉及落盘） | `diffusionAcrossChunkBoundaryConservesEachSpecies`（逐物种与体积守恒；记录目标先写、源后写，无崩溃恢复） |
 | `LiquidJointSettlementGameTests` | GameTest | 3–4 | 2 | 同区块 | 无 | 左右/中间启动、十字汇流、非对称斜坡、满载格、突然开底、同 tick 到货不二次转出、拒收分量隔离 |
 | `LiquidConservationFixGameTests` | GameTest | 1–3 格 + 方块 BE | 1–2 | 同区块 | 无 | 满/1/8/空目标 × 字段↔字段/字段↔方块/方块↔方块矩阵，非主变体，重复倾倒/混合退款，海绵质量份额 |
 | `LiquidBehaviorConservationTests` | GameTest | 1 格 + 账本 | 1 | 同区块 | 无 | `placeThenBreakWaterloggedBlockConservesFieldBlockAndLedger` |
