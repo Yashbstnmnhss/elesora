@@ -79,6 +79,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.EventPriority;
@@ -229,7 +231,7 @@ public class Elesora {
                     field.put(pos, ContentCell.EMPTY);
                     if (plainFluid) {
                         level.setBlock(pos,
-                                net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                                Blocks.AIR.defaultBlockState(), 3);
                         state = level.getBlockState(pos);
                     }
                     if (state.isAir()) {
@@ -1547,10 +1549,10 @@ public class Elesora {
         ServerLevel level = source.getLevel();
         com.agsl.elesora.materialize.liquid.DebugSceneRules rules =
                 com.agsl.elesora.materialize.liquid.DebugSceneRules.Holder.get();
-        net.minecraft.world.level.block.Block floorBlock = resolveBlock(rules.floor());
-        net.minecraft.world.level.block.Block wallBlock = resolveBlock(rules.wall());
-        net.minecraft.world.level.block.Block airBlock = resolveBlock(rules.air());
-        net.minecraft.world.level.block.Block containerBlock = resolveBlock(rules.container());
+        Block floorBlock = resolveBlock(rules.floor());
+        Block wallBlock = resolveBlock(rules.wall());
+        Block airBlock = resolveBlock(rules.air());
+        Block containerBlock = resolveBlock(rules.container());
         if (floorBlock == null || wallBlock == null || airBlock == null || containerBlock == null) {
             source.sendFailure(Component.literal("debug scene rules reference unknown blocks"));
             return 0;
@@ -1605,7 +1607,7 @@ public class Elesora {
         return 1;
     }
 
-    private static net.minecraft.world.level.block.Block resolveBlock(String id) {
+    private static Block resolveBlock(String id) {
         ResourceLocation location = ResourceLocation.tryParse(id);
         return location == null ? null : BuiltInRegistries.BLOCK.get(location);
     }
