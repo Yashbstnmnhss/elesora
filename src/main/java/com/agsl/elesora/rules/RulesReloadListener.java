@@ -933,7 +933,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     extraction, heat, porosity, reservoir, debugScene, formProperties, formKinetics,
                     formConversions, formCapabilities, fireworkRules, contentHash);
             diagnostics.addAll(RuleValidation.stages("elesora:rules/solver.json",
-                    views.solverStages(), com.agsl.elesora.binding.compile.SolverStages::known));
+                    views.solverStages(), SolverStages::known));
             RulesSnapshot snapshot = new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
                     ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
                     lootItems, lootEntityDrops, Map.copyOf(values), counts, predicates, materialClasses, forms,
@@ -1091,11 +1091,11 @@ public final class RulesReloadListener implements PreparableReloadListener {
             Elesora.LOGGER.warn("food coverage: {} has no generated or override", diagnostic.target());
         }
         Elesora.LOGGER.info("binding stages: {} | container views: {}",
-                com.agsl.elesora.binding.compile.SolverStages.order(),
-                com.agsl.elesora.binding.view.ContainerViewSpec.Holder.all().size());
+                SolverStages.order(),
+                ContainerViewSpec.Holder.all().size());
         for (RuleValidation.Diagnostic diagnostic : RuleValidation.stages("elesora:rules/solver.json",
-                com.agsl.elesora.binding.compile.SolverStages.order(),
-                com.agsl.elesora.binding.compile.SolverStages::known)) {
+                SolverStages.order(),
+                SolverStages::known)) {
             Elesora.LOGGER.warn("binding stage: unknown {}", diagnostic.target());
         }
         Elesora.LOGGER.info("block properties: {} blocks", BlockPropertiesHolder.size());
