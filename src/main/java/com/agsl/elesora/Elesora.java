@@ -22,6 +22,8 @@ import com.agsl.elesora.materialize.form.FormItemHeat;
 import com.agsl.elesora.materialize.form.FormThermal;
 import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
+import com.agsl.elesora.materialize.liquid.ContentCell;
+import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
 import com.agsl.elesora.platform.firework.FireworkServer;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
@@ -202,9 +204,9 @@ public class Elesora {
                         return;
                     }
                     BlockPos pos = event.getPos();
-                    com.agsl.elesora.materialize.liquid.ContentField field =
-                            com.agsl.elesora.materialize.liquid.ContentField.get(level);
-                    com.agsl.elesora.materialize.liquid.ContentCell cell = field.cell(pos);
+                    ContentField field =
+                            ContentField.get(level);
+                    ContentCell cell = field.cell(pos);
                     if (cell.empty()) {
                         return;
                     }
@@ -221,7 +223,7 @@ public class Elesora {
                             && LiquidFieldManager.canHold(level, pos)) {
                         return;
                     }
-                    field.put(pos, com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
+                    field.put(pos, ContentCell.EMPTY);
                     if (plainFluid) {
                         level.setBlock(pos,
                                 net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
@@ -266,8 +268,8 @@ public class Elesora {
                                 instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock)
                                 && !LiquidFieldManager
                                 .canHold(placed, event.getPos())) {
-                            com.agsl.elesora.materialize.liquid.ContentCell displaced =
-                                    com.agsl.elesora.materialize.liquid.ContentField
+                            ContentCell displaced =
+                                    ContentField
                                             .get(placed).cell(event.getPos());
                             if (!displaced.empty()) {
                                 LiquidFieldManager.spill(
@@ -1433,7 +1435,7 @@ public class Elesora {
             return 0;
         }
         String id = WorkstationContainer.spaceId(pos);
-        com.agsl.elesora.materialize.liquid.ContentCell cell = WorkstationContainer.get(level, pos);
+        ContentCell cell = WorkstationContainer.get(level, pos);
         ContainerKind kind = WorkstationContainer.kind(level, pos).orElse(ContainerKind.BARREL);
         Ambient ambient = AmbientSampler.sample(level, pos);
         ThermoSystem system = WorkstationContainer.system(level, pos, ambient, cell);
@@ -1463,7 +1465,7 @@ public class Elesora {
             source.sendFailure(Component.literal("empty hand"));
             return 0;
         }
-        com.agsl.elesora.materialize.liquid.ContentCell cell =
+        ContentCell cell =
                 stack.get(ElesoraComponents.CONTENT_CELL.get());
         if (cell == null || cell.empty()) {
             source.sendFailure(Component.literal("held item has no content_cell component"));
@@ -1522,7 +1524,7 @@ public class Elesora {
                 .formula();
         double rejected = LiquidFieldManager.add(level, pos,
                 new com.agsl.elesora.binding.CompositionData(text, counts), atoms, 1.0);
-        com.agsl.elesora.materialize.liquid.ContentCell cell =
+        ContentCell cell =
                 LiquidFieldManager.cell(level, pos);
         source.sendSuccess(() -> Component.literal("liquid cell " + text
                 + " volume=" + Math.round(cell.volume() * 1000.0) / 1000.0
@@ -1550,15 +1552,15 @@ public class Elesora {
             source.sendFailure(Component.literal("debug scene rules reference unknown blocks"));
             return 0;
         }
-        com.agsl.elesora.materialize.liquid.ContentField field =
-                com.agsl.elesora.materialize.liquid.ContentField.get(level);
-        for (Map.Entry<BlockPos, com.agsl.elesora.materialize.liquid.ContentCell> entry
+        ContentField field =
+                ContentField.get(level);
+        for (Map.Entry<BlockPos, ContentCell> entry
                 : field.snapshot().entrySet()) {
             BlockPos candidate = entry.getKey();
             if (Math.abs(candidate.getX() - center.getX()) <= size
                     && Math.abs(candidate.getY() - center.getY()) <= size
                     && Math.abs(candidate.getZ() - center.getZ()) <= size) {
-                field.put(candidate, com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
+                field.put(candidate, ContentCell.EMPTY);
             }
         }
         int interior = Math.max(0, rules.interiorHeight());
@@ -1643,17 +1645,17 @@ public class Elesora {
         }
         List<ElementCount> firstCounts = List.of(new ElementCount(first, 2));
         List<ElementCount> secondCounts = List.of(new ElementCount(second, 2));
-        com.agsl.elesora.materialize.liquid.ContentField field =
-                com.agsl.elesora.materialize.liquid.ContentField.get(level);
-        field.put(pos, com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
-        field.put(pos.above(), com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
-        field.put(pos.below(), com.agsl.elesora.materialize.liquid.ContentCell.EMPTY);
+        ContentField field =
+                ContentField.get(level);
+        field.put(pos, ContentCell.EMPTY);
+        field.put(pos.above(), ContentCell.EMPTY);
+        field.put(pos.below(), ContentCell.EMPTY);
         double cap = com.agsl.elesora.materialize.liquid.ContentCapacity.of(level, pos);
         LiquidFieldManager.add(level, pos,
                 species(table, firstCounts), 2.0, cap * 0.5);
         LiquidFieldManager.add(level, pos,
                 species(table, secondCounts), 2.0, cap * 0.5);
-        com.agsl.elesora.materialize.liquid.ContentCell cell =
+        ContentCell cell =
                 LiquidFieldManager.cell(level, pos);
         int layers = com.agsl.elesora.materialize.liquid.LiquidLayers
                 .of(table, cell).size();
