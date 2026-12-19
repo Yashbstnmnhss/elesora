@@ -33,6 +33,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -442,7 +443,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         double moles = 0.0;
         var pressures = grid.pressuresBySpecies(x, y, z, rule.radius());
         var ordered = new ArrayList<>(pressures.keySet());
-        ordered.sort(java.util.Comparator.comparing(value -> value.identity().key()));
+        ordered.sort(Comparator.comparing(value -> value.identity().key()));
         for (var candidate : ordered) {
             if (candidate.counts().isEmpty()) {
                 continue;

@@ -4,6 +4,7 @@ import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.materialize.gas.engine.GasFormula;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;
 import com.agsl.elesora.thermo.ThermoRules;
@@ -20,7 +21,7 @@ public final class LiquidVapour {
         }
         List<ElementCount> counts;
         try {
-            counts = com.agsl.elesora.materialize.gas.engine.GasFormula.parse(table, formula);
+            counts = GasFormula.parse(table, formula);
         } catch (IllegalArgumentException error) {
             return 0.0;
         }

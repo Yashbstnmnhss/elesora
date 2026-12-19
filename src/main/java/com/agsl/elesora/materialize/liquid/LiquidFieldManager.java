@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.liquid;
 import com.agsl.elesora.Config;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
@@ -137,7 +138,7 @@ public final class LiquidFieldManager {
     }
 
     public static double ambient(ServerLevel level, BlockPos pos) {
-        double temperature = com.agsl.elesora.container.FieldManager.temperatureAt(level, pos);
+        double temperature = FieldManager.temperatureAt(level, pos);
         return temperature > 0.0 ? temperature : FluidRules.get().temperature();
     }
 
@@ -285,7 +286,7 @@ public final class LiquidFieldManager {
         if (remaining > 1.0e-6) {
             double lostMoles = cell.totalMoles() * Math.min(1.0, remaining / Math.max(1.0e-9, cell.volume()));
             ContentLedger.addEnvironment(level, lostMoles, remaining);
-            com.agsl.elesora.Elesora.LOGGER.debug(
+            Elesora.LOGGER.debug(
                     "displaced liquid at {} lost {} volume / {} moles to the environment",
                     pos, remaining, lostMoles);
         }

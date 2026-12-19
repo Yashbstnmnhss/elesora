@@ -5,6 +5,7 @@ import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -13,6 +14,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -103,12 +105,12 @@ public final class SpongeContent {
     }
 
     private static void setBlock(ServerLevel level, BlockPos pos,
-                                 net.minecraft.resources.ResourceLocation id) {
+                                 ResourceLocation id) {
         if (id == null) {
             return;
         }
         Block block = BuiltInRegistries.BLOCK.get(id);
-        if (block != null && block != net.minecraft.world.level.block.Blocks.AIR) {
+        if (block != null && block != Blocks.AIR) {
             level.setBlock(pos, block.defaultBlockState(), 3);
         }
     }

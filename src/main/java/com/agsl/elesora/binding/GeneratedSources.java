@@ -1,5 +1,7 @@
 package com.agsl.elesora.binding;
 
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
 import com.agsl.elesora.binding.biology.Biomass;
 import com.agsl.elesora.binding.biology.OrganHolder;
 import com.agsl.elesora.binding.biology.OrganSpec;
@@ -324,8 +326,8 @@ public final class GeneratedSources {
         if (id == null) {
             return;
         }
-        BuiltInRegistries.ITEM.getTag(net.minecraft.tags.TagKey.create(
-                        net.minecraft.core.registries.Registries.ITEM, id))
+        BuiltInRegistries.ITEM.getTag(TagKey.create(
+                        Registries.ITEM, id))
                 .ifPresent(holders -> holders.forEach(holder -> {
                     ResourceLocation key = BuiltInRegistries.ITEM.getKey(holder.value());
                     result.add(key);

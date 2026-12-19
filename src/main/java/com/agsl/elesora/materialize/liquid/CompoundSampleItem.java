@@ -1,5 +1,7 @@
 package com.agsl.elesora.materialize.liquid;
 
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.materialize.PlayerFluidExchange;
 import com.agsl.elesora.binding.CompositionData;
@@ -50,8 +52,8 @@ public class CompoundSampleItem extends Item implements ContentCarrier {
         if (!taken.empty()) {
             stack.set(ElesoraComponents.COMPOSITION.get(), LiquidCarrier.sampleOf(taken));
             stack.set(ElesoraComponents.CONTENT_CELL.get(), taken);
-            server.playSound(null, pos, net.minecraft.sounds.SoundEvents.BOTTLE_FILL,
-                    net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 1.0F);
+            server.playSound(null, pos, SoundEvents.BOTTLE_FILL,
+                    SoundSource.BLOCKS, 1.0F, 1.0F);
             return InteractionResult.CONSUME;
         }
         return LiquidCarrier.fill(server, pos, stack);

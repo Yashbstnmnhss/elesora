@@ -1,5 +1,6 @@
 package com.agsl.elesora.binding.query;
 
+import net.minecraft.nbt.StringTag;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionSolver;
 import com.agsl.elesora.binding.PartLedger;
@@ -375,7 +376,7 @@ public final class BindingSavedData extends SavedData {
             item.putString("id", entry.getKey().toString());
             ListTag slots = new ListTag();
             for (ResourceLocation slot : entry.getValue()) {
-                slots.add(net.minecraft.nbt.StringTag.valueOf(slot.toString()));
+                slots.add(StringTag.valueOf(slot.toString()));
             }
             item.put("slots", slots);
             partList.add(item);

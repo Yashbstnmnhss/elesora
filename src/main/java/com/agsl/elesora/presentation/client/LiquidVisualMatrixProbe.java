@@ -1,6 +1,8 @@
 package com.agsl.elesora.presentation.client;
 
 import com.agsl.elesora.Elesora;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.material.FluidState;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.content.ModBlocks;
 import com.agsl.elesora.content.ModFluids;
@@ -1052,10 +1054,10 @@ final class LiquidVisualMatrixProbe {
         snapshotCell = cellState(focusCell);
         snapshotHolder = holder;
         BlockState focusState = level.getBlockState(focus);
-        net.minecraft.world.level.material.FluidState focusFluid = focusState.getFluidState();
+        FluidState focusFluid = focusState.getFluidState();
         snapshotBlock = focusState.toString();
         snapshotFluid = focusFluid.isEmpty() ? "empty"
-                : net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(
+                : BuiltInRegistries.FLUID.getKey(
                 focusFluid.getType()) + "[amount=" + focusFluid.getAmount() + "]";
         snapshotFluidAmount = focusFluid.isEmpty() ? 0 : focusFluid.getAmount();
         if (checksSequence == null || !capture.sequence() || capture.tickOffset() == 0) {

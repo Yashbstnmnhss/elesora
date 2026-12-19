@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.gas.engine;
 
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.thermo.ThermoHolder;
 import net.minecraft.core.BlockPos;
@@ -541,13 +542,13 @@ public final class GasGrid {
     }
 
     public double absorbIdentity(double x, double y, double z, double radius,
-                                 com.agsl.elesora.substance.compound.SpeciesIdentity identity,
+                                 SpeciesIdentity identity,
                                  double amount, Map<GasSubstance, Double> collected) {
         return absorbMatching(x, y, z, radius, null, identity, amount, collected);
     }
 
     private double absorbMatching(double x, double y, double z, double radius, String formula,
-                                  com.agsl.elesora.substance.compound.SpeciesIdentity identity,
+                                  SpeciesIdentity identity,
                                   double amount, Map<GasSubstance, Double> collected) {
         if (!Double.isFinite(amount) || amount <= 0.0 || identity == null && (formula == null || formula.isEmpty())) {
             return 0.0;

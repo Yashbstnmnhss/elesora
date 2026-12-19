@@ -1,6 +1,7 @@
 package com.agsl.elesora.presentation.client;
 
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.List;
 
 final class LiquidVisualMatrixPlan {
@@ -412,7 +413,7 @@ final class LiquidVisualMatrixPlan {
         if (normalized == Math.rint(normalized) && Math.abs(normalized) < 1.0e15) {
             return Long.toString((long) normalized);
         }
-        String text = String.format(java.util.Locale.ROOT, "%.6f", normalized);
+        String text = String.format(Locale.ROOT, "%.6f", normalized);
         int end = text.length();
         while (end > 0 && text.charAt(end - 1) == '0') {
             end--;

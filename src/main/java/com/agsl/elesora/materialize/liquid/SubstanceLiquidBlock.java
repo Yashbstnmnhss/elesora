@@ -1,5 +1,7 @@
 package com.agsl.elesora.materialize.liquid;
 
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.content.ModBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -27,9 +29,9 @@ public class SubstanceLiquidBlock extends LiquidBlock implements EntityBlock {
     }
 
     @Override
-    public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T>
+    public <T extends BlockEntity> BlockEntityTicker<T>
     getTicker(Level level, BlockState state,
-              net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
+              BlockEntityType<T> type) {
         if (level.isClientSide || type != ModBlockEntities.SUBSTANCE.get()) {
             return null;
         }

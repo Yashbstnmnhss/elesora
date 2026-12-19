@@ -14,6 +14,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -291,6 +292,6 @@ public final class Reservoir {
             TagKey<Fluid> tag = TagKey.create(Registries.FLUID, id);
             return state.is(tag);
         }
-        return state.getType() == net.minecraft.core.registries.BuiltInRegistries.FLUID.get(id);
+        return state.getType() == BuiltInRegistries.FLUID.get(id);
     }
 }
