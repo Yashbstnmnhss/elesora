@@ -22,10 +22,12 @@ import com.agsl.elesora.materialize.form.FormItemHeat;
 import com.agsl.elesora.materialize.form.FormThermal;
 import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
+import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
 import com.agsl.elesora.materialize.liquid.LiquidProperties;
+import com.agsl.elesora.materialize.liquid.ReservoirBody;
 import com.agsl.elesora.platform.firework.FireworkServer;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.platform.network.ElementTablePayload;
@@ -190,12 +192,12 @@ public class Elesora {
         });
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) ->
-                        com.agsl.elesora.materialize.liquid.ReservoirBody.clear());
+                        ReservoirBody.clear());
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent event) -> {
                     if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel notified) {
                         FieldManager.invalidateSeals(notified);
-                        com.agsl.elesora.materialize.liquid.ReservoirBody.invalidate(notified,
+                        ReservoirBody.invalidate(notified,
                                 event.getPos());
                     }
                 });
@@ -252,7 +254,7 @@ public class Elesora {
 
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) -> {
-                    com.agsl.elesora.materialize.liquid.ReservoirBody.clear();
+                    ReservoirBody.clear();
                     if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel placed) {
                         net.minecraft.resources.ResourceLocation dimension = placed.dimension().location();
                         com.agsl.elesora.binding.SourceBlocks.setDimension(dimension);
@@ -299,7 +301,7 @@ public class Elesora {
                 ElementTable table = ElementTableSavedData.getOrCreate(level, generated).table();
                 ElementTableHolder.set(table);
                 Porosity.clear();
-                com.agsl.elesora.materialize.liquid.ReservoirBody.clear();
+                ReservoirBody.clear();
                 com.agsl.elesora.materialize.liquid.LiquidCellIndex.clear();
                 FormBlockIndex.clear();
                 com.agsl.elesora.binding.Predicates.setLevel(level);
@@ -1521,7 +1523,7 @@ public class Elesora {
         for (ElementCount count : counts) {
             atoms += count.count();
         }
-        String text = com.agsl.elesora.materialize.gas.engine.GasSubstance.of(table, counts)
+        String text = GasSubstance.of(table, counts)
                 .formula();
         double rejected = LiquidFieldManager.add(level, pos,
                 new CompositionData(text, counts), atoms, 1.0);
@@ -1671,7 +1673,7 @@ public class Elesora {
                 new com.agsl.elesora.substance.compound.ElementCount(element, 2));
         return com.agsl.elesora.materialize.liquid.Solubility.polarityOf(table,
                 new CompositionData(
-                        com.agsl.elesora.materialize.gas.engine.GasSubstance.of(table, counts)
+                        GasSubstance.of(table, counts)
                                 .formula(), counts));
     }
 
@@ -1694,7 +1696,7 @@ public class Elesora {
     private static CompositionData species(ElementTable table,
                                                                      List<ElementCount> counts) {
         return new CompositionData(
-                com.agsl.elesora.materialize.gas.engine.GasSubstance.of(table, counts).formula(),
+                GasSubstance.of(table, counts).formula(),
                 counts);
     }
 
@@ -1772,7 +1774,7 @@ public class Elesora {
         } catch (IllegalArgumentException error) {
             return null;
         }
-        String text = com.agsl.elesora.materialize.gas.engine.GasSubstance.of(table, counts).formula();
+        String text = GasSubstance.of(table, counts).formula();
         LiquidProperties properties =
                 LiquidProperties.of(table, counts);
         level.setBlock(pos, ModFluids.SUBSTANCE.get().defaultFluidState().createLegacyBlock(), 11);
