@@ -643,22 +643,23 @@ public final class H1WbDualSourceGameTests {
                     + " unchanged=" + unchangedRepeat);
             Boundary after = boundary(level);
             double heatAfter = totalHeat(table, west.cell(), target.cell(), east.cell());
-            record(tag, "DEFECT_MINIMAL crossChunkEmptyReceiver levelNetworkReturn=" + first
+            record(tag, "SETTLED crossChunkEmptyReceiver levelNetworkReturn=" + first
                     + " settledAtTick=" + settledFirst
                     + " repeatReturn=" + repeat + " repeatSettled=" + settledRepeat
                     + " cellsUnchanged=" + unchangedFirst + " repeatUnchanged=" + unchangedRepeat
                     + " heatDelta=" + fmt(heatAfter - heatBefore));
-            if (!require(helper, first && repeat && tickBefore == tickAfter && tickRepeat == tickBefore,
-                    "cross-chunk empty receiver behavior differs from recorded DEFECT baseline")) {
+            if (!require(helper, first && !repeat && tickBefore == tickAfter && tickRepeat == tickBefore,
+                    "cross-chunk empty receiver must settle once and not again in the same tick")) {
                 return;
             }
-            if (!require(helper, !settledFirst && !settledRepeat && unchangedFirst && unchangedRepeat,
-                    "cross-chunk empty receiver behavior differs from recorded DEFECT baseline")) {
+            if (!require(helper, settledFirst && settledRepeat && !unchangedFirst && !unchangedRepeat
+                            && !target.cell().empty(),
+                    "cross-chunk empty receiver must apply and mark every cell settled")) {
                 return;
             }
             if (!require(helper, Math.abs(heatAfter - heatBefore)
-                    <= Math.max(1.0e-7, Math.abs(heatBefore) * 1.0e-9),
-                    "cross-chunk DEFECT baseline changed total heat")) {
+                            <= Math.max(1.0e-7, Math.abs(heatBefore) * 1.0e-9),
+                    "cross-chunk settlement changed total heat")) {
                 return;
             }
             String ledgerError = recordLedger(tag, "crossChunkEmpty", before, after,
@@ -668,7 +669,7 @@ public final class H1WbDualSourceGameTests {
                 return;
             }
             record(tag, "counters cells=3 identities=2 chunks=2 loadedBefore=3 "
-                    + "levelNetworkReturnTrue=2 appliedSettlements=0 DEFECT=true");
+                    + "levelNetworkReturnTrue=1 repeatReturnFalse=1 appliedSettlements=1 DEFECT=false");
         } finally {
             cleanupBlocks(level, cleanup);
         }
