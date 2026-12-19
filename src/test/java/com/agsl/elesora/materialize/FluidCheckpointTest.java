@@ -251,6 +251,51 @@ class FluidCheckpointTest {
         assertEquals(2.0, migrated.field().cell(OLD_FIELD_POS).totalMoles(), 0.0);
     }
 
+    @Test
+    void innerInventoryEntryCorruptionRejectsOrIsRecordedAsDefect() {
+        var badFieldVariant = versionOneSave();
+        badFieldVariant.getCompound("field").getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("species", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("counts", Tag.TAG_COMPOUND).getCompound(0).putInt("variant", -1);
+        assertThrows(IllegalArgumentException.class, () -> FluidCheckpoint.migrateVersionOne(
+                badFieldVariant, null, new HeatLedger(), new ContentLedger()));
+
+        var badFieldHash = versionOneSave();
+        badFieldHash.getCompound("field").getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("species", Tag.TAG_COMPOUND).getCompound(0)
+                .putString("structure_hash", "not-a-long");
+        assertThrows(IllegalArgumentException.class, () -> FluidCheckpoint.migrateVersionOne(
+                badFieldHash, null, new HeatLedger(), new ContentLedger()));
+
+        var badReservoir = versionOneSave();
+        badReservoir.getCompound("reservoirs").getList("states", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("species", Tag.TAG_COMPOUND).getCompound(0).getCompound("composition")
+                .getList("counts", Tag.TAG_COMPOUND).getCompound(0).putInt("variant", -1);
+        assertThrows(IllegalArgumentException.class, () -> FluidCheckpoint.migrateVersionOne(
+                badReservoir, null, new HeatLedger(), new ContentLedger()));
+
+        var badGas = versionOneSave();
+        badGas.getCompound("gas").getList("nodes", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("parts", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("counts", Tag.TAG_COMPOUND).getCompound(0).putInt("variant", -1);
+        assertThrows(IllegalArgumentException.class, () -> FluidCheckpoint.migrateVersionOne(
+                badGas, null, new HeatLedger(), new ContentLedger()));
+
+        var missingVolume = versionOneSave();
+        missingVolume.getCompound("field").getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                .remove("volume");
+        var migrated = FluidCheckpoint.migrateVersionOne(
+                missingVolume, null, new HeatLedger(), new ContentLedger());
+        ContentCell cell = migrated.field().cell(OLD_FIELD_POS);
+        System.out.println("FLUID_CHECKPOINT inner | missing volume | volume=" + cell.volume()
+                + " totalMoles=" + cell.totalMoles() + " temperature=" + cell.temperature());
+        assertEquals(0.0, cell.volume(), 0.0);
+        assertEquals(2.0, cell.totalMoles(), 0.0);
+        assertEquals(312.5, cell.temperature(), 0.0,
+                "DEFECT for H1: a cell entry without volume loads as volume 0 while moles stay, "
+                        + "indistinguishable from data loss");
+    }
+
     private static CompoundTag versionTwoSave() {
         return migrate(versionOneSave(), next(new CompoundTag(), 0)).save(new CompoundTag(), null);
     }
