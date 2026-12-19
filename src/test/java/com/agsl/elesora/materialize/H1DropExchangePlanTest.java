@@ -181,6 +181,30 @@ class H1DropExchangePlanTest {
     }
 
     @Test
+    void movedSlotIsAConflictBecauseTheOriginalSlotIsEmpty() {
+        var history = history();
+        var preset = Map.of(SLOT_OTHER, state("preset", 5));
+        var staged = new TreeMap<>(preset);
+        assertFalse(PlayerFluidExchange.plan(history.three(), history.one(), staged, index -> {
+            if (index == SLOT_A) {
+                return null;
+            }
+            return stateAt(1).apply(index);
+        }));
+        assertEquals(preset, staged);
+    }
+
+    @Test
+    void changedOriginalSlotValueIsAConflict() {
+        var history = history();
+        var preset = Map.of(SLOT_OTHER, state("preset", 5));
+        var staged = new TreeMap<>(preset);
+        assertFalse(PlayerFluidExchange.plan(history.three(), history.one(), staged,
+                index -> index == SLOT_A ? state("A", 42) : stateAt(1).apply(index)));
+        assertEquals(preset, staged);
+    }
+
+    @Test
     void boundaryRecordIdMustBeLongOnBothSides() {
         var history = history();
         var preset = Map.of(SLOT_OTHER, state("preset", 5));
