@@ -8,7 +8,7 @@
 
 | 用途 | 命令 | 结果 | 产物 |
 |---|---|---|---|
-| 全量单测 | `.\gradlew.bat test --offline` | 首跑 1283 tests / 2 failed / 1 skipped（`ordinary-baseline.log`）；修复后重跑 **BUILD SUCCESSFUL in 8m29s**（`ordinary-baseline-2.log`）。成功运行不在尾部打印通过数，精确数需读 `build/test-results/test/*.xml` | `build/ordinary-baseline.log`、`build/ordinary-baseline-2.log`、`build/reports/tests/test/index.html` |
+| 全量单测 | `.\gradlew.bat test --offline` | 首跑 1283 tests / 2 failed / 1 skipped（`ordinary-baseline.log`）；修复后重跑 **BUILD SUCCESSFUL in 8m29s**（`ordinary-baseline-2.log`）；加入本轮新测试后最终复跑 **BUILD SUCCESSFUL in 9m31s**（`ordinary-baseline-3.log`），XML 汇总 **272 suites / 1298 tests / 0 failures / 0 errors / 1 skipped**。成功运行不在尾部打印通过数，精确数需读 `build/test-results/test/*.xml` | `build/ordinary-baseline.log`、`build/ordinary-baseline-2.log`、`build/ordinary-baseline-3.log`、`build/reports/tests/test/index.html` |
 | 定向单测 | `.\gradlew.bat test --offline --no-build-cache --tests "com.agsl.elesora.binding.biology.HeredityPlanTest" ...` | 11/11 通过 | `build/test-results/test/TEST-*.xml` |
 | 定向单测（隔离） | 加 `--no-build-cache` 并用 `cleanTest` 避免 FROM-CACHE 假通过 | 见各次 XML；例：`ReactionEnvironmentTest` 4/4、`BundleMergeTest` 6/6 | 同上 |
 | 全量 GameTest | `.\gradlew.bat runGameTestServer --offline` | 首次 1 失败（`crosschunktwosourcesemptyreceiver` 旧 DEFECT 基线，已修）；复跑 **325/325 required passed**（隔离 worktree）；新增 G03 后 **326/326 required passed in 26.56s**（`gametest-g03.log`，BUILD SUCCESSFUL 42s） | `build/gametest-g03.log`（863 KB，含 binding rebuild 指纹） |
