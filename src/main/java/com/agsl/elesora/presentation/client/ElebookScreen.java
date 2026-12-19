@@ -46,7 +46,7 @@ public class ElebookScreen extends Screen {
     private static final ResourceLocation PHASE_GAS =
             ResourceLocation.fromNamespaceAndPath("elesora", "textures/gui/phase/gas.png");
     private static final ResourceLocation PHASE_PLASMA =
-            ResourceLocation.fromNamespaceAndPath("elesora", "textures/gui/phase/plasam.png");
+            ResourceLocation.fromNamespaceAndPath("elesora", "textures/gui/phase/plasma.png");
 
     private static final Style UNKNOWN = Style.EMPTY.withFont(ResourceLocation.withDefaultNamespace("alt"));
 
