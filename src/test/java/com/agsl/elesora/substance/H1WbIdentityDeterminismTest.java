@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -254,6 +255,35 @@ class H1WbIdentityDeterminismTest {
         assertEquals(StructureHash.hash(first.graph()), first.structureHash());
         assertEquals(3, first.graph().size());
         assertTrue(first.mass() > 0.0);
+    }
+
+    @Test
+    void reversedElementOrderCurrentlyChangesCompoundIdentity() {
+        ElementTable table = table(5150L);
+        Element a = table.elements().stream().filter(e -> e.valence() > 0).findFirst().orElseThrow();
+        Element b = table.elements().stream()
+                .filter(e -> e.valence() > 0 && e.index() != a.index()).findFirst().orElseThrow();
+        List<ElementCount> forward = List.of(
+                new ElementCount(a.index(), 2), new ElementCount(b.index(), 1));
+        List<ElementCount> reversed = forward.reversed();
+        Compound first = CompoundGenerator.create(table, forward);
+        Compound second = CompoundGenerator.create(table, reversed);
+        List<ElementCount> sortedFirst = forward.stream()
+                .sorted(Comparator.comparingInt(ElementCount::elementIndex)).toList();
+        List<ElementCount> sortedSecond = reversed.stream()
+                .sorted(Comparator.comparingInt(ElementCount::elementIndex)).toList();
+        assertEquals(sortedFirst, sortedSecond, "the two inputs describe the same multiset of atoms");
+        System.out.println("H1WbIdentityDeterminism | compound | reversed-order-counterexample"
+                + " | composition=" + sortedFirst
+                + " | forwardKey=" + first.key() + " | reversedKey=" + second.key()
+                + " | forwardHash=" + first.structureHash()
+                + " | reversedHash=" + second.structureHash());
+        assertNotEquals(first.key(), second.key(),
+                "DEFECT for H1: reversing the element list changes the compound key; identity must canonicalize counts");
+        assertNotEquals(first.structureHash(), second.structureHash(),
+                "DEFECT for H1: reversing the element list changes the structure hash");
+        assertNotEquals(SpeciesIdentity.of(first), SpeciesIdentity.of(second),
+                "DEFECT for H1: reversing the element list changes the species identity");
     }
 
     @Test
