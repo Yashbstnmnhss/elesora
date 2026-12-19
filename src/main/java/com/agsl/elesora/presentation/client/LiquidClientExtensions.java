@@ -6,6 +6,7 @@ import com.agsl.elesora.materialize.liquid.LiquidProperties;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.content.ModFluids;
 import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.core.BlockPos;
@@ -69,7 +70,7 @@ public final class LiquidClientExtensions {
             }
 
             @Override
-            public ResourceLocation getRenderOverlayTexture(net.minecraft.client.Minecraft mc) {
+            public ResourceLocation getRenderOverlayTexture(Minecraft mc) {
                 return ResourceLocation.withDefaultNamespace("textures/misc/underwater.png");
             }
 

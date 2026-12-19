@@ -436,7 +436,7 @@ final class LiquidVisualMatrixPlan {
                 case '\t' -> escaped.append("\\t");
                 default -> {
                     if (value < 0x20) {
-                        escaped.append(String.format(java.util.Locale.ROOT, "\\u%04x",
+                        escaped.append(String.format(Locale.ROOT, "\\u%04x",
                                 (int) value));
                     } else {
                         escaped.append(value);
