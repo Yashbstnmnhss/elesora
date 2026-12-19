@@ -26,6 +26,14 @@
 - 两处 `PlayerFluidExchange` mismatch WARN 来自故意构造的恢复测试场景，不是数据错误。
 - honey_bottle 等物品不含独立 `container_view` JSON，但 CONTENT 视图由 `GeneratedSources.foods` 读取 `usingConvertsTo` 派生（`docs/work/food-matrix-audit.md`），不是缺失。
 
+## 反向检查（2026-12-19 追加）
+
+对 `data/elesora/tags/**` 定义的 22 个自定义 tag 做反向扫描（JSON `#tag` 引用 + Java 中的 `TagKey.create`/`ResourceLocation.parse` 字符串）：
+
+- 结果：**没有定义后完全无引用的 tag**。
+- 脚本初次报出的 `elesora:container_carrier`、`elesora:firework/rocket`、`elesora:firework/star` 均为正则漏报：它们分别在 `ContainerCarrierTransfer.java:25` 与 `FireworkServer.java:37-38` 以代码字符串引用。
+- 结论：现有 tag 文件均有仓库内引用；外部 datapack 是否引用仍无法证明，所以“有引用”不等于“不可删除”，只是当前没有删除依据。
+
 ## 结论与升级
 
 - 未发现字段名/类型与 codec 不一致、或指向不存在对象的明确笔误，因此**没有可提交的修复**；不为了“有产出”而改数据。
