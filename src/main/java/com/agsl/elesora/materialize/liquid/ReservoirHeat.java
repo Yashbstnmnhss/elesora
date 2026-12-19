@@ -3,11 +3,16 @@ package com.agsl.elesora.materialize.liquid;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
+import com.agsl.elesora.substance.compound.Compound;
+import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.agsl.elesora.materialize.FluidCheckpoint;
 import com.agsl.elesora.materialize.FluidPart;
+import com.agsl.elesora.thermo.PhaseResolver;
+import com.agsl.elesora.thermo.ThermoHolder;
+import com.agsl.elesora.thermo.ThermoRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -139,7 +144,7 @@ public final class ReservoirHeat extends FluidPart {
 
         public Extraction extract(double requested, Selector selector, PhaseFilter phaseFilter) {
             return extract(requested, selector, phaseFilter,
-                    com.agsl.elesora.thermo.ThermoHolder.get().standardPressure());
+                    ThermoHolder.get().standardPressure());
         }
 
         public Extraction extract(double requested, Selector selector, PhaseFilter phaseFilter,
@@ -269,15 +274,15 @@ public final class ReservoirHeat extends FluidPart {
         if (table == null || data == null || data.empty()) {
             return "";
         }
-        com.agsl.elesora.substance.compound.Compound compound =
-                com.agsl.elesora.substance.compound.CompoundGenerator
+        Compound compound =
+                CompoundGenerator
                         .create(table, data.counts());
         if (compound == null) {
             return "";
         }
-        com.agsl.elesora.thermo.ThermoRules rules =
-                com.agsl.elesora.thermo.ThermoHolder.get();
-        return com.agsl.elesora.thermo.PhaseResolver.resolve(compound,
+        ThermoRules rules =
+                ThermoHolder.get();
+        return PhaseResolver.resolve(compound,
                 temperature, pressure, rules).name();
     }
 
