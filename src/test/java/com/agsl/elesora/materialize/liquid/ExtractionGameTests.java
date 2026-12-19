@@ -31,7 +31,7 @@ public final class ExtractionGameTests {
     private ExtractionGameTests() {
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120, batch = "liquid_behavior_extraction")
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_behavior_extraction")
     public static void retainedProductStallsAndResumesAfterDrain(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 2) {
@@ -89,7 +89,7 @@ public final class ExtractionGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120, batch = "liquid_behavior_extraction")
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_behavior_extraction")
     public static void takingAPhaseClosesTheLedger(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 2) {
