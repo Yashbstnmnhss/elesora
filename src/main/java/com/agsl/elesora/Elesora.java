@@ -25,6 +25,7 @@ import com.agsl.elesora.materialize.gas.engine.GasFormula;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
+import com.agsl.elesora.materialize.liquid.LiquidProperties;
 import com.agsl.elesora.platform.firework.FireworkServer;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.platform.network.ElementTablePayload;
@@ -1523,7 +1524,7 @@ public class Elesora {
         String text = com.agsl.elesora.materialize.gas.engine.GasSubstance.of(table, counts)
                 .formula();
         double rejected = LiquidFieldManager.add(level, pos,
-                new com.agsl.elesora.binding.CompositionData(text, counts), atoms, 1.0);
+                new CompositionData(text, counts), atoms, 1.0);
         ContentCell cell =
                 LiquidFieldManager.cell(level, pos);
         source.sendSuccess(() -> Component.literal("liquid cell " + text
@@ -1669,18 +1670,18 @@ public class Elesora {
         java.util.List<com.agsl.elesora.substance.compound.ElementCount> counts = List.of(
                 new com.agsl.elesora.substance.compound.ElementCount(element, 2));
         return com.agsl.elesora.materialize.liquid.Solubility.polarityOf(table,
-                new com.agsl.elesora.binding.CompositionData(
+                new CompositionData(
                         com.agsl.elesora.materialize.gas.engine.GasSubstance.of(table, counts)
                                 .formula(), counts));
     }
 
     private static double layerDensity(ElementTable table, int element) {
-        return com.agsl.elesora.materialize.liquid.LiquidProperties.of(table,
+        return LiquidProperties.of(table,
                 List.of(new ElementCount(element, 2))).density();
     }
 
     private static int layerTint(ElementTable table, int element) {
-        return com.agsl.elesora.materialize.liquid.LiquidProperties.of(table,
+        return LiquidProperties.of(table,
                 List.of(new ElementCount(element, 2))).tint();
     }
 
@@ -1690,9 +1691,9 @@ public class Elesora {
                 + Math.abs((first & 0xFF) - (second & 0xFF));
     }
 
-    private static com.agsl.elesora.binding.CompositionData species(ElementTable table,
+    private static CompositionData species(ElementTable table,
                                                                      List<ElementCount> counts) {
-        return new com.agsl.elesora.binding.CompositionData(
+        return new CompositionData(
                 com.agsl.elesora.materialize.gas.engine.GasSubstance.of(table, counts).formula(),
                 counts);
     }
@@ -1703,7 +1704,7 @@ public class Elesora {
             source.sendFailure(Component.literal("no element table"));
             return 0;
         }
-        com.agsl.elesora.materialize.liquid.LiquidProperties properties =
+        LiquidProperties properties =
                 placeLiquidAt(source.getLevel(), BlockPos.containing(source.getPosition()), table,
                         formula);
         if (properties == null) {
@@ -1763,7 +1764,7 @@ public class Elesora {
         return changed ? 1 : 0;
     }
 
-    private static com.agsl.elesora.materialize.liquid.LiquidProperties placeLiquidAt(
+    private static LiquidProperties placeLiquidAt(
             ServerLevel level, BlockPos pos, ElementTable table, String formula) {
         List<ElementCount> counts;
         try {
@@ -1772,13 +1773,13 @@ public class Elesora {
             return null;
         }
         String text = com.agsl.elesora.materialize.gas.engine.GasSubstance.of(table, counts).formula();
-        com.agsl.elesora.materialize.liquid.LiquidProperties properties =
-                com.agsl.elesora.materialize.liquid.LiquidProperties.of(table, counts);
+        LiquidProperties properties =
+                LiquidProperties.of(table, counts);
         level.setBlock(pos, ModFluids.SUBSTANCE.get().defaultFluidState().createLegacyBlock(), 11);
         boolean entity = false;
         if (level.getBlockEntity(pos)
                 instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity holder) {
-            holder.setContent(new com.agsl.elesora.binding.CompositionData(text, counts), properties);
+            holder.setContent(new CompositionData(text, counts), properties);
             entity = true;
         } else if (level.getBlockState(pos).getBlock()
                 instanceof net.minecraft.world.level.block.EntityBlock block) {
@@ -1786,7 +1787,7 @@ public class Elesora {
             if (created instanceof com.agsl.elesora.materialize.liquid
                     .SubstanceLiquidBlockEntity holder) {
                 level.setBlockEntity(created);
-                holder.setContent(new com.agsl.elesora.binding.CompositionData(text, counts),
+                holder.setContent(new CompositionData(text, counts),
                         properties);
                 entity = true;
             }
