@@ -28,6 +28,7 @@ import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
 import com.agsl.elesora.materialize.liquid.LiquidProperties;
 import com.agsl.elesora.materialize.liquid.ReservoirBody;
+import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity;
 import com.agsl.elesora.platform.firework.FireworkServer;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.platform.network.ElementTablePayload;
@@ -81,6 +82,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.EventPriority;
@@ -142,7 +144,7 @@ public class Elesora {
         NeoForge.EVENT_BUS.addListener(Elesora::syncBindingSnapshot);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
             FieldManager.tick(event.getServer());
-            for (net.minecraft.server.level.ServerLevel level : event.getServer().getAllLevels()) {
+            for (ServerLevel level : event.getServer().getAllLevels()) {
                 FinishInteractions.flush(level);
                 com.agsl.elesora.materialize.liquid.LiquidFieldTicker.tick(level);
                 FormItemHeat.tick(level);
@@ -197,7 +199,7 @@ public class Elesora {
                         ReservoirBody.clear());
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent event) -> {
-                    if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel notified) {
+                    if (event.getLevel() instanceof ServerLevel notified) {
                         FieldManager.invalidateSeals(notified);
                         ReservoirBody.invalidate(notified,
                                 event.getPos());
@@ -215,7 +217,7 @@ public class Elesora {
                     if (cell.empty()) {
                         return;
                     }
-                    net.minecraft.world.level.block.state.BlockState state =
+                    BlockState state =
                             level.getBlockState(pos);
                     if (state.getBlock()
                             instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock) {
@@ -235,7 +237,7 @@ public class Elesora {
                         state = level.getBlockState(pos);
                     }
                     if (state.isAir()) {
-                        net.minecraft.world.level.block.state.BlockState fluid =
+                        BlockState fluid =
                                 com.agsl.elesora.content.ModFluids.SUBSTANCE.get()
                                         .defaultFluidState().createLegacyBlock();
                         fluid = fluid.setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL,
@@ -243,7 +245,7 @@ public class Elesora {
                                         cell.volume()));
                         level.setBlock(pos, fluid, 3);
                         if (level.getBlockEntity(pos)
-                                instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity holder) {
+                                instanceof SubstanceLiquidBlockEntity holder) {
                             holder.setCell(cell);
                         } else {
                             field.put(pos, cell);
@@ -257,7 +259,7 @@ public class Elesora {
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) -> {
                     ReservoirBody.clear();
-                    if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel placed) {
+                    if (event.getLevel() instanceof ServerLevel placed) {
                         net.minecraft.resources.ResourceLocation dimension = placed.dimension().location();
                         com.agsl.elesora.binding.SourceBlocks.setDimension(dimension);
                         try {
@@ -1589,7 +1591,7 @@ public class Elesora {
                         center.getZ() + z), wallBlock.defaultBlockState(), 3);
             }
         }
-        net.minecraft.world.level.block.state.BlockState containerState =
+        BlockState containerState =
                 containerBlock.defaultBlockState();
         if (rules.waterlogged() && containerState.hasProperty(
                 net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)) {
@@ -1733,7 +1735,7 @@ public class Elesora {
             return 0;
         }
         if (!(level.getBlockEntity(pos)
-                instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity holder)) {
+                instanceof SubstanceLiquidBlockEntity holder)) {
             source.sendFailure(Component.literal("no liquid at " + pos.toShortString()));
             return 0;
         }
@@ -1754,7 +1756,7 @@ public class Elesora {
             return 0;
         }
         if (!(level.getBlockEntity(pos)
-                instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity holder)) {
+                instanceof SubstanceLiquidBlockEntity holder)) {
             source.sendFailure(Component.literal("no liquid at " + pos.toShortString()));
             return 0;
         }
@@ -1782,7 +1784,7 @@ public class Elesora {
         level.setBlock(pos, ModFluids.SUBSTANCE.get().defaultFluidState().createLegacyBlock(), 11);
         boolean entity = false;
         if (level.getBlockEntity(pos)
-                instanceof com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity holder) {
+                instanceof SubstanceLiquidBlockEntity holder) {
             holder.setContent(new CompositionData(text, counts), properties);
             entity = true;
         } else if (level.getBlockState(pos).getBlock()
