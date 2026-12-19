@@ -22,6 +22,10 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
 @GameTestHolder(Elesora.MODID)
 @PrefixGameTestTemplate(false)
 public final class VanillaFarmingGameTests {
@@ -75,11 +79,13 @@ public final class VanillaFarmingGameTests {
 
         int wheatBefore = count(level, pos.above(), Items.WHEAT);
         int seedsBefore = count(level, pos.above(), Items.WHEAT_SEEDS);
+        Set<UUID> existing = entities(level, pos.above());
         level.destroyBlock(pos.above(), true, player);
-        int wheat = count(level, pos.above(), Items.WHEAT) - wheatBefore;
-        int harvestSeeds = count(level, pos.above(), Items.WHEAT_SEEDS) - seedsBefore;
+        int wheat = countNew(level, pos.above(), Items.WHEAT, existing);
+        int harvestSeeds = countNew(level, pos.above(), Items.WHEAT_SEEDS, existing);
         if (!expect(helper, wheat == 1 && harvestSeeds >= 0 && harvestSeeds <= 3,
-                "vanilla wheat harvest drops differ: wheat=" + wheat + " seeds=" + harvestSeeds)) {
+                "vanilla wheat harvest drops differ: wheat=" + wheat + " seeds=" + harvestSeeds
+                        + " preExistingWheat=" + wheatBefore + " preExistingSeeds=" + seedsBefore)) {
             return;
         }
         helper.succeed();
@@ -100,6 +106,26 @@ public final class VanillaFarmingGameTests {
         for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class,
                 new AABB(pos).inflate(3.0))) {
             if (entity.getItem().is(item)) {
+                total += entity.getItem().getCount();
+            }
+        }
+        return total;
+    }
+
+    private static Set<UUID> entities(ServerLevel level, BlockPos pos) {
+        Set<UUID> result = new HashSet<>();
+        for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class,
+                new AABB(pos).inflate(3.0))) {
+            result.add(entity.getUUID());
+        }
+        return result;
+    }
+
+    private static int countNew(ServerLevel level, BlockPos pos, Item item, Set<UUID> existing) {
+        int total = 0;
+        for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class,
+                new AABB(pos).inflate(3.0))) {
+            if (!existing.contains(entity.getUUID()) && entity.getItem().is(item)) {
                 total += entity.getItem().getCount();
             }
         }
