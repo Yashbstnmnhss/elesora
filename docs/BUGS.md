@@ -173,7 +173,7 @@ ConservationTest 扩展        端到端三律：支撑⊆输入 / 计数不增 
 
 | # | 问题 | 证据 |
 |---|---|---|
-| W38 | `fillLiquidLayersAt`（`/elesora debugscene`、`/elesora liquidlayers`）按"纯元素且不互溶"挑样；X1 改为极性判据后纯单质极性恒 0，命令总是输出 `no immiscible element pair` 并留下空格。探针改用 `ELESORA_LIQUID_DEMO` 写受控 cell 绕过 | `Elesora.java:1368`；`docs/work/client-visuals.md` |
+| W38 | **（已修复 2026-12-19，`b303075`）** `fillLiquidLayersAt`（`/elesora debugscene`、`/elesora liquidlayers`）挑样用纯单质；X1 改为极性判据后纯单质极性恒 0，命令总是输出 `no immiscible element pair`。修复：新增 `LiquidDemoSamples.immisciblePair`，用双元素组成枚举候选并按极性差 + 颜色距离选择；`Elesora` 命令改用该结果并删除 4 个死辅助方法。证据：`LiquidDemoSamplesTest`（3/3，含纯元素极性恒 0 的反例）与 `runGameTestServer` 326/326。 | `Elesora.java:1642`；`LiquidDemoSamples.java`；`docs/work/w38-status-check.md` |
 | W39 | `mix` 与 W33 同型双记账：`addBatch` 已把拒绝量记入环境账，`mix` 又把同一部分退还给源 | `LiquidFieldManager.mix`；`docs/work/liquid-manager.md` |
 | X25 | `water_not_flammable` 锚点匹配的 `#minecraft:water` 是流体 tag，不是物品 tag → 锚点永不命中；`match_block` 对无物品的方块不可达；`is_container`/`is_anchor` 需 §10 裁决；`ratio/range/phase_is` 仍是无注册的约束词汇 | `preds/water_not_flammable.json`；`docs/work/predicates.md` |
 
