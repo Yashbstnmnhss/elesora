@@ -43,9 +43,21 @@
 
 结论：原版海绵不认识 Elesora 自有液体（它只看 `FluidTags.WATER`）；Elesora 的 `SpongeContent.absorb` 是独立路径，不能声称“原版海绵会吸我们的液体”。桶放置受 `canBeReplaced`/`LiquidBlockContainer` 约束，`LiquidBucketInteraction` 不应强行覆盖。
 
+## 第三批：保存生命周期（F07/D05 依赖）
+
+1.21.1 mojmap 源码中的**调用顺序**（不是磁盘完成顺序）：
+
+- `MinecraftServer.saveEverything(boolean,boolean,boolean)`（`:547-558`）：先 `getPlayerList().saveAll()`（玩家数据，`:551`），再调用 `a(...)` 保存各维度。
+- `MinecraftServer.stopServer`（`:565-585`）：先 “Saving players” `saveAll()`（`:574-576`），再 “Saving worlds” 逐维度保存（`:579+`）。
+- `MinecraftServer.a`（`:519-545`）：按维度顺序对每个 `ServerLevel` 调 `level.save(null, flush, skipSave)`（`:522-529`），全部维度之后再写 world border、boss events 与 level settings（`:531-535`）。
+- `ServerLevel.save`（`:761-780`）：`saveLevelData()` → `ServerChunkCache.save(flush)` → `entityManager.saveAll()`（flush 时）或 `autoSave()`。
+- `ServerLevel.saveLevelData`（`:782-788`）：`getChunkSource().getDataStorage().save()`（SavedData，包括 `elesora_fluids`、`elesora_container_state`、两个 archive）先于区块保存被调用。
+
+推论（供恢复设计）：同一维度内 SavedData 的 `save()` 调用发生在区块保存**之前**，实体最后；玩家数据最先。但 `ServerChunkCache.save` 与 IOWorker 可能异步落盘，**调用顺序不能证明磁盘写入顺序**，更不能证明断电时的一致性；`CROSS-CHUNK-RECOVERY-EVIDENCE.md` 的未知项仍然成立。
+
 ## 未覆盖（按 O03 仍未知）
 
-- 实体保存/区块卸载的精确生命周期顺序（待查 `ServerLevel`/`ChunkStorage`/`EntityStorage` 源码）。
+- 实体保存/区块卸载的精确生命周期顺序：现已取得调用顺序（第三批），但异步 IOWorker 的实际完成顺序仍未知。
 - 桶取水/水浸的 `BucketItem`/`FluidState` 交互细节（待查）。
 - 压力板 `max_weight` 在铁/金压力板的具体值（本轮只确认 codec 范围，未查方块注册值）；不从记忆填写。
 
