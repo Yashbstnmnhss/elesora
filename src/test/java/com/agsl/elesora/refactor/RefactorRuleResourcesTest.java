@@ -1,12 +1,16 @@
 package com.agsl.elesora.refactor;
 
+import com.agsl.elesora.Elesora;
 import com.agsl.elesora.rules.RuleResources;
 import com.agsl.elesora.rules.RulesReloadListener;
-import com.mojang.logging.LogQueues;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -22,7 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -78,16 +82,51 @@ class RefactorRuleResourcesTest {
                 describe(RuleResources.collectByNamespace(manager, "binding", JSON)));
     }
 
+    private static final class CaptureAppender extends AbstractAppender {
+        private final List<String> lines = new CopyOnWriteArrayList<>();
+
+        private CaptureAppender() {
+            super("refactor-rule-resources-capture", null, null, true, new Property[0]);
+        }
+
+        @Override
+        public void append(LogEvent event) {
+            lines.add(event.getLevel().name() + " " + event.getMessage().getFormattedMessage());
+        }
+    }
+
+    private static final class Capture implements AutoCloseable {
+        private final org.apache.logging.log4j.core.Logger logger;
+        private final CaptureAppender appender;
+
+        private Capture() {
+            logger = (org.apache.logging.log4j.core.Logger) LogManager.getLogger(Elesora.LOGGER.getName());
+            appender = new CaptureAppender();
+            appender.start();
+            logger.addAppender(appender);
+        }
+
+        private List<String> lines() {
+            return List.copyOf(appender.lines);
+        }
+
+        @Override
+        public void close() {
+            logger.removeAppender(appender);
+            appender.stop();
+        }
+    }
+
     @Test
     void failureMessageCarriesFullResourcePath() throws Exception {
-        BlockingQueue<String> queue = LogQueues.getOrCreateQueue("ServerGuiConsole");
-        queue.clear();
         Method loadTree = RulesReloadListener.class.getDeclaredMethod(
                 "loadTree", ResourceManager.class, String.class);
         loadTree.setAccessible(true);
-        loadTree.invoke(null, fixture(), "binding");
-
-        List<String> messages = new ArrayList<>(queue);
+        List<String> messages;
+        try (Capture capture = new Capture()) {
+            loadTree.invoke(null, fixture(), "binding");
+            messages = capture.lines();
+        }
         assertTrue(messages.stream().anyMatch(message -> message.contains("elesora:binding/broken.json")),
                 () -> "expected full path in warn messages, got " + messages);
     }
