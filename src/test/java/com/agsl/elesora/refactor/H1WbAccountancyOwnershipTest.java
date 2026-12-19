@@ -29,14 +29,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class H1WbAccountancyOwnershipTest {
@@ -103,9 +101,11 @@ class H1WbAccountancyOwnershipTest {
         ContentCell empty = ContentCell.EMPTY;
         record("emptyCell", "before volume=" + empty.volume() + " totalMoles=" + empty.totalMoles()
                 + " empty=" + empty.empty() + " temperature=" + empty.temperature());
-        Exception failure = assertThrows(NoSuchElementException.class, () -> LiquidCarrier.sampleOf(empty));
-        record("emptyCell", "after sampleOf(EMPTY) throws=" + failure.getClass().getSimpleName()
-                + " composition=unknown quantity=0.0");
+        CompositionData emptySample = LiquidCarrier.sampleOf(empty);
+        record("emptyCell", "after sampleOf(EMPTY) composition=" + emptySample.formula()
+                + " counts=" + emptySample.counts() + " quantity=0.0");
+        assertEquals(CompositionData.EMPTY, emptySample);
+        assertEquals(CompositionData.EMPTY, LiquidCarrier.sampleOf(null));
 
         CompositionData solute = species("M", new ElementCount(1, 1));
         ContentCell full = ContentCell.of(solute, 2.0, 1.0);
