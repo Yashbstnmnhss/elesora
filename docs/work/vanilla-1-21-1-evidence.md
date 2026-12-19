@@ -31,6 +31,18 @@
 
 结论：漏斗对部分接收保留余量在原实体；Elesora 的掉落物转移必须以实际返回余量结算，不能报告“已全部接收”。
 
+## 第二批：桶与海绵（D06/L06 依赖）
+
+`BucketItem.emptyContents`（1.21.1 mojmap，`:99-140`）：
+- 仅当 `content instanceof FlowingFluid` 才可放置；目标须为空气、`canBeReplaced(content)` 或 `LiquidBlockContainer.canPlaceLiquid(...)`（`:108-122`）。
+- 不可放置时按命中面偏移到相邻格重试（`:126`）；下界维度放水触发蒸发烟雾（`:127-135`）。
+
+`SpongeBlock`（1.21.1 mojmap，`:43-84`）：
+- `tryAbsorbWater`：BFS 半径 6、最多 65 格；成功则自身变 `WET_SPONGE` 并播放音效。
+- `removeWaterBreadthFirstSearch`：只认 `FluidTags.WATER`（`:61`）；若方块是 `BucketPickup`，调用 `pickupBlock(null, ...)`（`:64-66`）；`LiquidBlock` 直接置 AIR（`:68-70`）；海草/海带掉落资源后置 AIR（`:71-77`）；BFS 命中 >1 格才返回成功（`:83`）。
+
+结论：原版海绵不认识 Elesora 自有液体（它只看 `FluidTags.WATER`）；Elesora 的 `SpongeContent.absorb` 是独立路径，不能声称“原版海绵会吸我们的液体”。桶放置受 `canBeReplaced`/`LiquidBlockContainer` 约束，`LiquidBucketInteraction` 不应强行覆盖。
+
 ## 未覆盖（按 O03 仍未知）
 
 - 实体保存/区块卸载的精确生命周期顺序（待查 `ServerLevel`/`ChunkStorage`/`EntityStorage` 源码）。
