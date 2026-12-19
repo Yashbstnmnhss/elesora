@@ -72,7 +72,7 @@ class ElesoraLiquidHandlersTest {
         assertEquals(1, occurrences(notify, "LiquidFieldManager.sync(level, pos)"),
                 "the release path must sync the field payload exactly once");
         int clear = notify.indexOf("field.put(pos, "
-                + "com.agsl.elesora.materialize.liquid.ContentCell.EMPTY)");
+                + "ContentCell.EMPTY)");
         int convert = notify.indexOf("level.setBlock(pos, fluid, 3)");
         assertTrue(clear >= 0, "release must clear the focus cell");
         assertTrue(convert > clear,
