@@ -33,6 +33,7 @@ import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.LiquidBucketInteraction;
 import com.agsl.elesora.materialize.liquid.LiquidCalibration;
 import com.agsl.elesora.materialize.liquid.LiquidCellIndex;
+import com.agsl.elesora.materialize.liquid.LiquidDemoSamples;
 import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
 import com.agsl.elesora.materialize.liquid.LiquidFieldTicker;
 import com.agsl.elesora.materialize.liquid.LiquidImmersion;
@@ -1651,32 +1652,13 @@ public class Elesora {
                     + pos.toShortString()));
             return 0;
         }
-        int first = 0;
-        int second = 1;
-        double best = -1.0;
-        double gapLimit = FluidRules.get().mixing()
-                .polarityGap();
-        for (int left = 0; left < table.elements().size(); left++) {
-            for (int right = left + 1; right < table.elements().size(); right++) {
-                double gap = Math.abs(layerPolarity(table, left) - layerPolarity(table, right));
-                if (gap <= gapLimit) {
-                    continue;
-                }
-                double color = colorDistance(layerTint(table, left), layerTint(table, right));
-                double score = color * 1000.0 + gap;
-                if (score > best) {
-                    best = score;
-                    first = left;
-                    second = right;
-                }
-            }
-        }
-        if (best < 0.0) {
+        var samples = LiquidDemoSamples.immisciblePair(table);
+        if (samples.isEmpty()) {
             source.sendFailure(Component.literal("no immiscible element pair"));
             return 0;
         }
-        List<ElementCount> firstCounts = List.of(new ElementCount(first, 2));
-        List<ElementCount> secondCounts = List.of(new ElementCount(second, 2));
+        List<ElementCount> firstCounts = samples.get().get(0);
+        List<ElementCount> secondCounts = samples.get().get(1);
         ContentField field =
                 ContentField.get(level);
         field.put(pos, ContentCell.EMPTY);
@@ -1695,31 +1677,6 @@ public class Elesora {
                 + cell.moles().size() + " layers=" + layers
                 + " volume=" + Math.round(cell.volume() * 1000.0) / 1000.0), false);
         return 1;
-    }
-
-    private static double layerPolarity(ElementTable table, int element) {
-        List<ElementCount> counts = List.of(
-                new ElementCount(element, 2));
-        return Solubility.polarityOf(table,
-                new CompositionData(
-                        GasSubstance.of(table, counts)
-                                .formula(), counts));
-    }
-
-    private static double layerDensity(ElementTable table, int element) {
-        return LiquidProperties.of(table,
-                List.of(new ElementCount(element, 2))).density();
-    }
-
-    private static int layerTint(ElementTable table, int element) {
-        return LiquidProperties.of(table,
-                List.of(new ElementCount(element, 2))).tint();
-    }
-
-    private static double colorDistance(int first, int second) {
-        return Math.abs(((first >> 16) & 0xFF) - ((second >> 16) & 0xFF))
-                + Math.abs(((first >> 8) & 0xFF) - ((second >> 8) & 0xFF))
-                + Math.abs((first & 0xFF) - (second & 0xFF));
     }
 
     private static CompositionData species(ElementTable table,
