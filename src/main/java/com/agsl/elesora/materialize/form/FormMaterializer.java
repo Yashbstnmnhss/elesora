@@ -56,7 +56,8 @@ public final class FormMaterializer {
         if (source == null) {
             return Optional.empty();
         }
-        if (source.isEmpty() || source.has(ElesoraComponents.CONTENT_CELL.get())) {
+        if (source.isEmpty() || source.has(ElesoraComponents.CONTENT_CELL.get())
+                || source.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             return Optional.empty();
         }
         var parts = source.get(ElesoraComponents.FINISH_ASSEMBLY.get());
@@ -116,7 +117,7 @@ public final class FormMaterializer {
     }
 
     public static Optional<Materialized> extract(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
+        if (stack == null || stack.isEmpty() || stack.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             return Optional.empty();
         }
         ResourceLocation form;

@@ -91,7 +91,8 @@ public final class SpongeContent {
         ItemStack stack = player.getItemInHand(hand);
         if (!(stack.getItem() instanceof ContentCarrier)
                 || stack.get(ElesoraComponents.COMPOSITION.get()) != null
-                || stack.get(ElesoraComponents.CONTENT_CELL.get()) != null) {
+                || stack.get(ElesoraComponents.CONTENT_CELL.get()) != null
+                || stack.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             return InteractionResult.PASS;
         }
         stack.set(ElesoraComponents.COMPOSITION.get(), LiquidCarrier.sampleOf(cell));

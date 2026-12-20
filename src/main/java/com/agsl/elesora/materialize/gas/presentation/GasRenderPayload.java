@@ -22,13 +22,14 @@ public record GasRenderPayload(List<Cell> cells) implements CustomPacketPayload 
                     buffer.writeInt(cell.color());
                     buffer.writeFloat(cell.alpha());
                     buffer.writeFloat(cell.size());
+                    buffer.writeFloat(cell.ionized());
                 }
             }, buffer -> {
                 int count = buffer.readVarInt();
                 List<Cell> cells = new ArrayList<>(count);
                 for (int i = 0; i < count; i++) {
                     cells.add(new Cell(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
-                            buffer.readInt(), buffer.readFloat(), buffer.readFloat()));
+                            buffer.readInt(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat()));
                 }
                 return new GasRenderPayload(List.copyOf(cells));
             });
@@ -38,6 +39,6 @@ public record GasRenderPayload(List<Cell> cells) implements CustomPacketPayload 
         return TYPE;
     }
 
-    public record Cell(int x, int y, int z, int color, float alpha, float size) {
+    public record Cell(int x, int y, int z, int color, float alpha, float size, float ionized) {
     }
 }

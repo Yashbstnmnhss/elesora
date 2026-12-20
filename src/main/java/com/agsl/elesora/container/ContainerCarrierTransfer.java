@@ -38,6 +38,9 @@ public final class ContainerCarrierTransfer {
 
     private static ItemInteractionResult transfer(ServerLevel server, ContainerStateBlockEntity container,
                                                    ItemStack stack, Player player) {
+        if (stack.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
+            return ItemInteractionResult.FAIL;
+        }
         ContentCell carried = stack.get(ElesoraComponents.CONTENT_CELL.get());
         CarrierTransferPhases.Gate gate = CarrierTransferPhases.gate(
                 stack.isEmpty(), carried != null && !carried.empty(),

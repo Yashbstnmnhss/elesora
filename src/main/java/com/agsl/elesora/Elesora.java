@@ -14,6 +14,8 @@ import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.query.BindingSavedData;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.query.Porosity;
+import com.agsl.elesora.binding.query.WorldMassBasis;
+import com.agsl.elesora.binding.query.WorldMassBasisSavedData;
 import com.agsl.elesora.binding.view.*;
 import com.agsl.elesora.container.*;
 import com.agsl.elesora.content.GasParticles;
@@ -21,6 +23,10 @@ import com.agsl.elesora.materialize.form.FormBlockArchive;
 import com.agsl.elesora.materialize.form.FormBlockIndex;
 import com.agsl.elesora.materialize.form.FormItemHeat;
 import com.agsl.elesora.materialize.form.FormThermal;
+import com.agsl.elesora.materialize.form.FormConversionRules;
+import com.agsl.elesora.materialize.form.FormConversion;
+import com.agsl.elesora.materialize.form.WorldFormUnits;
+import com.agsl.elesora.materialize.transaction.InventoryTransactionService;
 import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
@@ -113,6 +119,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.EventPriority;
 import com.agsl.elesora.platform.FinishInteractions;
+import com.agsl.elesora.platform.PlasmaInteractions;
 import com.agsl.elesora.materialize.PlayerFluidExchange;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -153,6 +160,8 @@ public class Elesora {
         modEventBus.addListener(ModNetworking::register);
         NeoForge.EVENT_BUS.addListener(CraftingComposition::onCrafted);
         NeoForge.EVENT_BUS.addListener(PlayerFluidExchange::login);
+        NeoForge.EVENT_BUS.addListener(InventoryTransactionService::start);
+        NeoForge.EVENT_BUS.addListener(InventoryTransactionService::stop);
         NeoForge.EVENT_BUS.addListener((ChunkWatchEvent.Sent event) -> {
             if (!PlayerFluidExchange.reconcileChunk(event.getLevel(), event.getChunk(), event.getPlayer(),
                     ElesoraComponents.EXCHANGES.get())) {
@@ -161,6 +170,7 @@ public class Elesora {
             }
         });
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::begin);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PlasmaInteractions::impact);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::place);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::notifyPlacement);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::drops);
@@ -219,6 +229,8 @@ public class Elesora {
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
             FieldManager.saveAll(event.getServer());
             FieldManager.clear();
+            ElementMass.clear();
+            FormConversion.clearWorldUnits();
         });
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) ->
@@ -330,6 +342,26 @@ public class Elesora {
                         ElesoraRules.law(), ElesoraRules.names(), ThermoHolder.get());
                 ElementTable table = ElementTableSavedData.getOrCreate(level, generated).table();
                 ElementTableHolder.set(table);
+                WorldMassBasisSavedData massData = WorldMassBasisSavedData.get(level);
+                if (!massData.present()) {
+                    WorldMassBasis initial = WorldMassBasis.fromModel(table, ElementMass.model())
+                            .orElseThrow(() -> new IllegalStateException("Cannot initialize world mass basis"));
+                    if (!massData.install(initial, table)) {
+                        throw new IllegalStateException("Cannot save world mass basis");
+                    }
+                }
+                WorldMassBasis worldMass = massData.compatible(table)
+                        .orElseThrow(() -> new IllegalStateException("World mass basis is incompatible with element variants"));
+                ElementMass.install(table.seed(), worldMass.numericMasses());
+                WorldFormUnits formUnits = WorldFormUnits.get(level);
+                if (!formUnits.present()
+                        && !formUnits.initialize(worldMass.basis().fingerprint(), FormConversionRules.Holder.get().units())) {
+                    throw new IllegalStateException("Cannot initialize world form units");
+                }
+                if (!formUnits.compatible(worldMass.basis().fingerprint())) {
+                    throw new IllegalStateException("World form units are incompatible with mass basis");
+                }
+                FormConversion.installWorldUnits(formUnits, worldMass.basis().fingerprint());
                 Porosity.clear();
                 ReservoirBody.clear();
                 LiquidCellIndex.clear();

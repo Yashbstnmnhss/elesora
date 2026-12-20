@@ -85,9 +85,8 @@ public final class FormReaction {
                     || channel.rate() <= 0.0 || channel.productAtoms().isEmpty()) {
                 continue;
             }
-            int reactants = atoms(channel.reactantAtoms());
-            int products = atoms(channel.productAtoms());
-            if (reactants != products || sameCounts(material.counts(), channel.productAtoms())) {
+            if (!sameCounts(channel.reactantAtoms(), channel.productAtoms())
+                    || sameCounts(material.counts(), channel.productAtoms())) {
                 continue;
             }
             double direction = channel.spontaneous() ? 1.0 : rules.reverseRateScale();
@@ -386,7 +385,7 @@ public final class FormReaction {
         if (table == null || channel == null || channel.productAtoms().isEmpty()) {
             return Optional.empty();
         }
-        if (atoms(channel.reactantAtoms()) != atoms(channel.productAtoms())) {
+        if (!sameCounts(channel.reactantAtoms(), channel.productAtoms())) {
             return Optional.empty();
         }
         List<ElementCount> counts = channel.productAtoms();
@@ -462,8 +461,8 @@ public final class FormReaction {
             applyComposition(level, table, entity, product, candidate.channel());
             return true;
         }
-        double absorbed = FieldManager.absorbGas(level, pos, rules.reactionRadius(),
-                formula, required);
+        double absorbed = FieldManager.state(level).absorbGasIdentityExact(pos.getX() + 0.5,
+                pos.getY() + 0.5, pos.getZ() + 0.5, rules.reactionRadius(), partner.identity(), required);
         if (absorbed + 1.0e-9 < required) {
             return false;
         }
@@ -690,32 +689,7 @@ public final class FormReaction {
         HeatLedger.addEnvironment(level, before - after);
     }
 
-    private static int atoms(List<ElementCount> counts) {
-        int total = 0;
-        for (ElementCount count : counts) {
-            total += count.count();
-        }
-        return total;
-    }
-
     private static boolean sameCounts(List<ElementCount> first, List<ElementCount> second) {
-        if (first.size() != second.size()) {
-            return false;
-        }
-        for (ElementCount count : first) {
-            boolean found = false;
-            for (ElementCount other : second) {
-                if (other.elementIndex() == count.elementIndex()
-                        && other.variantId() == count.variantId()
-                        && other.count() == count.count()) {
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                return false;
-            }
-        }
-        return true;
+        return GasSubstance.canonical(first).equals(GasSubstance.canonical(second));
     }
 }

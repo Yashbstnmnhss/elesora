@@ -2,6 +2,7 @@ package com.agsl.elesora.rules;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.*;
+import com.agsl.elesora.substance.element.ElementMass;
 import com.agsl.elesora.binding.biology.Biomass;
 import com.agsl.elesora.binding.biology.EnvironmentHolder;
 import com.agsl.elesora.binding.biology.EnvironmentSpec;
@@ -989,6 +990,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                 AmbientProfileHolder.set(written.ambient());
                 ContainerRulesHolder.set(written.containers());
                 MassRulesHolder.set(written.mass());
+                ElementMass.setModel(written.mass().atomic());
                 PropertyRulesHolder.set(written.properties());
                 BiologyRulesHolder.set(written.biology());
                 OrganHolder.set(written.organs());

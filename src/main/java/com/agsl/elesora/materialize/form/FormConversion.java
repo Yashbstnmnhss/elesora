@@ -10,6 +10,11 @@ import net.minecraft.world.item.ItemStack;
 import java.util.Optional;
 
 public final class FormConversion {
+    private record WorldUnits(WorldFormUnits data, String basis) {
+    }
+
+    private static volatile WorldUnits worldUnits;
+
     private FormConversion() {
     }
 
@@ -17,7 +22,22 @@ public final class FormConversion {
         if (form == null) {
             return 0;
         }
+        WorldUnits current = worldUnits;
+        if (current != null) {
+            return current.data().units(form, current.basis());
+        }
         return FormConversionRules.Holder.get().units().getOrDefault(form, 0);
+    }
+
+    public static void installWorldUnits(WorldFormUnits data, String basis) {
+        if (data == null || !data.compatible(basis)) {
+            throw new IllegalArgumentException("Incompatible world form units");
+        }
+        worldUnits = new WorldUnits(data, basis);
+    }
+
+    public static void clearWorldUnits() {
+        worldUnits = null;
     }
 
     public static int totalUnits(ItemStack stack) {

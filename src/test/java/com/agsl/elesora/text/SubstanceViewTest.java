@@ -46,6 +46,19 @@ class SubstanceViewTest {
     }
 
     @Test
+    void compositeWithLayeredContentsShowsBothIndependentViews() {
+        LiquidLayerChips layers = new LiquidLayerChips(List.of(
+                new LiquidLayerChips.Chip(0xAA1122, 0.5, "Aa2"),
+                new LiquidLayerChips.Chip(0x22BB33, 0.5, "Bb2")));
+        SubstanceView view = SubstanceView.of(ELEMENTS, List.of("shell glass", "content sample"), layers);
+        assertEquals(SubstanceView.CompositionForm.COMPOSITE, view.compositionForm());
+        assertEquals(3, view.bars().size());
+        assertInstanceOf(PartsBar.class, view.bars().get(0));
+        assertInstanceOf(LiquidLayerChips.class, view.bars().get(1));
+        assertInstanceOf(CompositionBar.class, view.bars().get(2));
+    }
+
+    @Test
     void singleElementCompoundNeedsNoBar() {
         SubstanceView view = SubstanceView.of(List.of(
                 new ElementShare("Xx", 2, 0xFF112233, 1.0, true)),

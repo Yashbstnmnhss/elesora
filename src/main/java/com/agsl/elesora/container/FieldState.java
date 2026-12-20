@@ -1,12 +1,18 @@
 package com.agsl.elesora.container;
 
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
+
 import com.agsl.elesora.Config;
 import net.minecraft.core.registries.BuiltInRegistries;
 import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.binding.BindingRules;
+import com.agsl.elesora.binding.BindingRulesHolder;
 import com.agsl.elesora.content.GasParticleOptions;
 import com.agsl.elesora.materialize.gas.engine.*;
 import com.agsl.elesora.materialize.gas.presentation.GasHazePayload;
 import com.agsl.elesora.materialize.gas.presentation.GasRenderPayload;
+import com.agsl.elesora.materialize.liquid.HeatLedger;
+import com.agsl.elesora.materialize.liquid.HeatRules;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
@@ -39,6 +45,8 @@ public final class FieldState {
     private final Set<BlockPos> scanned = new HashSet<>();
     private final Map<Long, Seal> sealedCache = new HashMap<>();
     private final Map<Long, Long> sealedExpiry = new HashMap<>();
+    private final Map<BlockState, Boolean> plasmaAnchors = new HashMap<>();
+    private BindingRules plasmaAnchorRules;
     private Ambient ambient;
     private int scanTimer;
 
@@ -122,6 +130,10 @@ public final class FieldState {
         gas.configure(GasRulesHolder.get());
         displaceBlockedGas();
         gas.tick(ambient.temperature(), this::conductance, this::freeVolume);
+        HeatLedger.addEnvironment(level, -gas.tickHeatExchange());
+        double plasmaHeat = gas.advancePlasma(ElementTableHolder.get(), node -> temperatureAt(
+                node.x() + 0.5, node.y() + 0.5, node.z() + 0.5), HeatRules.Holder.get().ambientRelax());
+        HeatLedger.addEnvironment(level, -plasmaHeat);
         ventAndPush();
         renderGas();
         sendHaze();
@@ -138,10 +150,10 @@ public final class FieldState {
                     continue;
                 }
                 if (decay > 0.0) {
-                    gas.ventBody(body, decay);
+                    HeatLedger.addEnvironment(level, gas.ventBody(body, decay));
                 }
                 if (rules.boundaryVent()) {
-                    gas.ventBoundary(body, rules.boundaryVentRate(), this::conductance);
+                    HeatLedger.addEnvironment(level, gas.ventBoundary(body, rules.boundaryVentRate(), this::conductance));
                 }
             }
         }
@@ -360,6 +372,9 @@ public final class FieldState {
             int samples = Math.min(12, Math.max(3, (int) Math.round(body.amount() * 2)));
             for (int i = 0; i < samples; i++) {
                 GasGrid.Node node = body.nodes().get(level.random.nextInt(body.nodes().size()));
+                if (GasGrid.ionizedFraction(node) > 0.02 || isPlasmaAnchor(node)) {
+                    continue;
+                }
                 double x = node.x() + 0.5 + (level.random.nextDouble() - 0.5) * 0.24;
                 double y = node.y() + 0.5 + (level.random.nextDouble() - 0.5) * 0.24;
                 double z = node.z() + 0.5 + (level.random.nextDouble() - 0.5) * 0.24;
@@ -451,13 +466,39 @@ public final class FieldState {
             List<GasRenderPayload.Cell> cells = new ArrayList<>();
             for (int i = 0; i < nearby.size() && cells.size() < limit; i++) {
                 GasGrid.Node node = nearby.get(i);
+                if (isPlasmaAnchor(node)) {
+                    continue;
+                }
                 float alpha = (float) Math.min(0.30, 0.05 + node.amount() * 0.12);
                 cells.add(new GasRenderPayload.Cell(node.x(), node.y(), node.z(), node.color(),
-                        alpha, (float) Math.min(1.6, 0.9 + node.amount() * 0.3)));
+                        alpha, (float) Math.min(1.6, 0.9 + node.amount() * 0.3),
+                        (float) GasGrid.ionizedFraction(node)));
             }
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
                     new GasRenderPayload(List.copyOf(cells)));
         }
+    }
+
+    private boolean isPlasmaAnchor(GasGrid.Node node) {
+        return isPlasmaAnchor(new BlockPos(node.x(), node.y(), node.z()));
+    }
+
+    private boolean isPlasmaAnchor(BlockPos pos) {
+        BindingRules current = BindingRulesHolder.get();
+        if (plasmaAnchorRules != current) {
+            plasmaAnchors.clear();
+            plasmaAnchorRules = current;
+        }
+        BlockState state = level.getBlockState(pos);
+        return plasmaAnchors.computeIfAbsent(state, BindingSolver::plasmaAnchorOf);
+    }
+
+    public Optional<PlasmaView> plasmaAt(BlockPos pos) {
+        if (pos == null || unavailable(pos.getX(), pos.getY(), pos.getZ())) {
+            return Optional.empty();
+        }
+        return Optional.of(PlasmaView.of(isPlasmaAnchor(pos),
+                gas.inventoryNodeAt(pos.getX(), pos.getY(), pos.getZ())));
     }
 
     public void addSystemHeat(double x, double y, double z, double power, double falloff) {
@@ -531,6 +572,17 @@ public final class FieldState {
     public double absorbGas(double x, double y, double z, double radius, String formula,
                             double amount) {
         return gas.absorb(x, y, z, radius, formula, amount);
+    }
+
+    public double absorbGasExact(double x, double y, double z, double radius, String formula,
+                                 double amount) {
+        return gas.absorbExact(x, y, z, radius, formula, amount);
+    }
+
+    public double absorbGasIdentityExact(double x, double y, double z, double radius,
+                                        SpeciesIdentity identity,
+                                        double amount) {
+        return gas.absorbIdentityExact(x, y, z, radius, identity, amount);
     }
 
     public boolean inject(double x, double y, double z, double amount, double temperature) {

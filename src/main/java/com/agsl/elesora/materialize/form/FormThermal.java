@@ -140,7 +140,8 @@ public final class FormThermal {
             return false;
         }
         if (stack.has(ElesoraComponents.CONTENT_CELL.get())
-                || stack.has(ElesoraComponents.FINISH_ASSEMBLY.get())) {
+                || stack.has(ElesoraComponents.FINISH_ASSEMBLY.get())
+                || stack.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             return false;
         }
         CompositionData material = stack.get(ElesoraComponents.COMPOSITION.get());
@@ -195,7 +196,7 @@ public final class FormThermal {
             return false;
         }
         String formula = GasSubstance.of(table, material.counts()).formula();
-        double partial = FieldManager.gasPartialPressure(level, pos, 2.0, formula);
+        double partial = FieldManager.neutralGasPartialPressure(level, pos, 2.0, formula);
         double saturation = LiquidVapour.saturationPressure(table, formula, temperature);
         return saturation > 0.0 && partial >= saturation;
     }
@@ -359,8 +360,8 @@ public final class FormThermal {
             return false;
         }
         HeatLedger.Report before = HeatLedger.report(level);
-        double absorbed = FieldManager.absorbGas(level, pos,
-                radius, material.formula(), requested);
+        double absorbed = FieldManager.state(level).absorbGasIdentityExact(pos.getX() + 0.5,
+                pos.getY() + 0.5, pos.getZ() + 0.5, radius, material.identity(), requested);
         if (absorbed + 1.0e-9 < requested) {
             return false;
         }

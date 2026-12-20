@@ -2,6 +2,7 @@ package com.agsl.elesora.substance.compound;
 
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementMass;
 
 import java.util.List;
 
@@ -28,7 +29,7 @@ public record CompoundMetrics(
             if (entry.count() > 1) {
                 formula.append(entry.count());
             }
-            mass += entry.count() * (10.0 + element.cohesion() * 2.0);
+            mass += entry.count() * ElementMass.mass(table, entry.elementIndex(), entry.variantId());
             cohesion += entry.count() * element.cohesion();
             valence += entry.count() * element.valence();
             energy += entry.count() * element.energy();

@@ -2,10 +2,12 @@ package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.content.ElesoraComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
 
 public class FormBlockItem extends BlockItem {
@@ -25,6 +27,14 @@ public class FormBlockItem extends BlockItem {
 
     public ResourceLocation formId() {
         return formId;
+    }
+
+    @Override
+    public InteractionResult place(BlockPlaceContext context) {
+        if (context.getItemInHand().has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
+            return InteractionResult.FAIL;
+        }
+        return super.place(context);
     }
 
     @Override

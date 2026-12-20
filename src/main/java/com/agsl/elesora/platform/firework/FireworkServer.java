@@ -42,9 +42,6 @@ public final class FireworkServer {
 
     public static void sync(MinecraftServer server, ServerPlayer only) {
         FireworkPayload payload = snapshot();
-        if (payload.snapshots().isEmpty()) {
-            return;
-        }
         if (only != null) {
             PacketDistributor.sendToPlayer(only, payload);
             return;

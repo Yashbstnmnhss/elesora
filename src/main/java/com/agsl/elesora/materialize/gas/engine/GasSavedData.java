@@ -51,8 +51,20 @@ public final class GasSavedData extends FluidPart {
                 GasSubstance substance = new GasSubstance(SpeciesIdentity.read(part),
                         part.getString("formula"), part.getInt("color"),
                         part.getDouble("density"));
-                parts.merge(substance, new GasParcel(part.getDouble("moles"),
-                        part.getDouble("volume")), GasParcel::merge);
+                double moles = part.getDouble("moles");
+                if (part.contains("ionized") && !part.contains("ionized", Tag.TAG_DOUBLE)
+                        || part.contains("ionization_energy") && !part.contains("ionization_energy", Tag.TAG_DOUBLE)
+                        || part.contains("ionized") != part.contains("ionization_energy")) {
+                    throw new IllegalArgumentException("Invalid gas ionization fields");
+                }
+                double ionized = part.contains("ionized", Tag.TAG_DOUBLE) ? part.getDouble("ionized") : 0.0;
+                double energy = part.contains("ionization_energy", Tag.TAG_DOUBLE)
+                        ? part.getDouble("ionization_energy") : 0.0;
+                if (!Double.isFinite(ionized) || !Double.isFinite(energy) || ionized < 0.0
+                        || ionized > moles || energy < 0.0 || (ionized == 0.0) != (energy == 0.0)) {
+                    throw new IllegalArgumentException("Invalid gas ionization state");
+                }
+                parts.merge(substance, new GasParcel(moles, part.getDouble("volume"), ionized, energy), GasParcel::merge);
             }
             if (parts.isEmpty()) {
                 GasSubstance substance = GasSubstance.synthetic(entry.getInt("color"),
@@ -87,6 +99,8 @@ public final class GasSavedData extends FluidPart {
                 CompoundTag partTag = new CompoundTag();
                 partTag.putDouble("moles", part.getValue().moles());
                 partTag.putDouble("volume", part.getValue().volume());
+                partTag.putDouble("ionized", part.getValue().ionizedMoles());
+                partTag.putDouble("ionization_energy", part.getValue().ionizationEnergy());
                 GasSubstance substance = part.getKey();
                 partTag.putString("formula", substance.formula());
                 partTag.putInt("color", substance.color());

@@ -33,6 +33,7 @@ public final class GasVolumeState {
                 cell.color = incoming.color();
                 cell.targetAlpha = incoming.alpha();
                 cell.targetSize = incoming.size();
+                cell.targetIonized = incoming.ionized();
             }
         }
         for (Cell cell : CELLS.values()) {
@@ -79,6 +80,8 @@ public final class GasVolumeState {
         private float targetSize;
         private float alpha;
         private float size;
+        private float ionized;
+        private float targetIonized;
 
         private Cell(GasRenderPayload.Cell source) {
             this.x = source.x();
@@ -90,6 +93,7 @@ public final class GasVolumeState {
             this.targetAlpha = source.alpha();
             this.alpha = 0.0F;
             this.size = source.size();
+            this.targetIonized = source.ionized();
         }
 
         public int x() {
@@ -120,6 +124,10 @@ public final class GasVolumeState {
             return size;
         }
 
+        public float ionized() {
+            return ionized;
+        }
+
         public boolean fadingOut() {
             return targetAlpha <= 0.0001F;
         }
@@ -128,6 +136,7 @@ public final class GasVolumeState {
             float factor = 1.0F - (float) Math.exp(-Math.max(0.0F, deltaTicks) / FADE_TAU_TICKS);
             alpha += (targetAlpha - alpha) * factor;
             size += (targetSize - size) * factor;
+            ionized += (targetIonized - ionized) * factor;
         }
     }
 }

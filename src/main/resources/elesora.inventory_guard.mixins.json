@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.agsl.elesora.platform.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "CraftingMenuInventoryMixin",
+    "CrafterInventoryMixin",
+    "ItemStackInventoryMixin",
+    "FireworkInventoryMixin",
+    "ProjectileInventoryMixin",
+    "CrossbowInventoryMixin",
+    "FurnaceInventoryMixin",
+    "CampfireInventoryMixin",
+    "SmithingInventoryMixin",
+    "StonecutterInventoryMixin",
+    "GrindstoneInventoryMixin",
+    "LoomInventoryMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

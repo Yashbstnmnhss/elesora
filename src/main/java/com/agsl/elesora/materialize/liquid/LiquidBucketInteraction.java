@@ -49,6 +49,9 @@ public final class LiquidBucketInteraction {
         }
         ContainerView.Content content = ContainerView.of(heldId);
         if (content.present() && ContainerView.hasReader(heldId, "fluid")) {
+            if (held.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
+                return InteractionResult.FAIL;
+            }
             ContentCell stored = held.get(ElesoraComponents.CONTENT_CELL.get());
             if (stored != null && !stored.empty() && !LiquidFieldManager.canHold(server, pos)) {
                 if (face == null || !LiquidFieldManager.canHold(server, pos.relative(face))) {
@@ -64,6 +67,9 @@ public final class LiquidBucketInteraction {
                     () -> pour(server, target, player, hand, heldId, content));
         }
         if (!ContainerView.itemsForShell(heldId, "fluid").isEmpty()) {
+            if (held.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
+                return InteractionResult.FAIL;
+            }
             var target = pos;
             if (!server.hasChunkAt(target)) {
                 return InteractionResult.FAIL;

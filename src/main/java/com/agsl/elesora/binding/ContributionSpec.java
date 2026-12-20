@@ -12,7 +12,13 @@ import java.util.Map;
 
 public record ContributionSpec(String id, String type, String tag, List<String> blocks,
                                Map<String, String> state, String mode, boolean alwaysActive,
-                               Map<String, JsonElement> outputs) {
+                               Map<String, JsonElement> outputs, List<String> entities) {
+    public ContributionSpec(String id, String type, String tag, List<String> blocks,
+                            Map<String, String> state, String mode, boolean alwaysActive,
+                            Map<String, JsonElement> outputs) {
+        this(id, type, tag, blocks, state, mode, alwaysActive, outputs, List.of());
+    }
+
     public static DataResult<ContributionSpec> decode(JsonElement element) {
         if (element == null || !element.isJsonObject()) {
             return DataResult.error(() -> "contribution must be a json object");
@@ -36,6 +42,17 @@ public record ContributionSpec(String id, String type, String tag, List<String> 
             }
         }
         Map<String, String> state = new LinkedHashMap<>();
+        List<String> entities = new ArrayList<>();
+        if (object.has("entities")) {
+            JsonElement values = object.get("entities");
+            if (values.isJsonArray()) {
+                for (JsonElement value : values.getAsJsonArray()) {
+                    entities.add(value.getAsString());
+                }
+            } else if (values.isJsonPrimitive()) {
+                entities.add(values.getAsString());
+            }
+        }
         if (object.has("state") && object.get("state").isJsonObject()) {
             for (Map.Entry<String, JsonElement> entry : object.getAsJsonObject("state").entrySet()) {
                 state.put(entry.getKey(), entry.getValue().getAsString());
@@ -50,7 +67,7 @@ public record ContributionSpec(String id, String type, String tag, List<String> 
             }
         }
         return DataResult.success(new ContributionSpec(id, type, tag, List.copyOf(blocks), Map.copyOf(state),
-                mode, alwaysActive, Map.copyOf(outputs)));
+                mode, alwaysActive, Map.copyOf(outputs), List.copyOf(entities)));
     }
 
     public boolean process() {

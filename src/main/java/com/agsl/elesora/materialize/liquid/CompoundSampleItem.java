@@ -28,7 +28,8 @@ public class CompoundSampleItem extends Item implements ContentCarrier {
         if (!(level instanceof ServerLevel server)) {
             return InteractionResult.PASS;
         }
-        if (context.getItemInHand().getCount() != 1 || !server.hasChunkAt(pos)) {
+        if (context.getItemInHand().getCount() != 1 || !server.hasChunkAt(pos)
+                || context.getItemInHand().has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             return InteractionResult.FAIL;
         }
         if (server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity) {

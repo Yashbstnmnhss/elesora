@@ -14,9 +14,17 @@ import java.util.Set;
 
 public final class PartNames {
     private static final Set<String> ROLES = Set.of("head", "handle", "binding", "shell",
-            "content", "bulk", "mixture");
+            "content", "bulk", "mixture", "base", "finish");
 
     private PartNames() {
+    }
+
+    public static String role(String part) {
+        if (part == null || part.isEmpty()) {
+            return "";
+        }
+        int space = part.indexOf(' ');
+        return label(space <= 0 ? part : part.substring(0, space));
     }
 
     public static String line(String part) {
@@ -37,8 +45,11 @@ public final class PartNames {
     }
 
     public static String label(String role) {
+        if (role != null && role.contains(":")) {
+            return registryName(role);
+        }
         if (role == null || !ROLES.contains(role)) {
-            return role == null ? "" : role;
+            return role == null ? "" : role.replace('_', ' ');
         }
         String key = "elesora.part." + role;
         try {

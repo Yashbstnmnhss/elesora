@@ -105,12 +105,15 @@ public record BindingRules(Observables observables, List<ProjectionSpec> project
             if (!BindingPrimitives.CONTRIBUTION_TYPES.contains(contribution.type())) {
                 errors.add("contribution " + contribution.id() + ": unknown type " + contribution.type());
             }
-            if (contribution.tag().isBlank() && contribution.blocks().isEmpty()
+            if (contribution.tag().isBlank() && contribution.blocks().isEmpty() && contribution.entities().isEmpty()
                     && contribution.state().isEmpty()) {
                 errors.add("contribution " + contribution.id() + ": needs tag, blocks or state");
             }
             if (contribution.outputs().isEmpty()) {
                 errors.add("contribution " + contribution.id() + ": outputs is empty");
+            }
+            if (contribution.entities().stream().anyMatch(id -> ResourceLocation.tryParse(id) == null)) {
+                errors.add("contribution " + contribution.id() + ": invalid entity id");
             }
             if (!"reservoir".equals(contribution.mode()) && !"process".equals(contribution.mode())) {
                 errors.add("contribution " + contribution.id() + ": mode must be reservoir or process");

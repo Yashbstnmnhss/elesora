@@ -1,4 +1,5 @@
 {
   "alpha": 0.6,
-  "kappa": 1.0
+  "kappa": 1.0,
+  "atomic": { "base": 10.0, "cohesion_factor": 2.0, "core_factor": 0.01 }
 }

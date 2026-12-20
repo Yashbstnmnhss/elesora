@@ -7,6 +7,7 @@ import com.agsl.elesora.binding.firework.FireworkSnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
@@ -49,6 +50,11 @@ public final class FireworkRenderer {
         Map<UUID, Seen> current = new HashMap<>();
         for (Entity entity : level.entitiesForRendering()) {
             if (!(entity instanceof FireworkRocketEntity rocket)) {
+                continue;
+            }
+            if (rocket.getItem().has(DataComponents.FIREWORKS)
+                    || rocket.getItem().has(DataComponents.FIREWORK_EXPLOSION)) {
+                SEEN.remove(rocket.getUUID());
                 continue;
             }
             Vec3 position = rocket.position();

@@ -217,7 +217,8 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
                 continue;
             }
             String label = tool ? (i == 0 ? "head" : i == chosen.size() - 1 ? "handle" : "binding")
-                    : candidate.getPath();
+                    : candidate.toString().length() + formula.length() + 1 <= 96
+                    ? candidate.toString() : candidate.getPath();
             parts.add(label + " " + formula);
         }
         return List.copyOf(parts);

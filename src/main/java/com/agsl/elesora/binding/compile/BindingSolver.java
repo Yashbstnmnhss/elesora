@@ -761,6 +761,35 @@ public final class BindingSolver {
                 name -> propertyValue(state, name));
     }
 
+    public static boolean plasmaAnchorOf(BlockState state) {
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        for (ContributionSpec contribution : BindingRulesHolder.get().contributions()) {
+            if (!"elesora:heat".equals(contribution.type()) || contribution.blocks().isEmpty()
+                    && contribution.tag().isBlank() || matchesTarget(contribution, id.toString(),
+                    tag -> state.is(TagKey.create(Registries.BLOCK, ResourceLocation.parse(tag))))
+                    || matchesState(contribution, name -> propertyValue(state, name))) {
+                continue;
+            }
+            if (contribution.output("plasma_anchor", id) > 0.0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean plasmaAnchorOfEntity(ResourceLocation id) {
+        if (id == null) {
+            return false;
+        }
+        for (ContributionSpec contribution : BindingRulesHolder.get().contributions()) {
+            if ("elesora:heat".equals(contribution.type()) && contribution.entities().contains(id.toString())
+                    && contribution.output("plasma_anchor", id) > 0.0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static HeatSpec heatFrom(List<ContributionSpec> contributions, String blockId,
                                     Predicate<String> tagMatcher,
                                     Function<String, String> stateLookup) {
@@ -769,6 +798,10 @@ public final class BindingSolver {
         ResourceLocation context = ResourceLocation.tryParse(blockId);
         for (ContributionSpec contribution : contributions) {
             if (!"elesora:heat".equals(contribution.type())) {
+                continue;
+            }
+            if (contribution.blocks().isEmpty() && contribution.tag().isBlank()
+                    && !contribution.entities().isEmpty()) {
                 continue;
             }
             if (matchesTarget(contribution, blockId, tagMatcher)) {

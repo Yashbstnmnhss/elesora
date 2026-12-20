@@ -28,7 +28,7 @@ public record SubstanceView(CompositionForm compositionForm, List<ElementShare> 
         if (compositionForm == CompositionForm.COMPOSITE && !parts.isEmpty()) {
             bars.add(new PartsBar(parts));
         }
-        if (compositionForm == CompositionForm.MIXTURE && layers.layered()) {
+        if (layers.layered()) {
             bars.add(layers);
         }
         if (elements.size() >= 2) {

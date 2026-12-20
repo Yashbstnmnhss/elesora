@@ -8,6 +8,7 @@
   ],
   "outputs": {
     "power": 140.0,
+    "plasma_anchor": 1.0,
     "falloff": 3.0
   }
 }

@@ -9,6 +9,7 @@ import com.agsl.elesora.materialize.form.FormItemHeat;
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
 import com.agsl.elesora.materialize.gas.engine.GasParcel;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
+import com.agsl.elesora.materialize.gas.engine.PlasmaEvolution;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.agsl.elesora.materialize.FluidCheckpoint;
@@ -54,15 +55,14 @@ public final class HeatLedger extends FluidPart {
         double gas = 0.0;
         double gasPhase = HeatRules.Holder.get().phaseSpecific().getOrDefault("gas", 1.0);
         for (GasGrid.Node node : FieldManager.state(level).gasGrid().inventory()) {
-            double capacity = 0.0;
+            double capacity = table == null ? 0.0 : PlasmaEvolution.capacity(node, table);
             for (Map.Entry<GasSubstance, GasParcel> part : node.parts().entrySet()) {
                 GasSubstance substance = part.getKey();
                 double moles = part.getValue().moles();
-                if (table == null || substance.counts().isEmpty()) {
-                    capacity += moles * node.density() * gasPhase;
-                    continue;
+                gas += part.getValue().ionizationEnergy();
+                if (table == null) {
+                    capacity += moles * substance.density() * gasPhase;
                 }
-                capacity += moles * HeatCapacity.of(table, substance.counts(), "gas");
             }
             gas += capacity * node.temperature();
             if (node.parts().isEmpty()) {

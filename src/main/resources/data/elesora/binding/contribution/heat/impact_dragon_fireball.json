@@ -1,0 +1,8 @@
+{
+  "id": "elesora:heat_impact_dragon_fireball",
+  "type": "elesora:heat",
+  "mode": "process",
+  "always_active": true,
+  "entities": ["minecraft:dragon_fireball"],
+  "outputs": { "impact_energy": 60000.0, "impact_radius": 3.0, "plasma_anchor": 1.0 }
+}

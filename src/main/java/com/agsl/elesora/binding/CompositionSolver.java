@@ -6,6 +6,7 @@ import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.compound.CompoundMetrics;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementMass;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.thermo.Phase;
 import com.agsl.elesora.thermo.PhaseResolver;
@@ -438,14 +439,10 @@ public final class CompositionSolver {
         }
         double total = 0.0;
         for (ElementCount entry : composition) {
-            Element element = table.at(entry.elementIndex());
-            double unit = 10.0 + element.cohesion() * 2.0;
-            if (element.coreCount() > 0) {
-                unit *= 1.0 + element.coreCount() / 100.0;
-            }
-            total += entry.count() * unit;
+            total += entry.count() * ElementMass.mass(
+                    table, entry.elementIndex(), entry.variantId());
         }
-        return Math.round(total * 100.0) / 100.0;
+        return total;
     }
 
     public static double mean(ElementTable table, List<ElementCount> composition, String axis) {

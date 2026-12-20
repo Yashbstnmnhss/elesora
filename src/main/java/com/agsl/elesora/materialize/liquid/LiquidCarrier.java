@@ -20,6 +20,9 @@ public final class LiquidCarrier {
     }
 
     public static InteractionResult fill(ServerLevel level, BlockPos pos, ItemStack stack) {
+        if (stack.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
+            return InteractionResult.FAIL;
+        }
         ContentCell cell = LiquidFieldManager.cell(level, pos);
         if (cell.empty()) {
             Reservoir.Extraction extraction = Reservoir.extract(level, pos,
@@ -45,6 +48,9 @@ public final class LiquidCarrier {
     }
 
     public static InteractionResult pour(ServerLevel level, BlockPos pos, ItemStack stack) {
+        if (stack.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
+            return InteractionResult.FAIL;
+        }
         ContentCell cell = stack.get(ElesoraComponents.CONTENT_CELL.get());
         CompositionData stored = stack.get(ElesoraComponents.COMPOSITION.get());
         if ((cell == null || cell.empty()) && stored != null && !stored.empty()) {

@@ -10,6 +10,7 @@ import com.agsl.elesora.substance.compound.ElementVariantKey;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -28,7 +29,17 @@ public final class CraftingComposition {
 
     public static void onCrafted(PlayerEvent.ItemCraftedEvent event) {
         ItemStack result = event.getCrafting();
-        if (result.isEmpty() || result.has(ElesoraComponents.COMPOSITION.get())) {
+        if (result.isEmpty() || result.has(ElesoraComponents.COMPOSITION.get())
+                || result.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
+            return;
+        }
+        for (int slot = 0; slot < event.getInventory().getContainerSize(); slot++) {
+            if (event.getInventory().getItem(slot).has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
+                return;
+            }
+        }
+        if (result.has(DataComponents.FOOD) || result.has(DataComponents.FIREWORKS)
+                || result.has(DataComponents.FIREWORK_EXPLOSION)) {
             return;
         }
         ResourceLocation outputId = BuiltInRegistries.ITEM.getKey(result.getItem());
@@ -46,7 +57,8 @@ public final class CraftingComposition {
     }
 
     public static boolean attachFinish(Container grid, ItemStack result) {
-        if (result.isEmpty() || result.has(ElesoraComponents.COMPOSITION.get())) {
+        if (result.isEmpty() || result.has(ElesoraComponents.COMPOSITION.get())
+                || result.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             return false;
         }
         ResourceLocation output = BuiltInRegistries.ITEM.getKey(result.getItem());
@@ -64,7 +76,8 @@ public final class CraftingComposition {
             }
             ResourceLocation id = BuiltInRegistries.ITEM.getKey(input.getItem());
             if (!expected.contains(id) || actual.containsKey(id) || input.getItem().hasCraftingRemainingItem()
-                    || input.has(ElesoraComponents.CONTENT_CELL.get()) || input.has(ElesoraComponents.FINISH_ASSEMBLY.get())) {
+                    || input.has(ElesoraComponents.CONTENT_CELL.get()) || input.has(ElesoraComponents.FINISH_ASSEMBLY.get())
+                    || input.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
                 return false;
             }
             CompositionData part = input.get(ElesoraComponents.COMPOSITION.get());

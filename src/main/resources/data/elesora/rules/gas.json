@@ -9,5 +9,11 @@
   "boundary_vent_rate": 0.003,
   "throttle_cooling": 0.5,
   "min_free_volume": 0.02,
-  "boundary_vent": true
+  "boundary_vent": true,
+  "plasma": {
+    "transition_width": 600.0,
+    "ionization_rate": 0.05,
+    "recombination_rate": 0.08,
+    "energy_per_mole": 10000.0
+  }
 }

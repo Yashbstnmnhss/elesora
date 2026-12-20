@@ -3,6 +3,7 @@ package com.agsl.elesora.content;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.FinishAssembly;
+import com.agsl.elesora.binding.IngredientInventory;
 import com.agsl.elesora.materialize.form.FormStructure;
 import com.agsl.elesora.materialize.form.HeatData;
 import com.agsl.elesora.materialize.liquid.ContentCell;
@@ -33,6 +34,11 @@ public final class ElesoraComponents {
             COMPONENTS.registerComponentType("content_cell", builder -> builder
                     .persistent(ContentCell.CODEC)
                     .networkSynchronized(ContentCell.STREAM_CODEC));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<IngredientInventory>> INGREDIENT_INVENTORY =
+            COMPONENTS.registerComponentType("ingredient_inventory", builder -> builder
+                    .persistent(IngredientInventory.CODEC)
+                    .networkSynchronized(IngredientInventory.STREAM_CODEC));
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<HeatData>> HEAT =
             COMPONENTS.registerComponentType("heat", builder -> builder

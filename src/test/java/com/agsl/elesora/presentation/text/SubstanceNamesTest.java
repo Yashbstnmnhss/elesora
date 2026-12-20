@@ -25,6 +25,7 @@ class SubstanceNamesTest {
     @Test
     void unknownRoleKeepsItsName() {
         assertEquals("custom", PartNames.label("custom"));
+        assertEquals("custom ingot", PartNames.label("custom_ingot"));
         assertEquals("custom Fe2", PartNames.line("custom Fe2"));
     }
 }

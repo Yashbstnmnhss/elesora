@@ -33,6 +33,9 @@ public class FormItem extends Item {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         ItemStack stack = context.getItemInHand();
+        if (stack.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
+            return InteractionResult.FAIL;
+        }
         CompositionData species = stack.get(ElesoraComponents.COMPOSITION.get());
         if (!context.isSecondaryUseActive() || species == null || species.empty()) {
             return InteractionResult.PASS;

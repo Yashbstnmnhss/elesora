@@ -69,12 +69,18 @@ public final class FinishInteractions {
     }
 
     public static void place(BlockEvent.EntityPlaceEvent event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof Player player)
-                || player.getAbilities().instabuild || event instanceof BlockEvent.EntityMultiPlaceEvent) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof Player player)) {
             return;
         }
         var hand = HANDS.remove(player);
         if (hand == null || hand.isEmpty()) {
+            return;
+        }
+        if (hand.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
+            event.setCanceled(true);
+            return;
+        }
+        if (player.getAbilities().instabuild || event instanceof BlockEvent.EntityMultiPlaceEvent) {
             return;
         }
         var placed = event.getPlacedBlock();
@@ -260,7 +266,8 @@ public final class FinishInteractions {
             return;
         }
         var stack = matches.getFirst().getItem().copy();
-        if (stack.has(ElesoraComponents.COMPOSITION.get()) || stack.has(ElesoraComponents.FINISH_ASSEMBLY.get())) {
+        if (stack.has(ElesoraComponents.COMPOSITION.get()) || stack.has(ElesoraComponents.FINISH_ASSEMBLY.get())
+                || stack.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             return;
         }
         var total = CompositionData.CODEC.parse(NbtOps.INSTANCE, data.getCompound("total")).result();

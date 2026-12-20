@@ -441,7 +441,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         double temperature = FieldManager.temperatureAt(level, worldPosition);
         GasSubstance chosen = null;
         double moles = 0.0;
-        var pressures = grid.pressuresBySpecies(x, y, z, rule.radius());
+        var pressures = grid.neutralPressuresBySpecies(x, y, z, rule.radius());
         var ordered = new ArrayList<>(pressures.keySet());
         ordered.sort(Comparator.comparing(value -> value.identity().key()));
         for (var candidate : ordered) {

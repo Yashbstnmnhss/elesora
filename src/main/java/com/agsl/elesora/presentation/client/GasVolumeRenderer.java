@@ -25,6 +25,8 @@ public final class GasVolumeRenderer {
      * The sprite family vanilla uses for campfire smoke: the softest round puffs in the atlas.
      */
     private static TextureAtlasSprite[] sprites;
+    private static TextureAtlasSprite flame;
+    private static TextureAtlasSprite soulFlame;
 
     private GasVolumeRenderer() {
     }
@@ -48,6 +50,8 @@ public final class GasVolumeRenderer {
                 sprites[i] = atlas.getSprite(ResourceLocation.fromNamespaceAndPath("minecraft",
                         "big_smoke_" + i));
             }
+            flame = atlas.getSprite(ResourceLocation.fromNamespaceAndPath("minecraft", "flame"));
+            soulFlame = atlas.getSprite(ResourceLocation.fromNamespaceAndPath("minecraft", "soul_fire_flame"));
         }
         Minecraft minecraft = Minecraft.getInstance();
         Vec3 camera = event.getCamera().getPosition();
@@ -76,7 +80,16 @@ public final class GasVolumeRenderer {
             float blue = (color & 0xFF) / 255.0F;
             TextureAtlasSprite sprite = sprites[(int) (hash(cell, 0x1B873) * sprites.length)
                     % sprites.length];
-            quad(consumer, poseStack.last(), sprite, size, alpha, red, green, blue);
+            float ionized = Math.max(0.0F, Math.min(1.0F, cell.ionized()));
+            if (ionized > 0.02F) {
+                TextureAtlasSprite glow = blue > red * 1.15F ? soulFlame : flame;
+                float glowSize = size * (0.28F + ionized * 0.22F);
+                float glowAlpha = Math.min(0.7F, alpha * 1.4F + ionized * 0.35F);
+                quad(consumer, poseStack.last(), glow, glowSize, glowAlpha,
+                        0.7F + red * 0.3F, 0.7F + green * 0.3F, 0.7F + blue * 0.3F);
+            } else {
+                quad(consumer, poseStack.last(), sprite, size, alpha, red, green, blue);
+            }
             poseStack.popPose();
         }
         buffers.endBatch();

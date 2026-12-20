@@ -2,6 +2,8 @@ package com.agsl.elesora.substance.element;
 
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
+import com.agsl.elesora.substance.element.isotope.IsotopeGenerator;
+import com.agsl.elesora.substance.element.isotope.IsotopeParameters;
 import com.agsl.elesora.thermo.Phase;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoRules;
@@ -42,13 +44,19 @@ public final class WorldTableFactory {
         }
         List<Element> adjusted = new ArrayList<>();
         for (Element element : table.elements()) {
-            adjusted.add(new Element(element.index(), element.period(), element.group(),
+            Element value = new Element(element.index(), element.period(), element.group(),
                     element.symbol(), element.key(), element.valence(),
                     clampAxis(element.affinity() + bias.getOrDefault("affinity", 0.0)),
                     clampAxis(element.cohesion() + bias.getOrDefault("cohesion", 0.0)),
                     clampAxis(element.reactivity() + bias.getOrDefault("reactivity", 0.0)),
                     clampAxis(element.energy() + bias.getOrDefault("energy", 0.0)),
-                    element.tags(), element.anomalous()));
+                    element.tags(), element.anomalous());
+            var variants = IsotopeGenerator.generate(table.seed(), value, IsotopeParameters.get());
+            if (!variants.isEmpty()) {
+                var main = variants.getFirst();
+                value = value.withVariant(main.coreCount(), main.abundance(), main.stable());
+            }
+            adjusted.add(value);
         }
         return new ElementTable(table.seed(), List.copyOf(adjusted));
     }

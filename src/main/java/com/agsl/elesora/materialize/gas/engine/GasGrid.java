@@ -3,7 +3,10 @@ package com.agsl.elesora.materialize.gas.engine;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.agsl.elesora.thermo.ThermoHolder;
+import java.util.function.ToDoubleFunction;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 
 import java.util.*;
@@ -32,6 +35,7 @@ public final class GasGrid {
     private final Map<Long, Double> volumes = new HashMap<>();
     private int budget = 512;
     private boolean committingSource;
+    private double tickHeatExchange;
     private double decayPerTick = 0.0;
     private double diffusion = 0.05;
     private double turbulence = 0.004;
@@ -51,7 +55,9 @@ public final class GasGrid {
             GasParcel parcel = entry.getValue();
             GasParcel taken = moved.get(entry.getKey());
             GasParcel remainder = taken == null ? parcel
-                    : new GasParcel(parcel.moles() - taken.moles(), parcel.volume() - taken.volume());
+                    : new GasParcel(parcel.moles() - taken.moles(), parcel.volume() - taken.volume(),
+                    Math.max(0.0, parcel.ionizedMoles() - taken.ionizedMoles()),
+                    Math.max(0.0, parcel.ionizationEnergy() - taken.ionizationEnergy()));
             if (remainder.moles() > 0.0) {
                 left.put(entry.getKey(), remainder);
             }
@@ -100,9 +106,19 @@ public final class GasGrid {
             return;
         }
         Map<GasSubstance, GasParcel> normalized = normalizeVolume(merged, total);
-        double blendedTemperature = existing == null ? temperature
-                : (existing.temperature() * existing.amount() + temperature * amount)
-                / (existing.amount() + amount);
+        double blendedTemperature = temperature;
+        if (existing != null) {
+            ElementTable table = ElementTableHolder.get();
+            double firstCapacity = PlasmaEvolution.capacity(existing, table);
+            double secondCapacity = PlasmaEvolution.capacity(parts, table);
+            double capacity = firstCapacity + secondCapacity;
+            if (Double.isFinite(capacity) && firstCapacity > 0.0 && secondCapacity > 0.0) {
+                blendedTemperature = (existing.temperature() * firstCapacity + temperature * secondCapacity) / capacity;
+            } else {
+                blendedTemperature = (existing.temperature() * existing.amount() + temperature * amount)
+                        / (existing.amount() + amount);
+            }
+        }
         target.put(key, node(x, y, z, total, blendedTemperature, normalized));
     }
 
@@ -114,7 +130,9 @@ public final class GasGrid {
             if (!(moles > 0.0) || !Double.isFinite(moles)) {
                 continue;
             }
-            normalized.put(entry.getKey(), new GasParcel(moles, moles / total));
+            GasParcel parcel = entry.getValue();
+            normalized.put(entry.getKey(), new GasParcel(moles, moles / total,
+                    parcel.ionizedMoles(), parcel.ionizationEnergy()));
         }
         return normalized;
     }
@@ -348,6 +366,89 @@ public final class GasGrid {
         return List.copyOf(nodes.values());
     }
 
+    public double advancePlasma(ElementTable table, ToDoubleFunction<Node> sourceTemperature, double sourceRate) {
+        if (table == null || sourceTemperature == null || nodes.isEmpty() || committingSource) {
+            return 0.0;
+        }
+        double heat = 0.0;
+        for (var entry : nodes.entrySet()) {
+            Node old = entry.getValue();
+            var result = PlasmaEvolution.advance(old, table, ThermoHolder.get(), GasRulesHolder.get().plasma(),
+                    sourceTemperature.applyAsDouble(old), sourceRate);
+            entry.setValue(result.node());
+            heat += result.externalHeat();
+        }
+        return heat;
+    }
+
+    public static double ionizedFraction(Node node) {
+        if (node == null || !(node.amount() > 0.0)) {
+            return 0.0;
+        }
+        double total = 0.0;
+        for (GasParcel parcel : node.parts().values()) {
+            total += parcel.ionizedMoles();
+        }
+        return Math.max(0.0, Math.min(1.0, total / node.amount()));
+    }
+
+    public double depositHeat(double x, double y, double z, double radius, double energy, ElementTable table) {
+        return depositHeat(x, y, z, radius, energy, table, node -> true);
+    }
+
+    public double depositHeat(double x, double y, double z, double radius, double energy, ElementTable table,
+                              Predicate<Node> accepts) {
+        if (table == null || committingSource || !Double.isFinite(energy) || energy <= 0.0
+                || !Double.isFinite(radius) || radius <= 0.0 || radius > 32.0 || accepts == null) {
+            return 0.0;
+        }
+        Map<Long, Double> capacities = new TreeMap<>();
+        double total = 0.0;
+        double radiusSquared = radius * radius;
+        try {
+            for (var entry : nodes.entrySet()) {
+                Node node = entry.getValue();
+                double dx = node.x() + 0.5 - x;
+                double dy = node.y() + 0.5 - y;
+                double dz = node.z() + 0.5 - z;
+                if (dx * dx + dy * dy + dz * dz > radiusSquared || !accepts.test(node)) {
+                    continue;
+                }
+                double capacity = PlasmaEvolution.capacity(node, table);
+                if (Double.isFinite(capacity) && capacity > 0.0) {
+                    capacities.put(entry.getKey(), capacity);
+                    total += capacity;
+                }
+            }
+            if (!(total > 0.0) || !Double.isFinite(total)) {
+                return 0.0;
+            }
+            double rise = energy / total;
+            if (!(rise > 0.0) || !Double.isFinite(rise)) {
+                return 0.0;
+            }
+            Map<Long, Node> staged = new TreeMap<>();
+            double applied = 0.0;
+            for (var entry : capacities.entrySet()) {
+                Node before = nodes.get(entry.getKey());
+                double temperature = before.temperature() + rise;
+                if (!Double.isFinite(temperature) || temperature <= before.temperature()) {
+                    return 0.0;
+                }
+                applied += entry.getValue() * (temperature - before.temperature());
+                staged.put(entry.getKey(), new Node(before.x(), before.y(), before.z(), before.amount(),
+                        temperature, before.color(), before.density(), before.parts()));
+            }
+            if (!Double.isFinite(applied) || Math.abs(applied - energy) > energy * 1.0e-9) {
+                return 0.0;
+            }
+            nodes.putAll(staged);
+            return applied;
+        } catch (ArithmeticException | IllegalArgumentException error) {
+            return 0.0;
+        }
+    }
+
     public int inventorySize() {
         return nodes.size() + paused.size();
     }
@@ -506,6 +607,12 @@ public final class GasGrid {
         return nodes.get(key(x, y, z));
     }
 
+    public Node inventoryNodeAt(int x, int y, int z) {
+        long address = key(x, y, z);
+        Node node = nodes.get(address);
+        return node != null ? node : paused.get(address);
+    }
+
     public String dominantFormula(double x, double y, double z, double radius) {
         double radiusSq = radius * radius;
         Map<String, Double> totals = new TreeMap<>();
@@ -534,6 +641,35 @@ public final class GasGrid {
     public double absorb(double x, double y, double z, double radius, String formula,
                          double amount) {
         return absorb(x, y, z, radius, formula, amount, null);
+    }
+
+    public double absorbExact(double x, double y, double z, double radius, String formula, double amount) {
+        if (!Double.isFinite(amount) || amount <= 0.0 || committingSource) {
+            return 0.0;
+        }
+        Map<Long, Node> before = new TreeMap<>(nodes);
+        double absorbed = absorb(x, y, z, radius, formula, amount, null);
+        if (Math.abs(absorbed - amount) > amount * 1.0e-9) {
+            nodes.clear();
+            nodes.putAll(before);
+            return 0.0;
+        }
+        return absorbed;
+    }
+
+    public double absorbIdentityExact(double x, double y, double z, double radius,
+                                      SpeciesIdentity identity, double amount) {
+        if (identity == null || !Double.isFinite(amount) || amount <= 0.0 || committingSource) {
+            return 0.0;
+        }
+        Map<Long, Node> before = new TreeMap<>(nodes);
+        double absorbed = absorbIdentity(x, y, z, radius, identity, amount, null);
+        if (Math.abs(absorbed - amount) > amount * 1.0e-9) {
+            nodes.clear();
+            nodes.putAll(before);
+            return 0.0;
+        }
+        return absorbed;
     }
 
     public double absorb(double x, double y, double z, double radius, String formula,
@@ -586,7 +722,11 @@ public final class GasGrid {
             for (Map.Entry<GasSubstance, GasParcel> entry : ordered) {
                 GasParcel parcel = entry.getValue();
                 if ((identity != null ? entry.getKey().identity().equals(identity) : entry.getKey().formula().equals(formula)) && remaining > 0.0) {
-                    double take = Math.min(parcel.moles(), remaining);
+                    double take = Math.min(Math.max(0.0, parcel.moles() - parcel.ionizedMoles()), remaining);
+                    if (!(take > 0.0)) {
+                        parts.put(entry.getKey(), parcel);
+                        continue;
+                    }
                     double delta = parcel.moles() - (parcel.moles() - take);
                     if (Math.abs(delta - take) > take * 1.0e-9) {
                         parts.put(entry.getKey(), parcel);
@@ -599,7 +739,7 @@ public final class GasGrid {
                     removed += take;
                     if (parcel.moles() > take) {
                         parts.put(entry.getKey(), new GasParcel(parcel.moles() - take,
-                                parcel.volume()));
+                                parcel.volume(), parcel.ionizedMoles(), parcel.ionizationEnergy()));
                     }
                 } else {
                     parts.put(entry.getKey(), parcel);
@@ -638,6 +778,7 @@ public final class GasGrid {
     }
 
     public void tick(double ambientTemperature, Conductance conductance, Volume volume) {
+        tickHeatExchange = 0.0;
         if (nodes.isEmpty()) {
             volumes.clear();
             return;
@@ -663,6 +804,17 @@ public final class GasGrid {
             Map<GasSubstance, GasParcel> parts = scaleParts(node.parts(), scale);
             double temperature = node.temperature()
                     + (ambientTemperature - node.temperature()) * 0.15;
+            ElementTable table = ElementTableHolder.get();
+            if (table != null) {
+                double before = PlasmaEvolution.internalEnergy(node, table);
+                double after = PlasmaEvolution.capacity(parts, table) * temperature;
+                for (GasParcel parcel : parts.values()) {
+                    after += parcel.ionizationEnergy();
+                }
+                if (Double.isFinite(before) && Double.isFinite(after)) {
+                    tickHeatExchange += after - before;
+                }
+            }
             mergeInto(next, node.x(), node.y(), node.z(), amount, temperature, parts,
                     ambientTemperature);
         }
@@ -673,6 +825,10 @@ public final class GasGrid {
         nodes.putAll(next);
         advect(ambientTemperature, conductance);
         entrain(ambientTemperature, conductance);
+    }
+
+    public double tickHeatExchange() {
+        return tickHeatExchange;
     }
 
     private void entrain(double ambient, Conductance conductance) {
@@ -856,11 +1012,18 @@ public final class GasGrid {
                     || Math.abs(available.moles() - (available.moles() - n) - n) > n * 1e-9) {
                 continue;
             }
-            accepted.put(species, new GasParcel(n, available.volume() * (n / available.moles())));
+            accepted.put(species, available.scale(n / available.moles()));
             amount += n;
         }
         if (!(amount > 0.0) || !Double.isFinite(amount + (target == null ? 0.0 : target.amount()))) {
             return;
+        }
+        ElementTable table = ElementTableHolder.get();
+        if (table != null) {
+            double exchange = PlasmaEvolution.capacity(accepted, table) * (temperature - source.temperature());
+            if (Double.isFinite(exchange)) {
+                tickHeatExchange += exchange;
+            }
         }
         mergeInto(next, x, y, z, amount, temperature, accepted, ambient);
         subtract(next, source, accepted);
@@ -1049,6 +1212,15 @@ public final class GasGrid {
     }
 
     public Map<GasSubstance, Double> pressuresBySpecies(double x, double y, double z, double radius) {
+        return pressuresBySpecies(x, y, z, radius, false);
+    }
+
+    public Map<GasSubstance, Double> neutralPressuresBySpecies(double x, double y, double z, double radius) {
+        return pressuresBySpecies(x, y, z, radius, true);
+    }
+
+    private Map<GasSubstance, Double> pressuresBySpecies(double x, double y, double z, double radius,
+                                                         boolean neutralOnly) {
         Map<GasSubstance, Double> result = new LinkedHashMap<>();
         double radiusSq = radius * radius;
         for (Node node : nodes.values()) {
@@ -1057,7 +1229,9 @@ public final class GasGrid {
             double dz = z - (node.z() + 0.5);
             if (dx * dx + dy * dy + dz * dz <= radiusSq) {
                 for (var entry : node.parts().entrySet()) {
-                    result.merge(entry.getKey(), entry.getValue().moles() * node.temperature() * gasConstant()
+                    double moles = entry.getValue().moles()
+                            - (neutralOnly ? entry.getValue().ionizedMoles() : 0.0);
+                    result.merge(entry.getKey(), Math.max(0.0, moles) * node.temperature() * gasConstant()
                             / volumeAt(node.x(), node.y(), node.z()), Double::sum);
                 }
             }
@@ -1066,6 +1240,15 @@ public final class GasGrid {
     }
 
     public double partialPressure(double x, double y, double z, double radius, String formula) {
+        return partialPressure(x, y, z, radius, formula, false);
+    }
+
+    public double neutralPartialPressure(double x, double y, double z, double radius, String formula) {
+        return partialPressure(x, y, z, radius, formula, true);
+    }
+
+    private double partialPressure(double x, double y, double z, double radius, String formula,
+                                   boolean neutralOnly) {
         double radiusSq = radius * radius;
         double total = 0.0;
         for (Node node : nodes.values()) {
@@ -1079,7 +1262,9 @@ public final class GasGrid {
                 if (!entry.getKey().formula().equals(formula)) {
                     continue;
                 }
-                total += entry.getValue().moles() * node.temperature() * gasConstant()
+                double moles = entry.getValue().moles()
+                        - (neutralOnly ? entry.getValue().ionizedMoles() : 0.0);
+                total += Math.max(0.0, moles) * node.temperature() * gasConstant()
                         / volumeAt(node.x(), node.y(), node.z());
             }
         }
@@ -1157,10 +1342,11 @@ public final class GasGrid {
         return List.copyOf(bodies);
     }
 
-    public void ventBody(Body body, double fraction) {
+    public double ventBody(Body body, double fraction) {
         if (body == null || fraction <= 0.0) {
-            return;
+            return 0.0;
         }
+        double energy = 0.0;
         for (Node node : body.nodes()) {
             Long key = key(node.x(), node.y(), node.z());
             Node current = nodes.get(key);
@@ -1168,14 +1354,21 @@ public final class GasGrid {
                 continue;
             }
             double scale = 1.0 - Math.min(0.5, fraction);
+            double internal = PlasmaEvolution.internalEnergy(current, ElementTableHolder.get());
+            if (!Double.isFinite(internal)) {
+                continue;
+            }
+            energy += internal * (1.0 - scale);
             scaleNode(nodes, current, scale);
         }
+        return energy;
     }
 
-    public void ventBoundary(Body body, double rate, Conductance conductance) {
+    public double ventBoundary(Body body, double rate, Conductance conductance) {
         if (body == null || rate <= 0.0) {
-            return;
+            return 0.0;
         }
+        double energy = 0.0;
         for (Node node : body.nodes()) {
             double open = 0.0;
             for (int[] direction : DIRECTIONS) {
@@ -1206,14 +1399,21 @@ public final class GasGrid {
             }
             fraction = Math.min(0.8, fraction);
             double scale = 1.0 - fraction;
+            double internal = PlasmaEvolution.internalEnergy(current, ElementTableHolder.get());
+            if (!Double.isFinite(internal)) {
+                continue;
+            }
             if (current.amount() * scale <= MIN_AMOUNT
                     || current.amount() * scale <= criticalAmount * 0.02) {
+                energy += internal;
                 nodes.remove(key);
                 velocities.remove(key);
             } else {
+                energy += internal * (1.0 - scale);
                 scaleNode(nodes, current, scale);
             }
         }
+        return energy;
     }
 
     public interface Collider {
