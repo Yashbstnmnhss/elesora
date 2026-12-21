@@ -486,3 +486,7 @@ unit-test-baseline	src/test/java/com/agsl/elesora/refactor/H1R7GasFormulaDisplay
 unit-test-baseline	src/test/java/com/agsl/elesora/refactor/H1WbAccountancyOwnershipTest.java	full gradlew test 1318/26failed + fixture fix 13/0 + remaining 31/18failed 2026-12-21 (see docs/work/unit-test-baseline-244e890.md)
 unit-test-baseline	src/test/java/com/agsl/elesora/refactor/PackageDependencyBaselineTest.java	full gradlew test 1318/26failed + fixture fix 13/0 + remaining 31/18failed 2026-12-21 (see docs/work/unit-test-baseline-244e890.md)
 unit-test-baseline	src/test/java/com/agsl/elesora/refactor/RefactorIdentityConservationTest.java	full gradlew test 1318/26failed + fixture fix 13/0 + remaining 31/18failed 2026-12-21 (see docs/work/unit-test-baseline-244e890.md)
+d12-assertion	docs/BUGS.md	assertion updated to identity path + H1R7GasFormulaDisplayTest 4/4 2026-12-21 (see docs/work/d12-assertion-fix.md)
+d12-assertion	docs/work/d12-assertion-fix.md	assertion updated to identity path + H1R7GasFormulaDisplayTest 4/4 2026-12-21 (see docs/work/d12-assertion-fix.md)
+d12-assertion	src/main/java/com/agsl/elesora/materialize/form/FormThermal.java	assertion updated to identity path + H1R7GasFormulaDisplayTest 4/4 2026-12-21 (see docs/work/d12-assertion-fix.md)
+d12-assertion	src/test/java/com/agsl/elesora/refactor/H1R7GasFormulaDisplayTest.java	assertion updated to identity path + H1R7GasFormulaDisplayTest 4/4 2026-12-21 (see docs/work/d12-assertion-fix.md)

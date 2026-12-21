@@ -108,7 +108,8 @@ class H1R7GasFormulaDisplayTest {
         assertTrue(formThermal.contains("String formula = GasSubstance.of(table, material.counts()).formula();"));
         assertTrue(formThermal.contains("counts = GasFormula.parse(table, formula);"));
         assertTrue(formThermal.contains(".getOrDefault(material.formula(), 0.0)"));
-        assertTrue(formThermal.contains("FieldManager.absorbGas(level, pos,"));
+        assertTrue(formThermal.contains("absorbGasIdentityExact(pos.getX() + 0.5"),
+                "FormThermal must debit deposited gas by identity instead of formula text");
 
         String formReaction = source("materialize/form/FormReaction.java");
         assertTrue(formReaction.contains("partnerCoefficient(channel.reactants(), partner.formula())"));
