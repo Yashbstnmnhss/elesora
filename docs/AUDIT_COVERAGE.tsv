@@ -572,3 +572,7 @@ a08-x27	src/main/java/com/agsl/elesora/binding/StructureSpec.java	source check +
 a08-x27	src/main/java/com/agsl/elesora/substance/element/ElementTableHolder.java	source check + CompositionStoreRevisionTest 1/1 2026-12-21 (see docs/work/a08-x27-crosscheck.md)
 a08-x27	src/test/java/com/agsl/elesora/binding/query/CompositionStoreRevisionTest.java	source check + CompositionStoreRevisionTest 1/1 2026-12-21 (see docs/work/a08-x27-crosscheck.md)
 a08-x27	src/test/java/com/agsl/elesora/binding/query/PorosityCacheGameTests.java	source check + CompositionStoreRevisionTest 1/1 2026-12-21 (see docs/work/a08-x27-crosscheck.md)
+a08-x23	docs/BUGS.md	source constraints check + LiquidFieldRendererSourceTest 2/2 2026-12-21 (see docs/work/a08-x23-crosscheck.md)
+a08-x23	docs/work/a08-x23-crosscheck.md	source constraints check + LiquidFieldRendererSourceTest 2/2 2026-12-21 (see docs/work/a08-x23-crosscheck.md)
+a08-x23	src/main/java/com/agsl/elesora/presentation/client/LiquidFieldRenderer.java	source constraints check + LiquidFieldRendererSourceTest 2/2 2026-12-21 (see docs/work/a08-x23-crosscheck.md)
+a08-x23	src/test/java/com/agsl/elesora/presentation/client/LiquidFieldRendererSourceTest.java	source constraints check + LiquidFieldRendererSourceTest 2/2 2026-12-21 (see docs/work/a08-x23-crosscheck.md)
