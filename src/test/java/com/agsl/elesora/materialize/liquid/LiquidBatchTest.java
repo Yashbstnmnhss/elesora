@@ -4,8 +4,11 @@ import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.isotope.IsotopeParameters;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -19,6 +22,18 @@ import static org.junit.jupiter.api.Assertions.*;
 class LiquidBatchTest {
     private static final CompositionData A = new CompositionData("a", List.of(new ElementCount(0, 1)));
     private static final CompositionData B = new CompositionData("b", List.of(new ElementCount(0, 1, 1)));
+    private static IsotopeParameters previousIsotopes;
+
+    @BeforeAll
+    static void installIsotopes() {
+        previousIsotopes = IsotopeParameters.get();
+        IsotopeParameters.set(new IsotopeParameters(8, 8, 0.6, 0.95, 0.01, 0.25, 1.0, 0.2));
+    }
+
+    @AfterAll
+    static void restoreIsotopes() {
+        IsotopeParameters.set(previousIsotopes);
+    }
 
     @Test
     void fourWayFlowDoesNotEmptyOrOverfillTheCenter() {

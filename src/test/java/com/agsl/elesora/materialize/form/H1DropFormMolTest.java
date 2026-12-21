@@ -7,6 +7,7 @@ import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
+import com.agsl.elesora.substance.element.isotope.IsotopeParameters;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -34,9 +35,12 @@ class H1DropFormMolTest {
     private static ElementTable table;
     private static CompositionData marked;
     private static CompositionData plain;
+    private static IsotopeParameters previousIsotopes;
 
     @BeforeAll
     static void install() {
+        previousIsotopes = IsotopeParameters.get();
+        IsotopeParameters.set(new IsotopeParameters(8, 8, 0.6, 0.95, 0.01, 0.25, 1.0, 0.2));
         previousTable = ElementTableHolder.get();
         table = new ElementTable(1234L, List.of(
                 new Element(0, 1, 1, "A", "a", 2, 5, 2.0, 4, 3.0,
@@ -56,6 +60,7 @@ class H1DropFormMolTest {
     @AfterAll
     static void save() throws IOException {
         ElementTableHolder.set(previousTable);
+        IsotopeParameters.set(previousIsotopes);
         Path root = Path.of(System.getProperty("user.dir", "."));
         Path file = root.resolve("build").resolve("h1-drop-form-mol-fixtures.txt");
         Files.createDirectories(file.getParent());
