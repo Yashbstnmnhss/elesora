@@ -504,3 +504,8 @@ verify-02d01a5	src/main/java/com/agsl/elesora/materialize/InstanceMass.java	full
 verify-02d01a5	src/main/java/com/agsl/elesora/materialize/PlayerIngestion.java	full gradlew test 1318/17failed on 02d01a5 + A7/D11 handoff 2026-12-21 (see docs/work/unit-verify-02d01a5.md)
 verify-02d01a5	src/test/java/com/agsl/elesora/refactor/PackageDependencyBaselineTest.java	full gradlew test 1318/17failed on 02d01a5 + A7/D11 handoff 2026-12-21 (see docs/work/unit-verify-02d01a5.md)
 verify-02d01a5	src/test/resources/refactor/package-dependency-baseline.txt	full gradlew test 1318/17failed on 02d01a5 + A7/D11 handoff 2026-12-21 (see docs/work/unit-verify-02d01a5.md)
+a08-x11	C:/Users/yang/AppData/Local/Temp/opencode/scan_x11.py	binding json scan 374 files 0 arrays 0 dup ids 2026-12-21 (see docs/work/a08-x11-crosscheck.md)
+a08-x11	docs/BUGS.md	binding json scan 374 files 0 arrays 0 dup ids 2026-12-21 (see docs/work/a08-x11-crosscheck.md)
+a08-x11	docs/work/a08-x11-crosscheck.md	binding json scan 374 files 0 arrays 0 dup ids 2026-12-21 (see docs/work/a08-x11-crosscheck.md)
+a08-x11	src/main/java/com/agsl/elesora/rules/RulesReloadListener.java	binding json scan 374 files 0 arrays 0 dup ids 2026-12-21 (see docs/work/a08-x11-crosscheck.md)
+a08-x11	src/test/java/com/agsl/elesora/binding/BindingDataShapeTest.java	binding json scan 374 files 0 arrays 0 dup ids 2026-12-21 (see docs/work/a08-x11-crosscheck.md)
