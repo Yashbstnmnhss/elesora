@@ -439,3 +439,8 @@ a04-working-tree-recheck	D:/AGSLGame/workspace/mc/elesora/src/main/resources/dat
 a04-working-tree-recheck	D:/AGSLGame/workspace/mc/elesora/src/main/resources/data/elesora/binding/variant/physical_raw_gold.json	audit-datapack.py on main working tree + codec cross-check 2026-12-21 (see docs/work/a04-recheck-working-tree.md)
 a04-working-tree-recheck	D:/AGSLGame/workspace/mc/elesora/src/main/resources/data/elesora/binding/variant/physical_raw_iron.json	audit-datapack.py on main working tree + codec cross-check 2026-12-21 (see docs/work/a04-recheck-working-tree.md)
 a04-working-tree-recheck	D:/AGSLGame/workspace/mc/elesora/src/main/resources/data/elesora/rules/fluid.json	audit-datapack.py on main working tree + codec cross-check 2026-12-21 (see docs/work/a04-recheck-working-tree.md)
+a08-w18	docs/BUGS.md	read source + git grep callers 2026-12-21 (see docs/work/a08-w18-crosscheck.md)
+a08-w18	src/main/java/com/agsl/elesora/Elesora.java	read source + git grep callers 2026-12-21 (see docs/work/a08-w18-crosscheck.md)
+a08-w18	src/main/java/com/agsl/elesora/materialize/liquid/ContentLedger.java	read source + git grep callers 2026-12-21 (see docs/work/a08-w18-crosscheck.md)
+a08-w18	src/main/java/com/agsl/elesora/materialize/liquid/HeatLedger.java	read source + git grep callers 2026-12-21 (see docs/work/a08-w18-crosscheck.md)
+a08-w18	src/main/java/com/agsl/elesora/materialize/liquid/LiquidCarrier.java	read source + git grep callers 2026-12-21 (see docs/work/a08-w18-crosscheck.md)
