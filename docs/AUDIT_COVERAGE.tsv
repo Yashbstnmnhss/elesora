@@ -558,3 +558,8 @@ a08-x26	src/main/resources/data/elesora/preds/water_not_flammable.json	source + 
 a08-x26	src/test/java/com/agsl/elesora/binding/PredicateGameTests.java	source + predicate data check + PredicateVocabularyTest 3/3 + PredicateDataShapeTest 1/1 2026-12-21 (see docs/work/a08-x26-crosscheck.md)
 a08-x26	src/test/java/com/agsl/elesora/content/PredicateDataShapeTest.java	source + predicate data check + PredicateVocabularyTest 3/3 + PredicateDataShapeTest 1/1 2026-12-21 (see docs/work/a08-x26-crosscheck.md)
 a08-x26	src/test/java/com/agsl/elesora/content/PredicateVocabularyTest.java	source + predicate data check + PredicateVocabularyTest 3/3 + PredicateDataShapeTest 1/1 2026-12-21 (see docs/work/a08-x26-crosscheck.md)
+a08-x15	docs/BUGS.md	source check + H1WbPredicateCodecTest 10/10 2026-12-21 (see docs/work/a08-x15-crosscheck.md)
+a08-x15	docs/work/a08-x15-crosscheck.md	source check + H1WbPredicateCodecTest 10/10 2026-12-21 (see docs/work/a08-x15-crosscheck.md)
+a08-x15	src/main/java/com/agsl/elesora/binding/Predicates.java	source check + H1WbPredicateCodecTest 10/10 2026-12-21 (see docs/work/a08-x15-crosscheck.md)
+a08-x15	src/test/java/com/agsl/elesora/binding/H1WbPredicateCodecTest.java	source check + H1WbPredicateCodecTest 10/10 2026-12-21 (see docs/work/a08-x15-crosscheck.md)
+a08-x15	src/test/java/com/agsl/elesora/binding/PredicateGameTests.java	source check + H1WbPredicateCodecTest 10/10 2026-12-21 (see docs/work/a08-x15-crosscheck.md)
