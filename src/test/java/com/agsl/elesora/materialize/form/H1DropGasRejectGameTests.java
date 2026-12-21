@@ -11,6 +11,7 @@ import com.agsl.elesora.content.ModBlocks;
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
 import com.agsl.elesora.materialize.gas.engine.GasParcel;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
+import com.agsl.elesora.materialize.gas.engine.PlasmaEvolution;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.HeatLedger;
@@ -88,6 +89,18 @@ public final class H1DropGasRejectGameTests {
         } catch (IOException error) {
             Elesora.LOGGER.error("H1DROP_GAS_REJECT save failed {}", error.toString());
         }
+    }
+
+    private static double blendTemperature(double firstTemperature, Map<GasSubstance, GasParcel> firstParts,
+                                           double secondTemperature, Map<GasSubstance, GasParcel> secondParts,
+                                           ElementTable table) {
+        double firstCapacity = PlasmaEvolution.capacity(firstParts, table);
+        double secondCapacity = PlasmaEvolution.capacity(secondParts, table);
+        double capacity = firstCapacity + secondCapacity;
+        if (!(capacity > 0.0) || !Double.isFinite(capacity)) {
+            return (firstTemperature + secondTemperature) * 0.5;
+        }
+        return (firstTemperature * firstCapacity + secondTemperature * secondCapacity) / capacity;
     }
 
     private static String compositionText(CompositionData value) {
@@ -672,7 +685,8 @@ public final class H1DropGasRejectGameTests {
             GasSubstance expectedGas = GasSubstance.of(table, material.material().identity());
             double expectedMoles = FormKineticsRules.Holder.get().reactionMoles();
             double expectedAmount = 0.5 + expectedMoles;
-            double expectedTemperature = (310.0 * 0.5 + hot * expectedMoles) / expectedAmount;
+            double expectedTemperature = blendTemperature(existingBefore.temperature(), existingBefore.parts(),
+                    hot, Map.of(expectedGas, new GasParcel(expectedMoles, 1.0)), table);
             ItemStack expectedRemain = before.copy();
             expectedRemain.shrink(1);
             record("overheat", "case=MERGEABLE budget=" + grid.budget() + " gridSize=" + grid.size()
@@ -1029,8 +1043,9 @@ public final class H1DropGasRejectGameTests {
             GasGrid.Node merged = snapshotNode(grid, setup.releasePos());
             GasGrid.Node triggerAfter = snapshotNode(grid, setup.triggerPos());
             double expectedAmount = 0.25 + fixture.required();
-            double expectedTemperature = (310.0 * 0.25 + temperatureBefore * fixture.required())
-                    / expectedAmount;
+            double expectedTemperature = blendTemperature(existingBefore.temperature(), existingBefore.parts(),
+                    temperatureBefore,
+                    Map.of(fixture.partnerGas(), new GasParcel(fixture.required(), 1.0)), table);
             record("reverse", "case=MERGEABLE budget=" + grid.budget() + " gridSize=" + grid.size()
                     + " changed=" + accepted
                     + " required=" + fixture.required()
