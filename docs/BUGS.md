@@ -38,6 +38,7 @@
 
 | # | 问题 | 证据 |
 |---|---|---|
+| D7 **[新]**（P2，工具漂移；未修复） | `tools/audit-datapack.py` 白名单过期：`contribution` 条目缺 `entities`，把 3 个合法文件报成 unknown keys（假阳性）；且 39 个 binding 类型目录中只有 25 个有白名单，14 个（`absorbent/alloy/count/environment/equipment/field/firework/food/geo_environment/motif/organ/potion/storage/value`）完全不检查键名。`entities` 是已解码并被消费的契约字段：`ContributionSpec.decode` 读取它，`BindingRules` 校验 id，`BindingSolver` 用它匹配实体来源。影响：审计输出误导，且对无白名单类型的拼错键静默放行。`tools/` 被 `.gitignore` 忽略，修复须在主工作副本的本地工具中进行，不在本 worktree 提交 | `D:\AGSLGame\workspace\mc\elesora\tools\audit-datapack.py:29`（`contribution` 白名单无 `entities`）；`binding/ContributionSpec.java:15,45-53`；`binding/BindingRules.java:108-115`；`binding/compile/BindingSolver.java:785,804`；`binding/contribution/heat/{impact_dragon_fireball,impact_fireball,impact_small_fireball}.json`；`docs/work/a04-data-audit.md`；回归测试 `src/test/java/com/agsl/elesora/content/DataContractTest.java`（3/3 通过） |
 
 ---
 
