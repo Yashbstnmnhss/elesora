@@ -416,3 +416,6 @@ a06-tool-safety	D:/AGSLGame/workspace/mc/elesora/tools/generate_form_textures.py
 a06-tool-safety	D:/AGSLGame/workspace/mc/elesora/tools/pair-zoom.ps1	grep destructive/write ops 2026-12-21 (see docs/work/a06-tool-safety.md)
 a06-tool-safety	D:/AGSLGame/workspace/mc/elesora/tools/visual-compare.ps1	grep destructive/write ops 2026-12-21 (see docs/work/a06-tool-safety.md)
 a06-tool-safety	D:/AGSLGame/workspace/mc/elesora/tools/visual-diff.ps1	grep destructive/write ops 2026-12-21 (see docs/work/a06-tool-safety.md)
+o03-vanilla-source	D:/AGSLGame/tools/mc-ai-coding-assistant/cache/decompiled/1.21.1/mojmap/net/minecraft/world/entity/item/ItemEntity.java	get_minecraft_source 1.21.1 mojmap exact lines 2026-12-21 (see docs/work/o03-vanilla-evidence.md)
+o03-vanilla-source	D:/AGSLGame/tools/mc-ai-coding-assistant/cache/decompiled/1.21.1/mojmap/net/minecraft/world/level/block/BasePressurePlateBlock.java	get_minecraft_source 1.21.1 mojmap exact lines 2026-12-21 (see docs/work/o03-vanilla-evidence.md)
+o03-vanilla-source	D:/AGSLGame/tools/mc-ai-coding-assistant/cache/decompiled/1.21.1/mojmap/net/minecraft/world/level/block/WeightedPressurePlateBlock.java	get_minecraft_source 1.21.1 mojmap exact lines 2026-12-21 (see docs/work/o03-vanilla-evidence.md)
