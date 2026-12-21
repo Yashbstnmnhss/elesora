@@ -7,6 +7,7 @@
 > 当前已验证：见各条目的运行记录；测试计数随并行改动会过时，执行前重跑 `gradlew test` / `runGameTestServer`。`java.*` 全限定名 3 行（见 X19）。
 > 占号（2026-12-16）：W43–W50 保留给液体缺陷 worktree；V8–V12 保留给视觉缺陷 worktree；X26–X30 保留给绑定缺陷 worktree。MVP worktree 不占缺陷号。
 > 占号（2026-12-21）：D7–D10 保留给 data-audit worktree（A04/O02 数据层审计）；其它前缀不动。
+> 占号（2026-12-21 续）：X33–X34 保留给 A08 X31/X32 复核 worktree；只追加，不改既有编号。
 
 ---
 
