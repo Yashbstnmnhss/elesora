@@ -20,10 +20,10 @@ suites=279 tests=1318 failures=26 skipped=1
 | 簇 | 数量 | 测试 | 判定 |
 |---|---|---|---|
 | A. `Unknown element variant` / 夹具变体越界 | 8 | `LiquidBatchTest`×7、`H1DropFormMolTest`×1 | 测试自建 `ElementTable`（seed 1234）使用 `variantId` 3..7，但未设置 `IsotopeParameters`，默认 `max_variants=3` 只生成 0..2；`HeatCapacity` → `CompoundMetrics` → `ElementMass.mass` 校验变体后抛错。**已修**：两类 `@BeforeAll` 设 `IsotopeParameters(8,8,0.6,0.95,0.01,0.25,1.0,0.2)`、`@AfterAll` 恢复。窄跑 `tests=13 failures=0` |
-| B. 质量模型期望常量漂移 | 14 | `H1WbConservationDiagnosticsTest`×4、`H1WbVariantMassChainTest`×4、`H1WbAccountancyOwnershipTest`×5、`VariantMassTest`×1、`H1DropVariantMassTest`×1、`RefactorIdentityConservationTest`×1 | 期望值按旧质量公式（如 10.0、28.0、56.0、6451200.0），当前 `ElementMassModel.DEFAULT = (base=10, cohesionFactor=2, coreFactor=0.01)` 且变体质量取 `IsotopeGenerator` 生成的 `variant.coreCount()`，实际值如 10.4、28.28、63.28；`withVariant(core)` 不再改变 `molarMass`。属 plasma 提交改变的模型与旧测试契约冲突，**需要强模型/合同裁决**（质量标定），普通模型不改常量 |
+| B. 质量模型期望常量漂移 | 16 | `H1WbConservationDiagnosticsTest`×4、`H1WbVariantMassChainTest`×4、`H1WbAccountancyOwnershipTest`×5、`VariantMassTest`×1、`H1DropVariantMassTest`×1、`RefactorIdentityConservationTest`×1 | 期望值按旧质量公式（如 10.0、28.0、56.0、6451200.0），当前 `ElementMassModel.DEFAULT = (base=10, cohesionFactor=2, coreFactor=0.01)` 且变体质量取 `IsotopeGenerator` 生成的 `variant.coreCount()`，实际值如 10.4、28.28、63.28；`withVariant(core)` 不再改变 `molarMass`。属 plasma 提交改变的模型与旧测试契约冲突，**需要强模型/合同裁决**（质量标定），普通模型不改常量 |
 | C. 单测源码断言漂移 | 1 | `H1R7GasFormulaDisplayTest.java:111` 要求 `FormThermal` 含 `FieldManager.absorbGas(level, pos,` | plasma 改造后该调用已不存在（`FormThermal.java` 现用 `GasFormula.parse` / 身份路径）；断言陈旧，记录不改 |
 | D. 依赖方向基线 | 1 | `PackageDependencyBaselineTest.java:58` 8 条新反向边 `materialize/* -> content` | 8 个新文件（`CraftingAllocation`、`CraftingInventoryOutput`、`FoodReturnInventory`、`FormIngredientSource`、`FormUnitCalibration`、`IngredientInventoryBalance`、`InstanceMass`、`PlayerIngestion`）import `content.ElesoraComponents`；baseline 未登记亦未迁移组件，记录为架构发现 |
-| 合计 | 24 + 2 | 26 | |
+| 合计 | 8 + 16 + 1 + 1 | 26 | |
 
 ## 夹具修复后
 
@@ -42,3 +42,4 @@ suites=8 tests=31 failures=18
 - 未修改任何 `src/main`、数据或生产规则；仅改 `LiquidBatchTest`、`H1DropFormMolTest` 两个测试的夹具设置。
 - 18 条剩余失败不在本轮修复范围：B 类涉及质量模型契约（强模型/用户裁决），C 类为陈旧的源码文本断言，D 类为架构反向边基线。
 - 主目录未提交液体改动未纳入；`gradlew build` / `runGameTestServer` / smoke 本轮未运行。
+- 后续：`1e45567` 修 A 类（8 条），`02d01a5` 修 C 类 D12（1 条）；`02d01a5` 全量复核为 `1318 tests / 17 failed / 1 skipped`（B 类 16 + D 类 1），见 `docs/work/unit-verify-02d01a5.md`。
