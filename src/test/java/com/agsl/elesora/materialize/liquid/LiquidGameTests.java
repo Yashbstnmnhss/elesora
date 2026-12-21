@@ -514,17 +514,24 @@ public final class LiquidGameTests {
         player.setAirSupply(300);
         int before = player.getAirSupply();
         for (int step = 0; step < 5; step++) {
-            LiquidImmersion.tick(player);
+            player.baseTick();
         }
         if (player.getAirSupply() >= before) {
             helper.fail("air supply did not drop");
             return;
         }
+        if (player.getEyeInFluidType() != ModFluids.SUBSTANCE_TYPE.get()) {
+            helper.fail("eye did not detect the field liquid: "
+                    + player.getEyeInFluidType());
+            return;
+        }
         player.setDeltaMovement(0.0, -0.5, 0.0);
-        player.setSwimming(true);
-        LiquidImmersion.tick(player);
-        if (player.getDeltaMovement().y <= 0.0) {
-            helper.fail("buoyancy did not lift the swimmer");
+        player.setSprinting(true);
+        player.updateFluidHeightAndDoFluidPushing();
+        player.updateSwimming();
+        if (!player.isSwimming()) {
+            helper.fail("field liquid did not start swimming: "
+                    + player.isInFluidType(ModFluids.SUBSTANCE_TYPE.get()));
             return;
         }
         helper.succeed();

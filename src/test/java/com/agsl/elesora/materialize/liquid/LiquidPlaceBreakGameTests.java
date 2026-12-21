@@ -189,17 +189,24 @@ public final class LiquidPlaceBreakGameTests {
         try {
             FluidRules.set(noDrown);
             for (int step = 0; step < 5; step++) {
-                LiquidImmersion.tick(player);
+                player.baseTick();
             }
             if (player.getAirSupply() != 100) {
                 helper.fail("can_drown=false still drained air: " + player.getAirSupply());
                 return;
             }
+            if (player.getEyeInFluidType() != ModFluids.SUBSTANCE_TYPE.get()
+                    || player.canDrownInFluidType(ModFluids.SUBSTANCE_TYPE.get())) {
+                helper.fail("can_drown=false was not reflected by the field liquid: "
+                        + player.getEyeInFluidType());
+                return;
+            }
             player.setDeltaMovement(0.0, -0.5, 0.0);
-            player.setSwimming(true);
-            LiquidImmersion.tick(player);
-            if (player.getDeltaMovement().y <= 0.0) {
-                helper.fail("buoyancy did not lift the swimmer under can_drown=false");
+            player.setSprinting(true);
+            player.updateFluidHeightAndDoFluidPushing();
+            player.updateSwimming();
+            if (!player.isSwimming()) {
+                helper.fail("swimming was disabled under can_drown=false");
                 return;
             }
         } finally {
