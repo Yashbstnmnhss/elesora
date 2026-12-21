@@ -1,4 +1,5 @@
 {
+  "id": "minecraft:stone",
   "family": "elesora:stone_family",
   "profile": {
     "cohesion": 8.0,

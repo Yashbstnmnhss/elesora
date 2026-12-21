@@ -208,8 +208,8 @@ class RefactorRulePathTest {
         }
         assertTrue(bodyOf(src, "entityFromLootTable")
                 .contains("file.getNamespace() + \":\" + tail"));
-        assertTrue(Files.isRegularFile(DATA.resolve("binding/item/minecraft/stone.json")));
-        assertTrue(Files.isRegularFile(DATA.resolve("binding/food/overrides/minecraft/golden_apple.json")));
+        assertTrue(Files.isRegularFile(DATA.resolve("binding/item/stone.json")));
+        assertTrue(Files.isRegularFile(DATA.resolve("binding/food/overrides/golden_apple.json")));
     }
 
     @Test
@@ -224,7 +224,7 @@ class RefactorRulePathTest {
         }
         assertTrue(Files.isRegularFile(DATA.resolve("binding/contribution/acoustic/wool.json")));
         assertTrue(Files.isRegularFile(DATA.resolve("binding/generated/item/biomass.json")));
-        assertTrue(Files.isRegularFile(DATA.resolve("binding/item/minecraft/stone.json")));
+        assertTrue(Files.isRegularFile(DATA.resolve("binding/item/stone.json")));
     }
 
     @Test
