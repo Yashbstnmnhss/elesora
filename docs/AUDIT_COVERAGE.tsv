@@ -604,3 +604,8 @@ a08-w45	src/main/java/com/agsl/elesora/materialize/liquid/SpongeContent.java	sou
 a08-w45	src/test/java/com/agsl/elesora/materialize/liquid/LiquidConservationFixGameTests.java	source owner check + LiquidConservationTest 2/2 + LiquidLayersTest 7/7 2026-12-21 (see docs/work/a08-w45-crosscheck.md)
 a08-w45	src/test/java/com/agsl/elesora/materialize/liquid/LiquidConservationTest.java	source owner check + LiquidConservationTest 2/2 + LiquidLayersTest 7/7 2026-12-21 (see docs/work/a08-w45-crosscheck.md)
 a08-w45	src/test/java/com/agsl/elesora/materialize/liquid/LiquidLayersTest.java	source owner check + LiquidConservationTest 2/2 + LiquidLayersTest 7/7 2026-12-21 (see docs/work/a08-w45-crosscheck.md)
+a08-w48	docs/BUGS.md	source check takeSpecies/record + GameTest presence 2026-12-21 (see docs/work/a08-w48-crosscheck.md)
+a08-w48	docs/work/a08-w48-crosscheck.md	source check takeSpecies/record + GameTest presence 2026-12-21 (see docs/work/a08-w48-crosscheck.md)
+a08-w48	src/main/java/com/agsl/elesora/materialize/liquid/LiquidBucketInteraction.java	source check takeSpecies/record + GameTest presence 2026-12-21 (see docs/work/a08-w48-crosscheck.md)
+a08-w48	src/main/java/com/agsl/elesora/materialize/liquid/LiquidFieldManager.java	source check takeSpecies/record + GameTest presence 2026-12-21 (see docs/work/a08-w48-crosscheck.md)
+a08-w48	src/test/java/com/agsl/elesora/materialize/liquid/LiquidGameTests.java	source check takeSpecies/record + GameTest presence 2026-12-21 (see docs/work/a08-w48-crosscheck.md)
