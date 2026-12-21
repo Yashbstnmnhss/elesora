@@ -259,7 +259,7 @@ public final class LiquidConservationFixGameTests {
     private static final CompositionData MAIN = new CompositionData("A2",
             List.of(new ElementCount(0, 0, 2)));
     private static final CompositionData VARIANT = new CompositionData("B2",
-            List.of(new ElementCount(1, 7, 2)));
+            List.of(new ElementCount(1, 1, 2)));
     private static final List<ElementCount> ISOMER_COUNTS = List.of(
             new ElementCount(0, 0, 1), new ElementCount(1, 0, 2));
     private static final CompositionData ISOMER_A = new CompositionData("XY2",

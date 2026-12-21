@@ -86,7 +86,7 @@ public final class H1DropFormMolGameTests {
         for (Element element : table.elements()) {
             for (int count = 1; count <= 3; count++) {
                 CompositionData candidate = new CompositionData("M" + count,
-                        new SpeciesIdentity(List.of(new ElementCount(element.index(), 3, count)),
+                        new SpeciesIdentity(List.of(new ElementCount(element.index(), 0, count)),
                                 Optional.of(4021L)));
                 boolean valid = true;
                 for (String path : List.of("ingot", "block", "plate")) {

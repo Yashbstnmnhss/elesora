@@ -220,10 +220,10 @@ public final class H1DropGasRejectGameTests {
                 for (boolean hashed : new boolean[]{true, false}) {
                     CompositionData candidate = hashed
                             ? new CompositionData("M" + count,
-                            new SpeciesIdentity(List.of(new ElementCount(element.index(), 3, count)),
+                            new SpeciesIdentity(List.of(new ElementCount(element.index(), 0, count)),
                                     Optional.of(4021L)))
                             : new CompositionData("M" + count,
-                            List.of(new ElementCount(element.index(), 3, count)));
+                            List.of(new ElementCount(element.index(), 0, count)));
                     if (!FormProperties.of(form("ingot"), candidate).formValid()) {
                         continue;
                     }

@@ -6,6 +6,7 @@ import com.agsl.elesora.content.ModFluids;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
+import com.agsl.elesora.substance.element.isotope.IsotopeParameters;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -482,8 +483,9 @@ public final class LiquidJointSettlementGameTests {
     }
 
     private static CompositionData species(int element, int variant, int count, String label) {
+        int validVariant = Math.floorMod(variant, Math.max(1, IsotopeParameters.get().maxVariants()));
         return new CompositionData("S" + element + "v" + variant + "c" + count + "_" + label,
-                List.of(new ElementCount(element, variant, count)));
+                List.of(new ElementCount(element, validVariant, count)));
     }
 
     private static String describe(ContentCell cell) {

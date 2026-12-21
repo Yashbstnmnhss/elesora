@@ -230,8 +230,8 @@ public final class H1DropStackBoundaryGameTests {
                 for (boolean hashed : new boolean[]{true, false}) {
                     CompositionData candidate = hashed
                             ? new CompositionData("M" + count,
-                            new SpeciesIdentity(List.of(new ElementCount(element.index(), 3, count)), Optional.of(4021L)))
-                            : new CompositionData("M" + count, List.of(new ElementCount(element.index(), 3, count)));
+                            new SpeciesIdentity(List.of(new ElementCount(element.index(), 0, count)), Optional.of(4021L)))
+                            : new CompositionData("M" + count, List.of(new ElementCount(element.index(), 0, count)));
                     if (!FormProperties.of(form("ingot"), candidate).formValid()) {
                         continue;
                     }
@@ -507,7 +507,7 @@ public final class H1DropStackBoundaryGameTests {
             }
             FormThermal.State phase = FormThermal.state(table, material.material(), hot,
                     ThermoHolder.get().standardPressure());
-            CompositionData other = new CompositionData("OCC", List.of(new ElementCount(0, 9, 1)));
+            CompositionData other = new CompositionData("OCC", List.of(new ElementCount(1, 0, 1)));
             ContentCell occupied = ContentCell.of(other, 2.5, 1.0, 320.0);
             field.put(pos, occupied);
             ItemStack fullBefore = stack.copy();
@@ -630,7 +630,7 @@ public final class H1DropStackBoundaryGameTests {
                 helper.fail("item entity stack did not accept heat");
                 return;
             }
-            CompositionData other = new CompositionData("OCC", List.of(new ElementCount(0, 9, 1)));
+            CompositionData other = new CompositionData("OCC", List.of(new ElementCount(1, 0, 1)));
             ContentCell occupied = ContentCell.of(other, 2.5, 1.0, 330.0);
             field.put(pos, occupied);
             ItemStack before = stack.copy();
@@ -736,7 +736,7 @@ public final class H1DropStackBoundaryGameTests {
             }
             player.getInventory().selected = 0;
             player.getInventory().setItem(0, stack);
-            CompositionData other = new CompositionData("OCC", List.of(new ElementCount(0, 9, 1)));
+            CompositionData other = new CompositionData("OCC", List.of(new ElementCount(1, 0, 1)));
             ContentCell occupied = ContentCell.of(other, 2.0, 1.0, 325.0);
             field.put(pos, occupied);
             ItemStack before = player.getInventory().getItem(0).copy();
