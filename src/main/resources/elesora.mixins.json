@@ -1,13 +1,14 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "package": "com.agsl.elesora.presentation.client.mixin",
+  "package": "com.agsl.elesora.materialize.liquid.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": [
-    "LiquidBlockRendererMixin"
-  ],
   "mixins": [
-    "WaterloggedFluidMixin"
+    "WaterloggedFluidMixin",
+    "BoatLiquidMixin",
+    "EntityLiquidMixin",
+    "LevelLiquidProjectionMixin",
+    "NativeLiquidPickupMixin"
   ],
   "injectors": {
     "defaultRequire": 1
