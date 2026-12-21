@@ -509,3 +509,6 @@ a08-x11	docs/BUGS.md	binding json scan 374 files 0 arrays 0 dup ids 2026-12-21 (
 a08-x11	docs/work/a08-x11-crosscheck.md	binding json scan 374 files 0 arrays 0 dup ids 2026-12-21 (see docs/work/a08-x11-crosscheck.md)
 a08-x11	src/main/java/com/agsl/elesora/rules/RulesReloadListener.java	binding json scan 374 files 0 arrays 0 dup ids 2026-12-21 (see docs/work/a08-x11-crosscheck.md)
 a08-x11	src/test/java/com/agsl/elesora/binding/BindingDataShapeTest.java	binding json scan 374 files 0 arrays 0 dup ids 2026-12-21 (see docs/work/a08-x11-crosscheck.md)
+a08-x11	docs/DESIGN.md	X11 scan follow-up: found binding/item/minecraft namespace dir drift recorded as D13 2026-12-21
+a08-x11	src/main/resources/data/elesora/binding/item/minecraft/stone.json	X11 scan follow-up: found binding/item/minecraft namespace dir drift recorded as D13 2026-12-21
+a08-x11	src/test/java/com/agsl/elesora/refactor/RefactorRulePathTest.java	X11 scan follow-up: found binding/item/minecraft namespace dir drift recorded as D13 2026-12-21

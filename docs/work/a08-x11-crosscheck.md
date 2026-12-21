@@ -27,7 +27,9 @@ id-stem mismatches: 146
 
 ## 结论
 
-X11 修复结论仍成立且可复验：0 数组、0 解析错误、292 个 id 无重复、标量 provider 仅存在于 `count/`/`value/`。**未发现新缺陷**；未改动任何文件（仅文档与覆盖记录）。
+X11 修复结论仍成立且可复验：0 数组、0 解析错误、292 个 id 无重复、标量 provider 仅存在于 `count/`/`value/`。**X11 本身未发现新缺陷**。
+
+扫描同时发现一处独立的规范漂移（登记为 **D13**）：`binding/item/minecraft/stone.json` 使用 `minecraft/` 命名空间子目录且无 `id` 字段，违反 `AGENTS.md` §10"不写 `minecraft/` 目标命名空间目录"；`RulesReloadListener.itemIdOf`（`:679-691`）仍按该路径推导 `minecraft:stone`，`DESIGN.md:1879-1880` 与 `RefactorRulePathTest:211` 仍以它为样例。未改动数据/生产，已记录。
 
 ## 覆盖
 
