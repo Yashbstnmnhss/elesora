@@ -518,3 +518,7 @@ d13-item-path	src/main/java/com/agsl/elesora/rules/RulesReloadListener.java	migr
 d13-item-path	src/main/resources/data/elesora/binding/food/overrides/golden_apple.json	migrated 2 minecraft namespace data files + 5 test classes pass + audit-datapack 374 none 2026-12-21 (see docs/work/d13-item-path-fix.md)
 d13-item-path	src/main/resources/data/elesora/binding/item/stone.json	migrated 2 minecraft namespace data files + 5 test classes pass + audit-datapack 374 none 2026-12-21 (see docs/work/d13-item-path-fix.md)
 d13-item-path	src/test/java/com/agsl/elesora/refactor/RefactorRulePathTest.java	migrated 2 minecraft namespace data files + 5 test classes pass + audit-datapack 374 none 2026-12-21 (see docs/work/d13-item-path-fix.md)
+tools-whitelist	C:/Users/yang/AppData/Local/Temp/opencode/check_wl.py	audit-datapack.py whitelist fixed: unknown keys none, 39/39 dirs 2026-12-21 (see docs/work/tools-whitelist-fix.md)
+tools-whitelist	docs/BUGS.md	audit-datapack.py whitelist fixed: unknown keys none, 39/39 dirs 2026-12-21 (see docs/work/tools-whitelist-fix.md)
+tools-whitelist	docs/work/tools-whitelist-fix.md	audit-datapack.py whitelist fixed: unknown keys none, 39/39 dirs 2026-12-21 (see docs/work/tools-whitelist-fix.md)
+tools-whitelist	tools/audit-datapack.py	audit-datapack.py whitelist fixed: unknown keys none, 39/39 dirs 2026-12-21 (see docs/work/tools-whitelist-fix.md)
