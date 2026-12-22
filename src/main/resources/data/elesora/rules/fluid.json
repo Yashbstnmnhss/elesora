@@ -151,6 +151,10 @@
       "gas_constant": 8.314,
       "molar_volume": 100.0,
       "overrides": []
+    },
+    "aqueous": {
+      "min_water_like_fraction": 0.2,
+      "max_temperature": 800.0
     }
   }
 }

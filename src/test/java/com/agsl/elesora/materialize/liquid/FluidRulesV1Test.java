@@ -18,6 +18,8 @@ class FluidRulesV1Test {
         assertEquals(1.0, defaults.v1().world().sourceCellVolume(), 1.0e-9);
         assertEquals(1.0e-6, defaults.v1().trace().freezeMoles(), 1.0e-12);
         assertEquals(3, defaults.v1().waterRole().maxAdditional());
+        assertEquals(0.2, defaults.v1().aqueous().minWaterLikeFraction(), 1.0e-12);
+        assertEquals(800.0, defaults.v1().aqueous().maxTemperature(), 1.0e-12);
 
         JsonObject root = new JsonObject();
         JsonObject v1 = new JsonObject();

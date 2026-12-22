@@ -305,9 +305,10 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
         ).apply(instance, Anchor::new));
     }
 
-    public record V1(World world, Trace trace, WaterRole waterRole, Interaction interaction) {
+    public record V1(World world, Trace trace, WaterRole waterRole, Interaction interaction,
+                     Aqueous aqueous) {
         public static final V1 DEFAULT = new V1(World.DEFAULT, Trace.DEFAULT, WaterRole.DEFAULT,
-                Interaction.DEFAULT);
+                Interaction.DEFAULT, Aqueous.DEFAULT);
 
         public static final Codec<V1> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 World.CODEC.optionalFieldOf("world", World.DEFAULT).forGetter(V1::world),
@@ -315,8 +316,21 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
                 WaterRole.CODEC.optionalFieldOf("water_role", WaterRole.DEFAULT)
                         .forGetter(V1::waterRole),
                 Interaction.CODEC.optionalFieldOf("interaction", Interaction.DEFAULT)
-                        .forGetter(V1::interaction)
+                        .forGetter(V1::interaction),
+                Aqueous.CODEC.optionalFieldOf("aqueous", Aqueous.DEFAULT)
+                        .forGetter(V1::aqueous)
         ).apply(instance, V1::new));
+    }
+
+    public record Aqueous(double minWaterLikeFraction, double maxTemperature) {
+        public static final Aqueous DEFAULT = new Aqueous(0.2, 800.0);
+
+        public static final Codec<Aqueous> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.DOUBLE.optionalFieldOf("min_water_like_fraction", DEFAULT.minWaterLikeFraction())
+                        .forGetter(Aqueous::minWaterLikeFraction),
+                Codec.DOUBLE.optionalFieldOf("max_temperature", DEFAULT.maxTemperature())
+                        .forGetter(Aqueous::maxTemperature)
+        ).apply(instance, Aqueous::new));
     }
 
     public record World(boolean finiteWaterDefault, boolean rejectLegacyWorlds,
