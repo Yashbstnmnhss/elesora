@@ -33,7 +33,7 @@ class RefactorBiologyWaterTest {
     private static final Path PLANT_RELATIONS = ROOT.resolve("binding/growth/PlantRelations.java");
     private static final Path PLANTS_COMMAND = ROOT.resolve("platform/command/mvp/PlantsCommand.java");
     private static final Path WATERLOGGED_MIXIN =
-            ROOT.resolve("presentation/client/mixin/WaterloggedFluidMixin.java");
+            ROOT.resolve("materialize/liquid/mixin/WaterloggedFluidMixin.java");
     private static final Path LIQUID_FIELD_STATE =
             ROOT.resolve("presentation/client/LiquidFieldState.java");
     private static final Path CONTENT_FIELD = ROOT.resolve("materialize/liquid/ContentField.java");

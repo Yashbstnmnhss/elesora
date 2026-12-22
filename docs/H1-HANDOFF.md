@@ -279,3 +279,9 @@ cell.mixture(); // 期望保留两个变体
 - 报错 `ClassNotFoundException: com.agsl.elesora.materialize.liquid.mixin.WaterloggedFluidMixin`（`MixinApplyError ... FAILED during PREPARE`），GameTest 0 项执行；
 - 已登记 `docs/BUGS.md` D14；主目录未提交改动含完整迁移文件，需用户提交后重跑 `runGameTestServer` 与全量单测。未将未验证 GameTest 合入 `main`。
 
+### 主树 ef8994d 提交后的静态核对（2026-12-22）
+
+- 主树 `ef8994d` 已提交完整液体实现、通用/客户端 mixin 及匹配配置，D14 缺失类阻断已解除；旧分支 `fix-mixin-layout-2026-12-22`（`e85b39f`）为替代最小修复，不再合并。
+- 静态发现 `RefactorBiologyWaterTest` 仍指向已删除的 `presentation/client/mixin/WaterloggedFluidMixin.java`，已同步到 `materialize/liquid/mixin/WaterloggedFluidMixin.java`（`docs/BUGS.md` D15）；按新交接暂停测试要求，本次未运行任何单测/GameTest。
+- 主树新增交接文档 `docs/ORDINARY-MODEL-NEXT-HANDOFF.md`、`docs/GAS-EMERGENCE-HANDOFF.md`、`docs/ORDINARY-MODEL-WORKBOOK.md`、`docs/ORDINARY-MODEL-DETAILS.md`、`docs/UNIFIED-MATTER-PLAN.md` 为后续任务清单，详见 `docs/work/main-tree-ef8994d-review.md`。
+
