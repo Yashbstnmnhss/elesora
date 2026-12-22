@@ -64,6 +64,8 @@
     "elesora.gauge.temperature": "Temperature",
     "elesora.gauge.value": "%s",
     "elesora.gauge.value.temperature": "%s K",
+    "elesora.gauge.describe.pressure": "pressure %s  (tier %s)",
+    "elesora.gauge.describe.temperature": "temperature %s K  (tier %s)",
     "elesora.tooltip.non_synthesis": "Not a simple synthesis",
     "elesora.tooltip.more": "Hold Shift for details",
     "elesora.tooltip.element": "%s ×%s (%s%%)",

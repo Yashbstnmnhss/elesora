@@ -37,6 +37,8 @@
     "elesora.gauge.temperature": "温度",
     "elesora.gauge.value": "%s",
     "elesora.gauge.value.temperature": "%s K",
+    "elesora.gauge.describe.pressure": "压力 %s（档位 %s）",
+    "elesora.gauge.describe.temperature": "温度 %s K（档位 %s）",
     "item.elesora.elebook": "Elesora图鉴",
     "elebook.hint": "ESC 关闭",
     "elebook.board.compound": "化合物",

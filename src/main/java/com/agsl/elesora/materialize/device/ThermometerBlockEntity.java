@@ -36,8 +36,8 @@ public class ThermometerBlockEntity extends GaugeBlockEntity {
 
     @Override
     public Component describe() {
-        return Component.literal(String.format(Locale.ROOT,
-                "temperature %.1f K  (tier %s)", reading, tierText()));
+        return Component.translatable("elesora.gauge.describe.temperature",
+                String.format(Locale.ROOT, "%.1f", reading), tierText());
     }
 
     @Override

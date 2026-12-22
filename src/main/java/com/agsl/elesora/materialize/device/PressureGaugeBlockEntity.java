@@ -96,8 +96,8 @@ public class PressureGaugeBlockEntity extends GaugeBlockEntity {
 
     @Override
     public Component describe() {
-        return Component.literal(String.format(Locale.ROOT,
-                "pressure %.2f  (tier %s)", reading, tierText()));
+        return Component.translatable("elesora.gauge.describe.pressure",
+                String.format(Locale.ROOT, "%.2f", reading), tierText());
     }
 
     @Override
