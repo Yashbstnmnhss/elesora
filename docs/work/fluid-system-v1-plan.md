@@ -2,7 +2,7 @@
 
 状态：实施计划。基线 `HEAD 4db49f3`；前置分析见 `docs/work/fluid-system-rethink.md`。本计划依据用户在多轮问答中锁定的决策编写。旧世界不做迁移，新世界默认启用新液体系统；所有修改必须按切片在隔离 worktree 完成，每片提供单元测试、GameTest、客户端证据和对账报告。
 
-> 实施进度（2026-12-22）：S0–S4 已按隔离切片合入 `main`（`39b8b35`、`9b05a16`、`88d9044`、`19b2295`、`ed4a283`），均完成纯模型/规则/单元测试；S5 已补世界 tick 提交、相平衡缓存与只读视图内核并通过 56 个定向测试，见 `docs/work/fluid-s5-finalize.md`。**真实服务器事件、原版方块/物品/实体适配、GameTest、客户端渲染、smoke 以及旧链退场仍未完成**；计划中各片“每片提供单元测试、GameTest、客户端证据”的验收要求尚未全部满足，不能把纯模型测试当成原版行为验收。
+> 实施进度（2026-12-22）：S0–S4 已按隔离切片合入 `main`（`39b8b35`、`9b05a16`、`88d9044`、`19b2295`、`ed4a283`），均完成纯模型/规则/单元测试；S5 已补世界 tick 提交、相平衡缓存与只读视图内核并通过 56 个定向测试，见 `docs/work/fluid-s5-finalize.md`。S6 已把 `FluidWorldSavedData`/`LiquidWorldTicker`/真实 `Level` 几何与投影以显式 opt-in 运行时接入 `Elesora`，并加入旧链隔离守卫与命令；新增真实 `ServerLevel` GameTest 通过，但整套 GameTest 仍有 79 个旧链/基线失败，见 `docs/work/fluid-s6-server-integration.md`。**新世界默认有限水切换、世界生成水源初始化、原版方块/物品/实体适配、客户端渲染、smoke 以及旧链退场仍未完成**；计划中各片“每片提供单元测试、GameTest、客户端证据”的验收要求尚未全部满足，不能把纯内核或单个 GameTest 当成原版行为验收。
 
 ## 1. 已锁定决策
 

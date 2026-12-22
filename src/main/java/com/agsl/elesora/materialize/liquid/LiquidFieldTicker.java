@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.liquid;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.FluidCheckpoint;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
+import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.substance.compound.Compound;
@@ -41,6 +42,9 @@ public final class LiquidFieldTicker {
     }
 
     public static void tick(ServerLevel level) {
+        if (FluidServerRuntime.active(level)) {
+            return;
+        }
         NativeLiquidBridge.scanLoaded(level);
         LiquidFieldManager.retryDisplaced(level);
         if (level.getGameTime() % 200L == 0L) {

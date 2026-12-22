@@ -736,7 +736,7 @@ public final class LiquidFieldManager {
         }
         Map<BlockPos, ContentCell> snapshot = ContentField.get(level).snapshot();
         for (ServerPlayer player : players) {
-            if (player.level() == level) {
+            if (player.level() == level && player.connection != null) {
                 sendPlayerSnapshot(level, player, snapshot);
             }
         }

@@ -1,5 +1,6 @@
 package com.agsl.elesora.materialize.liquid;
 
+import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -56,6 +57,9 @@ public final class NativeLiquidBridge {
 
     public static void chunkLoaded(ChunkEvent.Load event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !(event.getChunk() instanceof LevelChunk chunk)) {
+            return;
+        }
+        if (FluidServerRuntime.active(level)) {
             return;
         }
         ContentField.get(level);

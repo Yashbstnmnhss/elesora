@@ -24,6 +24,11 @@ public final class LiquidGeometry {
         return capacity(level.getBlockState(pos), level, pos);
     }
 
+    public static LiquidFlowSystem.Geometry forLevel(Level level) {
+        return pos -> level != null && pos != null && level.hasChunkAt(pos)
+                && !level.isOutsideBuildHeight(pos) ? capacity(level, pos) : 0.0;
+    }
+
     public static double capacity(BlockState state, BlockGetter level, BlockPos pos) {
         if (state == null) {
             return 0.0;

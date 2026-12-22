@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid.world;
 
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.rules.RulesReloadListener;
+import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -15,6 +16,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.TreeMap;
 
 public final class FluidWorldSavedData extends SavedData {
     public static final String NAME = "elesora_fluid_v1";
@@ -64,6 +66,25 @@ public final class FluidWorldSavedData extends SavedData {
     public void commit(Map<BlockPos, FluidContent> next) {
         world.commitChanges(next);
         setDirty();
+    }
+
+    public LiquidWorldTicker.Step tick(ElementTable table, LiquidFlowSystem.Geometry geometry) {
+        LiquidWorldTicker.Step step = LiquidWorldTicker.step(table, world, geometry);
+        if (step.changed()) {
+            setDirty();
+        }
+        return step;
+    }
+
+    public void clear() {
+        Map<BlockPos, FluidContent> emptied = new TreeMap<>();
+        for (BlockPos pos : world.snapshot().keySet()) {
+            emptied.put(pos, FluidContent.EMPTY);
+        }
+        if (!emptied.isEmpty()) {
+            world.commitChanges(emptied);
+            setDirty();
+        }
     }
 
     public void setPending(LiquidJournal.Transaction transaction) {

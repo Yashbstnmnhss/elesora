@@ -5,6 +5,7 @@ import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.LiquidVolume;
 import com.agsl.elesora.materialize.liquid.NativeLiquidBridge;
 import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock;
+import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -22,6 +23,9 @@ public abstract class LevelLiquidProjectionMixin {
     @Inject(method = "getFluidState", at = @At("HEAD"), cancellable = true)
     private void elesora$projectOwnedFluid(BlockPos pos, CallbackInfoReturnable<FluidState> result) {
         if (!((Object) this instanceof ServerLevel level)) {
+            return;
+        }
+        if (FluidServerRuntime.active(level)) {
             return;
         }
         ContentField field = ContentField.active(level);
@@ -48,6 +52,9 @@ public abstract class LevelLiquidProjectionMixin {
     private void elesora$protectOwnedFluid(BlockPos pos, BlockState state, int flags, int recursionLeft,
                                            CallbackInfoReturnable<Boolean> result) {
         if (!((Object) this instanceof ServerLevel level)) {
+            return;
+        }
+        if (FluidServerRuntime.active(level)) {
             return;
         }
         ContentField field = ContentField.active(level);

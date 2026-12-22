@@ -7,7 +7,9 @@ import net.minecraft.core.BlockPos;
 
 import java.util.Collections;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 public final class LiquidWorldTicker {
     private static final double VOLUME_EPSILON = 1.0e-7;
@@ -15,10 +17,12 @@ public final class LiquidWorldTicker {
     private LiquidWorldTicker() {
     }
 
-    public record Step(boolean changed, int changedCells, long transactionId,
-                       double volumeBefore, double volumeAfter,
+    public record Step(boolean changed, int changedCells, Set<BlockPos> changedPositions,
+                       long transactionId, double volumeBefore, double volumeAfter,
                        Map<BlockPos, FluidContent> snapshot) {
         public Step {
+            changedPositions = Collections.unmodifiableSet(new TreeSet<>(
+                    changedPositions == null ? Set.of() : changedPositions));
             snapshot = Collections.unmodifiableMap(new TreeMap<>(snapshot == null ? Map.of() : snapshot));
         }
     }
@@ -32,7 +36,7 @@ public final class LiquidWorldTicker {
         double volumeBefore = totalVolume(table, before);
         long previousTransaction = world.lastAppliedTransaction();
         if (before.isEmpty()) {
-            return new Step(false, 0, previousTransaction, 0.0, 0.0, before);
+            return new Step(false, 0, Set.of(), previousTransaction, 0.0, 0.0, before);
         }
         Map<BlockPos, FluidContent> after = LiquidFlowSystem.step(table, before, geometry);
         double volumeAfter = totalVolume(table, after);
@@ -43,10 +47,11 @@ public final class LiquidWorldTicker {
         }
         Map<BlockPos, FluidContent> changes = LiquidFlowSystem.changes(before, after);
         if (changes.isEmpty()) {
-            return new Step(false, 0, previousTransaction, volumeBefore, volumeAfter, before);
+            return new Step(false, 0, Set.of(), previousTransaction,
+                    volumeBefore, volumeAfter, before);
         }
         world.commitChanges(changes);
-        return new Step(true, changes.size(), world.lastAppliedTransaction(),
+        return new Step(true, changes.size(), changes.keySet(), world.lastAppliedTransaction(),
                 volumeBefore, volumeAfter, world.snapshot());
     }
 

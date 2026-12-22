@@ -16,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -50,6 +51,7 @@ class LiquidWorldTickerTest {
         LiquidWorldTicker.Step first = LiquidWorldTicker.step(table, world, geometry);
         assertTrue(first.changed());
         assertEquals(2, first.changedCells());
+        assertEquals(Set.of(left, right), first.changedPositions());
         assertEquals(1L, first.transactionId());
         assertEquals(1.0, first.volumeBefore(), 1.0e-9);
         assertEquals(1.0, first.volumeAfter(), 1.0e-9);
@@ -63,6 +65,7 @@ class LiquidWorldTickerTest {
         LiquidWorldTicker.Step second = LiquidWorldTicker.step(table, reloaded, geometry);
         assertFalse(second.changed());
         assertEquals(0, second.changedCells());
+        assertTrue(second.changedPositions().isEmpty());
         assertEquals(1L, second.transactionId());
         assertEquals(reloaded.snapshot(), second.snapshot());
     }

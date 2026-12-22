@@ -52,6 +52,7 @@ import com.agsl.elesora.materialize.liquid.Solubility;
 import com.agsl.elesora.materialize.liquid.SpongeContent;
 import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock;
 import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity;
+import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.notation.NotationRulesReloadListener;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.platform.firework.FireworkServer;
@@ -185,7 +186,9 @@ public class Elesora {
             FieldManager.tick(event.getServer());
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 FinishInteractions.flush(level);
-                LiquidFieldTicker.tick(level);
+                if (!FluidServerRuntime.tick(level)) {
+                    LiquidFieldTicker.tick(level);
+                }
                 FormItemHeat.tick(level);
                 FormThermal.tickWorld(level);
                 if (level.getGameTime() % 200L == 0L) {
@@ -573,6 +576,7 @@ public class Elesora {
                 }
                 LOGGER.info("Elesora element table generated: {} elements, {} compounds",
                         table.elements().size(), CompoundHolder.get().size());
+                FluidServerRuntime.onServerStarted(event.getServer());
             }
             BINDINGS_DIRTY = false;
         }));
@@ -881,6 +885,18 @@ public class Elesora {
                                         BlockPosArgument.blockPos())
                                 .executes(context -> fillLiquidLayersAt(context.getSource(),
                                         BlockPosArgument.getBlockPos(context, "pos"))))));
+        root.then(Commands.literal("fluidv1")
+                .then(Commands.literal("status")
+                        .executes(context -> fluidV1Status(context.getSource())))
+                .then(Commands.literal("enable")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(context -> fluidV1Enable(context.getSource())))
+                .then(Commands.literal("disable")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(context -> fluidV1Disable(context.getSource())))
+                .then(Commands.literal("clear")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(context -> fluidV1Clear(context.getSource()))));
         root.then(Commands.literal("container")
                 .then(Commands.literal("get")
                         .executes(context -> containerGet(context.getSource(),
@@ -1703,6 +1719,46 @@ public class Elesora {
                 + " formula=" + (formula.isEmpty() ? "-" : formula)
                 + " viscosity=" + holder.properties().viscosity()), false);
         return changed ? 1 : 0;
+    }
+
+    private static int fluidV1Status(CommandSourceStack source) {
+        FluidServerRuntime.Status status = FluidServerRuntime.status(source.getLevel());
+        source.sendSuccess(() -> Component.literal("fluid v1 active=" + status.active()
+                + " cells=" + status.cells()
+                + " managed=" + status.managedCells()
+                + " transaction=" + status.transactionId()
+                + " ruleHash=" + status.ruleHash()), false);
+        return status.active() ? 1 : 0;
+    }
+
+    private static int fluidV1Enable(CommandSourceStack source) {
+        try {
+            FluidServerRuntime.Status status = FluidServerRuntime.enable(source.getLevel());
+            source.sendSuccess(() -> Component.literal("fluid v1 enabled: cells=" + status.cells()
+                    + " transaction=" + status.transactionId()
+                    + " ruleHash=" + status.ruleHash()), true);
+            return 1;
+        } catch (RuntimeException error) {
+            source.sendFailure(Component.literal("fluid v1 refused: " + error.getMessage()));
+            return 0;
+        }
+    }
+
+    private static int fluidV1Disable(CommandSourceStack source) {
+        boolean active = FluidServerRuntime.active(source.getLevel());
+        FluidServerRuntime.disable(source.getLevel());
+        source.sendSuccess(() -> Component.literal("fluid v1 active=" + active + " -> false"), true);
+        return active ? 1 : 0;
+    }
+
+    private static int fluidV1Clear(CommandSourceStack source) {
+        if (!FluidServerRuntime.active(source.getLevel())) {
+            source.sendFailure(Component.literal("fluid v1 is not active"));
+            return 0;
+        }
+        FluidServerRuntime.clear(source.getLevel());
+        source.sendSuccess(() -> Component.literal("fluid v1 cleared"), true);
+        return 1;
     }
 
     private static int evolveLiquid(CommandSourceStack source) {
