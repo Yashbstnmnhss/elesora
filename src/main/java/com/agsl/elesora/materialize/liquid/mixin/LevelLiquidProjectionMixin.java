@@ -25,7 +25,7 @@ public abstract class LevelLiquidProjectionMixin {
         if (!((Object) this instanceof ServerLevel level)) {
             return;
         }
-        if (FluidServerRuntime.active(level)) {
+        if (FluidServerRuntime.deferOldChain(level)) {
             return;
         }
         ContentField field = ContentField.active(level);
@@ -54,7 +54,7 @@ public abstract class LevelLiquidProjectionMixin {
         if (!((Object) this instanceof ServerLevel level)) {
             return;
         }
-        if (FluidServerRuntime.active(level)) {
+        if (FluidServerRuntime.deferOldChain(level)) {
             return;
         }
         ContentField field = ContentField.active(level);

@@ -7,6 +7,7 @@ import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
@@ -21,9 +22,17 @@ import java.util.WeakHashMap;
 
 public final class FluidServerRuntime {
     private static final Logger LOGGER = LoggerFactory.getLogger("elesora-fluid-v1");
+    private static final int WORLDGEN_BLOCK_BUDGET = 1024;
     private static final Map<ServerLevel, State> ACTIVE = new WeakHashMap<>();
+    private static final Map<MinecraftServer, ServerMode> MODES = new WeakHashMap<>();
 
     private FluidServerRuntime() {
+    }
+
+    public enum ServerMode {
+        FINITE_NEW,
+        FINITE_EXISTING,
+        LEGACY
     }
 
     public record Status(boolean active, int cells, long transactionId, int managedCells,
@@ -50,23 +59,95 @@ public final class FluidServerRuntime {
         }
     }
 
+    public static ServerMode mode(ServerLevel level) {
+        return level == null ? ServerMode.LEGACY : mode(level.getServer());
+    }
+
+    public static ServerMode mode(MinecraftServer server) {
+        if (server == null) {
+            return ServerMode.LEGACY;
+        }
+        synchronized (MODES) {
+            ServerMode existing = MODES.get(server);
+            if (existing != null) {
+                return existing;
+            }
+            ServerMode computed = modeForRoot(server.getWorldPath(LevelResource.ROOT));
+            MODES.put(server, computed);
+            return computed;
+        }
+    }
+
+    public static ServerMode modeForRoot(Path root) {
+        if (root == null) {
+            return ServerMode.LEGACY;
+        }
+        LegacyFluidGuard.Inspection inspection = LegacyFluidGuard.inspect(root);
+        if (inspection.requiresRejection()) {
+            return ServerMode.LEGACY;
+        }
+        if (Files.isRegularFile(root.resolve("data")
+                .resolve(FluidWorldSavedData.NAME + ".dat"))) {
+            return ServerMode.FINITE_EXISTING;
+        }
+        return ServerMode.FINITE_NEW;
+    }
+
+    public static boolean deferOldChain(ServerLevel level) {
+        return level != null && (ACTIVE.containsKey(level)
+                || mode(level) != ServerMode.LEGACY);
+    }
+
+    public static void onChunkLoaded(ServerLevel level, ChunkPos pos) {
+        WorldgenWaterInitializer.onChunkLoaded(level, pos);
+    }
+
+    public static void onChunkUnloaded(ServerLevel level, ChunkPos pos) {
+        WorldgenWaterInitializer.onChunkUnloaded(level, pos);
+    }
+
     public static void onServerStarted(MinecraftServer server) {
         if (server == null) {
             return;
         }
-        LegacyFluidGuard.Inspection inspection = LegacyFluidGuard.inspect(
-                server.getWorldPath(LevelResource.ROOT));
-        for (ServerLevel level : server.getAllLevels()) {
-            if (hasSavedData(level)) {
-                try {
-                    enable(level);
-                } catch (RuntimeException error) {
-                    LOGGER.error("fluid v1 refused world {}", level.dimension().location(), error);
-                }
-            } else if (inspection.requiresRejection()) {
+        ServerMode serverMode = mode(server);
+        if (serverMode == ServerMode.LEGACY) {
+            LegacyFluidGuard.Inspection inspection = LegacyFluidGuard.inspect(
+                    server.getWorldPath(LevelResource.ROOT));
+            for (ServerLevel level : server.getAllLevels()) {
                 LOGGER.warn("fluid v1 inactive for legacy world {}: {}",
                         level.dimension().location(), inspection.warning());
             }
+            return;
+        }
+        CompositionData water = WaterSpecies.fromRules();
+        if (water.empty()) {
+            LOGGER.error("fluid v1 cannot resolve water species from rules anchor");
+            return;
+        }
+        Set<CompositionData> waterLike = Set.of(water);
+        for (ServerLevel level : server.getAllLevels()) {
+            try {
+                Status status = enable(level, water, waterLike);
+                LOGGER.info("fluid v1 default finite: mode={} dimension={} cells={} transaction={}",
+                        serverMode, level.dimension().location(), status.cells(),
+                        status.transactionId());
+            } catch (RuntimeException error) {
+                LOGGER.error("fluid v1 refused world {}", level.dimension().location(), error);
+            }
+        }
+    }
+
+    public static void onServerStopped(MinecraftServer server) {
+        if (server == null) {
+            return;
+        }
+        for (ServerLevel level : server.getAllLevels()) {
+            ACTIVE.remove(level);
+            WorldgenWaterInitializer.clear(level);
+        }
+        synchronized (MODES) {
+            MODES.remove(server);
         }
     }
 
@@ -112,7 +193,19 @@ public final class FluidServerRuntime {
             throw new IllegalStateException("Unsupported fluid v1 metadata in "
                     + level.dimension().location());
         }
-        State state = new State(data, primaryWater, waterLikeSpecies);
+        CompositionData resolvedWater = primaryWater;
+        Set<CompositionData> resolvedWaterLike = waterLikeSpecies == null
+                ? Set.of() : Set.copyOf(waterLikeSpecies);
+        if (resolvedWater == null || resolvedWater.empty()) {
+            CompositionData rulesWater = WaterSpecies.fromRules();
+            if (!rulesWater.empty()) {
+                resolvedWater = rulesWater;
+                if (resolvedWaterLike.isEmpty()) {
+                    resolvedWaterLike = Set.of(rulesWater);
+                }
+            }
+        }
+        State state = new State(data, resolvedWater, resolvedWaterLike);
         ACTIVE.put(level, state);
         LOGGER.info("fluid v1 enabled: dimension={} cells={} transaction={} ruleHash={}",
                 level.dimension().location(), data.world().size(),
@@ -156,6 +249,16 @@ public final class FluidServerRuntime {
             return true;
         }
         LiquidWorld world = state.data.world();
+        if (state.primaryWater != null && !state.primaryWater.empty()) {
+            Map<BlockPos, FluidContent> generated = WorldgenWaterInitializer.nextBatch(
+                    level, table, state.primaryWater, world, WORLDGEN_BLOCK_BUDGET);
+            if (!generated.isEmpty()) {
+                state.data.commit(generated);
+                state.projectAll = false;
+                LiquidLevelProjection.project(level, table, world, state.managed,
+                        generated.keySet(), state.primaryWater, state.waterLikeSpecies);
+            }
+        }
         if (state.projectAll) {
             state.projectAll = false;
             if (!world.snapshot().isEmpty()) {
@@ -192,6 +295,7 @@ public final class FluidServerRuntime {
         }
         LiquidLevelProjection.clearManaged(level, state.managed);
         state.data.clear();
+        WorldgenWaterInitializer.clear(level);
         state.projectAll = true;
     }
 

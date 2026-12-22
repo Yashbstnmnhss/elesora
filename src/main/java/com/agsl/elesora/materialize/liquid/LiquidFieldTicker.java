@@ -42,7 +42,7 @@ public final class LiquidFieldTicker {
     }
 
     public static void tick(ServerLevel level) {
-        if (FluidServerRuntime.active(level)) {
+        if (FluidServerRuntime.deferOldChain(level)) {
             return;
         }
         NativeLiquidBridge.scanLoaded(level);

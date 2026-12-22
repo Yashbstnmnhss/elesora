@@ -59,7 +59,7 @@ public final class NativeLiquidBridge {
         if (!(event.getLevel() instanceof ServerLevel level) || !(event.getChunk() instanceof LevelChunk chunk)) {
             return;
         }
-        if (FluidServerRuntime.active(level)) {
+        if (FluidServerRuntime.deferOldChain(level)) {
             return;
         }
         ContentField.get(level);

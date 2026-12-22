@@ -129,6 +129,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.ChunkWatchEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -164,9 +165,21 @@ public class Elesora {
         NeoForge.EVENT_BUS.addListener(LiquidBucketInteraction::useItem);
         NeoForge.EVENT_BUS.addListener(InventoryTransactionService::start);
         NeoForge.EVENT_BUS.addListener(InventoryTransactionService::stop);
+        NeoForge.EVENT_BUS.addListener((ChunkEvent.Load event) -> {
+            if (event.getLevel() instanceof ServerLevel level) {
+                FluidServerRuntime.onChunkLoaded(level, event.getChunk().getPos());
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload event) -> {
+            if (event.getLevel() instanceof ServerLevel level) {
+                FluidServerRuntime.onChunkUnloaded(level, event.getChunk().getPos());
+            }
+        });
         NeoForge.EVENT_BUS.addListener(NativeLiquidBridge::chunkLoaded);
         NeoForge.EVENT_BUS.addListener((ChunkWatchEvent.Sent event) -> {
-            LiquidFieldManager.requestPlayerSync(event.getPlayer());
+            if (!FluidServerRuntime.deferOldChain(event.getLevel())) {
+                LiquidFieldManager.requestPlayerSync(event.getPlayer());
+            }
             if (!PlayerFluidExchange.reconcileChunk(event.getLevel(), event.getChunk(), event.getPlayer(),
                     ElesoraComponents.EXCHANGES.get())) {
                 LOGGER.warn("Inventory mismatch for {} in {} at {}", event.getPlayer().getUUID(),
@@ -202,7 +215,8 @@ public class Elesora {
             }
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) -> {
-            if (event.getLevel() instanceof ServerLevel server) {
+            if (event.getLevel() instanceof ServerLevel server
+                    && !FluidServerRuntime.deferOldChain(server)) {
                 AbsorbentSpec absorbent =
                         AbsorbentSpec.Holder.match(
                                 server.getBlockState(event.getPos()).getBlock());
@@ -232,6 +246,7 @@ public class Elesora {
             FieldManager.clear();
             ElementMass.clear();
             FormConversion.clearWorldUnits();
+            FluidServerRuntime.onServerStopped(event.getServer());
         });
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) ->
@@ -248,15 +263,18 @@ public class Elesora {
                 (net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) -> {
                     ReservoirBody.clear();
                     if (event.getLevel() instanceof ServerLevel placed) {
-                        if (event instanceof net.neoforged.neoforge.event.level.BlockEvent.EntityMultiPlaceEvent multi) {
-                            if (!LiquidPlacement.fits(placed, multi.getReplacedBlockSnapshots().stream()
-                                    .map(snapshot -> snapshot.getPos()).toList())) {
+                        boolean legacyPlacement = !FluidServerRuntime.deferOldChain(placed);
+                        if (legacyPlacement) {
+                            if (event instanceof net.neoforged.neoforge.event.level.BlockEvent.EntityMultiPlaceEvent multi) {
+                                if (!LiquidPlacement.fits(placed, multi.getReplacedBlockSnapshots().stream()
+                                        .map(snapshot -> snapshot.getPos()).toList())) {
+                                    event.setCanceled(true);
+                                    return;
+                                }
+                            } else if (!LiquidPlacement.fits(placed, List.of(event.getPos()))) {
                                 event.setCanceled(true);
                                 return;
                             }
-                        } else if (!LiquidPlacement.fits(placed, List.of(event.getPos()))) {
-                            event.setCanceled(true);
-                            return;
                         }
                         ResourceLocation dimension = placed.dimension().location();
                         SourceBlocks.setDimension(dimension);
@@ -272,7 +290,7 @@ public class Elesora {
                         AbsorbentSpec absorbent =
                                 AbsorbentSpec.Holder.match(
                                         event.getPlacedBlock().getBlock());
-                        if (absorbent != null) {
+                        if (absorbent != null && legacyPlacement) {
                             LiquidPlacement.absorb(placed, event.getPos(), event.getPlacedBlock().getBlock(), absorbent);
                         }
                     }

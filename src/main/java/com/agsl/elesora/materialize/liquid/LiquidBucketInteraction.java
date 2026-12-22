@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.PlayerFluidExchange;
+import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.substance.element.ElementTableHolder;
@@ -39,6 +40,11 @@ public final class LiquidBucketInteraction {
     public static void useItem(PlayerInteractEvent.RightClickItem event) {
         if (!(event.getLevel() instanceof ServerLevel level)
                 || !(event.getItemStack().getItem() instanceof BucketItem bucket)) {
+            return;
+        }
+        if (FluidServerRuntime.deferOldChain(level)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
             return;
         }
         Player player = event.getEntity();
@@ -98,6 +104,9 @@ public final class LiquidBucketInteraction {
         ItemStack held = player.getItemInHand(hand);
         if (held.isEmpty()) {
             return InteractionResult.PASS;
+        }
+        if (FluidServerRuntime.deferOldChain(server) && held.getItem() instanceof BucketItem) {
+            return InteractionResult.FAIL;
         }
         ResourceLocation heldId = BuiltInRegistries.ITEM.getKey(held.getItem());
         if (heldId == null) {

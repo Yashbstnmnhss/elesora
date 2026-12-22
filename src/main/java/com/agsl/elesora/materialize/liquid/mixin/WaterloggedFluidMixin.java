@@ -24,10 +24,8 @@ public abstract class WaterloggedFluidMixin {
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void elesora$keepWaterloggedContained(Level level, BlockPos pos, FluidState state,
                                                   CallbackInfo callback) {
-        if (level instanceof ServerLevel server && FluidServerRuntime.active(server)) {
-            if (FluidServerRuntime.manages(server, pos)) {
-                callback.cancel();
-            }
+        if (level instanceof ServerLevel server && FluidServerRuntime.deferOldChain(server)) {
+            callback.cancel();
             return;
         }
         if (level instanceof ServerLevel server && NativeLiquidBridge.tick(server, pos)) {
@@ -48,10 +46,8 @@ public abstract class WaterloggedFluidMixin {
     @Inject(method = "spreadTo", at = @At("HEAD"), cancellable = true)
     private void elesora$protectLiquidField(LevelAccessor level, BlockPos pos, BlockState block,
                                             Direction direction, FluidState fluid, CallbackInfo callback) {
-        if (level instanceof ServerLevel server && FluidServerRuntime.active(server)) {
-            if (FluidServerRuntime.manages(server, pos)) {
-                callback.cancel();
-            }
+        if (level instanceof ServerLevel server && FluidServerRuntime.deferOldChain(server)) {
+            callback.cancel();
             return;
         }
         if (level instanceof ServerLevel server && !ContentField.get(server).cell(pos).empty()) {
