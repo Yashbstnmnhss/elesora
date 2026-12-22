@@ -1,12 +1,10 @@
 package com.agsl.elesora.presentation.client;
 
-import com.agsl.elesora.Elesora;
 import com.agsl.elesora.presentation.text.DomainBadge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,9 +12,6 @@ import java.util.List;
 public final class ClientDomainBadge implements ClientTooltipComponent {
     private static final int ICON = 16;
     private static final int TEXT_OFFSET = 20;
-    private static final ResourceLocation FOOD = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "textures/gui/tooltip/food.png");
-    private static final ResourceLocation POTION = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "textures/gui/tooltip/drink.png");
-    private static final ResourceLocation FIREWORK = ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "textures/gui/tooltip/firework.png");
     private final DomainBadge badge;
 
     public ClientDomainBadge(DomainBadge badge) {
@@ -37,15 +32,7 @@ public final class ClientDomainBadge implements ClientTooltipComponent {
     @Override
     public void renderImage(Font font, int x, int y, GuiGraphics graphics) {
         if (!badge.icon().isEmpty()) {
-            ResourceLocation texture = switch (badge.kind()) {
-                case FOOD -> FOOD;
-                case POTION -> POTION;
-                case FIREWORK -> FIREWORK;
-                case MATERIAL -> null;
-            };
-            if (texture != null) {
-                graphics.blit(texture, x, y, 0, 0, ICON, ICON, ICON, ICON);
-            }
+            graphics.renderItem(badge.icon(), x, y);
         }
         List<String> lines = lines(font);
         int textY = y + (!badge.icon().isEmpty() && lines.size() == 1 ? (ICON - font.lineHeight) / 2 : 0);
