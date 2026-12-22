@@ -78,6 +78,31 @@ class LiquidJournalTest {
     }
 
     @Test
+    void invalidAcknowledgementsDoNotReleaseHistoryOrUnconfirmedPeers() {
+        Path path = dir.resolve("ack-bounds.wal");
+        assertEquals(1, new LiquidJournal(path).commit(Map.of(LEFT, L, RIGHT, R),
+                Map.of(LEFT, MID, RIGHT, MID)));
+        var restart = new LiquidJournal(path);
+        var done = new LiquidJournal.State(1, 1, MID);
+        restart.acknowledgeLoaded(LEFT, new LiquidJournal.State(1, 2, MID));
+        assertEquals(done, restart.recover(LEFT, L));
+        restart.acknowledgeLoaded(LEFT, new LiquidJournal.State(2, 1, MID));
+        assertEquals(done, restart.recover(LEFT, L));
+        restart.acknowledgeLoaded(LEFT, new LiquidJournal.State(1, 0, MID));
+        assertEquals(done, restart.recover(LEFT, L));
+        restart.acknowledgeLoaded(LEFT, done);
+        assertEquals(L, restart.recover(LEFT, L));
+        var missing = restart.planRecovery(LEFT, Map.of(LEFT, done), 10);
+        assertEquals(LiquidJournal.RecoveryStatus.MISSING, missing.status());
+        assertEquals(List.of(RIGHT), missing.missing());
+        assertTrue(missing.updates().isEmpty());
+        restart.acknowledgeLoaded(RIGHT, done);
+        var ready = restart.planRecovery(LEFT, Map.of(LEFT, done), 10);
+        assertEquals(LiquidJournal.RecoveryStatus.READY, ready.status());
+        assertEquals(Map.of(LEFT, done), ready.updates());
+    }
+
+    @Test
     void validChecksumDoesNotMakeMalformedTransactionFieldsRecoverable() throws IOException {
         Path path = dir.resolve("malformed-fields.wal");
         assertEquals(1, new LiquidJournal(path).commit(Map.of(LEFT, L, RIGHT, R),
