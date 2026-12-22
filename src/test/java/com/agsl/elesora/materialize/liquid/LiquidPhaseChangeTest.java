@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LiquidPhaseChangeTest {
@@ -89,6 +90,23 @@ class LiquidPhaseChangeTest {
             assertEquals(0.4 * index, collected.get(gas), 1.0e-10);
         }
         assertEquals(0.0, grid.absorb(0.5, 0.5, 0.5, 1.0, gas.formula(), 1.0), 1.0e-10);
+    }
+
+    @Test
+    void debitedAcceptsExactRemovalAndRejectsMismatchOrInvalidAmounts() {
+        var cell = new ContentCell(0.8, Map.of(SOLUTE, 2.0, VOLATILE, 3.0), 300.0);
+        var remaining = cell.removeFraction(Map.of(VOLATILE, 1.5), 0.2);
+        assertTrue(LiquidPhaseChange.debited(cell, remaining, Map.of(VOLATILE, 1.5)));
+        assertFalse(LiquidPhaseChange.debited(cell, cell, Map.of(VOLATILE, 1.5)));
+        assertFalse(LiquidPhaseChange.debited(cell,
+                new ContentCell(0.0, Map.of(SOLUTE, 2.0), 300.0), Map.of()));
+        assertFalse(LiquidPhaseChange.debited(cell, remaining, Map.of(VOLATILE, 0.0)));
+        assertFalse(LiquidPhaseChange.debited(cell, remaining, Map.of(VOLATILE, -1.0)));
+        assertFalse(LiquidPhaseChange.debited(cell, remaining, Map.of(VOLATILE, Double.NaN)));
+        assertFalse(LiquidPhaseChange.debited(cell, remaining, Map.of(VOLATILE, Double.POSITIVE_INFINITY)));
+        assertFalse(LiquidPhaseChange.debited(cell, remaining, Map.of(VOLATILE, 1.49)));
+        var missing = new CompositionData("B", List.of(new ElementCount(1, 1)));
+        assertFalse(LiquidPhaseChange.debited(cell, remaining, Map.of(missing, 1.0)));
     }
 
     @Test
