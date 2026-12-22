@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.substance.serialization.RuleDefaults;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import java.util.List;
@@ -12,7 +13,8 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
                          Map<String, Anchor> anchors, Map<String, String> sounds,
                          List<Effect> effects, Evaporation evaporation,
                          Condensation condensation, Phase phase,
-                         List<ReactionAnchor> reactions, Mixing mixing, Immersion immersion) {
+                         List<ReactionAnchor> reactions, Mixing mixing, Immersion immersion,
+                         V1 v1) {
     private static final String RESOURCE = "data/elesora/rules/fluid.json";
     private static final Codec<FluidRules> STRICT_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Axes.CODEC.fieldOf("axes").forGetter(FluidRules::axes),
@@ -31,9 +33,35 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
             Condensation.CODEC.fieldOf("condensation").forGetter(FluidRules::condensation),
             Phase.CODEC.fieldOf("phase").forGetter(FluidRules::phase),
             ReactionAnchor.CODEC.listOf().fieldOf("reactions").forGetter(FluidRules::reactions),
-            Mixing.CODEC.fieldOf("mixing").forGetter(FluidRules::mixing),
-            Immersion.CODEC.fieldOf("immersion").forGetter(FluidRules::immersion)
-    ).apply(instance, FluidRules::new));
+            Extra.MAP_CODEC.forGetter(FluidRules::extra)
+    ).apply(instance, (axes, flow, motion, buoyancy, fall, canSwim, canDrown, anchors, sounds,
+                            effects, evaporation, condensation, phase, reactions, extra) ->
+            new FluidRules(axes, flow, motion, buoyancy, fall, canSwim, canDrown, anchors, sounds,
+                    effects, evaporation, condensation, phase, reactions, extra.mixing(),
+                    extra.immersion(), extra.v1())));
+
+    private record Extra(Mixing mixing, Immersion immersion, V1 v1) {
+        private static final MapCodec<Extra> MAP_CODEC = RecordCodecBuilder.mapCodec(instance ->
+                instance.group(
+                        Mixing.CODEC.fieldOf("mixing").forGetter(Extra::mixing),
+                        Immersion.CODEC.fieldOf("immersion").forGetter(Extra::immersion),
+                        V1.CODEC.optionalFieldOf("v1", V1.DEFAULT).forGetter(Extra::v1)
+                ).apply(instance, Extra::new));
+    }
+
+    private Extra extra() {
+        return new Extra(mixing, immersion, v1);
+    }
+
+    public FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy, Fall fall,
+                      boolean canSwim, boolean canDrown,
+                      Map<String, Anchor> anchors, Map<String, String> sounds,
+                      List<Effect> effects, Evaporation evaporation,
+                      Condensation condensation, Phase phase,
+                      List<ReactionAnchor> reactions, Mixing mixing, Immersion immersion) {
+        this(axes, flow, motion, buoyancy, fall, canSwim, canDrown, anchors, sounds, effects,
+                evaporation, condensation, phase, reactions, mixing, immersion, V1.DEFAULT);
+    }
 
     public static final FluidRules DEFAULT = RuleDefaults.load(RESOURCE, STRICT_CODEC);
     public static final Codec<FluidRules> CODEC = RuleDefaults.withDefaults(RESOURCE, STRICT_CODEC);
@@ -275,5 +303,99 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
                 Codec.INT.fieldOf("temperature").forGetter(Anchor::temperature),
                 Codec.INT.fieldOf("tint").forGetter(Anchor::tint)
         ).apply(instance, Anchor::new));
+    }
+
+    public record V1(World world, Trace trace, WaterRole waterRole, Interaction interaction) {
+        public static final V1 DEFAULT = new V1(World.DEFAULT, Trace.DEFAULT, WaterRole.DEFAULT,
+                Interaction.DEFAULT);
+
+        public static final Codec<V1> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                World.CODEC.optionalFieldOf("world", World.DEFAULT).forGetter(V1::world),
+                Trace.CODEC.optionalFieldOf("trace", Trace.DEFAULT).forGetter(V1::trace),
+                WaterRole.CODEC.optionalFieldOf("water_role", WaterRole.DEFAULT)
+                        .forGetter(V1::waterRole),
+                Interaction.CODEC.optionalFieldOf("interaction", Interaction.DEFAULT)
+                        .forGetter(V1::interaction)
+        ).apply(instance, V1::new));
+    }
+
+    public record World(boolean finiteWaterDefault, boolean rejectLegacyWorlds,
+                        double sourceCellVolume, boolean infiniteSourceEvents) {
+        public static final World DEFAULT = new World(true, true, 1.0, false);
+
+        public static final Codec<World> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.BOOL.optionalFieldOf("finite_water_default", DEFAULT.finiteWaterDefault())
+                        .forGetter(World::finiteWaterDefault),
+                Codec.BOOL.optionalFieldOf("reject_legacy_worlds", DEFAULT.rejectLegacyWorlds())
+                        .forGetter(World::rejectLegacyWorlds),
+                Codec.DOUBLE.optionalFieldOf("source_cell_volume", DEFAULT.sourceCellVolume())
+                        .forGetter(World::sourceCellVolume),
+                Codec.BOOL.optionalFieldOf("infinite_source_events", DEFAULT.infiniteSourceEvents())
+                        .forGetter(World::infiniteSourceEvents)
+        ).apply(instance, World::new));
+    }
+
+    public record Trace(double freezeMoles, double freezeFraction,
+                        double thawMoles, double thawFraction) {
+        public static final Trace DEFAULT = new Trace(1.0e-6, 1.0e-4, 1.0e-5, 1.0e-3);
+
+        public static final Codec<Trace> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.DOUBLE.optionalFieldOf("freeze_moles", DEFAULT.freezeMoles())
+                        .forGetter(Trace::freezeMoles),
+                Codec.DOUBLE.optionalFieldOf("freeze_fraction", DEFAULT.freezeFraction())
+                        .forGetter(Trace::freezeFraction),
+                Codec.DOUBLE.optionalFieldOf("thaw_moles", DEFAULT.thawMoles())
+                        .forGetter(Trace::thawMoles),
+                Codec.DOUBLE.optionalFieldOf("thaw_fraction", DEFAULT.thawFraction())
+                        .forGetter(Trace::thawFraction)
+        ).apply(instance, Trace::new));
+    }
+
+    public record WaterRole(double polarityWeight, double affinityWeight,
+                            double cohesionWeight, double energyWeight, double polarityScale,
+                            double additionalThreshold, int maxAdditional) {
+        public static final WaterRole DEFAULT = new WaterRole(1.0, 0.35, 0.35, 0.05, 2.0, 0.6, 3);
+
+        public static final Codec<WaterRole> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.DOUBLE.optionalFieldOf("polarity_weight", DEFAULT.polarityWeight())
+                        .forGetter(WaterRole::polarityWeight),
+                Codec.DOUBLE.optionalFieldOf("affinity_weight", DEFAULT.affinityWeight())
+                        .forGetter(WaterRole::affinityWeight),
+                Codec.DOUBLE.optionalFieldOf("cohesion_weight", DEFAULT.cohesionWeight())
+                        .forGetter(WaterRole::cohesionWeight),
+                Codec.DOUBLE.optionalFieldOf("energy_weight", DEFAULT.energyWeight())
+                        .forGetter(WaterRole::energyWeight),
+                Codec.DOUBLE.optionalFieldOf("polarity_scale", DEFAULT.polarityScale())
+                        .forGetter(WaterRole::polarityScale),
+                Codec.DOUBLE.optionalFieldOf("additional_threshold", DEFAULT.additionalThreshold())
+                        .forGetter(WaterRole::additionalThreshold),
+                Codec.INT.optionalFieldOf("max_additional", DEFAULT.maxAdditional())
+                        .forGetter(WaterRole::maxAdditional)
+        ).apply(instance, WaterRole::new));
+    }
+
+    public record Interaction(double gasConstant, double molarVolume, List<Override> overrides) {
+        public static final Interaction DEFAULT = new Interaction(8.314, 100.0, List.of());
+
+        public record Override(String first, String second, double chi) {
+            public static final Codec<Override> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                    Codec.STRING.fieldOf("first").forGetter(Override::first),
+                    Codec.STRING.fieldOf("second").forGetter(Override::second),
+                    Codec.DOUBLE.fieldOf("chi").forGetter(Override::chi)
+            ).apply(instance, Override::new));
+        }
+
+        public static final Codec<Interaction> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.DOUBLE.optionalFieldOf("gas_constant", DEFAULT.gasConstant())
+                        .forGetter(Interaction::gasConstant),
+                Codec.DOUBLE.optionalFieldOf("molar_volume", DEFAULT.molarVolume())
+                        .forGetter(Interaction::molarVolume),
+                Override.CODEC.listOf().optionalFieldOf("overrides", DEFAULT.overrides())
+                        .forGetter(Interaction::overrides)
+        ).apply(instance, Interaction::new));
+
+        public Interaction {
+            overrides = overrides == null ? List.of() : List.copyOf(overrides);
+        }
     }
 }

@@ -124,5 +124,33 @@
     "drag": 0.6,
     "air_threshold": -20,
     "drown_damage": 2.0
+  },
+  "v1": {
+    "world": {
+      "finite_water_default": true,
+      "reject_legacy_worlds": true,
+      "source_cell_volume": 1.0,
+      "infinite_source_events": false
+    },
+    "trace": {
+      "freeze_moles": 1.0e-6,
+      "freeze_fraction": 1.0e-4,
+      "thaw_moles": 1.0e-5,
+      "thaw_fraction": 1.0e-3
+    },
+    "water_role": {
+      "polarity_weight": 1.0,
+      "affinity_weight": 0.35,
+      "cohesion_weight": 0.35,
+      "energy_weight": 0.05,
+      "polarity_scale": 2.0,
+      "additional_threshold": 0.6,
+      "max_additional": 3
+    },
+    "interaction": {
+      "gas_constant": 8.314,
+      "molar_volume": 100.0,
+      "overrides": []
+    }
   }
 }
