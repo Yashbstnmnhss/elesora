@@ -388,8 +388,9 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
         ).apply(instance, WaterRole::new));
     }
 
-    public record Interaction(double gasConstant, double molarVolume, List<Override> overrides) {
-        public static final Interaction DEFAULT = new Interaction(8.314, 100.0, List.of());
+    public record Interaction(double gasConstant, double molarVolume, List<Override> overrides,
+                              double criticalChi) {
+        public static final Interaction DEFAULT = new Interaction(8.314, 100.0, List.of(), 2.0);
 
         public record Override(String first, String second, double chi) {
             public static final Codec<Override> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -405,8 +406,14 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
                 Codec.DOUBLE.optionalFieldOf("molar_volume", DEFAULT.molarVolume())
                         .forGetter(Interaction::molarVolume),
                 Override.CODEC.listOf().optionalFieldOf("overrides", DEFAULT.overrides())
-                        .forGetter(Interaction::overrides)
+                        .forGetter(Interaction::overrides),
+                Codec.DOUBLE.optionalFieldOf("critical_chi", DEFAULT.criticalChi())
+                        .forGetter(Interaction::criticalChi)
         ).apply(instance, Interaction::new));
+
+        public Interaction(double gasConstant, double molarVolume, List<Override> overrides) {
+            this(gasConstant, molarVolume, overrides, DEFAULT.criticalChi());
+        }
 
         public Interaction {
             overrides = overrides == null ? List.of() : List.copyOf(overrides);
