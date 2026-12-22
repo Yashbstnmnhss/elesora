@@ -620,3 +620,6 @@ h1-inventory-transfer	src/test/java/com/agsl/elesora/materialize/InventoryTransf
 h1-journal-frame-budget	docs/work/h1-journal-frame-budget-test.md	LiquidJournalTest 22/22 incl 64/65 member budget 2026-12-22 (see docs/work/h1-journal-frame-budget-test.md)
 h1-journal-frame-budget	src/main/java/com/agsl/elesora/materialize/liquid/LiquidJournal.java	LiquidJournalTest 22/22 incl 64/65 member budget 2026-12-22 (see docs/work/h1-journal-frame-budget-test.md)
 h1-journal-frame-budget	src/test/java/com/agsl/elesora/materialize/liquid/LiquidJournalTest.java	LiquidJournalTest 22/22 incl 64/65 member budget 2026-12-22 (see docs/work/h1-journal-frame-budget-test.md)
+h1-journal-commit-reject	docs/work/h1-journal-commit-reject-test.md	LiquidJournalTest 23/23 incl empty/mismatch/empty-after/future-revision rejects 2026-12-22 (see docs/work/h1-journal-commit-reject-test.md)
+h1-journal-commit-reject	src/main/java/com/agsl/elesora/materialize/liquid/LiquidJournal.java	LiquidJournalTest 23/23 incl empty/mismatch/empty-after/future-revision rejects 2026-12-22 (see docs/work/h1-journal-commit-reject-test.md)
+h1-journal-commit-reject	src/test/java/com/agsl/elesora/materialize/liquid/LiquidJournalTest.java	LiquidJournalTest 23/23 incl empty/mismatch/empty-after/future-revision rejects 2026-12-22 (see docs/work/h1-journal-commit-reject-test.md)

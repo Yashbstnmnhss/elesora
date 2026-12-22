@@ -951,6 +951,23 @@ class LiquidJournalTest {
         assertTrue(plan.missing().isEmpty());
     }
 
+    @Test
+    void commitRejectsEmptyMismatchedEmptyAfterAndFutureRevisionInputs() throws IOException {
+        Path path = dir.resolve("reject-inputs.wal");
+        var journal = new LiquidJournal(path);
+        Map<BlockPos, LiquidJournal.State> before = Map.of(LEFT, L, RIGHT, R);
+        Map<BlockPos, ContentCell> after = Map.of(LEFT, MID, RIGHT, MID);
+        assertEquals(0, journal.commit(Map.of(), Map.of()));
+        assertEquals(0, journal.commit(before, Map.of(LEFT, MID)));
+        assertEquals(0, journal.commit(before, Map.of(LEFT, MID, RIGHT, ContentCell.EMPTY)));
+        assertEquals(0, journal.commit(Map.of(LEFT, new LiquidJournal.State(1, 5, FULL), RIGHT, R), after));
+        assertFalse(Files.exists(path));
+        assertEquals(1, journal.commit(before, after));
+        assertTrue(Files.exists(path));
+        var recovered = new LiquidJournal(path).recover(LEFT, L);
+        assertEquals(new LiquidJournal.State(1, 1, MID), recovered);
+    }
+
     private static Map<BlockPos, LiquidJournal.State> advanceStates(
             Map<BlockPos, ContentCell> cells, long revision, List<BlockPos> positions) {
         Map<BlockPos, LiquidJournal.State> states = new LinkedHashMap<>();
