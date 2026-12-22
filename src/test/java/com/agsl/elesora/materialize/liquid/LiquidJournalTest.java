@@ -923,6 +923,49 @@ class LiquidJournalTest {
     }
 
     @Test
+    void corruptPrefixWithTruncatedTailKeepsOriginalStatesAndBlocksAppend() throws IOException {
+        Path path = dir.resolve("corrupt-prefix-truncated-tail.wal");
+        List<BlockPos> positions = List.of(WEST, CENTER, EAST);
+        Map<BlockPos, LiquidJournal.State> s0 = beforeStates();
+        Map<BlockPos, ContentCell> first = afterCells();
+        Map<BlockPos, ContentCell> second = new LinkedHashMap<>();
+        second.put(WEST, new ContentCell(1.1, mixed(0.3, 1.7, 0.2), 410.0));
+        second.put(CENTER, new ContentCell(1.6, mixed(0.6, 0.1, 1.8), 430.0));
+        second.put(EAST, new ContentCell(2.2, mixed(1.1, 0.9, 0.0), 450.0));
+        Map<BlockPos, ContentCell> third = new LinkedHashMap<>();
+        third.put(WEST, new ContentCell(1.9, mixed(0.8, 0.4, 1.3), 465.0));
+        third.put(CENTER, new ContentCell(0.9, mixed(1.4, 0.0, 0.6), 485.0));
+        third.put(EAST, new ContentCell(2.8, mixed(0.2, 1.6, 1.5), 505.0));
+        Map<BlockPos, LiquidJournal.State> s1 = advanceStates(first, 1, positions);
+        Map<BlockPos, LiquidJournal.State> s2 = advanceStates(second, 2, positions);
+        var journal = new LiquidJournal(path);
+        assertEquals(1, journal.commit(s0, first));
+        long firstEnd = Files.size(path);
+        assertEquals(2, journal.commit(s1, second));
+        long secondEnd = Files.size(path);
+        assertEquals(3, journal.commit(s2, third));
+        byte[] full = Files.readAllBytes(path);
+        int thirdSize = full.length - (int) secondEnd;
+        for (int extra : List.of(0, 1, 15, 16, thirdSize - 1)) {
+            byte[] combined = Arrays.copyOf(full, (int) secondEnd + extra);
+            combined[(int) firstEnd + 12] ^= 1;
+            Files.write(path, combined);
+            var damaged = new LiquidJournal(path);
+            assertEquals(0, damaged.commit(s2, third));
+            assertArrayEquals(combined, Files.readAllBytes(path));
+            for (BlockPos pos : positions) {
+                assertSame(s0.get(pos), damaged.recover(pos, s0.get(pos)));
+                assertSame(s1.get(pos), damaged.recover(pos, s1.get(pos)));
+                assertSame(s2.get(pos), damaged.recover(pos, s2.get(pos)));
+            }
+            var unavailable = damaged.planRecovery(WEST, s0, 10);
+            assertEquals(LiquidJournal.RecoveryStatus.UNAVAILABLE, unavailable.status());
+            assertTrue(unavailable.updates().isEmpty());
+            assertTrue(unavailable.missing().isEmpty());
+        }
+    }
+
+    @Test
     void commitRejectsMoreThanSixtyFourMembersAndAcceptsSixtyFour() throws IOException {
         Path path = dir.resolve("budget-members.wal");
         var journal = new LiquidJournal(path);
