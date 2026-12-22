@@ -345,10 +345,6 @@ public final class BindingTooltip {
                     SubstanceText.formula(formula, shares, GRAY), FAINT));
         }
         addDetails(tooltip, entry);
-        if (entry.massUnstable()) {
-            tooltip.add(Component.translatable("elesora.tooltip.non_synthesis")
-                    .withStyle(ChatFormatting.RED));
-        }
     }
 
     private static void addPartsSummary(List<Component> tooltip, List<String> parts) {
@@ -385,6 +381,10 @@ public final class BindingTooltip {
                     PaletteHolder.get().phaseColor(phase)));
         } else {
             tooltip.add(SubstanceText.phase(SubstanceText.unknown(), GRAY));
+        }
+        if (entry.massUnstable()) {
+            tooltip.add(Component.translatable("elesora.tooltip.non_synthesis")
+                    .withStyle(ChatFormatting.RED));
         }
     }
 
