@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.PlayerFluidExchange;
+import com.agsl.elesora.materialize.liquid.compat.FluidBucketCompat;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.content.ElesoraComponents;
@@ -43,8 +44,7 @@ public final class LiquidBucketInteraction {
             return;
         }
         if (FluidServerRuntime.deferOldChain(level)) {
-            event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.FAIL);
+            FluidBucketCompat.useItem(event);
             return;
         }
         Player player = event.getEntity();
@@ -106,7 +106,7 @@ public final class LiquidBucketInteraction {
             return InteractionResult.PASS;
         }
         if (FluidServerRuntime.deferOldChain(server) && held.getItem() instanceof BucketItem) {
-            return InteractionResult.FAIL;
+            return FluidBucketCompat.use(server, pos, player, hand, face);
         }
         ResourceLocation heldId = BuiltInRegistries.ITEM.getKey(held.getItem());
         if (heldId == null) {
