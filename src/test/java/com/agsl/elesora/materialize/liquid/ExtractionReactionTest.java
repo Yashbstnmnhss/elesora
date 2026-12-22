@@ -4,6 +4,7 @@ import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.ElementVariantKey;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.resources.ResourceLocation;
@@ -14,8 +15,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ExtractionReactionTest {
@@ -23,6 +26,7 @@ class ExtractionReactionTest {
     private static final ExtractionRules ORIGINAL_EXTRACTION = ExtractionRules.Holder.get();
     private static final ResourceLocation A = ResourceLocation.parse("elesora:test_extract_a");
     private static final ResourceLocation B = ResourceLocation.parse("elesora:test_extract_b");
+    private static final ResourceLocation C = ResourceLocation.parse("elesora:test_extract_c");
 
     @AfterEach
     void restore() {
@@ -174,6 +178,137 @@ class ExtractionReactionTest {
         ContentCell split = new ContentCell(1.0, Map.of(a, 2.0, b, 1.0), 300.0);
         assertEquals(0.5, LiquidReaction.reactLayers(null, null, split, table(),
                 List.of(layer(a, 1), layer(b, 1), layer(a, 1))).moles().get(b), 1e-9);
+    }
+
+    @Test
+    void phaseDistributionDrivesTwoSidedVaporizationAcrossRuleOrders() {
+        ElementTable table = table();
+        List<ElementCount> nonpolarCounts = List.of(new ElementCount(0, 2));
+        List<ElementCount> polarCounts = List.of(new ElementCount(1, 1), new ElementCount(2, 1));
+        CompositionStore.put(A, nonpolarCounts);
+        CompositionStore.put(B, polarCounts);
+        CompositionData nonpolar = new CompositionData("A2", nonpolarCounts);
+        CompositionData polar = new CompositionData("BC", polarCounts);
+        Map<CompositionData, Double> moles = new LinkedHashMap<>();
+        moles.put(nonpolar, 4.0);
+        moles.put(polar, 4.0);
+        ContentCell before = new ContentCell(1.0, moles, 300.0);
+        PhaseDistribution.Result distribution = PhaseDistribution.of(table, before);
+        List<LiquidLayers.Layer> layers = LiquidLayers.of(table, before);
+        assertEquals(2, distribution.phases().size());
+        assertEquals(distribution.phases().size(), layers.size());
+        for (int index = 0; index < distribution.phases().size(); index++) {
+            PhaseDistribution.Phase phase = distribution.phases().get(index);
+            assertFalse(phase.amounts().containsKey(nonpolar) && phase.amounts().containsKey(polar));
+            assertEquals(phase.amounts(), layers.get(index).amounts());
+            System.out.println("H1-EXTRACT-PHASE|vapor|layer=" + index + "|amounts=" + phase.amounts());
+        }
+        var vaporA = new FluidRules.ReactionAnchor(A.toString(), B.toString(), "hard",
+                0.0, 1.0, 1.0, "a", false);
+        var vaporB = new FluidRules.ReactionAnchor(A.toString(), B.toString(), "hard",
+                0.0, 1.0, 1.0, "b", false);
+        FluidRules.set(withAnchors(List.of(vaporA, vaporB)));
+        ContentCell forward = LiquidReaction.react(null, null, before, table);
+        FluidRules.set(withAnchors(List.of(vaporB, vaporA)));
+        ContentCell reverse = LiquidReaction.react(null, null, before, table);
+        assertEquals(forward, reverse);
+        assertEquals(0.0, forward.moles().getOrDefault(nonpolar, 0.0), 1.0e-9);
+        assertEquals(0.0, forward.moles().getOrDefault(polar, 0.0), 1.0e-9);
+        assertTrue(forward.empty());
+        assertEquals(0.0, forward.volume(), 1.0e-9);
+        Map<CompositionData, Double> gasIncrease = vaporized(before, forward);
+        assertEquals(4.0, gasIncrease.get(nonpolar), 1.0e-9);
+        assertEquals(4.0, gasIncrease.get(polar), 1.0e-9);
+        assertAtomsBalanced(before, forward, gasIncrease);
+        System.out.println("H1-EXTRACT-PHASE|vapor|beforeAtoms=" + before.atomMoles()
+                + "|afterAtoms=" + forward.atomMoles() + "|gasIncrease=" + gasIncrease);
+    }
+
+    @Test
+    void phaseDistributionDrivesSameSpeciesDimerAcrossPartitionedLayers() {
+        ElementTable table = table();
+        List<ElementCount> nonpolarCounts = List.of(new ElementCount(0, 2));
+        List<ElementCount> polarCounts = List.of(new ElementCount(1, 1), new ElementCount(2, 1));
+        List<ElementCount> soluteCounts = List.of(new ElementCount(0, 1), new ElementCount(1, 1));
+        CompositionStore.put(A, nonpolarCounts);
+        CompositionStore.put(B, polarCounts);
+        CompositionStore.put(C, soluteCounts);
+        CompositionData nonpolar = new CompositionData("A2", nonpolarCounts);
+        CompositionData polar = new CompositionData("BC", polarCounts);
+        CompositionData solute = new CompositionData("AB", soluteCounts);
+        Map<CompositionData, Double> moles = new LinkedHashMap<>();
+        moles.put(nonpolar, 4.0);
+        moles.put(polar, 4.0);
+        moles.put(solute, 1.0);
+        ContentCell before = new ContentCell(1.0, moles, 300.0);
+        PhaseDistribution.Result distribution = PhaseDistribution.of(table, before);
+        List<LiquidLayers.Layer> layers = LiquidLayers.of(table, before);
+        assertEquals(2, distribution.phases().size());
+        assertEquals(distribution.phases().size(), layers.size());
+        double partitioned = 0.0;
+        int soluteLayers = 0;
+        for (int index = 0; index < distribution.phases().size(); index++) {
+            PhaseDistribution.Phase phase = distribution.phases().get(index);
+            assertEquals(phase.amounts(), layers.get(index).amounts());
+            double portion = phase.amounts().getOrDefault(solute, 0.0);
+            if (portion > 1.0e-6) {
+                soluteLayers++;
+            }
+            partitioned += portion;
+            System.out.println("H1-EXTRACT-PHASE|dimer|layer=" + index + "|amounts=" + phase.amounts());
+        }
+        assertEquals(2, soluteLayers);
+        assertEquals(1.0, partitioned, 1.0e-9);
+        var dimerization = new FluidRules.ReactionAnchor(C.toString(), C.toString(), "hard",
+                0.0, 1.0, 1.0, "a", true);
+        FluidRules.set(withAnchors(List.of(dimerization)));
+        ContentCell after = LiquidReaction.react(null, null, before, table);
+        List<ElementCount> doubled = new ArrayList<>(soluteCounts);
+        doubled.addAll(soluteCounts);
+        GasSubstance substance = GasSubstance.of(table, doubled);
+        CompositionData dimer = new CompositionData(substance.formula(), substance.counts());
+        assertEquals(0.0, after.moles().getOrDefault(solute, 0.0), 1.0e-9);
+        assertEquals(0.5, after.moles().getOrDefault(dimer, 0.0), 1.0e-9);
+        assertEquals(4.0, after.moles().getOrDefault(nonpolar, 0.0), 1.0e-9);
+        assertEquals(4.0, after.moles().getOrDefault(polar, 0.0), 1.0e-9);
+        assertEquals(before.volume(), after.volume(), 1.0e-9);
+        assertAtomsBalanced(before, after, Map.of());
+        System.out.println("H1-EXTRACT-PHASE|dimer|beforeAtoms=" + before.atomMoles()
+                + "|afterAtoms=" + after.atomMoles() + "|gasIncrease=" + Map.of());
+    }
+
+    private static Map<CompositionData, Double> vaporized(ContentCell before, ContentCell after) {
+        Map<CompositionData, Double> moved = new LinkedHashMap<>();
+        for (Map.Entry<CompositionData, Double> entry : before.moles().entrySet()) {
+            double remaining = after.moles().getOrDefault(entry.getKey(), 0.0);
+            double amount = entry.getValue() - remaining;
+            if (amount > 1.0e-12) {
+                moved.put(entry.getKey(), amount);
+            }
+        }
+        return moved;
+    }
+
+    private static void assertAtomsBalanced(ContentCell before, ContentCell after,
+                                            Map<CompositionData, Double> gasIncrease) {
+        Map<ElementVariantKey, Double> beforeAtoms = before.atomMoles();
+        Map<ElementVariantKey, Double> afterAtoms = after.atomMoles();
+        Map<ElementVariantKey, Double> gasAtoms = new LinkedHashMap<>();
+        for (Map.Entry<CompositionData, Double> entry : gasIncrease.entrySet()) {
+            for (ElementCount atom : entry.getKey().counts()) {
+                gasAtoms.merge(ElementVariantKey.of(atom), atom.count() * entry.getValue(), Double::sum);
+            }
+        }
+        TreeSet<ElementVariantKey> keys = new TreeSet<>();
+        keys.addAll(beforeAtoms.keySet());
+        keys.addAll(afterAtoms.keySet());
+        keys.addAll(gasAtoms.keySet());
+        for (ElementVariantKey key : keys) {
+            double expected = beforeAtoms.getOrDefault(key, 0.0);
+            double actual = afterAtoms.getOrDefault(key, 0.0) + gasAtoms.getOrDefault(key, 0.0);
+            assertEquals(expected, actual, Math.max(1.0e-12, Math.abs(expected) * 1.0e-9),
+                    "atom balance for " + key);
+        }
     }
 
     private static FluidRules retainAnchor() {
