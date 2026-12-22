@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -15,6 +16,7 @@ import java.util.function.IntFunction;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class H1DropExchangePlanTest {
@@ -250,5 +252,88 @@ class H1DropExchangePlanTest {
                     missingList.putLong("id", 3L);
                     assertRejected(missingList, history.one(), stateAt(1), preset);
                 });
+    }
+
+    @Test
+    void emptyHistoryIsAValidBoundaryAndPlansBothDirections() {
+        var history = history();
+        var empty = new CompoundTag();
+        var emptyEntries = new CompoundTag();
+        emptyEntries.put("entries", new ListTag());
+        var preset = Map.of(SLOT_OTHER, state("preset", 5));
+        var forward = new TreeMap<>(preset);
+        assertTrue(PlayerFluidExchange.plan(history.one(), empty, forward, stateAt(0)));
+        assertEquals(Map.of(SLOT_A, state("A", 1), SLOT_B, state("B", 1), SLOT_OTHER, state("preset", 5)),
+                forward);
+        var backward = new TreeMap<Integer, CompoundTag>();
+        assertTrue(PlayerFluidExchange.plan(emptyEntries, history.one(), backward, stateAt(1)));
+        assertEquals(Map.of(SLOT_A, state("A", 0), SLOT_B, state("B", 0)), backward);
+        var unchanged = new TreeMap<>(preset);
+        assertFalse(PlayerFluidExchange.plan(empty, emptyEntries, unchanged, index -> {
+            throw new AssertionError("empty history must not read slots");
+        }));
+        assertEquals(preset, unchanged);
+        assertEquals(1L, entry(append(empty, changes(change(SLOT_A, state("A", 0), state("A", 1)))), 0)
+                .getLong("id"));
+        assertEquals(1L, entry(append(emptyEntries, changes(change(SLOT_A, state("A", 0), state("A", 1)))), 0)
+                .getLong("id"));
+    }
+
+    @Test
+    void nonPositiveIdsAreRejectedAndMaxLongBoundaryIsReadOnly() {
+        var history = history();
+        var preset = Map.of(SLOT_OTHER, state("preset", 5));
+        for (long invalid : List.of(0L, -1L, Long.MIN_VALUE)) {
+            var badWorld = history.three().copy();
+            entry(badWorld, 2).putLong("id", invalid);
+            assertRejected(badWorld, history.one(), stateAt(1), preset);
+            assertRejectedEmpty(badWorld, history.one(), stateAt(1));
+            var badLocal = history.one().copy();
+            entry(badLocal, 0).putLong("id", invalid);
+            assertRejected(history.three(), badLocal, stateAt(0), preset);
+        }
+        var badMiddle = history.three().copy();
+        entry(badMiddle, 1).putLong("id", -7L);
+        assertRejected(badMiddle, history.one(), stateAt(1), preset);
+
+        var nearMax = history.one().copy();
+        entry(nearMax, 0).putLong("id", Long.MAX_VALUE - 1);
+        var maxWorld = nearMax.copy();
+        var maxRow = new CompoundTag();
+        maxRow.putLong("id", Long.MAX_VALUE);
+        maxRow.put("slots", changes(change(SLOT_A, state("A", 1), state("A", 2))));
+        entries(maxWorld).add(maxRow);
+        var forward = new TreeMap<>(preset);
+        assertTrue(PlayerFluidExchange.plan(maxWorld, nearMax, forward, stateAt(1)));
+        assertEquals(Map.of(SLOT_A, state("A", 2), SLOT_OTHER, state("preset", 5)), forward);
+        var backward = new TreeMap<Integer, CompoundTag>();
+        assertTrue(PlayerFluidExchange.plan(nearMax, maxWorld, backward, stateAt(2)));
+        assertEquals(Map.of(SLOT_A, state("A", 1)), backward);
+        assertThrows(ArithmeticException.class,
+                () -> append(maxWorld, changes(change(SLOT_A, state("A", 2), state("A", 3)))));
+        assertEquals(2, entries(maxWorld).size());
+        assertEquals(Long.MAX_VALUE, entry(maxWorld, 1).getLong("id"));
+    }
+
+    @Test
+    void malformedHistoryListElementTypesAreRejectedWithoutStaging() {
+        var history = history();
+        var preset = Map.of(SLOT_OTHER, state("preset", 5));
+        var badEntries = new CompoundTag();
+        var strings = new ListTag();
+        strings.add(StringTag.valueOf("corrupt"));
+        badEntries.put("entries", strings);
+        assertRejected(badEntries, history.one(), stateAt(1), preset);
+        assertRejectedEmpty(badEntries, history.one(), stateAt(1));
+        assertRejected(history.three(), badEntries, stateAt(0), preset);
+
+        var corruptSlots = history.one().copy();
+        entry(corruptSlots, 0).putString("slots", "corrupt");
+        assertRejected(corruptSlots, new CompoundTag(), stateAt(0), preset);
+        assertRejected(new CompoundTag(), corruptSlots, stateAt(1), preset);
+        var emptySlots = history.one().copy();
+        entry(emptySlots, 0).put("slots", new ListTag());
+        assertRejected(emptySlots, new CompoundTag(), stateAt(0), preset);
+        assertRejected(new CompoundTag(), emptySlots, stateAt(1), preset);
     }
 }
