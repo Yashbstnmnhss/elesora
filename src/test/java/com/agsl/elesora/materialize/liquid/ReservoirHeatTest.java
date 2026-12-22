@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ReservoirHeatTest {
@@ -127,5 +128,54 @@ class ReservoirHeatTest {
         Set<Integer> elements = state.composition().counts().stream()
                 .map(ElementCount::elementIndex).collect(Collectors.toSet());
         assertEquals(Set.of(0, 1), elements);
+    }
+
+    @Test
+    void stateNormalizesFractionsAndRejectsNoOpInjectionsAndExtractions() {
+        CompositionData first = new CompositionData("A", List.of(new ElementCount(0, 1)));
+        CompositionData second = new CompositionData("B", List.of(new ElementCount(1, 1)));
+        CompositionData zero = new CompositionData("Z", List.of(new ElementCount(2, 1)));
+        Map<CompositionData, Double> species = new LinkedHashMap<>();
+        species.put(first, 2.0);
+        species.put(second, 6.0);
+        species.put(zero, 0.0);
+        var state = new ReservoirHeat.State(800.0, 4.0, 10.0, 300.0, 10.0, 0.5, species);
+        assertEquals(2, state.species().size());
+        assertEquals(0.25, state.species().get(first), 1.0e-12);
+        assertEquals(0.75, state.species().get(second), 1.0e-12);
+        assertEquals(1.0, state.species().values().stream()
+                .mapToDouble(Double::doubleValue).sum(), 1.0e-12);
+        assertEquals(second, state.dominant());
+
+        assertSame(state, state.inject(null, 1.0, 400.0));
+        assertSame(state, state.inject(CompositionData.EMPTY, 1.0, 400.0));
+        assertSame(state, state.inject(first, 0.0, 400.0));
+        assertSame(state, state.inject(first, -1.0, 400.0));
+
+        for (double requested : List.of(0.0, -1.0)) {
+            var none = state.extract(requested);
+            assertSame(state, none.state());
+            assertEquals(0.0, none.volume(), 0.0);
+            assertEquals(0.0, none.heat(), 0.0);
+            assertEquals(CompositionData.EMPTY, none.composition());
+        }
+        var extraction = state.extract(0.5);
+        assertEquals(0.5, extraction.volume(), 1.0e-12);
+        assertEquals(100.0, extraction.heat(), 1.0e-12);
+        assertEquals(3.5, extraction.state().volume(), 1.0e-12);
+        assertEquals(700.0, extraction.state().heat(), 1.0e-12);
+
+        var zeroVolume = new ReservoirHeat.State(0.0, 0.0, 10.0, 300.0, 10.0, 0.5, species);
+        assertSame(zeroVolume, zeroVolume.extract(1.0).state());
+        var emptySpecies = new ReservoirHeat.State(0.0, 4.0, 10.0, 300.0, 10.0, 0.5, Map.of());
+        assertSame(emptySpecies, emptySpecies.extract(1.0).state());
+    }
+
+    @Test
+    void backfillRejectsNullEmptyTailAndNonNumericCoordinates() {
+        assertNull(ReservoirHeat.backfill(null));
+        assertNull(ReservoirHeat.backfill("elesora:water|"));
+        assertNull(ReservoirHeat.backfill("elesora:water|body:a,b,c"));
+        assertNull(ReservoirHeat.backfill("elesora:water|not-a-long"));
     }
 }
