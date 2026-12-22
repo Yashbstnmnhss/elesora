@@ -617,3 +617,6 @@ merged-baseline-snapshot	src/test/java/com/agsl/elesora/materialize/liquid/Liqui
 h1-inventory-transfer	docs/work/h1-inventory-transfer-tests.md	InventoryTransferTest extended to 5/5 2026-12-22 (see docs/work/h1-inventory-transfer-tests.md)
 h1-inventory-transfer	src/main/java/com/agsl/elesora/materialize/InventoryTransfer.java	InventoryTransferTest extended to 5/5 2026-12-22 (see docs/work/h1-inventory-transfer-tests.md)
 h1-inventory-transfer	src/test/java/com/agsl/elesora/materialize/InventoryTransferTest.java	InventoryTransferTest extended to 5/5 2026-12-22 (see docs/work/h1-inventory-transfer-tests.md)
+h1-journal-frame-budget	docs/work/h1-journal-frame-budget-test.md	LiquidJournalTest 22/22 incl 64/65 member budget 2026-12-22 (see docs/work/h1-journal-frame-budget-test.md)
+h1-journal-frame-budget	src/main/java/com/agsl/elesora/materialize/liquid/LiquidJournal.java	LiquidJournalTest 22/22 incl 64/65 member budget 2026-12-22 (see docs/work/h1-journal-frame-budget-test.md)
+h1-journal-frame-budget	src/test/java/com/agsl/elesora/materialize/liquid/LiquidJournalTest.java	LiquidJournalTest 22/22 incl 64/65 member budget 2026-12-22 (see docs/work/h1-journal-frame-budget-test.md)

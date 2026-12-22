@@ -922,6 +922,35 @@ class LiquidJournalTest {
         System.out.println("WAL3 conflictPlan=" + plan.status());
     }
 
+    @Test
+    void commitRejectsMoreThanSixtyFourMembersAndAcceptsSixtyFour() throws IOException {
+        Path path = dir.resolve("budget-members.wal");
+        var journal = new LiquidJournal(path);
+        Map<BlockPos, LiquidJournal.State> before = new LinkedHashMap<>();
+        Map<BlockPos, ContentCell> after = new LinkedHashMap<>();
+        for (int i = 0; i < 65; i++) {
+            BlockPos pos = new BlockPos(i, 64, 0);
+            before.put(pos, new LiquidJournal.State(1, 0, FULL));
+            after.put(pos, LOW);
+        }
+        assertEquals(0, journal.commit(before, after));
+        assertFalse(Files.exists(path));
+        Map<BlockPos, LiquidJournal.State> sixtyFourBefore = new LinkedHashMap<>();
+        Map<BlockPos, ContentCell> sixtyFourAfter = new LinkedHashMap<>();
+        for (int i = 0; i < 64; i++) {
+            BlockPos pos = new BlockPos(i, 64, 0);
+            sixtyFourBefore.put(pos, before.get(pos));
+            sixtyFourAfter.put(pos, after.get(pos));
+        }
+        assertEquals(1, journal.commit(sixtyFourBefore, sixtyFourAfter));
+        assertTrue(Files.size(path) > 0);
+        var plan = new LiquidJournal(path).planRecovery(new BlockPos(0, 64, 0), sixtyFourBefore, 10);
+        assertEquals(LiquidJournal.RecoveryStatus.READY, plan.status());
+        assertEquals(64, plan.updates().size());
+        assertEquals(new LiquidJournal.State(1, 1, LOW), plan.updates().get(new BlockPos(63, 64, 0)));
+        assertTrue(plan.missing().isEmpty());
+    }
+
     private static Map<BlockPos, LiquidJournal.State> advanceStates(
             Map<BlockPos, ContentCell> cells, long revision, List<BlockPos> positions) {
         Map<BlockPos, LiquidJournal.State> states = new LinkedHashMap<>();
