@@ -252,6 +252,57 @@ class FluidCheckpointTest {
     }
 
     @Test
+    void checkpointRejectsWrongVersionAndMissingSections() {
+        var wrongLegacy = versionOneSave();
+        wrongLegacy.putInt("version", 2);
+        assertThrows(IllegalStateException.class, () -> FluidCheckpoint.migrateVersionOne(
+                wrongLegacy, null, new HeatLedger(), new ContentLedger()));
+        for (int version : List.of(0, 1, 3)) {
+            var wrongCurrent = versionTwoSave();
+            wrongCurrent.putInt("version", version);
+            assertThrows(IllegalStateException.class, () -> FluidCheckpoint.load(wrongCurrent, null));
+        }
+        for (String section : List.of("field", "reservoirs", "gas")) {
+            var legacyMissing = versionOneSave();
+            legacyMissing.remove(section);
+            assertThrows(IllegalStateException.class, () -> FluidCheckpoint.migrateVersionOne(
+                    legacyMissing, null, new HeatLedger(), new ContentLedger()));
+            var currentMissing = versionTwoSave();
+            currentMissing.remove(section);
+            assertThrows(IllegalStateException.class, () -> FluidCheckpoint.load(currentMissing, null));
+        }
+        for (String pair : List.of("field:cells", "reservoirs:states", "gas:nodes")) {
+            String[] path = pair.split(":");
+            var legacyMissing = versionOneSave();
+            legacyMissing.getCompound(path[0]).remove(path[1]);
+            assertThrows(IllegalStateException.class, () -> FluidCheckpoint.migrateVersionOne(
+                    legacyMissing, null, new HeatLedger(), new ContentLedger()));
+            var currentMissing = versionTwoSave();
+            currentMissing.getCompound(path[0]).remove(path[1]);
+            assertThrows(IllegalStateException.class, () -> FluidCheckpoint.load(currentMissing, null));
+        }
+    }
+
+    @Test
+    void malformedOwnerHistoryIsPreservedAndNeverTreatedAsEmpty() {
+        var legacy = versionOneSave();
+        var exchanges = new CompoundTag();
+        exchanges.putString("player", "corrupt");
+        legacy.put("exchanges", exchanges);
+        var migrated = FluidCheckpoint.migrateVersionOne(legacy, null,
+                new HeatLedger(), new ContentLedger());
+        assertFalse(migrated.historyValid("player"));
+        assertTrue(migrated.historyValid("other"));
+        var saved = migrated.save(new CompoundTag(), null);
+        assertEquals("corrupt", saved.getCompound("exchanges").getString("player"));
+        var reloaded = FluidCheckpoint.load(saved, null);
+        assertFalse(reloaded.historyValid("player"));
+        assertTrue(reloaded.historyValid("other"));
+        assertEquals("corrupt", reloaded.save(new CompoundTag(), null)
+                .getCompound("exchanges").getString("player"));
+    }
+
+    @Test
     void innerInventoryEntryCorruptionRejectsOrIsRecordedAsDefect() {
         var badFieldVariant = versionOneSave();
         badFieldVariant.getCompound("field").getList("cells", Tag.TAG_COMPOUND).getCompound(0)
