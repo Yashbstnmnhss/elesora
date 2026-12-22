@@ -6,6 +6,7 @@ import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
 import com.agsl.elesora.presentation.SubstanceTint;
 import com.agsl.elesora.presentation.text.LiquidLayerChips;
 import com.agsl.elesora.substance.element.ElementTable;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,6 +56,7 @@ public final class LiquidLayerTooltip {
         if (layer.species().size() == 1) {
             return layer.species().getFirst().formula();
         }
-        return layer.species().size() + " species";
+        return Component.translatable("elesora.tooltip.liquid.layer_species",
+                layer.species().size()).getString();
     }
 }

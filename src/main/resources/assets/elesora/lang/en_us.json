@@ -71,6 +71,7 @@
     "elesora.tooltip.element": "%s ×%s (%s%%)",
     "elesora.tooltip.details": "Details",
     "elesora.tooltip.layers": "Layers: %s",
+    "elesora.tooltip.liquid.layer_species": "%s species",
     "elesora.tooltip.temperature": "Temperature: %s K",
     "elesora.part.head": "Head",
     "elesora.part.handle": "Handle",

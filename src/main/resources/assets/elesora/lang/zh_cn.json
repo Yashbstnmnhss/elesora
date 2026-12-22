@@ -69,6 +69,7 @@
     "elesora.tooltip.element": "%s ×%s（%s%%）",
     "elesora.tooltip.details": "详情",
     "elesora.tooltip.layers": "层数：%s",
+    "elesora.tooltip.liquid.layer_species": "%s 种",
     "elesora.tooltip.temperature": "温度：%s K",
     "elesora.part.head": "头",
     "elesora.part.handle": "柄",

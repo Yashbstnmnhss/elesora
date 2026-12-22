@@ -138,7 +138,7 @@ public final class LiquidFieldRenderer {
                         if (top - bottom <= 1.0e-4) {
                             continue;
                         }
-                        int color = waterTint(level, pos, layer.tint());
+                        int color = waterTint(level, pos, layer.tint(), cell.water());
                         float red = ((color >> 16) & 0xFF) / 255.0F;
                         float green = ((color >> 8) & 0xFF) / 255.0F;
                         float blue = (color & 0xFF) / 255.0F;
@@ -205,7 +205,7 @@ public final class LiquidFieldRenderer {
         for (int index = 0; index < layers.size(); index++) {
             var layer = layers.get(index);
             double top = Math.min(1.0, bottom + layer.height());
-            int color = waterTint(level, pos, layer.tint());
+            int color = waterTint(level, pos, layer.tint(), cell.water());
             float red = ((color >> 16) & 0xFF) / 255.0F;
             float green = ((color >> 8) & 0xFF) / 255.0F;
             float blue = (color & 0xFF) / 255.0F;
@@ -219,7 +219,7 @@ public final class LiquidFieldRenderer {
     private static void drawNatural(VertexConsumer consumer, PoseStack.Pose pose,
                                     ClientLevel level, Vec3 camera) {
         for (BlockPos pos : NaturalWaterlogged.positions()) {
-            int tint = waterTint(level, pos, FluidRules.get().anchor("neutral").tint());
+            int tint = waterTint(level, pos, FluidRules.get().anchor("neutral").tint(), true);
             float red = ((tint >> 16) & 0xFF) / 255.0F;
             float green = ((tint >> 8) & 0xFF) / 255.0F;
             float blue = (tint & 0xFF) / 255.0F;            if (LiquidFieldState.has(pos)
@@ -233,6 +233,7 @@ public final class LiquidFieldRenderer {
             if (!ContentCapacity.containedVoid(state, level, pos)) {
                 continue;
             }
+            light = LevelRenderer.getLightColor(level, pos);
             VoxelShape shape = state.getShape(level, pos);
             if (shape.isEmpty()) {
                 continue;
@@ -375,11 +376,11 @@ public final class LiquidFieldRenderer {
         }
     }
 
-    private static int waterTint(ClientLevel level, BlockPos pos, int fallback) {
-        int neutral = FluidRules.get().anchor("neutral").tint();
-        if (fallback != neutral) {
+    private static int waterTint(ClientLevel level, BlockPos pos, int fallback, boolean water) {
+        if (!water) {
             return fallback;
         }
+        int neutral = FluidRules.get().anchor("neutral").tint();
         int biome = BiomeColors.getAverageWaterColor(level, pos);
         return biome < 0 ? neutral : biome;
     }
