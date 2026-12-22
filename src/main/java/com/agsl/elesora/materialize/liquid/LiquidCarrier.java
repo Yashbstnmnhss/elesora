@@ -23,21 +23,23 @@ public final class LiquidCarrier {
         if (stack.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             return InteractionResult.FAIL;
         }
-        ContentCell cell = LiquidFieldManager.cell(level, pos);
+        NativeLiquidBridge.prepareInteraction(level, pos);
+        ContentCell cell = level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
+                ? holder.cell() : LiquidFieldManager.cell(level, pos);
         if (cell.empty()) {
-            Reservoir.Extraction extraction = Reservoir.extract(level, pos,
+            Reservoir.Extraction extraction = Reservoir.extractMixture(level, pos,
                     LiquidVolume.FULL);
             if (extraction == null) {
                 return InteractionResult.PASS;
             }
-            stack.set(ElesoraComponents.COMPOSITION.get(), extraction.sample().composition());
+            stack.set(ElesoraComponents.COMPOSITION.get(), sampleOf(extraction.cell()));
             stack.set(ElesoraComponents.CONTENT_CELL.get(),
                     extraction.cell());
             level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS,
                     1.0F, 1.0F);
             return InteractionResult.CONSUME;
         }
-        ContentCell removed = LiquidFieldManager.remove(level, pos, LiquidVolume.FULL);
+        ContentCell removed = LiquidFieldManager.takeLayer(level, pos, 1.0, LiquidVolume.FULL, true);
         if (removed.empty()) {
             return InteractionResult.PASS;
         }
@@ -60,8 +62,10 @@ public final class LiquidCarrier {
         if (cell == null || cell.empty()) {
             return InteractionResult.PASS;
         }
-        boolean injected = Reservoir.inject(level, pos, cell);
-        if (injected || LiquidFieldManager.canHold(level, pos)) {
+        NativeLiquidBridge.prepareInteraction(level, pos);
+        boolean reservoir = Reservoir.entryAt(level, pos) != null;
+        boolean injected = reservoir && Reservoir.inject(level, pos, cell);
+        if (injected || !reservoir && LiquidFieldManager.canHold(level, pos)) {
             ContentCell left = injected ? ContentCell.EMPTY : LiquidFieldManager.insert(level, pos, cell);
             if (left.empty()) {
                 stack.remove(ElesoraComponents.COMPOSITION.get());

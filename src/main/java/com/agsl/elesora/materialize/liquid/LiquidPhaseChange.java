@@ -3,6 +3,8 @@ package com.agsl.elesora.materialize.liquid;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
+import com.agsl.elesora.materialize.gas.engine.GasParcel;
+import com.agsl.elesora.materialize.gas.engine.PlasmaEvolution;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.core.BlockPos;
@@ -72,6 +74,9 @@ public final class LiquidPhaseChange {
 
     private static boolean deposit(ServerLevel level, BlockPos pos, ElementTable table,
                                    Map<CompositionData, Double> vapor, double temperature, BooleanSupplier consume) {
+        if (!FieldManager.state(level).gasPassage(pos, pos.above())) {
+            return false;
+        }
         Map<GasSubstance, Double> batch = new LinkedHashMap<>();
         vapor.forEach((key, n) -> batch.merge(GasSubstance.of(table, key.identity()), n, Double::sum));
         return FieldManager.state(level).gasGrid().tryDeposit(pos.getX(), pos.getY() + 1, pos.getZ(),
@@ -79,18 +84,38 @@ public final class LiquidPhaseChange {
     }
 
     static boolean vaporize(ServerLevel level, BlockPos pos, ElementTable table,
-                            Transfer split, double temperature, Predicate<ContentCell> consume) {
+                            Transfer split, Predicate<ContentCell> consume) {
         if (split.vapor().isEmpty()) {
             return false;
         }
+        double latent = latentEnergy(split);
+        ContentCell remaining = split.remaining();
+        Map<GasSubstance, GasParcel> gas = new LinkedHashMap<>();
+        split.vapor().forEach((species, amount) -> gas.merge(GasSubstance.of(table, species.identity()),
+                new GasParcel(amount, 0.0), GasParcel::merge));
+        double initialHeat = HeatCapacity.of(table, split.source()) * split.source().temperature();
+        double liquidCapacity = HeatCapacity.of(table, remaining);
+        double gasCapacity = PlasmaEvolution.capacity(gas, table);
+        double capacity = liquidCapacity + gasCapacity;
+        double available = initialHeat - latent;
+        if (!(capacity > 0.0) || !(gasCapacity > 0.0) || !Double.isFinite(available)) {
+            return false;
+        }
+        double temperature = available / capacity;
+        HeatRules rules = HeatRules.Holder.get();
+        if (!Double.isFinite(temperature) || temperature < rules.min() || temperature > rules.max()) {
+            return false;
+        }
+        ContentCell cooled = remaining.empty() ? ContentCell.EMPTY : remaining.withTemperature(temperature);
+        return deposit(level, pos, table, split.vapor(), temperature, () -> consume.test(cooled));
+    }
+
+    static double latentEnergy(Transfer split) {
         double atomMoles = 0.0;
         for (var entry : split.vapor().entrySet()) {
             atomMoles += entry.getValue() * atoms(entry.getKey().counts());
         }
-        ContentCell remaining = split.remaining();
-        ContentCell cooled = remaining.empty() ? ContentCell.EMPTY
-                : remaining.withTemperature(remaining.temperature() - latentDelta(table, remaining, atomMoles));
-        return deposit(level, pos, table, split.vapor(), temperature, () -> consume.test(cooled));
+        return LatentHeat.energy(atomMoles);
     }
 
     static double latentDelta(ElementTable table, ContentCell cell, double atomMoles) {

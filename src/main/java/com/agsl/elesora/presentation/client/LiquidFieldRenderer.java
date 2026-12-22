@@ -6,6 +6,7 @@ import com.agsl.elesora.materialize.liquid.ContentCapacity;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.LiquidVolume;
 import com.agsl.elesora.materialize.liquid.Wetting;
+import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -23,6 +24,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -89,15 +91,19 @@ public final class LiquidFieldRenderer {
             BlockPos pos = new BlockPos(cell.x(), cell.y(), cell.z());
             BlockState state = level.getBlockState(pos);
             VoxelShape shape = state.getShape(level, pos);
-            if (shape.isEmpty()) {
+            if (shape.isEmpty() && !state.hasProperty(BlockStateProperties.WATERLOGGED)) {
+                if (state.isAir() || state.getBlock() instanceof LiquidBlock
+                        && !(state.getBlock() instanceof SubstanceLiquidBlock)) {
+                    light = LevelRenderer.getLightColor(level, pos);
+                    freeLiquid(consumer, poseStack.last(), level, pos, cell);
+                }
                 continue;
             }
             light = LevelRenderer.getLightColor(level, pos);
             int tint = cell.tint();
             double voidFraction = ContentCapacity.voidFraction(level, pos, state);
             boolean partial = voidFraction > 0.0 && voidFraction < 0.999;
-            boolean contained = (state.hasProperty(BlockStateProperties.WATERLOGGED)
-                    && state.getValue(BlockStateProperties.WATERLOGGED)) || partial;
+            boolean contained = state.hasProperty(BlockStateProperties.WATERLOGGED) || partial;
             boolean absorbent = AbsorbentSpec.Holder.match(state.getBlock()) != null;
             double capacity = Math.max(1.0e-9, ContentCapacity.of(level, pos));
             double fill = Math.max(0.0, Math.min(1.0, cell.volume() / capacity));
@@ -186,6 +192,28 @@ public final class LiquidFieldRenderer {
         buffers.endBatch();
         poseStack.popPose();
         RenderSystem.enableCull();
+    }
+
+    private static void freeLiquid(VertexConsumer consumer, PoseStack.Pose pose, ClientLevel level,
+                                   BlockPos pos, LiquidFieldPayload.Cell cell) {
+        List<LiquidFieldPayload.Layer> layers = cell.layers();
+        if (layers.isEmpty()) {
+            layers = List.of(new LiquidFieldPayload.Layer(cell.volume(), cell.tint()));
+        }
+        double bottom = 0.0;
+        double volume = Math.max(1.0e-6, cell.volume());
+        for (int index = 0; index < layers.size(); index++) {
+            var layer = layers.get(index);
+            double top = Math.min(1.0, bottom + layer.height());
+            int color = waterTint(level, pos, layer.tint());
+            float red = ((color >> 16) & 0xFF) / 255.0F;
+            float green = ((color >> 8) & 0xFF) / 255.0F;
+            float blue = (color & 0xFF) / 255.0F;
+            List<Integer> rims = index == layers.size() - 1 ? rims(layers, index, volume) : List.of();
+            box(consumer, pose, pos, 0.0, 0.0, 1.0, 1.0, bottom, top - bottom, 1.0,
+                    red, green, blue, 0.55F, rims);
+            bottom = top;
+        }
     }
 
     private static void drawNatural(VertexConsumer consumer, PoseStack.Pose pose,

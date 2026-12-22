@@ -12,6 +12,7 @@
   "ambient_relax": 0.02,
   "conduction": 0.25,
   "biot_max": 0.1,
+  "insulation_multiplier": 0.15,
   "nucleation": {
     "prefactor": 1000.0,
     "barrier_scale": 1.0,

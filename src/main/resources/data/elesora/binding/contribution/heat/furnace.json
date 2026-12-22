@@ -1,0 +1,8 @@
+{
+  "id": "elesora:heat_furnace",
+  "type": "elesora:heat",
+  "mode": "process",
+  "blocks": ["minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker"],
+  "state": {"lit": "true"},
+  "outputs": {"power": 70.0, "falloff": 2.0}
+}

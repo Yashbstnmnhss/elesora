@@ -44,13 +44,15 @@ public final class ReservoirBody {
     }
 
     public static void invalidate(ServerLevel level, BlockPos pos) {
-        if (level == null || pos == null) {
+        if (level == null || pos == null || !level.hasChunkAt(pos)) {
             return;
         }
         boolean touchesFluid = !level.getFluidState(pos).isEmpty();
         if (!touchesFluid) {
             for (Direction direction : Direction.values()) {
-                if (!level.getFluidState(pos.relative(direction)).isEmpty()) {
+                BlockPos neighbor = pos.relative(direction);
+                if (level.hasChunkAt(neighbor) && !level.isOutsideBuildHeight(neighbor)
+                        && !level.getFluidState(neighbor).isEmpty()) {
                     touchesFluid = true;
                     break;
                 }
@@ -71,7 +73,7 @@ public final class ReservoirBody {
     }
 
     public static Body body(ServerLevel level, BlockPos pos, ReservoirRules.Entry entry) {
-        if (level == null || pos == null || entry == null) {
+        if (level == null || pos == null || entry == null || !level.hasChunkAt(pos)) {
             return new Body(entry == null ? "" : entry.fluid(), "", List.of(), true, 0, 0);
         }
         long now = level.getGameTime();
@@ -102,7 +104,8 @@ public final class ReservoirBody {
         boolean large = false;
         while (!queue.isEmpty()) {
             BlockPos current = queue.poll();
-            if (!Reservoir.matches(level.getFluidState(current), entry.fluid())) {
+            if (!level.hasChunkAt(current) || level.isOutsideBuildHeight(current)
+                    || !Reservoir.matches(level.getFluidState(current), entry.fluid())) {
                 continue;
             }
             if (!visited.add(current.asLong())) {
@@ -201,12 +204,16 @@ public final class ReservoirBody {
         int baseX = SectionPos.sectionToBlockCoord(SectionPos.x(section));
         int baseY = SectionPos.sectionToBlockCoord(SectionPos.y(section));
         int baseZ = SectionPos.sectionToBlockCoord(SectionPos.z(section));
+        if (!level.hasChunkAt(new BlockPos(baseX, baseY, baseZ))) {
+            return 0;
+        }
         int hash = 1;
         for (int x = 0; x < 16; x++) {
             for (int y = 0; y < 16; y++) {
                 for (int z = 0; z < 16; z++) {
                     BlockPos pos = new BlockPos(baseX + x, baseY + y, baseZ + z);
-                    if (Reservoir.matches(level.getFluidState(pos), entry.fluid())) {
+                    if (!level.isOutsideBuildHeight(pos)
+                            && Reservoir.matches(level.getFluidState(pos), entry.fluid())) {
                         hash = hash * 31 + (x << 8 | y << 4 | z);
                     }
                 }
@@ -270,7 +277,9 @@ public final class ReservoirBody {
                     inner = new BlockPos(baseX + first, baseY + second, z);
                 }
                 BlockPos outer = inner.offset(stepX, stepY, stepZ);
-                if (Reservoir.matches(level.getFluidState(inner), entry.fluid())
+                if (level.hasChunkAt(inner) && level.hasChunkAt(outer)
+                        && !level.isOutsideBuildHeight(inner) && !level.isOutsideBuildHeight(outer)
+                        && Reservoir.matches(level.getFluidState(inner), entry.fluid())
                         && Reservoir.matches(level.getFluidState(outer), entry.fluid())) {
                     return true;
                 }

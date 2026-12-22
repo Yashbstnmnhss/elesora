@@ -1,0 +1,5 @@
+{
+  "kind": "physical",
+  "base": "minecraft:raw_iron",
+  "members": ["minecraft:raw_iron_block"]
+}

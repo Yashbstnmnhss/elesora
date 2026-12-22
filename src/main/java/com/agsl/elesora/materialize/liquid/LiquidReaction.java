@@ -75,8 +75,8 @@ public final class LiquidReaction {
             if (entry == null) {
                 continue;
             }
-            CompositionData boundary = speciesOf(entry.composition().toString());
-            if (boundary == null) {
+            ReservoirHeat.State stored = ReservoirHeat.state(level, entry, other);
+            if (stored == null || stored.volume() <= 0.0) {
                 continue;
             }
             if (faces == null) {
@@ -86,8 +86,40 @@ public final class LiquidReaction {
             }
             var neighbor = level.getBlockState(other);
             double height = level.getFluidState(other).getAmount() / (double) LiquidVolume.LEVELS;
-            faces.add(boundaries.computeIfAbsent(boundary, key -> new double[layers.size()]),
-                    direction, height, neighbor.getShape(level, other).toAabbs());
+            ContentCell surface = Reservoir.surface(table, stored, Math.min(height, stored.volume()));
+            var otherLayers = LiquidLayers.of(table, surface);
+            if (otherLayers.isEmpty()) {
+                continue;
+            }
+            var otherShape = neighbor.getShape(level, other).toAabbs();
+            if (direction.getAxis().isHorizontal()) {
+                double[][] areas = faces.contactAreas(new WettedFaces(otherLayers, otherShape), direction);
+                for (int j = 0; j < otherLayers.size(); j++) {
+                    var layer = otherLayers.get(j);
+                    var portion = new ContentCell(layer.volume(), layer.amounts(), surface.temperature());
+                    for (var part : LiquidLayers.volumeShares(table, portion).entrySet()) {
+                        double[] boundary = boundaries.computeIfAbsent(part.getKey(), key -> new double[layers.size()]);
+                        for (int i = 0; i < layers.size(); i++) {
+                            boundary[i] = Math.min(1.0, boundary[i] + areas[i][j] * part.getValue());
+                        }
+                    }
+                }
+            } else {
+                if (direction == Direction.DOWN && height < 1.0 - 1.0e-9) {
+                    continue;
+                }
+                int index = direction == Direction.DOWN ? otherLayers.size() - 1 : 0;
+                var layer = otherLayers.get(index);
+                var portion = new ContentCell(layer.volume(), layer.amounts(), surface.temperature());
+                double[] areas = new double[layers.size()];
+                faces.add(areas, direction, 1.0, otherShape);
+                for (var part : LiquidLayers.volumeShares(table, portion).entrySet()) {
+                    double[] boundary = boundaries.computeIfAbsent(part.getKey(), key -> new double[layers.size()]);
+                    for (int i = 0; i < layers.size(); i++) {
+                        boundary[i] = Math.min(1.0, boundary[i] + areas[i] * part.getValue());
+                    }
+                }
+            }
         }
         return reactLayers(level, pos, cell, table, layers, boundaries);
     }
@@ -427,6 +459,12 @@ public final class LiquidReaction {
         if (id == null) {
             warnMissing(item, item);
             return null;
+        }
+        for (ReservoirRules.Entry rule : ReservoirRules.Holder.get().reservoirs()) {
+            if (rule.composition().equals(id)) {
+                CompositionData contents = ReservoirHeat.compositionOf(rule);
+                return contents.empty() ? null : contents;
+            }
         }
         List<ElementCount> counts = CompositionStore.get(id);
         if (counts.isEmpty()) {

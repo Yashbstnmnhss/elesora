@@ -1,7 +1,6 @@
 package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.binding.CompositionData;
-import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.materialize.FluidCheckpoint;
 import com.agsl.elesora.materialize.FluidPart;
@@ -16,17 +15,66 @@ import net.neoforged.neoforge.common.FarmlandWaterManager;
 import net.neoforged.neoforge.common.ticket.AABBTicket;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.WeakHashMap;
 
 public final class ContentField extends FluidPart {
 
     private static final String CELLS = "cells";
+    private static final String DISPLACED = "displaced";
+    private static final String NATIVE_OWNERS = "native_owners";
+    private static final Map<ServerLevel, ContentField> ACTIVE = new WeakHashMap<>();
 
-    private final Map<BlockPos, ContentCell> cells = new TreeMap<>();
+    private List<BlockPos> orderedPositions;
+    private final TreeSet<BlockPos> gravitySources = new TreeSet<>();
+
+    void queueGravity(BlockPos pos) {
+        gravitySources.add(pos.immutable());
+    }
+
+    void cancelGravity(BlockPos pos) {
+        gravitySources.remove(pos);
+    }
+
+    boolean gravityQueued(BlockPos pos) {
+        return gravitySources.contains(pos);
+    }
+
+    TreeSet<BlockPos> takeGravitySources() {
+        var sources = new TreeSet<>(gravitySources);
+        gravitySources.clear();
+        return sources;
+    }
+
+    private final Set<BlockPos> transported = new HashSet<>();
+    private long transportTick = Long.MIN_VALUE;
+
+    boolean transported(ServerLevel level, BlockPos pos) {
+        return transportTick == level.getGameTime() && transported.contains(pos);
+    }
+
+    void markTransport(ServerLevel level, BlockPos pos) {
+        if (transportTick != level.getGameTime()) {
+            transported.clear();
+            transportTick = level.getGameTime();
+        }
+        transported.add(pos.immutable());
+    }
+
+    private final TreeMap<BlockPos, ContentCell> cells = new TreeMap<>();
+    private final TreeMap<BlockPos, ArrayDeque<ContentCell>> displaced = new TreeMap<>();
+    private record NativeOwner(String fluid, String reservoir) {}
+
+    private final Map<BlockPos, NativeOwner> nativeOwners = new TreeMap<>();
 
     private final Map<BlockPos, Irrigation> irrigation = new TreeMap<>();
 
@@ -39,7 +87,7 @@ public final class ContentField extends FluidPart {
             if (rule.irrigationRadius() <= 0) {
                 continue;
             }
-            List<ElementCount> source = CompositionStore.get(rule.composition());
+            List<ElementCount> source = ReservoirHeat.compositionOf(rule).counts();
             if (source.isEmpty()) {
                 continue;
             }
@@ -82,7 +130,17 @@ public final class ContentField extends FluidPart {
     }
 
     public static ContentField get(ServerLevel level) {
-        return FluidCheckpoint.get(level).field();
+        ContentField current = ACTIVE.get(level);
+        if (current != null) {
+            return current;
+        }
+        ContentField field = FluidCheckpoint.get(level).field();
+        ACTIVE.put(level, field);
+        return field;
+    }
+
+    public static ContentField active(ServerLevel level) {
+        return ACTIVE.get(level);
     }
 
     public static CompoundTag writeCell(ContentCell cell) {
@@ -119,6 +177,24 @@ public final class ContentField extends FluidPart {
             BlockPos pos = BlockPos.of(entry.getLong("pos"));
             field.cells.put(pos, readCell(entry));
         }
+        ListTag pending = tag.getList(DISPLACED, Tag.TAG_COMPOUND);
+        for (int index = 0; index < pending.size(); index++) {
+            CompoundTag entry = pending.getCompound(index);
+            ContentCell cell = readCell(entry);
+            if (!cell.empty()) {
+                field.displaced.computeIfAbsent(BlockPos.of(entry.getLong("pos")), ignored -> new ArrayDeque<>())
+                        .add(cell);
+            }
+        }
+        ListTag owners = tag.getList(NATIVE_OWNERS, Tag.TAG_COMPOUND);
+        for (int index = 0; index < owners.size(); index++) {
+            CompoundTag entry = owners.getCompound(index);
+            String fluid = entry.getString("fluid");
+            if (!fluid.isEmpty()) {
+                field.nativeOwners.put(BlockPos.of(entry.getLong("pos")),
+                        new NativeOwner(fluid, entry.getString("reservoir")));
+            }
+        }
         return field;
     }
 
@@ -126,14 +202,36 @@ public final class ContentField extends FluidPart {
         return cells.getOrDefault(pos, ContentCell.EMPTY);
     }
 
+    public boolean nativeOwned(BlockPos pos) {
+        return nativeOwners.containsKey(pos);
+    }
+
+    String nativeFluid(BlockPos pos) {
+        NativeOwner owner = nativeOwners.get(pos);
+        return owner == null ? null : owner.fluid();
+    }
+
+    String nativeReservoir(BlockPos pos) {
+        NativeOwner owner = nativeOwners.get(pos);
+        return owner == null ? "" : owner.reservoir();
+    }
+
+    void claimNative(BlockPos pos, String fluid, String reservoir) {
+        nativeOwners.put(pos.immutable(), new NativeOwner(fluid, reservoir));
+        setDirty();
+    }
+
     public void put(BlockPos pos, ContentCell cell) {
         if (cell == null || cell.empty()) {
             if (cells.remove(pos) != null) {
+                orderedPositions = null;
                 setDirty();
             }
             return;
         }
-        cells.put(pos.immutable(), cell);
+        if (cells.put(pos.immutable(), cell) == null) {
+            orderedPositions = null;
+        }
         setDirty();
     }
 
@@ -146,8 +244,71 @@ public final class ContentField extends FluidPart {
         }
     }
 
+    List<BlockPos> after(BlockPos cursor, int budget) {
+        int count = Math.min(cells.size(), budget);
+        List<BlockPos> positions = new ArrayList<>(count);
+        if (count == 0) {
+            return positions;
+        }
+        BlockPos next = cursor == null ? cells.firstKey() : cells.higherKey(cursor);
+        while (positions.size() < count) {
+            if (next == null) {
+                next = cells.firstKey();
+            }
+            positions.add(next);
+            next = cells.higherKey(next);
+        }
+        return positions;
+    }
+
+    List<BlockPos> positions() {
+        if (orderedPositions == null) {
+            orderedPositions = List.copyOf(cells.keySet());
+        }
+        return orderedPositions;
+    }
+
     public Map<BlockPos, ContentCell> snapshot() {
         return Collections.unmodifiableMap(new TreeMap<>(cells));
+    }
+
+    void holdDisplaced(BlockPos pos, ContentCell cell) {
+        if (!cell.empty()) {
+            displaced.computeIfAbsent(pos.immutable(), ignored -> new ArrayDeque<>()).add(cell);
+            setDirty();
+        }
+    }
+
+    Map<BlockPos, List<ContentCell>> displacedSnapshot() {
+        Map<BlockPos, List<ContentCell>> result = new TreeMap<>();
+        displaced.forEach((pos, cells) -> result.put(pos, List.copyOf(cells)));
+        return Collections.unmodifiableMap(result);
+    }
+
+    BlockPos nextDisplaced(BlockPos cursor) {
+        if (displaced.isEmpty()) {
+            return null;
+        }
+        BlockPos next = cursor == null ? null : displaced.higherKey(cursor);
+        return next == null ? displaced.firstKey() : next;
+    }
+
+    ContentCell displacedHead(BlockPos pos) {
+        return displaced.get(pos).getFirst();
+    }
+
+    void settleDisplaced(BlockPos pos, ContentCell rest) {
+        var queue = displaced.get(pos);
+        ContentCell original = queue.removeFirst();
+        if (!rest.empty()) {
+            queue.addLast(rest);
+        }
+        if (queue.isEmpty()) {
+            displaced.remove(pos);
+        }
+        if (rest != original) {
+            setDirty();
+        }
     }
 
     public int size() {
@@ -157,7 +318,12 @@ public final class ContentField extends FluidPart {
     public void clear() {
         irrigation.values().forEach(area -> area.ticket().invalidate());
         irrigation.clear();
+        orderedPositions = null;
+        gravitySources.clear();
+        transported.clear();
         cells.clear();
+        displaced.clear();
+        nativeOwners.clear();
         setDirty();
     }
 
@@ -170,6 +336,24 @@ public final class ContentField extends FluidPart {
             list.add(cell);
         }
         tag.put(CELLS, list);
+        ListTag pending = new ListTag();
+        displaced.forEach((pos, cells) -> {
+            for (ContentCell cell : cells) {
+                CompoundTag entry = writeCell(cell);
+                entry.putLong("pos", pos.asLong());
+                pending.add(entry);
+            }
+        });
+        tag.put(DISPLACED, pending);
+        ListTag owners = new ListTag();
+        nativeOwners.forEach((pos, owner) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putLong("pos", pos.asLong());
+            entry.putString("fluid", owner.fluid());
+            entry.putString("reservoir", owner.reservoir());
+            owners.add(entry);
+        });
+        tag.put(NATIVE_OWNERS, owners);
         return tag;
     }
 }

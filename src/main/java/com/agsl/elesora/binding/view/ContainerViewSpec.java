@@ -7,7 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 
 public record ContainerViewSpec(ResourceLocation id, ResourceLocation shell, String reader,
-                                String name, JsonElement predicate) {
+                                String name, JsonElement predicate, boolean fluidCarrier) {
     public static DataResult<ContainerViewSpec> decode(JsonElement element) {
         try {
             var object = element.getAsJsonObject();
@@ -27,7 +27,8 @@ public record ContainerViewSpec(ResourceLocation id, ResourceLocation shell, Str
                 reader = value.has("type") ? value.get("type").getAsString() : reader;
                 name = value.has("name") ? value.get("name").getAsString() : null;
             }
-            return DataResult.success(new ContainerViewSpec(id, shell, reader, name, when));
+            boolean fluidCarrier = object.has("fluid_carrier") && object.get("fluid_carrier").getAsBoolean();
+            return DataResult.success(new ContainerViewSpec(id, shell, reader, name, when, fluidCarrier));
         } catch (RuntimeException error) {
             return DataResult.error(() -> "bad container view: " + error.getMessage());
         }

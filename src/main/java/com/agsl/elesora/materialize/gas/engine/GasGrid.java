@@ -43,7 +43,6 @@ public final class GasGrid {
     private double buoyancy = 0.6;
     private double atmosphereDensity = 0.5;
     private double criticalAmount = 0.006;
-    private double throttleCooling = 0.0;
     private double ambientPressure = GasRules.DEFAULT.ambientPressure();
     private double minFreeVolume = GasRules.DEFAULT.minFreeVolume();
 
@@ -158,12 +157,16 @@ public final class GasGrid {
     }
 
     public static double partialPressure(GasParcel parcel, double temperature, double volume) {
-        return parcel.moles() * temperature * gasConstant()
-                / Math.max(GasRulesHolder.get().minFreeVolume(), volume);
+        return idealPressure(parcel.moles(), temperature,
+                Math.max(GasRulesHolder.get().minFreeVolume(), volume));
     }
 
     public static double pressure(double amount, double temperature) {
-        return amount * temperature * gasConstant();
+        return idealPressure(amount, temperature, 1.0);
+    }
+
+    private static double idealPressure(double moles, double temperature, double volume) {
+        return moles * temperature * gasConstant() / volume;
     }
 
     private static List<Body> mergeBodies(List<Body> bodies) {
@@ -313,7 +316,6 @@ public final class GasGrid {
         setBuoyancy(rules.buoyancy());
         setAtmosphereDensity(rules.atmosphereDensity());
         setCriticalAmount(rules.criticalAmount());
-        setThrottleCooling(rules.throttleCooling());
         ambientPressure = Math.max(0.0, rules.ambientPressure());
         minFreeVolume = Math.max(0.002, Math.min(0.5, rules.minFreeVolume()));
     }
@@ -326,8 +328,8 @@ public final class GasGrid {
         this.decayPerTick = Math.max(0.0, Math.min(0.5, decayPerTick));
     }
 
+    @Deprecated
     public void setThrottleCooling(double throttleCooling) {
-        this.throttleCooling = Math.max(0.0, Math.min(20.0, throttleCooling));
     }
 
     public void setDiffusion(double diffusion) {
@@ -778,6 +780,16 @@ public final class GasGrid {
     }
 
     public void tick(double ambientTemperature, Conductance conductance, Volume volume) {
+        tick(ambientTemperature, conductance, volume, node -> ambientTemperature, 0.15);
+    }
+
+    public void tick(double ambientTemperature, Conductance conductance, Volume volume,
+                     ToDoubleFunction<Node> thermalSource, double relaxation) {
+        tick(ambientTemperature, conductance, volume, thermalSource, node -> relaxation);
+    }
+
+    public void tick(double ambientTemperature, Conductance conductance, Volume volume,
+                     ToDoubleFunction<Node> thermalSource, ToDoubleFunction<Node> relaxation) {
         tickHeatExchange = 0.0;
         if (nodes.isEmpty()) {
             volumes.clear();
@@ -802,8 +814,12 @@ public final class GasGrid {
                 continue;
             }
             Map<GasSubstance, GasParcel> parts = scaleParts(node.parts(), scale);
-            double temperature = node.temperature()
-                    + (ambientTemperature - node.temperature()) * 0.15;
+            double localTemperature = thermalSource == null ? ambientTemperature : thermalSource.applyAsDouble(node);
+            double requestedRate = relaxation == null ? 0.0 : relaxation.applyAsDouble(node);
+            double rate = Double.isFinite(requestedRate) ? Math.clamp(requestedRate, 0.0, 1.0) : 0.0;
+            double temperature = Double.isFinite(localTemperature) && localTemperature > 0.0
+                    ? node.temperature() + (localTemperature - node.temperature()) * rate
+                    : node.temperature();
             ElementTable table = ElementTableHolder.get();
             if (table != null) {
                 double before = PlasmaEvolution.internalEnergy(node, table);
@@ -825,6 +841,12 @@ public final class GasGrid {
         nodes.putAll(next);
         advect(ambientTemperature, conductance);
         entrain(ambientTemperature, conductance);
+        if (volume != null) {
+            for (Node node : nodes.values()) {
+                volumes.computeIfAbsent(key(node.x(), node.y(), node.z()), ignored ->
+                        Math.max(minFreeVolume, Math.min(1.0, volume.at(node.x(), node.y(), node.z()))));
+            }
+        }
     }
 
     public double tickHeatExchange() {
@@ -892,7 +914,7 @@ public final class GasGrid {
                 }
                 Map<GasSubstance, GasParcel> parts = scaleParts(source.parts(),
                         moved / source.amount());
-                move(next, source, tx, node.y(), tz, parts, node.temperature(), ambient);
+                move(next, source, tx, node.y(), tz, parts, ambient);
             }
         }
         nodes.clear();
@@ -981,7 +1003,7 @@ public final class GasGrid {
                 }
                 Map<GasSubstance, GasParcel> parts = scaleParts(source.parts(),
                         moved / source.amount());
-                move(next, source, tx, ty, tz, parts, node.temperature(), ambient);
+                move(next, source, tx, ty, tz, parts, ambient);
             }
         }
         nodes.clear();
@@ -990,10 +1012,11 @@ public final class GasGrid {
     }
 
     private void move(Map<Long, Node> next, Node source, int x, int y, int z,
-                      Map<GasSubstance, GasParcel> requested, double temperature, double ambient) {
+                      Map<GasSubstance, GasParcel> requested, double ambient) {
         Node target = next.get(key(x, y, z));
         if (unavailable.blocked(x, y, z) || paused.containsKey(key(x, y, z))
-                || target == source || (target == null && next.size() >= budget) || !Double.isFinite(temperature)) {
+                || target == source || (target == null && next.size() >= budget)
+                || !Double.isFinite(source.temperature())) {
             return;
         }
         Map<GasSubstance, GasParcel> accepted = new LinkedHashMap<>();
@@ -1018,14 +1041,7 @@ public final class GasGrid {
         if (!(amount > 0.0) || !Double.isFinite(amount + (target == null ? 0.0 : target.amount()))) {
             return;
         }
-        ElementTable table = ElementTableHolder.get();
-        if (table != null) {
-            double exchange = PlasmaEvolution.capacity(accepted, table) * (temperature - source.temperature());
-            if (Double.isFinite(exchange)) {
-                tickHeatExchange += exchange;
-            }
-        }
-        mergeInto(next, x, y, z, amount, temperature, accepted, ambient);
+        mergeInto(next, x, y, z, amount, source.temperature(), accepted, ambient);
         subtract(next, source, accepted);
     }
 
@@ -1039,6 +1055,9 @@ public final class GasGrid {
     }
 
     private void diffuse(Node node, Map<Long, Node> next, double ambient, Conductance conductance) {
+        if (!(node.temperature() > 0.0) || !Double.isFinite(node.temperature())) {
+            return;
+        }
         boolean isolatedTrace = node.amount() < MIN_TRANSFER && isolated(node);
         for (int[] direction : DIRECTIONS) {
             int tx = node.x() + direction[0];
@@ -1060,6 +1079,8 @@ public final class GasGrid {
             double thermal = Math.pow(Math.max(0.4, Math.min(2.0, ambient / 300.0)), 1.5);
             double mobility = Math.max(0.35, Math.min(2.2,
                     1.0 / Math.sqrt(Math.max(0.15, node.density()) / 0.5)));
+            double sourceVolume = volumeAt(node.x(), node.y(), node.z());
+            double targetVolume = volumeAt(tx, ty, tz);
 
             Map<GasSubstance, GasParcel> moved = new LinkedHashMap<>();
             double movedAmount = 0.0;
@@ -1067,8 +1088,10 @@ public final class GasGrid {
                 GasSubstance substance = entry.getKey();
                 GasParcel parcel = entry.getValue();
                 GasParcel targetParcel = target == null ? null : target.parts().get(substance);
-                double targetMoles = targetParcel == null ? 0.0 : targetParcel.moles();
-                double partMove = Math.max(0.0, parcel.moles() - targetMoles) * diffusion * 0.5
+                double equivalentMoles = targetParcel == null ? 0.0
+                        : targetParcel.moles() * target.temperature() / node.temperature()
+                        * sourceVolume / targetVolume;
+                double partMove = Math.max(0.0, parcel.moles() - equivalentMoles) * diffusion * 0.5
                         * conductanceValue * mobility * thermal;
                 partMove += parcel.moles() * turbulence * conductanceValue;
                 if (bulk > 0.0 && node.amount() > 0.0) {
@@ -1101,11 +1124,9 @@ public final class GasGrid {
             if (!(movedAmount > 0.0) || (target == null && movedAmount < MIN_TRANSFER && !isolatedTrace)) {
                 continue;
             }
-            double movedTemperature = node.temperature()
-                    - throttleCooling * Math.max(0.0, sourcePressure - targetPressure);
             Node source = next.get(key(node.x(), node.y(), node.z()));
             if (source != null) {
-                move(next, source, tx, ty, tz, moved, movedTemperature, ambient);
+                move(next, source, tx, ty, tz, moved, ambient);
             }
         }
     }
@@ -1122,7 +1143,7 @@ public final class GasGrid {
             }
             total += node.amount();
         }
-        return Math.round(total * 100.0) / 100.0;
+        return total;
     }
 
     public double samplePart(int color, double x, double y, double z, double radius) {
@@ -1137,7 +1158,7 @@ public final class GasGrid {
             }
             total += partMoles(node, color);
         }
-        return Math.round(total * 100.0) / 100.0;
+        return total;
     }
 
     public double totalPart(int color) {
@@ -1190,8 +1211,7 @@ public final class GasGrid {
     }
 
     public double pressureOf(Node node) {
-        return node.amount() * node.temperature() * gasConstant()
-                / volumeAt(node.x(), node.y(), node.z());
+        return idealPressure(node.amount(), node.temperature(), volumeAt(node.x(), node.y(), node.z()));
     }
 
     public Map<String, Double> speciesAt(double x, double y, double z, double radius) {
@@ -1231,8 +1251,8 @@ public final class GasGrid {
                 for (var entry : node.parts().entrySet()) {
                     double moles = entry.getValue().moles()
                             - (neutralOnly ? entry.getValue().ionizedMoles() : 0.0);
-                    result.merge(entry.getKey(), Math.max(0.0, moles) * node.temperature() * gasConstant()
-                            / volumeAt(node.x(), node.y(), node.z()), Double::sum);
+                    result.merge(entry.getKey(), idealPressure(Math.max(0.0, moles), node.temperature(),
+                            volumeAt(node.x(), node.y(), node.z())), Double::sum);
                 }
             }
         }
@@ -1264,8 +1284,8 @@ public final class GasGrid {
                 }
                 double moles = entry.getValue().moles()
                         - (neutralOnly ? entry.getValue().ionizedMoles() : 0.0);
-                total += Math.max(0.0, moles) * node.temperature() * gasConstant()
-                        / volumeAt(node.x(), node.y(), node.z());
+                total += idealPressure(Math.max(0.0, moles), node.temperature(),
+                        volumeAt(node.x(), node.y(), node.z()));
             }
         }
         return total;

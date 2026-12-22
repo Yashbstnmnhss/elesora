@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeSet;
 
 public final class ContainerView {
     public static final Content NONE = new Content(null, null, null);
@@ -59,10 +60,21 @@ public final class ContainerView {
         return false;
     }
 
-    public static List<ResourceLocation> itemsForShell(ResourceLocation shellId, String reader) {
-        List<ResourceLocation> items = new ArrayList<>();
+    public static ResourceLocation shellOf(ResourceLocation id) {
         for (ContainerViewSpec spec : ContainerViewSpec.Holder.all()) {
-            if (!spec.shell().equals(shellId) || !reader.equals(spec.reader())) {
+            if (Predicates.test(spec.predicate(), id)) {
+                return spec.shell();
+            }
+        }
+        FoodSystem.Content food = FoodSystem.content(id);
+        return food == null ? null : food.shell();
+    }
+
+    public static List<ResourceLocation> itemsForShell(ResourceLocation shellId, String reader) {
+        var items = new TreeSet<ResourceLocation>();
+        for (ContainerViewSpec spec : ContainerViewSpec.Holder.all()) {
+            if (!spec.shell().equals(shellId) || !reader.equals(spec.reader())
+                    && !("fluid".equals(reader) && spec.fluidCarrier())) {
                 continue;
             }
             for (ResourceLocation id : BuiltInRegistries.ITEM.keySet().stream().sorted().toList()) {

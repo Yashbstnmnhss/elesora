@@ -1,31 +1,27 @@
 package com.agsl.elesora.materialize.liquid;
 
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 import java.util.Map;
+import java.util.List;
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 public abstract class SubstanceFlowing extends BaseFlowingFluid {
     private static final ThreadLocal<LiquidProperties> CURRENT = new ThreadLocal<>();
-    private static final ThreadLocal<Flow> FLOW = new ThreadLocal<>();
-
-    private static final class Flow {
-        private final SubstanceLiquidBlockEntity source;
-        private double horizontal;
-
-        private Flow(SubstanceLiquidBlockEntity source) {
-            this.source = source;
-        }
-    }
 
     protected SubstanceFlowing(Properties properties) {
         super(properties);
@@ -33,100 +29,170 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
 
     @Override
     public void tick(Level level, BlockPos pos, FluidState state) {
-        CURRENT.set(LiquidProbe.properties(level, pos));
-        if (level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity source) {
-            FLOW.set(new Flow(source));
+        if (!(level instanceof ServerLevel server)) {
+            return;
         }
+        if (!(server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity source)
+                || source.recovering() || source.cell().empty()) {
+            return;
+        }
+        if (source.settled(server.getGameTime())) {
+            LiquidCellIndex.fallSoon(server, pos);
+            wake(server, pos);
+            return;
+        }
+        LiquidProperties previous = CURRENT.get();
+        CURRENT.set(LiquidProbe.properties(level, pos));
         try {
-            if (level instanceof ServerLevel server && FLOW.get() != null
-                    && join(server, pos, FLOW.get().source)) {
+            NativeLiquidBridge.contact(server, pos);
+            BlockPos below = pos.below();
+            if (!server.isOutsideBuildHeight(below) && server.hasChunkAt(below)
+                    && LiquidGravity.queueSource(server, pos, source)) {
+                wake(server, pos);
                 return;
             }
-            if (level instanceof ServerLevel server && FLOW.get() != null) {
-                for (Direction face : Direction.Plane.HORIZONTAL) {
-                    if (!server.hasChunkAt(pos.relative(face))) {
-                        wake(server, pos);
-                        return;
-                    }
-                }
+            InfiniteWaterSupply.refill(server, pos, source);
+            InfiniteWaterSupply.createAdjacent(server, pos);
+            if (!Reservoir.exchangeBlock(server, pos, source)) {
+                source.levelNetwork(server, this);
             }
-            if (!state.isSource()
-                    && level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
-                    && !holder.cell().empty()) {
-                this.spread(level, pos, state);
-                return;
-            }
-            super.tick(level, pos, state);
         } finally {
-            CURRENT.remove();
-            FLOW.remove();
+            if (previous == null) {
+                CURRENT.remove();
+            } else {
+                CURRENT.set(previous);
+            }
         }
     }
 
-    private boolean join(ServerLevel level, BlockPos pos, SubstanceLiquidBlockEntity source) {
-        double volume = source.cell().volume();
-        if (source.cell().empty()) {
+    boolean spreadHorizontally(ServerLevel level, Map<BlockPos, SubstanceLiquidBlockEntity> holders,
+                               List<LiquidBatch.Request> requests) {
+        var table = ElementTableHolder.get();
+        if (table == null) {
             return false;
         }
-        BlockPos below = pos.below();
-        if (level.getBlockEntity(below) instanceof SubstanceLiquidBlockEntity lower) {
-            double free = LiquidVolume.FULL - lower.cell().volume();
-            if (free > 0.0 && source.transferTo(lower, Math.min(free, volume))) {
-                wake(level, below);
-                if (!source.cell().empty()) {
+        var field = ContentField.get(level);
+        var initial = new TreeMap<BlockPos, ContentCell>();
+        var states = new TreeMap<BlockPos, BlockState>();
+        var create = new TreeSet<BlockPos>();
+        var previous = CURRENT.get();
+        try {
+            for (var entry : holders.entrySet()) {
+                BlockPos pos = entry.getKey();
+                var source = entry.getValue();
+                initial.put(pos, source.cell());
+                states.put(pos, level.getBlockState(pos));
+                CURRENT.set(source.properties());
+                collectOutlets(level, field, pos, source.cell(), initial, states, create, requests);
+            }
+        } finally {
+            if (previous == null) {
+                CURRENT.remove();
+            } else {
+                CURRENT.set(previous);
+            }
+        }
+        if (requests.isEmpty()) {
+            return false;
+        }
+        BlockPos origin = holders.keySet().iterator().next();
+        boolean crossCreation = create.stream().anyMatch(pos -> (pos.getX() >> 4) != (origin.getX() >> 4)
+                || (pos.getZ() >> 4) != (origin.getZ() >> 4));
+        if (crossCreation && holders.size() + create.size() > LiquidJournal.MAX_MEMBERS) {
+            create.removeIf(pos -> {
+                if ((pos.getX() >> 4) == (origin.getX() >> 4) && (pos.getZ() >> 4) == (origin.getZ() >> 4)) {
+                    return false;
+                }
+                initial.remove(pos);
+                states.remove(pos);
+                return true;
+            });
+            requests.removeIf(request -> !initial.containsKey(request.to()));
+        } else if (crossCreation) {
+            requests.removeIf(request -> !holders.containsKey(request.to()) && !create.contains(request.to()));
+        }
+        var updates = LiquidBatch.spread(table, initial, requests);
+        var changed = new TreeSet<BlockPos>();
+        if (!LiquidTransportCommit.apply(level, field, initial, states, holders, create, updates, changed, false)) {
+            for (var entry : holders.entrySet()) {
+                var pos = entry.getKey();
+                if (level.hasChunkAt(pos) && level.getBlockEntity(pos) == entry.getValue()
+                        && !entry.getValue().cell().empty()) {
                     wake(level, pos);
                 }
-                return true;
             }
-        } else if (!level.getBlockState(below).isCollisionShapeFullBlock(level, below)) {
             return false;
         }
-        if (source.settled(level.getGameTime())) {
-            wake(level, pos);
-            return true;
+        LiquidFieldManager.sync(level, changed);
+        return true;
+    }
+
+    private void collectOutlets(ServerLevel level, ContentField field, BlockPos pos, ContentCell original,
+                                Map<BlockPos, ContentCell> initial, Map<BlockPos, BlockState> states,
+                                Set<BlockPos> create, List<LiquidBatch.Request> requests) {
+        var layers = LiquidLayers.of(ElementTableHolder.get(), original);
+        var sourceFaces = new WettedFaces(layers, List.of());
+        Set<Direction> routes = null;
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            BlockPos target = pos.relative(direction);
+            if (!level.hasChunkAt(target) || level.isOutsideBuildHeight(target)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(target);
+            if (state.getBlock() instanceof SubstanceLiquidBlock || field.transported(level, target)) {
+                continue;
+            }
+            ContentCell targetCell = field.cell(target);
+            boolean freeField = ContentCapacity.free(state);
+            boolean newAir = false;
+            if (freeField && targetCell.empty()) {
+                if (original.volume() <= LiquidVolume.FULL / LiquidVolume.LEVELS
+                        || !state.getFluidState().isEmpty()) {
+                    continue;
+                }
+                if (routes == null) {
+                    routes = routes(level, pos, states.get(pos));
+                }
+                if (!routes.contains(direction) || !canSpreadTo(level, pos, states.get(pos), direction,
+                        target, state, level.getFluidState(target), getFlowing())) {
+                    continue;
+                }
+                newAir = state.isAir() && !field.nativeOwned(target);
+            } else if (!freeField && (!state.hasProperty(BlockStateProperties.WATERLOGGED)
+                    || state.getValue(BlockStateProperties.WATERLOGGED) && targetCell.empty())) {
+                continue;
+            }
+            if (!LiquidFieldTicker.requestHorizontal(level, field, pos, target, sourceFaces, direction, requests)) {
+                continue;
+            }
+            initial.put(target, targetCell);
+            states.put(target, state);
+            if (newAir) {
+                create.add(target);
+            }
         }
-        return source.levelNetwork(level);
+    }
+
+    private Set<Direction> routes(ServerLevel level, BlockPos pos, BlockState state) {
+        int radius = getSlopeFindDistance(level) + 2;
+        for (int x = (pos.getX() - radius) >> 4; x <= (pos.getX() + radius) >> 4; x++) {
+            for (int z = (pos.getZ() - radius) >> 4; z <= (pos.getZ() + radius) >> 4; z++) {
+                if (level.getChunkSource().getChunkNow(x, z) == null) {
+                    var local = EnumSet.noneOf(Direction.class);
+                    for (Direction face : Direction.Plane.HORIZONTAL) {
+                        if (level.hasChunkAt(pos.relative(face))) {
+                            local.add(face);
+                        }
+                    }
+                    return local;
+                }
+            }
+        }
+        return super.getSpread(level, pos, state).keySet();
     }
 
     private void wake(ServerLevel level, BlockPos pos) {
         level.scheduleTick(pos, level.getFluidState(pos).getType(), getTickDelay(level));
-    }
-
-    @Override
-    protected Map<Direction, FluidState> getSpread(Level level, BlockPos pos, BlockState state) {
-        Map<Direction, FluidState> directions = super.getSpread(level, pos, state);
-        Flow flow = FLOW.get();
-        if (flow != null) {
-            flow.horizontal = flow.source.cell().volume() / (directions.size() + 1);
-        }
-        return directions;
-    }
-
-    @Override
-    protected void spreadTo(LevelAccessor level, BlockPos pos, BlockState state,
-                            Direction direction, FluidState fluidState) {
-        if (!(level instanceof ServerLevel server)) {
-            super.spreadTo(level, pos, state, direction, fluidState);
-            return;
-        }
-        Flow flow = FLOW.get();
-        if (!server.hasChunkAt(pos) || flow == null || flow.source.cell().empty() || !ContentField.get(server).cell(pos).empty()
-                || server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity) {
-            return;
-        }
-        SubstanceLiquidBlockEntity from = flow.source;
-        double wanted = direction == Direction.DOWN ? from.cell().volume()
-                : Math.min(flow.horizontal, fluidState.getAmount() / (double) LiquidVolume.LEVELS);
-        if (wanted <= 0.0) {
-            return;
-        }
-        super.spreadTo(level, pos, state, direction, fluidState);
-        if (from.cell().empty()
-                || !(server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity to)
-                || !to.cell().empty()) {
-            return;
-        }
-        from.transferTo(to, wanted);
     }
 
     @Override

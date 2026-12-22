@@ -23,9 +23,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.WeakHashMap;
@@ -35,6 +37,7 @@ final class LiquidJournal {
     private static final Logger LOG = LogUtils.getLogger();
     private static final Map<ServerLevel, LiquidJournal> OPEN = new WeakHashMap<>();
     private static final int MAGIC = 0x454C4A31;
+    static final int MAX_MEMBERS = 64;
     private static final int MAX_FRAME = 4 << 20;
     private static final long MAX_FILE = 64L << 20;
     private final Path file;
@@ -43,6 +46,8 @@ final class LiquidJournal {
     private final Map<Long, Integer> unacknowledged = new TreeMap<>();
     private final Map<Long, Map<Long, Entry>> frames = new TreeMap<>();
     private final Map<Long, Long> frameEnds = new TreeMap<>();
+    private record Owner(long pos, long generation) {}
+    private final Map<Owner, Long> retired = new HashMap<>();
     private long startupSequence;
     private boolean acknowledged;
     private long observedSize;
@@ -51,7 +56,7 @@ final class LiquidJournal {
     private boolean failed;
 
     record State(long generation, long revision, ContentCell cell) {}
-    record Entry(long pos, State before, State after) {}
+    record Entry(long pos, State before, State after, boolean created) {}
     enum RecoveryStatus { READY, MISSING, CONFLICT, BUDGET, UNAVAILABLE }
     record RecoveryPlan(RecoveryStatus status, Map<BlockPos, State> updates, List<BlockPos> missing) {}
 
@@ -122,7 +127,7 @@ final class LiquidJournal {
         }
         long id = frame.getLong("id");
         ListTag rows = frame.getList("cells", Tag.TAG_COMPOUND);
-        if (id <= sequence || rows.isEmpty() || rows.size() > 64) {
+        if (id <= sequence || rows.isEmpty() || rows.size() > MAX_MEMBERS) {
             throw new IOException("Invalid liquid frame sequence or size");
         }
         var entries = new TreeMap<Long, Entry>();
@@ -138,8 +143,10 @@ final class LiquidJournal {
             long generation = row.getLong("generation");
             var before = new State(generation, row.getLong("previous"), ContentField.readCell(row.getCompound("before")));
             var after = new State(generation, id, ContentField.readCell(row.getCompound("after")));
+            boolean created = row.getBoolean("created");
             if (before.revision() >= id || after.cell().empty()
-                    || entries.put(pos, new Entry(pos, before, after)) != null) {
+                    || created && (!before.cell().empty() || before.revision() != 0 || generation != id)
+                    || entries.put(pos, new Entry(pos, before, after, created)) != null) {
                 throw new IOException("Invalid liquid transaction member");
             }
         }
@@ -199,6 +206,45 @@ final class LiquidJournal {
         return true;
     }
 
+    boolean canForget(BlockPos pos, long generation) {
+        return !failed && !tracks(pos.asLong(), generation);
+    }
+
+    private boolean tracks(long pos, long generation) {
+        for (Entry entry : frameMembers.getOrDefault(pos, List.of())) {
+            if (entry.after().generation() == generation) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    boolean retire(BlockPos pos, long generation, long revision, boolean loaded) {
+        if (failed || revision <= 0 || generation < 0) {
+            return false;
+        }
+        long raw = pos.asLong();
+        var frame = frames.get(revision);
+        Entry terminal = frame == null ? null : frame.get(raw);
+        if (terminal == null || terminal.after().generation() != generation) {
+            return false;
+        }
+        for (Entry entry : frameMembers.getOrDefault(raw, List.of())) {
+            if (entry.after().generation() == generation && entry.after().revision() > revision) {
+                return false;
+            }
+        }
+        retired.put(new Owner(raw, generation), revision);
+        if (loaded) {
+            acknowledgeLoaded(pos, terminal.after());
+        }
+        return true;
+    }
+
+    private boolean retired(Entry entry) {
+        return !retired.isEmpty() && retired.containsKey(new Owner(entry.pos(), entry.after().generation()));
+    }
+
     void acknowledgeLoaded(BlockPos pos, State saved) {
         var entries = history.get(pos.asLong());
         if (entries == null || saved.revision() <= 0 || saved.revision() > startupSequence) {
@@ -231,6 +277,15 @@ final class LiquidJournal {
         var retain = new TreeSet<Long>();
         retain.add(sequence);
         history.values().forEach(entries -> entries.forEach(entry -> retain.add(entry.after().revision())));
+        var pending = new ArrayList<>(retain);
+        for (int index = 0; index < pending.size() && !retired.isEmpty(); index++) {
+            for (Entry member : frames.get(pending.get(index)).values()) {
+                Long terminal = retired.get(new Owner(member.pos(), member.after().generation()));
+                if (terminal != null && retain.add(terminal)) {
+                    pending.add(terminal);
+                }
+            }
+        }
         acknowledged = false;
         if (retain.size() == frameEnds.size()) {
             return;
@@ -261,6 +316,7 @@ final class LiquidJournal {
         unacknowledged.keySet().retainAll(retain);
         frameMembers.values().forEach(entries -> entries.removeIf(entry -> !retain.contains(entry.after().revision())));
         frameMembers.values().removeIf(List::isEmpty);
+        retired.keySet().removeIf(owner -> !tracks(owner.pos(), owner.generation()));
         end = offsets.lastEntry().getValue();
         observedSize = end;
     }
@@ -288,7 +344,7 @@ final class LiquidJournal {
             }
             for (var entry : frameMembers.getOrDefault(pos.asLong(), List.of())) {
                 long id = entry.after().revision();
-                if (unacknowledged.getOrDefault(id, 0) == 0
+                if (retired(entry) || unacknowledged.getOrDefault(id, 0) == 0
                         || entry.before().generation() != saved.generation()
                         || !selected.add(id)) {
                     continue;
@@ -300,8 +356,11 @@ final class LiquidJournal {
                 if (frame == null) {
                     return new RecoveryPlan(RecoveryStatus.UNAVAILABLE, Map.of(), List.of());
                 }
-                for (long raw : frame.keySet()) {
-                    var member = BlockPos.of(raw);
+                for (var row : frame.values()) {
+                    if (retired(row)) {
+                        continue;
+                    }
+                    var member = BlockPos.of(row.pos());
                     if (positions.add(member)) {
                         pending.add(member);
                     }
@@ -317,6 +376,9 @@ final class LiquidJournal {
         }
         for (long id : selected) {
             for (var entry : frames.get(id).values()) {
+                if (retired(entry)) {
+                    continue;
+                }
                 var pos = BlockPos.of(entry.pos());
                 var current = result.get(pos);
                 if (current == null || current.generation() != entry.before().generation()) {
@@ -340,7 +402,7 @@ final class LiquidJournal {
         }
         State result = saved;
         for (var entry : history.getOrDefault(pos.asLong(), List.of())) {
-            if (entry.after().revision() <= result.revision() || entry.before().generation() != result.generation()) {
+            if (retired(entry) || entry.after().revision() <= result.revision() || entry.before().generation() != result.generation()) {
                 continue;
             }
             if (!entry.before().equals(result)) {
@@ -352,15 +414,41 @@ final class LiquidJournal {
         return result;
     }
 
+    Entry pendingCreation(BlockPos pos) {
+        Entry creation = null;
+        for (var entry : frameMembers.getOrDefault(pos.asLong(), List.of())) {
+            if (retired(entry) || unacknowledged.getOrDefault(entry.after().revision(), 0) == 0) {
+                continue;
+            }
+            if (creation == null) {
+                if (!entry.created()) {
+                    return null;
+                }
+                creation = entry;
+            } else if (entry.before().generation() != creation.before().generation()) {
+                return null;
+            }
+        }
+        return creation;
+    }
+
     long commit(Map<BlockPos, State> before, Map<BlockPos, ContentCell> after) {
-        if (failed || before.isEmpty() || before.size() > 64 || !before.keySet().equals(after.keySet())) {
+        return commit(before, after, Set.of());
+    }
+
+    long commit(Map<BlockPos, State> before, Map<BlockPos, ContentCell> after, Set<BlockPos> created) {
+        if (!before.keySet().containsAll(created)) {
+            return 0;
+        }
+        if (failed || before.isEmpty() || before.size() > MAX_MEMBERS || !before.keySet().equals(after.keySet())) {
             return 0;
         }
         var rows = new ListTag();
         for (var entry : new TreeMap<>(before).entrySet()) {
             var pos = entry.getKey();
             var state = entry.getValue();
-            if (state.revision() > sequence || after.get(pos).empty()) {
+            if (state.revision() > sequence || after.get(pos).empty()
+                    || retired.containsKey(new Owner(pos.asLong(), state.generation()))) {
                 return 0;
             }
             var previous = history.get(pos.asLong());
@@ -374,6 +462,12 @@ final class LiquidJournal {
             row.putLong("pos", pos.asLong());
             row.putLong("generation", state.generation());
             row.putLong("previous", state.revision());
+            if (created.contains(pos)) {
+                if (!state.cell().empty() || state.revision() != 0 || state.generation() != sequence + 1) {
+                    return 0;
+                }
+                row.putBoolean("created", true);
+            }
             var beforeCell = ContentField.writeCell(state.cell());
             var afterCell = ContentField.writeCell(after.get(pos));
             if (!validCell(beforeCell) || !validCell(afterCell)) {

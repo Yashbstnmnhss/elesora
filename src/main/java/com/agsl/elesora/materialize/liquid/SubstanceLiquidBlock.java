@@ -5,13 +5,13 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.content.ModBlockEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -26,6 +26,19 @@ public class SubstanceLiquidBlock extends LiquidBlock implements EntityBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new SubstanceLiquidBlockEntity(pos, state);
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                   BlockPos fromPos, boolean isMoving) {
+        if (level instanceof ServerLevel server && fromPos.equals(pos.below())
+                && server.hasChunkAt(fromPos)
+                && !server.getBlockState(fromPos).isCollisionShapeFullBlock(server, fromPos)
+                && server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
+                && !holder.cell().empty()) {
+            LiquidCellIndex.supportChanged(server, pos);
+        }
+        super.neighborChanged(state, level, pos, block, fromPos, isMoving);
     }
 
     @Override
@@ -53,37 +66,37 @@ public class SubstanceLiquidBlock extends LiquidBlock implements EntityBlock {
                             boolean movedByPiston) {
         ContentCell displaced = ContentCell.EMPTY;
         if (level instanceof ServerLevel server && !state.is(newState.getBlock())) {
-            if (!newState.isAir() && newState.getFluidState().isEmpty()
-                    && server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder) {
-                displaced = holder.cell();
+            if (server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder) {
+                boolean deferred = !movedByPiston && LiquidPlacement.defer(server, pos, holder);
+                if (!deferred && !server.restoringBlockSnapshots) {
+                    if (!movedByPiston && !holder.recovering()) {
+                        LiquidRemovalReceipts.record(server, pos, holder.recoveryState());
+                    }
+                    if (!newState.isAir() && newState.getFluidState().isEmpty()) {
+                        displaced = holder.cell();
+                    }
+                }
             }
             LiquidCellArchive.remove(server, pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
         if (level instanceof ServerLevel server && !displaced.empty()) {
-            double capacity = LiquidFieldManager.capacity(server, pos);
-            var split = SubstanceLiquidBlockEntity.split(displaced, capacity);
-            if (!split.remaining().empty()) {
-                LiquidFieldManager.spill(server, pos, split.remaining());
-            }
-            if (!split.portion().empty()) {
-                LiquidFieldManager.restore(server, pos, split.portion());
-            }
+            LiquidFieldManager.displaceDetached(server, pos, displaced);
         }
     }
 
     @Override
     public ItemStack pickupBlock(Player player, LevelAccessor level, BlockPos pos, BlockState state) {
-        if (state.getValue(LEVEL) != 0 || fluid.getBucket() == Items.AIR) {
+        if (state.getValue(LEVEL) != 0 || fluid.getBucket() == Items.AIR
+                || !(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)
+                || holder.recovering() || holder.cell().empty() || holder.cell().volume() != LiquidVolume.FULL) {
             return ItemStack.EMPTY;
         }
         ItemStack stack = new ItemStack(fluid.getBucket());
-        if (level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
-                && !holder.composition().empty()) {
+        if (!holder.composition().empty()) {
             stack.set(ElesoraComponents.COMPOSITION.get(), holder.composition());
-            stack.set(ElesoraComponents.CONTENT_CELL.get(), holder.cell());
         }
-        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 11);
-        return stack;
+        stack.set(ElesoraComponents.CONTENT_CELL.get(), holder.cell());
+        return holder.removeForPickup() ? stack : ItemStack.EMPTY;
     }
 }

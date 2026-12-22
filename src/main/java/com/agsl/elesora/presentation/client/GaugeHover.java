@@ -7,6 +7,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
@@ -14,6 +15,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT)
 public final class GaugeHover {
@@ -103,11 +107,29 @@ public final class GaugeHover {
     private static void draw(GuiGraphics graphics, Minecraft minecraft, GaugeBlockEntity gauge, int alpha) {
         Component label = gauge.label();
         Component value = gauge.value();
-        int textWidth = Math.max(minecraft.font.width(label), minecraft.font.width(value));
-        int width = PADDING + ICON + GAP + textWidth + PADDING;
-        int height = PADDING + Math.max(ICON, minecraft.font.lineHeight * 2 + 2) + PADDING;
+        List<Component> details = gauge.details();
         int screenWidth = minecraft.getWindow().getGuiScaledWidth();
         int screenHeight = minecraft.getWindow().getGuiScaledHeight();
+        int textWidth = Math.max(minecraft.font.width(label), minecraft.font.width(value));
+        for (Component detail : details) {
+            textWidth = Math.max(textWidth, minecraft.font.width(detail));
+        }
+        int maxTextWidth = Math.max(1, screenWidth - 8 - PADDING * 2 - ICON - GAP);
+        textWidth = Math.min(textWidth, maxTextWidth);
+        List<FormattedCharSequence> lines = new ArrayList<>();
+        for (Component detail : details) {
+            lines.addAll(minecraft.font.split(detail, textWidth));
+        }
+        int maxDetails = Math.max(0, (screenHeight - 48 - PADDING * 2) / minecraft.font.lineHeight - 2);
+        boolean truncated = lines.size() > maxDetails;
+        if (truncated) {
+            lines = new ArrayList<>(lines.subList(0, maxDetails));
+            if (!lines.isEmpty()) {
+                lines.set(lines.size() - 1, Component.literal("…").getVisualOrderText());
+            }
+        }
+        int width = PADDING + ICON + GAP + textWidth + PADDING;
+        int height = PADDING + Math.max(ICON, minecraft.font.lineHeight * (2 + lines.size()) + 2) + PADDING;
         int centerX = screenWidth / 2;
         int centerY = screenHeight / 2;
         int x = centerX + 14;
@@ -133,10 +155,16 @@ public final class GaugeHover {
         graphics.blit(texture, x + PADDING, y + PADDING, 0, 0, ICON, ICON, ICON, ICON);
 
         int textX = x + PADDING + ICON + GAP;
-        graphics.drawString(minecraft.font, label, textX, y + PADDING, withAlpha(0xFFFFFF, alpha), false);
-        graphics.drawString(minecraft.font, value, textX,
+        graphics.drawString(minecraft.font, minecraft.font.plainSubstrByWidth(label.getString(), textWidth),
+                textX, y + PADDING, withAlpha(0xFFFFFF, alpha), false);
+        graphics.drawString(minecraft.font, minecraft.font.plainSubstrByWidth(value.getString(), textWidth), textX,
                 y + PADDING + minecraft.font.lineHeight + 2,
                 withAlpha(accent & 0xFFFFFF, alpha), false);
+        for (int i = 0; i < lines.size(); i++) {
+            graphics.drawString(minecraft.font, lines.get(i), textX,
+                    y + PADDING + minecraft.font.lineHeight * (2 + i) + 2,
+                    withAlpha(0xC5CED4, alpha), false);
+        }
     }
 
     private static int withAlpha(int rgb, int alpha) {

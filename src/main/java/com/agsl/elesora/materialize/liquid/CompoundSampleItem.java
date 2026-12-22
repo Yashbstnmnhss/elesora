@@ -32,6 +32,7 @@ public class CompoundSampleItem extends Item implements ContentCarrier {
                 || context.getItemInHand().has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             return InteractionResult.FAIL;
         }
+        NativeLiquidBridge.prepareInteraction(server, pos);
         if (server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity) {
             return PlayerFluidExchange.fromBlock(server, server.getChunkAt(pos), context.getPlayer(),
                     ElesoraComponents.EXCHANGES.get(), context.getItemInHand(), () -> exchange(context, server, pos));

@@ -46,7 +46,7 @@ public final class ContentCapacity {
     }
 
     public static boolean free(BlockState state) {
-        return state.isAir() || state.canBeReplaced();
+        return state.isAir() || state.canBeReplaced() && !state.hasProperty(BlockStateProperties.WATERLOGGED);
     }
 
     public static double voidFraction(BlockGetter level, BlockPos pos, BlockState state) {

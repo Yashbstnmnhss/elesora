@@ -47,6 +47,11 @@ public final class HeatLedger extends FluidPart {
             for (ContentCell cell : ContentField.get(level).snapshot().values()) {
                 cells += HeatCapacity.of(table, cell) * cell.temperature();
             }
+            for (var pending : ContentField.get(level).displacedSnapshot().values()) {
+                for (ContentCell cell : pending) {
+                    cells += HeatCapacity.of(table, cell) * cell.temperature();
+                }
+            }
             for (ContentCell cell : LiquidCellIndex.loadedCells(level)) {
                 cells += HeatCapacity.of(table, cell) * cell.temperature();
             }
@@ -101,7 +106,7 @@ public final class HeatLedger extends FluidPart {
     }
 
     public static void addLatent(ServerLevel level, double delta) {
-        if (level == null || Math.abs(delta) <= 1.0e-9) {
+        if (level == null || delta == 0.0 || !Double.isFinite(delta)) {
             return;
         }
         HeatLedger data = get(level);

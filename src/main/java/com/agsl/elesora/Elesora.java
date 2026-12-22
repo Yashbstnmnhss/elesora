@@ -42,10 +42,11 @@ import com.agsl.elesora.materialize.liquid.LiquidCellIndex;
 import com.agsl.elesora.materialize.liquid.LiquidDemoSamples;
 import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
 import com.agsl.elesora.materialize.liquid.LiquidFieldTicker;
-import com.agsl.elesora.materialize.liquid.LiquidImmersion;
+import com.agsl.elesora.materialize.liquid.LiquidPlacement;
 import com.agsl.elesora.materialize.liquid.LiquidLayers;
 import com.agsl.elesora.materialize.liquid.LiquidProperties;
 import com.agsl.elesora.materialize.liquid.LiquidVolume;
+import com.agsl.elesora.materialize.liquid.NativeLiquidBridge;
 import com.agsl.elesora.materialize.liquid.ReservoirBody;
 import com.agsl.elesora.materialize.liquid.Solubility;
 import com.agsl.elesora.materialize.liquid.SpongeContent;
@@ -101,7 +102,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
@@ -160,9 +160,12 @@ public class Elesora {
         modEventBus.addListener(ModNetworking::register);
         NeoForge.EVENT_BUS.addListener(CraftingComposition::onCrafted);
         NeoForge.EVENT_BUS.addListener(PlayerFluidExchange::login);
+        NeoForge.EVENT_BUS.addListener(LiquidBucketInteraction::useItem);
         NeoForge.EVENT_BUS.addListener(InventoryTransactionService::start);
         NeoForge.EVENT_BUS.addListener(InventoryTransactionService::stop);
+        NeoForge.EVENT_BUS.addListener(NativeLiquidBridge::chunkLoaded);
         NeoForge.EVENT_BUS.addListener((ChunkWatchEvent.Sent event) -> {
+            LiquidFieldManager.requestPlayerSync(event.getPlayer());
             if (!PlayerFluidExchange.reconcileChunk(event.getLevel(), event.getChunk(), event.getPlayer(),
                     ElesoraComponents.EXCHANGES.get())) {
                 LOGGER.warn("Inventory mismatch for {} in {} at {}", event.getPlayer().getUUID(),
@@ -195,11 +198,6 @@ public class Elesora {
                 rebuildBindings(event.getServer());
             }
         });
-        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.EntityTickEvent.Post event) -> {
-            if (event.getEntity() instanceof LivingEntity living) {
-                LiquidImmersion.tick(living);
-            }
-        });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) -> {
             if (event.getLevel() instanceof ServerLevel server) {
                 AbsorbentSpec absorbent =
@@ -210,7 +208,7 @@ public class Elesora {
                             SpongeContent.squeeze(
                                     server, event.getPos(), event.getEntity(), event.getHand(),
                                     absorbent);
-                    if (squeezed.consumesAction()) {
+                    if (squeezed != InteractionResult.PASS) {
                         event.setCanceled(true);
                         event.setCancellationResult(squeezed);
                         return;
@@ -219,7 +217,7 @@ public class Elesora {
             }
             var result = LiquidBucketInteraction.use(
                     event.getLevel(), event.getPos(), event.getEntity(), event.getHand(), event.getFace());
-            if (result.consumesAction()) {
+            if (result != InteractionResult.PASS) {
                 event.setCanceled(true);
                 event.setCancellationResult(result);
             }
@@ -244,60 +242,19 @@ public class Elesora {
                     }
                 });
         NeoForge.EVENT_BUS.addListener(
-                (net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent event) -> {
-                    if (!(event.getLevel() instanceof ServerLevel level)) {
-                        return;
-                    }
-                    BlockPos pos = event.getPos();
-                    ContentField field =
-                            ContentField.get(level);
-                    ContentCell cell = field.cell(pos);
-                    if (cell.empty()) {
-                        return;
-                    }
-                    BlockState state =
-                            level.getBlockState(pos);
-                    if (state.getBlock()
-                            instanceof SubstanceLiquidBlock) {
-                        return;
-                    }
-                    boolean plainFluid = !state.getFluidState().isEmpty()
-                            && !LiquidFieldManager
-                            .waterlogged(state);
-                    if (!state.isAir() && !plainFluid
-                            && LiquidFieldManager.canHold(level, pos)) {
-                        return;
-                    }
-                    field.put(pos, ContentCell.EMPTY);
-                    if (plainFluid) {
-                        level.setBlock(pos,
-                                Blocks.AIR.defaultBlockState(), 3);
-                        state = level.getBlockState(pos);
-                    }
-                    if (state.isAir()) {
-                        BlockState fluid =
-                                ModFluids.SUBSTANCE.get()
-                                        .defaultFluidState().createLegacyBlock();
-                        fluid = fluid.setValue(LiquidBlock.LEVEL,
-                                LiquidVolume.toLevel(
-                                        cell.volume()));
-                        level.setBlock(pos, fluid, 3);
-                        if (level.getBlockEntity(pos)
-                                instanceof SubstanceLiquidBlockEntity holder) {
-                            holder.setCell(cell);
-                        } else {
-                            field.put(pos, cell);
-                        }
-                    } else {
-                        LiquidFieldManager.spill(level, pos, cell);
-                    }
-                    LiquidFieldManager.sync(level, pos);
-                });
-
-        NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) -> {
                     ReservoirBody.clear();
                     if (event.getLevel() instanceof ServerLevel placed) {
+                        if (event instanceof net.neoforged.neoforge.event.level.BlockEvent.EntityMultiPlaceEvent multi) {
+                            if (!LiquidPlacement.fits(placed, multi.getReplacedBlockSnapshots().stream()
+                                    .map(snapshot -> snapshot.getPos()).toList())) {
+                                event.setCanceled(true);
+                                return;
+                            }
+                        } else if (!LiquidPlacement.fits(placed, List.of(event.getPos()))) {
+                            event.setCanceled(true);
+                            return;
+                        }
                         ResourceLocation dimension = placed.dimension().location();
                         SourceBlocks.setDimension(dimension);
                         try {
@@ -309,24 +266,11 @@ public class Elesora {
                                     SourceBlocks.yieldOf(itemId, placed));
                         } catch (RuntimeException ignored) {
                         }
-                        if (!(event.getPlacedBlock().getBlock()
-                                instanceof SubstanceLiquidBlock)
-                                && !LiquidFieldManager
-                                .canHold(placed, event.getPos())) {
-                            ContentCell displaced =
-                                    ContentField
-                                            .get(placed).cell(event.getPos());
-                            if (!displaced.empty()) {
-                                LiquidFieldManager.spill(
-                                        placed, event.getPos(), displaced);
-                            }
-                        }
                         AbsorbentSpec absorbent =
                                 AbsorbentSpec.Holder.match(
                                         event.getPlacedBlock().getBlock());
                         if (absorbent != null) {
-                            SpongeContent.absorb(
-                                    placed, event.getPos(), absorbent);
+                            LiquidPlacement.absorb(placed, event.getPos(), event.getPlacedBlock().getBlock(), absorbent);
                         }
                     }
                 });

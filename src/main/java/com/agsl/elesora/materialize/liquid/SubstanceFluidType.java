@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.BlockGetter;
@@ -100,6 +101,11 @@ public class SubstanceFluidType extends FluidType {
 
     @Override
     public boolean canSwim(Entity entity) {
+        return FluidRules.get().canSwim();
+    }
+
+    @Override
+    public boolean supportsBoating(Boat boat) {
         return FluidRules.get().canSwim();
     }
 

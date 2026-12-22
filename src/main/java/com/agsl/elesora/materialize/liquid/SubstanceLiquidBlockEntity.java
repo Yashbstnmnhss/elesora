@@ -35,10 +35,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 
 public class SubstanceLiquidBlockEntity extends BlockEntity {
@@ -71,6 +69,46 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         cell = value == null ? ContentCell.EMPTY : value;
         if (level instanceof ServerLevel server) {
             LiquidCellIndex.add(server, worldPosition);
+            if (!cell.empty()) {
+                LiquidCellIndex.fallSoon(server, worldPosition);
+            }
+        }
+        refresh();
+        sync();
+        syncLevel();
+    }
+
+    void stageTransport(ServerLevel server, ContentCell value) {
+        markTransport(server);
+        cell = value;
+    }
+
+    void publishTransport(ServerLevel server, ContentCell value) {
+        if (cell != value || server.getBlockEntity(worldPosition) != this) {
+            return;
+        }
+        refresh();
+        setChanged();
+        if (cell.empty()) {
+            server.setBlock(worldPosition, Blocks.AIR.defaultBlockState(), 3);
+            return;
+        }
+        LiquidCellIndex.add(server, worldPosition);
+        LiquidCellIndex.fallSoon(server, worldPosition);
+        syncLevel();
+        notifyClients();
+        var fluid = server.getFluidState(worldPosition).getType();
+        server.scheduleTick(worldPosition, fluid, Math.max(1, fluid.getTickDelay(server)));
+    }
+
+    void receiveCell(ContentCell value) {
+        cell = value == null ? ContentCell.EMPTY : value;
+        if (level instanceof ServerLevel server) {
+            LiquidCellIndex.add(server, worldPosition);
+            react(server);
+            if (!cell.empty()) {
+                LiquidCellIndex.fallSoon(server, worldPosition);
+            }
         }
         refresh();
         sync();
@@ -85,6 +123,9 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         if (taken <= 0.0 || source.empty()) {
             return new Split(ContentCell.EMPTY, source);
         }
+        if (taken == source.volume()) {
+            return new Split(source, ContentCell.EMPTY);
+        }
         double keep = PortionMath.ratio(taken, source.volume());
         Map<CompositionData, Double> portion = PortionMath.portionMoles(source.moles(), keep);
         Map<CompositionData, Double> remaining = PortionMath.residualMoles(source.moles(), portion);
@@ -92,27 +133,77 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
                 new ContentCell(source.volume() - taken, remaining, source.temperature()));
     }
 
-    private static final int BATCH_LIMIT = 64;
     private long generation = -1;
     private long revision;
     private boolean restoring;
+    private boolean recovering;
+    private boolean pickingUp;
+
+    boolean pickingUp() {
+        return pickingUp;
+    }
+
+    boolean removeForPickup() {
+        if (level == null || pickingUp || recovering || cell.empty() || cell.volume() != LiquidVolume.FULL
+                || level.getBlockEntity(worldPosition) != this) {
+            return false;
+        }
+        pickingUp = true;
+        try {
+            return level.setBlock(worldPosition, Blocks.AIR.defaultBlockState(), 11);
+        } finally {
+            pickingUp = false;
+        }
+    }
     private long settledAt = Long.MIN_VALUE;
+
+    void markTransport(ServerLevel server) {
+        settledAt = server.getGameTime();
+    }
 
     boolean settled(long tick) {
         return settledAt == tick;
     }
 
-    private boolean supported(ServerLevel server) {
-        BlockPos below = worldPosition.below();
-        if (server.getBlockEntity(below) instanceof SubstanceLiquidBlockEntity lower) {
-            return lower.cell.volume() >= LiquidVolume.FULL;
+    public boolean recovering() {
+        return recovering;
+    }
+
+    LiquidJournal.State recoveryState() {
+        return new LiquidJournal.State(generation, revision, cell);
+    }
+
+    void journalRevision(long generation, long revision) {
+        this.generation = generation;
+        this.revision = revision;
+    }
+
+    void stageRecovery(LiquidJournal.State state) {
+        journalRevision(state.generation(), state.revision());
+        cell = state.cell();
+        recovering = false;
+    }
+
+    void publishRecovery(LiquidJournal.State before) {
+        if (revision != before.revision() || !cell.equals(before.cell())) {
+            refresh();
+            setChanged();
+            syncLevel();
+            notifyClients();
         }
-        return server.getBlockState(below).isCollisionShapeFullBlock(server, below);
     }
 
     boolean levelNetwork(ServerLevel server) {
+        return levelNetwork(server, null);
+    }
+
+    boolean levelNetwork(ServerLevel server, SubstanceFlowing flow) {
         long tick = server.getGameTime();
-        if (cell.empty() || settled(tick)) {
+        ContentField field = ContentField.get(server);
+        if (recovering || cell.empty() || settled(tick) || field.gravityQueued(worldPosition)) {
+            return false;
+        }
+        if (flow == null && LiquidGravity.queueSource(server, worldPosition, this)) {
             return false;
         }
         var nodes = new TreeMap<BlockPos, SubstanceLiquidBlockEntity>();
@@ -122,28 +213,38 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         queue.add(this);
         while (!queue.isEmpty()) {
             var here = queue.removeFirst();
+            WettedFaces faces = null;
             for (Direction face : Direction.Plane.HORIZONTAL) {
                 var next = here.worldPosition.relative(face);
                 if (!server.hasChunkAt(next)
                         || !(server.getBlockEntity(next) instanceof SubstanceLiquidBlockEntity other)
-                        || other.settled(tick)) {
+                        || other.recovering || other.settled(tick) || field.gravityQueued(next)) {
                     continue;
                 }
                 double diff = here.cell.volume() - other.cell.volume();
-                if (Math.abs(diff) <= 1.0e-9 || !(diff > 0 ? here : other).supported(server)) {
+                if (Math.abs(diff) <= 1.0e-9 || other.cell.empty()) {
                     continue;
                 }
                 if (!nodes.containsKey(next)) {
-                    if (nodes.size() >= BATCH_LIMIT) {
+                    if (nodes.size() >= LiquidJournal.MAX_MEMBERS || LiquidGravity.queueSource(server, next, other)) {
                         continue;
                     }
                     nodes.put(next, other);
                     queue.add(other);
                 }
                 if (diff > 0) {
-                    requests.add(new LiquidBatch.Request(here.worldPosition, next, diff, LiquidVolume.FULL));
+                    if (faces == null) {
+                        faces = new WettedFaces(LiquidLayers.of(ElementTableHolder.get(), here.cell), List.of());
+                    }
+                    LiquidFieldTicker.requestHorizontal(here.worldPosition, next, faces, face,
+                            other.cell, List.of(), LiquidVolume.FULL, requests);
                 }
             }
+        }
+        boolean crossChunk = nodes.keySet().stream().anyMatch(pos -> (pos.getX() >> 4) != (worldPosition.getX() >> 4)
+                || (pos.getZ() >> 4) != (worldPosition.getZ() >> 4));
+        if (flow != null && !crossChunk) {
+            return flow.spreadHorizontally(server, nodes, requests);
         }
         if (requests.isEmpty()) {
             return false;
@@ -151,9 +252,10 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         var initial = new TreeMap<BlockPos, ContentCell>();
         nodes.forEach((pos, holder) -> initial.put(pos, holder.cell));
         var updates = LiquidBatch.spread(ElementTableHolder.get(), initial, requests);
-        if (!updates.keySet().equals(nodes.keySet()) || updates.values().stream().anyMatch(ContentCell::empty)) {
+        if (updates.isEmpty() || updates.values().stream().anyMatch(ContentCell::empty)) {
             return false;
         }
+        nodes.keySet().retainAll(updates.keySet());
         for (var entry : nodes.entrySet()) {
             var pos = entry.getKey();
             var holder = entry.getValue();
@@ -162,8 +264,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
                 return false;
             }
         }
-        if (nodes.keySet().stream().anyMatch(pos -> (pos.getX() >> 4) != (worldPosition.getX() >> 4)
-                || (pos.getZ() >> 4) != (worldPosition.getZ() >> 4))) {
+        if (crossChunk) {
             var journal = LiquidJournal.get(server);
             var before = new TreeMap<BlockPos, LiquidJournal.State>();
             nodes.forEach((pos, holder) -> {
@@ -201,12 +302,62 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
     }
 
     boolean transferTo(SubstanceLiquidBlockEntity target, double requested) {
-        if (target == this || target.level != level) {
+        if (recovering || target.recovering || target == this || target.level != level) {
             return false;
         }
-        var plan = LiquidTransfer.plan(ElementTableHolder.get(), cell, target.cell, requested, LiquidVolume.FULL);
+        LiquidTransfer plan;
+        if (target.worldPosition.equals(worldPosition.below())) {
+            var downward = LiquidTransfer.planDownward(ElementTableHolder.get(), cell,
+                    Math.min(requested, LiquidVolume.FULL - target.cell.volume()));
+            ContentCell credited = downward == null ? null
+                    : LiquidTransfer.credit(ElementTableHolder.get(), target.cell, downward.target());
+            plan = credited == null ? null : new LiquidTransfer(downward.source(), credited);
+        } else if (target.worldPosition.getY() == worldPosition.getY()
+                && worldPosition.distManhattan(target.worldPosition) == 1) {
+            var layers = LiquidLayers.of(ElementTableHolder.get(), cell);
+            Direction face = Direction.fromDelta(target.worldPosition.getX() - worldPosition.getX(), 0,
+                    target.worldPosition.getZ() - worldPosition.getZ());
+            var areas = new double[layers.size()];
+            new WettedFaces(layers, List.of()).add(areas, face, 1.0, List.of());
+            var contact = new ArrayList<Double>(areas.length);
+            for (double area : areas) {
+                contact.add(area);
+            }
+            var horizontal = LiquidTransfer.planContact(ElementTableHolder.get(), cell,
+                    Math.min(requested, LiquidVolume.FULL - target.cell.volume()), contact);
+            ContentCell credited = horizontal == null ? null
+                    : LiquidTransfer.credit(ElementTableHolder.get(), target.cell, horizontal.target());
+            plan = credited == null ? null : new LiquidTransfer(horizontal.source(), credited);
+        } else {
+            plan = LiquidTransfer.plan(ElementTableHolder.get(), cell, target.cell, requested, LiquidVolume.FULL);
+        }
         if (plan == null) {
             return false;
+        }
+        if (level instanceof ServerLevel server && !cell.empty() && !target.cell.empty()
+                && !plan.source().empty() && !plan.target().empty()
+                && ((worldPosition.getX() >> 4) != (target.worldPosition.getX() >> 4)
+                || (worldPosition.getZ() >> 4) != (target.worldPosition.getZ() >> 4))) {
+            var journal = LiquidJournal.get(server);
+            if (generation < 0) {
+                generation = journal.nextGeneration();
+            }
+            if (target.generation < 0) {
+                target.generation = journal.nextGeneration();
+            }
+            var before = new TreeMap<BlockPos, LiquidJournal.State>();
+            before.put(worldPosition, new LiquidJournal.State(generation, revision, cell));
+            before.put(target.worldPosition, new LiquidJournal.State(target.generation, target.revision, target.cell));
+            long id = journal.commit(before, Map.of(worldPosition, plan.source(), target.worldPosition, plan.target()));
+            if (id == 0) {
+                return false;
+            }
+            revision = id;
+            target.revision = id;
+        }
+        if (level instanceof ServerLevel server) {
+            markTransport(server);
+            target.markTransport(server);
         }
         cell = plan.source();
         target.setCell(plan.target());
@@ -221,6 +372,9 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
     }
 
     public ContentCell drain(double volume) {
+        if (recovering) {
+            return ContentCell.EMPTY;
+        }
         Split parts = split(cell, volume);
         if (parts.portion().empty()) {
             return ContentCell.EMPTY;
@@ -252,6 +406,9 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
     }
 
     public void setContent(CompositionData value, LiquidProperties material) {
+        if (recovering) {
+            return;
+        }
         composition = value == null ? CompositionData.EMPTY : value;
         properties = material == null ? LiquidProperties.DEFAULT : material;
         if (level instanceof ServerLevel server) {
@@ -277,6 +434,9 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
 
     public double addSpecies(CompositionData species, double moles, double volume,
                              double temperature) {
+        if (recovering) {
+            return volume;
+        }
         ContentCell.Transfer transfer = cell.addAtTemperature(ElementTableHolder.get(), species,
                 moles, volume, LiquidVolume.FULL, temperature);
         if (transfer.cell() == cell) {
@@ -293,7 +453,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
     }
 
     public void diffuse(ServerLevel level) {
-        if (cell.empty()) {
+        if (recovering || cell.empty()) {
             return;
         }
         ContentCell relaxed = cell.relaxTo(
@@ -316,7 +476,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             }
             BlockPos other = worldPosition.relative(direction);
             if (!level.hasChunkAt(other) || !(level.getBlockEntity(other) instanceof SubstanceLiquidBlockEntity neighbour)
-                    || neighbour.cell.empty()) {
+                    || neighbour.recovering || neighbour.cell.empty()) {
                 continue;
             }
             equalize(level, neighbour);
@@ -325,60 +485,50 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
 
     private void equalize(ServerLevel level, SubstanceLiquidBlockEntity other) {
         ElementTable table = ElementTableHolder.get();
-        if (table == null || immiscible(table, cell, other.cell)) {
+        ContentCell first = cell;
+        ContentCell second = other.cell;
+        Direction direction = Direction.fromDelta(other.worldPosition.getX() - worldPosition.getX(), 0,
+                other.worldPosition.getZ() - worldPosition.getZ());
+        var plan = LiquidDiffusion.plan(table, first, List.of(), second, List.of(), direction);
+        if (plan == null) {
             return;
         }
-        Set<CompositionData> species = new LinkedHashSet<>(cell.moles().keySet());
-        species.addAll(other.cell.moles().keySet());
-        for (CompositionData entry : species) {
-            double mine = fraction(entry);
-            double theirs = other.fraction(entry);
-            double difference = mine - theirs;
-            if (Math.abs(difference) < 0.01) {
-                continue;
+        ContentCell nextFirst = plan.first();
+        ContentCell nextSecond = plan.second();
+        if ((worldPosition.getX() >> 4) != (other.worldPosition.getX() >> 4)
+                || (worldPosition.getZ() >> 4) != (other.worldPosition.getZ() >> 4)) {
+            var journal = LiquidJournal.get(level);
+            if (generation < 0) {
+                generation = journal.nextGeneration();
             }
-            SubstanceLiquidBlockEntity from = difference > 0 ? this : other;
-            SubstanceLiquidBlockEntity to = difference > 0 ? other : this;
-            double available = from.cell.volume() * LiquidLayers.volumeShare(table, from.cell, entry);
-            double volume = Math.min(available, Math.min(from.cell.volume(), to.cell.volume())
-                    * 0.4 * Math.abs(difference));
-            if (volume <= 0.0) {
-                continue;
+            if (other.generation < 0) {
+                other.generation = journal.nextGeneration();
             }
-            double owned = from.cell.moles().get(entry);
-            double moles = owned * (volume / available);
-            double rejected = to.addSpecies(entry, moles, volume, from.cell.temperature());
-            double accepted = volume - rejected;
-            if (accepted <= 0.0) {
-                continue;
+            var before = new TreeMap<BlockPos, LiquidJournal.State>();
+            before.put(worldPosition, new LiquidJournal.State(generation, revision, first));
+            before.put(other.worldPosition, new LiquidJournal.State(other.generation, other.revision, second));
+            long id = journal.commit(before, Map.of(worldPosition, nextFirst, other.worldPosition, nextSecond));
+            if (id == 0) {
+                return;
             }
-            double moved = moles * (accepted / volume);
-            from.cell = from.cell.removeFraction(Map.of(entry, moved), accepted);
-            from.refresh();
-            from.react(level);
-            from.sync();
-            from.syncLevel();
+            revision = id;
+            other.revision = id;
         }
-    }
-
-    private static boolean immiscible(ElementTable table, ContentCell first, ContentCell second) {
-        if (first.moles().isEmpty() || second.moles().isEmpty()) {
-            return true;
-        }
-        if (LiquidReaction.matches(table, first, second)) {
-            return false;
-        }
-        return !Miscibility.miscible(table, first, second);
-    }
-
-    private double fraction(CompositionData species) {
-        double total = cell.totalMoles();
-        return total <= 0.0 ? 0.0 : cell.moles().getOrDefault(species, 0.0) / total;
+        cell = nextFirst;
+        other.cell = nextSecond;
+        refresh();
+        other.refresh();
+        react(level);
+        other.react(level);
+        sync();
+        other.sync();
+        syncLevel();
+        other.syncLevel();
     }
 
     private void react(ServerLevel level) {
         ElementTable table = ElementTableHolder.get();
-        if (table == null || cell.empty()) {
+        if (recovering || table == null || cell.empty()) {
             return;
         }
         ContentCell reacted = LiquidReaction.react(level, worldPosition, cell, table);
@@ -389,12 +539,12 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
     }
 
     public boolean canEvaporate(ServerLevel level, ElementTable table) {
-        return cell.moles().keySet().stream()
+        return !recovering && cell.moles().keySet().stream()
                 .anyMatch(species -> evaporationRate(level, table, species) > 0.0);
     }
 
     public boolean evolve(ServerLevel level, ElementTable table) {
-        if (table == null || cell.empty()) {
+        if (recovering || table == null || cell.empty()) {
             return false;
         }
         var split = LiquidPhaseChange.split(table, cell, species ->
@@ -406,9 +556,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         if (split.vapor().isEmpty()) {
             return false;
         }
-        HeatLedger.Report before = HeatLedger.report(level);
-        if (!LiquidPhaseChange.vaporize(level, worldPosition, table, split,
-                Math.max(cell.temperature(), FieldManager.temperatureAt(level, worldPosition)), remaining -> {
+        if (!LiquidPhaseChange.vaporize(level, worldPosition, table, split, remaining -> {
                     if (cell != split.source() || isRemoved() || level.getBlockEntity(worldPosition) != this) {
                         return false;
                     }
@@ -424,15 +572,14 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             sync();
             syncLevel();
         }
-        HeatLedger.balanceSensible(level, before);
+        HeatLedger.addLatent(level, LiquidPhaseChange.latentEnergy(split));
         return true;
     }
 
     public boolean condense(ServerLevel level, ElementTable table) {
-        if (level == null || table == null || cell.empty() || cell.volume() >= LiquidVolume.FULL) {
+        if (recovering || level == null || table == null || cell.empty() || cell.volume() >= LiquidVolume.FULL) {
             return false;
         }
-        HeatLedger.Report ledgerBefore = HeatLedger.report(level);
         FluidRules.Condensation rule = FluidRules.get().condensation();
         var grid = FieldManager.state(level).gasGrid();
         double x = worldPosition.getX() + 0.5;
@@ -469,6 +616,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             return false;
         }
         Map<GasSubstance, Double> collected = new LinkedHashMap<>();
+        HeatLedger.Report ledgerBefore = HeatLedger.report(level);
         grid.absorbIdentity(x, y, z, rule.radius(), chosen.identity(), requested, collected);
         if (collected.isEmpty()) {
             return false;
@@ -490,7 +638,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
     }
 
     boolean evaporateUnchecked(ElementTable table) {
-        return level instanceof ServerLevel server && table != null && !cell.empty()
+        return !recovering && level instanceof ServerLevel server && table != null && !cell.empty()
                 && evaporate(server, table, LiquidPhaseChange.split(table, cell,
                 species -> FluidRules.get().evaporation().fraction()));
     }
@@ -503,11 +651,9 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         if (compound == null) {
             return null;
         }
-        double temperature = cell.empty() ? FieldManager.temperatureAt(level, worldPosition)
-                : Math.max(cell.temperature(),
-                FieldManager.temperatureAt(level, worldPosition));
+        double temperature = cell.temperature();
         double pressure = FieldManager.state(level).gasPressureAt(worldPosition.getX() + 0.5,
-                worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5);
+                worldPosition.getY() + 1.5, worldPosition.getZ() + 0.5);
         List<ReactionChannel> channels = ReactionEngine.evaluate(
                 new ReactionContext(table, compound, null,
                         ReactionEnvironment.fixed(temperature, pressure)));
@@ -581,15 +727,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
             }
             if (restoring) {
                 restoring = false;
-                var saved = new LiquidJournal.State(generation, revision, cell);
-                journal.acknowledgeLoaded(worldPosition, saved);
-                var recovered = journal.recover(worldPosition, saved);
-                if (saved != recovered) {
-                    revision = recovered.revision();
-                    cell = recovered.cell();
-                    refresh();
-                    setChanged();
-                }
+                recovering = true;
             }
             LiquidCellIndex.loaded(server, worldPosition);
             reconcileArchive(server);
@@ -632,6 +770,10 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
     public void setRemoved() {
         if (level instanceof ServerLevel server) {
             LiquidCellIndex.remove(server, worldPosition);
+            ContentField field = ContentField.active(server);
+            if (field != null) {
+                field.cancelGravity(worldPosition);
+            }
         }
         super.setRemoved();
     }

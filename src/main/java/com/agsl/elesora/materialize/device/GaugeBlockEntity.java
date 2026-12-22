@@ -17,6 +17,7 @@ import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 
 import java.util.Locale;
+import java.util.List;
 
 /**
  * Measures one field value and exposes it as an 8-step (or 5-step) {@code tier}. The tier lives
@@ -95,6 +96,10 @@ public abstract class GaugeBlockEntity extends BlockEntity {
     public abstract Component label();
 
     public abstract Component value();
+
+    public List<Component> details() {
+        return List.of();
+    }
 
     public abstract String icon();
 

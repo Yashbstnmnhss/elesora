@@ -226,10 +226,15 @@ public record FluidRules(Axes axes, Flow flow, Motion motion, Buoyancy buoyancy,
         ).apply(instance, Immersion::new));
     }
 
-    public record Mixing(double densityGap, double polarityGap) {
+    public record Mixing(double densityGap, double polarityGap, double diffusionRate) {
+        public Mixing(double densityGap, double polarityGap) {
+            this(densityGap, polarityGap, 0.05);
+        }
+
         public static final Codec<Mixing> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.DOUBLE.fieldOf("density_gap").forGetter(Mixing::densityGap),
-                Codec.DOUBLE.fieldOf("polarity_gap").forGetter(Mixing::polarityGap)
+                Codec.DOUBLE.fieldOf("polarity_gap").forGetter(Mixing::polarityGap),
+                Codec.DOUBLE.optionalFieldOf("diffusion_rate", 0.05).forGetter(Mixing::diffusionRate)
         ).apply(instance, Mixing::new));
     }
 

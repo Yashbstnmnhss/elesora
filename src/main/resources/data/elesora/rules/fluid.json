@@ -117,7 +117,8 @@
   },
   "mixing": {
     "density_gap": 400.0,
-    "polarity_gap": 0.5
+    "polarity_gap": 0.5,
+    "diffusion_rate": 0.05
   },
   "immersion": {
     "drag": 0.6,

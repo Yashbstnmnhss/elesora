@@ -45,10 +45,15 @@ public final class FieldState {
     private final Set<BlockPos> scanned = new HashSet<>();
     private final Map<Long, Seal> sealedCache = new HashMap<>();
     private final Map<Long, Long> sealedExpiry = new HashMap<>();
+    private final Map<Long, ThermalProbe> thermalProbes = new HashMap<>();
     private final Map<BlockState, Boolean> plasmaAnchors = new HashMap<>();
     private BindingRules plasmaAnchorRules;
     private Ambient ambient;
     private int scanTimer;
+    private int thermalBudget;
+    private int thermalCursor;
+
+    private record ThermalProbe(boolean insulated, long expires) {}
 
     FieldState(ServerLevel level) {
         this.level = level;
@@ -129,10 +134,15 @@ public final class FieldState {
         gas.refreshAvailability(this::unavailable);
         gas.configure(GasRulesHolder.get());
         displaceBlockedGas();
-        gas.tick(ambient.temperature(), this::conductance, this::freeVolume);
+        thermalBudget = 2;
+        prepareThermalProbes();
+        thermalBudget = 0;
+        gas.tick(ambient.temperature(), this::conductance, this::freeVolume,
+                node -> temperatureAt(node.x() + 0.5, node.y() + 0.5, node.z() + 0.5),
+                this::gasRelaxation);
         HeatLedger.addEnvironment(level, -gas.tickHeatExchange());
         double plasmaHeat = gas.advancePlasma(ElementTableHolder.get(), node -> temperatureAt(
-                node.x() + 0.5, node.y() + 0.5, node.z() + 0.5), HeatRules.Holder.get().ambientRelax());
+                node.x() + 0.5, node.y() + 0.5, node.z() + 0.5), 0.0);
         HeatLedger.addEnvironment(level, -plasmaHeat);
         ventAndPush();
         renderGas();
@@ -198,6 +208,77 @@ public final class FieldState {
     void invalidateSeals() {
         sealedCache.clear();
         sealedExpiry.clear();
+        thermalProbes.clear();
+    }
+
+    private void prepareThermalProbes() {
+        List<GasGrid.Node> nodes = gas.nodes();
+        if (nodes.isEmpty()) {
+            thermalCursor = 0;
+            return;
+        }
+        int start = Math.floorMod(thermalCursor, nodes.size());
+        int count = Math.min(2, nodes.size());
+        for (int i = 0; i < count; i++) {
+            gasRelaxation(nodes.get((start + i) % nodes.size()));
+        }
+        thermalCursor = (start + count) % nodes.size();
+    }
+
+    private double gasRelaxation(GasGrid.Node node) {
+        var rules = HeatRules.Holder.get();
+        double rate = rules.ambientRelax();
+        BlockPos start = new BlockPos(node.x(), node.y(), node.z());
+        long now = level.getGameTime();
+        ThermalProbe cached = thermalProbes.get(start.asLong());
+        if (cached != null && cached.expires() > now) {
+            return cached.insulated() ? rate * Math.clamp(rules.insulationMultiplier(), 0.0, 1.0) : rate;
+        }
+        if (thermalBudget-- <= 0) {
+            return rate;
+        }
+        boolean[] unknown = {false};
+        EnclosureScanner.Probe probe = EnclosureScanner.probe(pos -> {
+            if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos)) {
+                unknown[0] = true;
+                return true;
+            }
+            return solidForGas(pos);
+        }, start, 512, 16);
+        Enclosure enclosure = probe.enclosure();
+        boolean insulated = enclosure.sealed() && !probe.truncated() && !probe.leak() && !unknown[0]
+                && !enclosure.interior().isEmpty();
+        if (insulated) {
+            Set<BlockPos> interior = new HashSet<>(enclosure.interior());
+            for (BlockPos pos : enclosure.interior()) {
+                for (Direction direction : Direction.values()) {
+                    BlockPos wall = pos.relative(direction);
+                    if (interior.contains(wall)) {
+                        continue;
+                    }
+                    if (level.isOutsideBuildHeight(wall) || !level.hasChunkAt(wall)
+                            || !EnclosureThermal.isInsulating(level.getBlockState(wall))) {
+                        insulated = false;
+                        break;
+                    }
+                }
+                if (!insulated) {
+                    break;
+                }
+            }
+        }
+        if (thermalProbes.size() >= 4096) {
+            thermalProbes.clear();
+        }
+        ThermalProbe result = new ThermalProbe(insulated, now + 20);
+        if (insulated) {
+            for (BlockPos pos : enclosure.interior()) {
+                thermalProbes.put(pos.asLong(), result);
+            }
+        } else {
+            thermalProbes.put(start.asLong(), result);
+        }
+        return insulated ? rate * Math.clamp(rules.insulationMultiplier(), 0.0, 1.0) : rate;
     }
 
     private Seal sealOf(GasGrid.Body body) {
@@ -299,6 +380,13 @@ public final class FieldState {
         double gapFrom = 1.0 - coverage(level.getBlockState(from), from, direction);
         double gapTo = 1.0 - coverage(level.getBlockState(to), to, direction.getOpposite());
         return Math.max(0.0, gapFrom * gapTo);
+    }
+
+    public boolean gasPassage(BlockPos from, BlockPos to) {
+        return !level.isOutsideBuildHeight(from) && !level.isOutsideBuildHeight(to)
+                && level.hasChunkAt(from) && level.hasChunkAt(to)
+                && conductance(from.getX(), from.getY(), from.getZ(),
+                to.getX(), to.getY(), to.getZ()) > 0.0;
     }
 
     private double coverage(BlockState state, BlockPos pos, Direction direction) {
@@ -521,7 +609,7 @@ public final class FieldState {
             for (BlockPos pos : BlockPos.betweenClosed(
                     center.offset(-SCAN_RADIUS, -SCAN_RADIUS, -SCAN_RADIUS),
                     center.offset(SCAN_RADIUS, SCAN_RADIUS, SCAN_RADIUS))) {
-                if (!scanned.add(pos.immutable())) {
+                if (!level.hasChunkAt(pos) || !scanned.add(pos.immutable())) {
                     continue;
                 }
                 HeatSpec spec = BindingSolver.heatOf(level.getBlockState(pos));

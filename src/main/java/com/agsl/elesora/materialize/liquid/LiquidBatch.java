@@ -1,19 +1,34 @@
 package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.binding.CompositionData;
 import net.minecraft.core.BlockPos;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
 final class LiquidBatch {
-    record Request(BlockPos from, BlockPos to, double volume, double capacity) {}
-    private record Delivery(BlockPos to, ContentCell portion, double capacity) {}
+    record Request(BlockPos from, BlockPos to, double volume, double capacity, List<Double> contact,
+                   double equalizingVolume) {
+        Request(BlockPos from, BlockPos to, double volume, double capacity) {
+            this(from, to, volume, capacity, List.of(), Double.NaN);
+        }
+
+        Request(BlockPos from, BlockPos to, double volume, double capacity, List<Double> contact) {
+            this(from, to, volume, capacity, contact, Double.NaN);
+        }
+
+        Request {
+            contact = List.copyOf(contact);
+        }
+    }
+    private record Delivery(BlockPos from, BlockPos to, ContentCell portion, double capacity) {}
 
     private LiquidBatch() {}
 
@@ -33,11 +48,12 @@ final class LiquidBatch {
                 bounded.add(edge);
                 continue;
             }
-            double difference = initial.getOrDefault(edge.from(), ContentCell.EMPTY).volume()
-                    - initial.getOrDefault(edge.to(), ContentCell.EMPTY).volume();
             int degree = outgoing.get(edge.from()) + incoming.get(edge.to());
-            bounded.add(new Request(edge.from(), edge.to(), Math.min(edge.volume(), difference / degree),
-                    edge.capacity()));
+            double balance = Double.isFinite(edge.equalizingVolume()) ? edge.equalizingVolume()
+                    : (initial.getOrDefault(edge.from(), ContentCell.EMPTY).volume()
+                    - initial.getOrDefault(edge.to(), ContentCell.EMPTY).volume()) * 0.5;
+            bounded.add(new Request(edge.from(), edge.to(), Math.min(edge.volume(), balance * 2.0 / degree),
+                    edge.capacity(), edge.contact(), edge.equalizingVolume()));
         }
         return solve(table, initial, bounded);
     }
@@ -72,6 +88,7 @@ final class LiquidBatch {
                     }
                 }
             }
+            component.sort(Comparator.comparingInt(r -> r.from().getY()));
             updates.putAll(settle(table, initial, component));
         }
         return updates;
@@ -80,38 +97,84 @@ final class LiquidBatch {
     private static Map<BlockPos, ContentCell> settle(ElementTable table, Map<BlockPos, ContentCell> initial,
                                                       List<Request> ordered) {
         Map<BlockPos, Double> supply = new TreeMap<>();
-        Map<BlockPos, Double> demand = new TreeMap<>();
+        Map<BlockPos, Double> falling = new TreeMap<>();
+        Map<BlockPos, Double> lateral = new TreeMap<>();
         Map<BlockPos, Double> limits = new TreeMap<>();
+        Map<BlockPos, Integer> exits = new TreeMap<>();
         for (var r : ordered) {
+            exits.merge(r.from(), 1, Integer::sum);
             supply.merge(r.from(), r.volume(), Double::sum);
+            var demand = r.from().getY() > r.to().getY() ? falling : lateral;
             demand.merge(r.to(), r.volume(), Double::sum);
             limits.merge(r.to(), Math.min(1.0, r.capacity()), Math::min);
         }
-        Map<BlockPos, ContentCell> next = new TreeMap<>();
         var deliveries = new ArrayList<Delivery>();
+        Map<BlockPos, Map<CompositionData, Double>> used = new TreeMap<>();
+        Map<BlockPos, Double> outgoingVolume = new TreeMap<>();
+        Map<BlockPos, Double> released = new TreeMap<>();
         for (var r : ordered) {
             ContentCell original = initial.getOrDefault(r.from(), ContentCell.EMPTY);
             double capacity = limits.get(r.to());
             double free = capacity - initial.getOrDefault(r.to(), ContentCell.EMPTY).volume();
+            boolean down = r.from().getY() > r.to().getY();
+            double reserved = falling.getOrDefault(r.to(), 0.0);
+            double available = down ? free + released.getOrDefault(r.to(), 0.0)
+                    : Math.max(0.0, free - reserved);
+            double demand = down ? reserved : lateral.get(r.to());
             double ratio = Math.min(1.0, Math.min(original.volume() / supply.get(r.from()),
-                    free / demand.get(r.to())));
+                    available / demand));
             if (!(ratio > 0)) {
                 continue;
             }
-            ContentCell source = next.getOrDefault(r.from(), original);
-            var plan = LiquidTransfer.plan(table, source, ContentCell.EMPTY, r.volume() * ratio, LiquidVolume.FULL);
+            var plan = r.to().getY() < r.from().getY()
+                    ? LiquidTransfer.planDownward(table, original, r.volume() * ratio)
+                    : !r.contact().isEmpty()
+                    ? LiquidTransfer.planContact(table, original, r.volume() * ratio, r.contact())
+                    : LiquidTransfer.plan(table, original, ContentCell.EMPTY, r.volume() * ratio, LiquidVolume.FULL);
             if (plan != null) {
-                next.put(r.from(), plan.source());
-                deliveries.add(new Delivery(r.to(), plan.target(), capacity));
+                ContentCell portion = plan.target();
+                if (down && exits.get(r.from()) == 1) {
+                    released.put(r.from(), portion.volume());
+                }
+                deliveries.add(new Delivery(r.from(), r.to(), portion, capacity));
+                outgoingVolume.merge(r.from(), portion.volume(), Double::sum);
+                var amounts = used.computeIfAbsent(r.from(), ignored -> new LinkedHashMap<>());
+                portion.moles().forEach((species, amount) -> amounts.merge(species, amount, Double::sum));
             }
+        }
+        Map<BlockPos, Double> scales = new TreeMap<>();
+        for (var entry : used.entrySet()) {
+            ContentCell source = initial.getOrDefault(entry.getKey(), ContentCell.EMPTY);
+            double scale = Math.min(1.0, source.volume() / outgoingVolume.get(entry.getKey()));
+            for (var part : entry.getValue().entrySet()) {
+                scale = Math.min(scale, source.moles().getOrDefault(part.getKey(), 0.0) / part.getValue());
+            }
+            scales.put(entry.getKey(), scale);
+        }
+        Map<BlockPos, ContentCell> next = new TreeMap<>();
+        for (var entry : used.entrySet()) {
+            ContentCell source = initial.getOrDefault(entry.getKey(), ContentCell.EMPTY);
+            double scale = scales.get(entry.getKey());
+            Map<CompositionData, Double> amounts = new LinkedHashMap<>();
+            entry.getValue().forEach((species, amount) -> amounts.put(species, amount * scale));
+            double volume = outgoingVolume.get(entry.getKey()) * scale;
+            ContentCell rest = source.removeFraction(amounts, volume);
+            if (!(scale > 0.0) || !LiquidPhaseChange.debited(source, rest, amounts)) {
+                return Map.of();
+            }
+            next.put(entry.getKey(), rest);
         }
         for (var delivery : deliveries) {
             ContentCell target = next.getOrDefault(delivery.to(), initial.getOrDefault(delivery.to(), ContentCell.EMPTY));
-            double volume = delivery.portion().volume();
+            double scale = scales.get(delivery.from());
+            Map<CompositionData, Double> amounts = new LinkedHashMap<>();
+            delivery.portion().moles().forEach((species, amount) -> amounts.put(species, amount * scale));
+            double volume = delivery.portion().volume() * scale;
             if (volume + target.volume() > delivery.capacity() + 8 * Math.ulp(delivery.capacity())) {
                 return Map.of();
             }
-            ContentCell merged = LiquidTransfer.credit(table, target, delivery.portion());
+            ContentCell moved = new ContentCell(volume, amounts, delivery.portion().temperature());
+            ContentCell merged = LiquidTransfer.credit(table, target, moved);
             if (merged == null) {
                 return Map.of();
             }

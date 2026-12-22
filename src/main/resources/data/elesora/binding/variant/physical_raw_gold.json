@@ -1,0 +1,5 @@
+{
+  "kind": "physical",
+  "base": "minecraft:raw_gold",
+  "members": ["minecraft:raw_gold_block"]
+}

@@ -36,22 +36,24 @@ final class DropBiologySource {
                     target, matches.size());
             return null;
         }
+        Biomass.Composition generated = Biomass.generated(target);
+        if (generated != null && generated.resolved()) {
+            return generated.counts();
+        }
+        if (matches.isEmpty()) {
+            return null;
+        }
         double bulk;
         try {
             bulk = VolumeModel.volumeOf(target);
         } catch (RuntimeException | LinkageError error) {
             bulk = VolumeHolder.get().fallback();
         }
-        Biomass.Composition generated = Biomass.generated(target);
-        if (generated != null && generated.resolved()) {
-            return generated.counts();
-        }
         Biomass.Composition value = Biomass.of(table, target, tags, null, null, bulk, rules);
         if (value.resolved()) {
             return value.counts();
         }
-        List<ElementCount> trace = Biomass.trace(table, rules);
-        return trace.isEmpty() ? null : trace;
+        return null;
     }
 
     private static Set<String> itemTags(ResourceLocation target) {

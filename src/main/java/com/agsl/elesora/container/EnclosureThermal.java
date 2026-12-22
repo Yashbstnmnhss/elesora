@@ -30,20 +30,28 @@ public final class EnclosureThermal {
     }
 
     public static ThermalBoundary classify(ServerLevel level, Enclosure enclosure) {
+        if (!enclosure.sealed()) {
+            return ThermalBoundary.CONDUCTIVE;
+        }
         int insulating = 0;
         int total = 0;
-        for (int x = enclosure.min().getX(); x <= enclosure.max().getX(); x++) {
-            for (int y = enclosure.min().getY(); y <= enclosure.max().getY(); y++) {
-                for (int z = enclosure.min().getZ(); z <= enclosure.max().getZ(); z++) {
-                    BlockPos pos = new BlockPos(x, y, z);
-                    BlockState state = level.getBlockState(pos);
-                    if (state.isAir()) {
-                        continue;
-                    }
-                    total++;
-                    if (isInsulating(state)) {
-                        insulating++;
-                    }
+        Set<BlockPos> interior = new HashSet<>(enclosure.interior());
+        for (BlockPos pos : interior) {
+            for (Direction direction : Direction.values()) {
+                BlockPos wall = pos.relative(direction);
+                if (interior.contains(wall)) {
+                    continue;
+                }
+                if (level.isOutsideBuildHeight(wall) || !level.hasChunkAt(wall)) {
+                    return ThermalBoundary.CONDUCTIVE;
+                }
+                BlockState state = level.getBlockState(wall);
+                if (state.isAir()) {
+                    continue;
+                }
+                total++;
+                if (isInsulating(state)) {
+                    insulating++;
                 }
             }
         }

@@ -1,6 +1,7 @@
 {
   "id": "elesora:milk_bucket",
   "shell": "minecraft:bucket",
+  "fluid_carrier": true,
   "content": {
     "type": "literal",
     "name": "milk"

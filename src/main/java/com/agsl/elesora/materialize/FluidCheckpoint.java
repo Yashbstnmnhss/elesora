@@ -15,6 +15,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.nio.file.Files;
+import java.util.function.BooleanSupplier;
 
 public final class FluidCheckpoint extends SavedData {
     private static final String NAME = "elesora_fluids";
@@ -44,6 +45,17 @@ public final class FluidCheckpoint extends SavedData {
 
     void finish() {
         exchanging = false;
+    }
+
+    public boolean transact(BooleanSupplier action) {
+        if (!begin()) {
+            return false;
+        }
+        try {
+            return action.getAsBoolean();
+        } finally {
+            finish();
+        }
     }
 
     void record(String player, CompoundTag history) {
@@ -160,6 +172,10 @@ public final class FluidCheckpoint extends SavedData {
 
     private static boolean validInventoryLists(CompoundTag tag) {
         return compoundList(tag, "field", "cells")
+                && (!tag.getCompound("field").contains("displaced")
+                || compoundList(tag, "field", "displaced"))
+                && (!tag.getCompound("field").contains("native_owners")
+                || compoundList(tag, "field", "native_owners"))
                 && compoundList(tag, "reservoirs", "states")
                 && compoundList(tag, "gas", "nodes");
     }
@@ -180,6 +196,9 @@ public final class FluidCheckpoint extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        if (exchanging) {
+            throw new IllegalStateException("Cannot snapshot a fluid transaction in progress");
+        }
         tag.putInt("version", 2);
         tag.put("heat", heat.save(new CompoundTag(), registries));
         tag.put("environment", environment.save(new CompoundTag(), registries));

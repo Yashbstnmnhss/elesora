@@ -2,10 +2,12 @@ package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.substance.compound.Compound;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.ElementVariantKey;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.agsl.elesora.materialize.FluidCheckpoint;
@@ -14,7 +16,9 @@ import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;
 import com.agsl.elesora.thermo.ThermoRules;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -23,10 +27,13 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.TreeMap;
 
 public final class ReservoirHeat extends FluidPart {
@@ -207,23 +214,10 @@ public final class ReservoirHeat extends FluidPart {
             if (rate == 0.0 || baseVolume <= 0.0) {
                 return this;
             }
-            double available = species.getOrDefault(medium, 0.0) * volume;
-            double delta = medium == null ? 0.0 : Math.max(-available, (baseVolume - volume) * rate);
-            double nextVolume = volume + delta;
-            double capacity = heatCapacity * nextVolume / baseVolume;
-            double transported = delta * heatCapacity / baseVolume
-                    * (delta >= 0.0 ? baseTemperature : temperature());
-            double mixed = heat + transported;
-            double nextHeat = mixed + (baseTemperature * capacity - mixed) * rate;
-            if (delta == 0.0) {
-                return new State(nextHeat, volume, baseVolume, baseTemperature, heatCapacity,
-                        recharge, species);
-            }
-            Map<CompositionData, Double> amounts = new LinkedHashMap<>();
-            species.forEach((key, share) -> amounts.put(key, share * volume));
-            amounts.put(medium, available + delta);
-            return new State(nextHeat, nextVolume, baseVolume, baseTemperature, heatCapacity,
-                    recharge, amounts);
+            double capacity = effectiveCapacity();
+            double nextHeat = heat + (baseTemperature * capacity - heat) * rate;
+            return new State(nextHeat, volume, baseVolume, baseTemperature, heatCapacity,
+                    recharge, species);
         }
 
         private CompositionData select(Selector selector, PhaseFilter phaseFilter,
@@ -288,6 +282,8 @@ public final class ReservoirHeat extends FluidPart {
 
     private final Map<String, State> states = new LinkedHashMap<>();
     private final Map<String, Long> representatives = new LinkedHashMap<>();
+    private final Map<String, CompoundTag> migrationBaselines = new LinkedHashMap<>();
+    private final Set<String> stored = new HashSet<>();
 
     public static ReservoirHeat get(ServerLevel level) {
         return FluidCheckpoint.get(level).reservoirs();
@@ -298,9 +294,14 @@ public final class ReservoirHeat extends FluidPart {
             return null;
         }
         ReservoirHeat data = get(level);
-        String key = ReservoirBody.key(level, pos, entry);
-        data.representatives.put(key, pos.asLong());
-        return data.states.computeIfAbsent(key, ignored -> State.of(entry));
+        if (!data.hasStoredFor(entry)) {
+            return null;
+        }
+        String key = data.resolveKey(level, entry, pos);
+        if (key == null || !data.stored.contains(key)) {
+            return null;
+        }
+        return data.states.get(key);
     }
 
     public static State state(ServerLevel level, BlockPos pos) {
@@ -314,9 +315,16 @@ public final class ReservoirHeat extends FluidPart {
             return;
         }
         ReservoirHeat data = get(level);
-        String key = ReservoirBody.key(level, pos, entry);
+        if (!data.hasStoredFor(entry)) {
+            return;
+        }
+        String key = data.resolveKey(level, entry, pos);
+        if (key == null || !data.stored.contains(key)) {
+            return;
+        }
+        data.rememberBaseline(key);
         data.states.put(key, state);
-        data.representatives.put(key, pos.asLong());
+        data.representatives.putIfAbsent(key, pos.asLong());
         data.setDirty();
     }
 
@@ -327,11 +335,215 @@ public final class ReservoirHeat extends FluidPart {
         ReservoirHeat data = get(level);
         data.states.clear();
         data.representatives.clear();
+        data.migrationBaselines.clear();
+        data.stored.clear();
         data.setDirty();
     }
 
     public static Map<String, State> snapshot(ServerLevel level) {
         return level == null ? Map.of() : Collections.unmodifiableMap(new TreeMap<>(get(level).states));
+    }
+
+    static boolean hasStoredFor(ServerLevel level, ReservoirRules.Entry entry) {
+        return get(level).hasStoredFor(entry);
+    }
+
+    enum Ownership {
+        OWNED,
+        UNOWNED,
+        UNKNOWN
+    }
+
+    static Ownership ownership(ServerLevel level, ReservoirRules.Entry entry, BlockPos pos) {
+        ReservoirHeat data = get(level);
+        if (!data.hasStoredFor(entry)) {
+            return Ownership.UNOWNED;
+        }
+        String key = data.resolveKey(level, entry, pos);
+        if (key != null && data.stored.contains(key)) {
+            return Ownership.OWNED;
+        }
+        ReservoirBody.Body body = ReservoirBody.body(level, pos, entry);
+        Set<Long> members = new HashSet<>();
+        body.members().forEach(member -> members.add(member.asLong()));
+        if (!closedLoadedBody(level, entry, body, members)) {
+            return Ownership.UNKNOWN;
+        }
+        String prefix = entry.fluid() + "|";
+        for (String candidate : data.stored) {
+            if (!candidate.startsWith(prefix)) {
+                continue;
+            }
+            Long representative = data.representatives.get(candidate);
+            if (representative == null || candidate.equals(body.key()) || members.contains(representative)) {
+                return Ownership.UNKNOWN;
+            }
+        }
+        return Ownership.UNOWNED;
+    }
+
+    private boolean hasStoredFor(ReservoirRules.Entry entry) {
+        String prefix = entry.fluid() + "|";
+        for (String key : stored) {
+            if (key.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean hasStoredAt(ServerLevel level, ReservoirRules.Entry entry, BlockPos pos) {
+        ReservoirHeat data = get(level);
+        if (!data.hasStoredFor(entry)) {
+            return false;
+        }
+        String key = data.resolveKey(level, entry, pos);
+        return key != null && data.stored.contains(key);
+    }
+
+    static String storedKey(ServerLevel level, ReservoirRules.Entry entry, BlockPos pos) {
+        ReservoirHeat data = get(level);
+        String key = data.resolveKey(level, entry, pos);
+        return key != null && data.stored.contains(key) ? key : null;
+    }
+
+    static boolean hasStoredKey(ServerLevel level, String key) {
+        return key != null && !key.isEmpty() && get(level).stored.contains(key);
+    }
+
+    static boolean detachable(ServerLevel level, ReservoirRules.Entry entry, BlockPos pos) {
+        ReservoirHeat data = get(level);
+        String key = data.resolveKey(level, entry, pos);
+        if (key == null || !data.stored.contains(key)) {
+            return false;
+        }
+        ReservoirBody.Body body = ReservoirBody.body(level, pos, entry);
+        Set<Long> members = new HashSet<>();
+        body.members().forEach(member -> members.add(member.asLong()));
+        if (!members.contains(pos.asLong()) || !closedLoadedBody(level, entry, body, members)) {
+            return false;
+        }
+        members.remove(pos.asLong());
+        if (members.isEmpty()) {
+            return true;
+        }
+        long first = members.iterator().next();
+        members.remove(first);
+        var queue = new ArrayDeque<Long>();
+        queue.add(first);
+        while (!queue.isEmpty()) {
+            BlockPos current = BlockPos.of(queue.removeFirst());
+            for (Direction direction : Direction.values()) {
+                long neighbor = current.relative(direction).asLong();
+                if (members.remove(neighbor)) {
+                    queue.addLast(neighbor);
+                }
+            }
+        }
+        return members.isEmpty();
+    }
+
+    static void moveRepresentative(ServerLevel level, ReservoirRules.Entry entry, BlockPos departing) {
+        ReservoirHeat data = get(level);
+        String key = data.resolveKey(level, entry, departing);
+        if (key == null || !data.stored.contains(key)
+                || !Long.valueOf(departing.asLong()).equals(data.representatives.get(key))) {
+            return;
+        }
+        for (BlockPos candidate : ReservoirBody.body(level, departing, entry).members()) {
+            if (!candidate.equals(departing) && level.hasChunkAt(candidate)
+                    && ContentField.get(level).cell(candidate).empty()
+                    && !ContentField.get(level).nativeOwned(candidate)
+                    && Reservoir.matches(level.getFluidState(candidate), entry.fluid())) {
+                data.rememberBaseline(key);
+                data.representatives.put(key, candidate.asLong());
+                data.setDirty();
+                return;
+            }
+        }
+    }
+
+    private String resolveKey(ServerLevel level, ReservoirRules.Entry entry, BlockPos pos) {
+        ReservoirBody.Body body = ReservoirBody.body(level, pos, entry);
+        String current = body.key();
+        if (stored.isEmpty()) {
+            return current;
+        }
+        String prefix = entry.fluid() + "|";
+        if (body.large() && stored.stream().filter(key -> key.startsWith(prefix)).limit(2).count() > 1) {
+            return null;
+        }
+        String match = null;
+        boolean existing = false;
+        Set<Long> members = new HashSet<>();
+        for (BlockPos member : body.members()) {
+            members.add(member.asLong());
+        }
+        Boolean closed = null;
+        for (String key : stored) {
+            if (!key.startsWith(prefix)) {
+                continue;
+            }
+            existing = true;
+            Long representative = representatives.get(key);
+            if (representative == null) {
+                return null;
+            }
+            if (!level.hasChunkAt(BlockPos.of(representative))) {
+                if (closed == null) {
+                    closed = closedLoadedBody(level, entry, body, members);
+                }
+                if (key.equals(current) || !closed) {
+                    return null;
+                }
+                continue;
+            }
+            if (!key.equals(current) && !members.contains(representative)) {
+                continue;
+            }
+            if (match != null && !match.equals(key)) {
+                return null;
+            }
+            match = key;
+        }
+        return match != null ? match : existing ? null : current;
+    }
+
+    private static boolean closedLoadedBody(ServerLevel level, ReservoirRules.Entry entry,
+                                            ReservoirBody.Body body, Set<Long> members) {
+        if (body.large() || members.isEmpty()) {
+            return false;
+        }
+        for (BlockPos member : body.members()) {
+            if (!level.hasChunkAt(member)
+                    || !Reservoir.matches(level.getFluidState(member), entry.fluid())) {
+                return false;
+            }
+            for (Direction direction : Direction.values()) {
+                BlockPos neighbor = member.relative(direction);
+                if (level.isOutsideBuildHeight(neighbor)) {
+                    continue;
+                }
+                if (!level.hasChunkAt(neighbor)
+                        || Reservoir.matches(level.getFluidState(neighbor), entry.fluid())
+                        && !members.contains(neighbor.asLong())) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    static void discardUnwritten(ServerLevel level, ReservoirRules.Entry entry) {
+        ReservoirHeat data = get(level);
+        String prefix = entry.fluid() + "|";
+        data.states.keySet().removeIf(key -> {
+            if (!key.startsWith(prefix) || data.stored.contains(key)) {
+                return false;
+            }
+            data.representatives.remove(key);
+            return true;
+        });
     }
 
     public static int prune(ServerLevel level) {
@@ -340,8 +552,10 @@ public final class ReservoirHeat extends FluidPart {
 
     int pruneOn(ServerLevel level) {
         List<String> vanished = new ArrayList<>();
-        double removedHeat = 0.0;
         for (Map.Entry<String, State> entry : states.entrySet()) {
+            if (stored.contains(entry.getKey())) {
+                continue;
+            }
             Long raw = representatives.get(entry.getKey());
             if (raw == null) {
                 continue;
@@ -365,7 +579,6 @@ public final class ReservoirHeat extends FluidPart {
                 }
             }
             vanished.add(key);
-            removedHeat += entry.getValue().heat();
         }
         if (vanished.isEmpty()) {
             return 0;
@@ -373,9 +586,9 @@ public final class ReservoirHeat extends FluidPart {
         for (String key : vanished) {
             states.remove(key);
             representatives.remove(key);
+            stored.remove(key);
         }
         setDirty();
-        HeatLedger.addEnvironment(level, removedHeat);
         return vanished.size();
     }
 
@@ -414,23 +627,12 @@ public final class ReservoirHeat extends FluidPart {
         double exchanged = 0.0;
         for (Map.Entry<String, State> entry : data.states.entrySet()) {
             State previous = entry.getValue();
-            CompositionData medium = null;
-            if (previous.volume() != previous.baseVolume()) {
-                for (var rule : ReservoirRules.Holder.get().reservoirs()) {
-                    if (entry.getKey().startsWith(rule.fluid() + "|")) {
-                        CompositionData bound = compositionOf(rule);
-                        if (!bound.empty()) {
-                            medium = bound;
-                        }
-                        break;
-                    }
-                }
-            }
-            State next = previous.recharged(medium);
+            State next = previous.recharged();
             if (Math.abs(next.heat() - previous.heat()) > 1.0e-9
                     || Math.abs(next.volume() - previous.volume()) > 1.0e-9) {
                 exchanged += next.heat() - previous.heat();
                 entry.setValue(next);
+                data.stored.add(entry.getKey());
                 changed = true;
             }
         }
@@ -441,9 +643,35 @@ public final class ReservoirHeat extends FluidPart {
     }
 
     public static CompositionData compositionOf(ReservoirRules.Entry entry) {
-        List<ElementCount> counts = CompositionStore.get(entry.composition());
+        return compositionOf(entry.composition());
+    }
+
+    public static CompositionData compositionOf(ResourceLocation item) {
+        List<ElementCount> counts = CompositionStore.get(item);
         if (counts.isEmpty()) {
             return CompositionData.EMPTY;
+        }
+        ContainerView.Content container = ContainerView.of(item);
+        if (container.present() && container.shellId() != null) {
+            List<ElementCount> shell = CompositionStore.get(container.shellId());
+            if (shell.isEmpty()) {
+                return CompositionData.EMPTY;
+            }
+            Map<ElementVariantKey, Integer> remaining = new TreeMap<>();
+            for (ElementCount part : counts) {
+                remaining.merge(ElementVariantKey.of(part), part.count(), Math::addExact);
+            }
+            for (ElementCount part : shell) {
+                remaining.merge(ElementVariantKey.of(part), -part.count(), Math::addExact);
+            }
+            if (remaining.values().stream().anyMatch(amount -> amount < 0)) {
+                return CompositionData.EMPTY;
+            }
+            counts = remaining.entrySet().stream().filter(part -> part.getValue() > 0)
+                    .map(part -> part.getKey().withCount(part.getValue())).toList();
+            if (counts.isEmpty()) {
+                return CompositionData.EMPTY;
+            }
         }
         ElementTable table = ElementTableHolder.get();
         String formula = table == null ? "" : GasSubstance.of(table, counts).formula();
@@ -471,6 +699,10 @@ public final class ReservoirHeat extends FluidPart {
                     entry.getDouble("base_temperature"),
                     entry.getDouble("heat_capacity"), entry.getDouble("recharge"),
                     species));
+            data.stored.add(key);
+            if (entry.contains("migration_baseline", Tag.TAG_COMPOUND)) {
+                data.migrationBaselines.put(key, entry.getCompound("migration_baseline").copy());
+            }
             if (entry.contains("representative")) {
                 data.representatives.put(key, entry.getLong("representative"));
             } else {
@@ -517,30 +749,49 @@ public final class ReservoirHeat extends FluidPart {
         return representatives.get(key);
     }
 
+    private void rememberBaseline(String key) {
+        State state = states.get(key);
+        if (state != null && !migrationBaselines.containsKey(key)) {
+            CompoundTag baseline = stateTag(key, state, representatives.get(key));
+            baseline.putInt("version", 1);
+            migrationBaselines.put(key, baseline);
+        }
+    }
+
+    private static CompoundTag stateTag(String key, State state, Long representative) {
+        CompoundTag value = new CompoundTag();
+        value.putString("fluid", key);
+        value.putDouble("heat", state.heat());
+        value.putDouble("volume", state.volume());
+        value.putDouble("base_volume", state.baseVolume());
+        value.putDouble("base_temperature", state.baseTemperature());
+        value.putDouble("heat_capacity", state.heatCapacity());
+        value.putDouble("recharge", state.recharge());
+        ListTag species = new ListTag();
+        for (Map.Entry<CompositionData, Double> part : state.species().entrySet()) {
+            CompoundTag speciesTag = new CompoundTag();
+            speciesTag.put("composition", LiquidSpeciesTag.write(part.getKey()));
+            speciesTag.putDouble("fraction", part.getValue());
+            species.add(speciesTag);
+        }
+        value.put("species", species);
+        if (representative != null) {
+            value.putLong("representative", representative);
+        }
+        return value;
+    }
+
     @Override
     public @NotNull CompoundTag save(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
         ListTag list = new ListTag();
         for (Map.Entry<String, State> entry : states.entrySet()) {
-            CompoundTag value = new CompoundTag();
-            value.putString("fluid", entry.getKey());
-            State state = entry.getValue();
-            value.putDouble("heat", state.heat());
-            value.putDouble("volume", state.volume());
-            value.putDouble("base_volume", state.baseVolume());
-            value.putDouble("base_temperature", state.baseTemperature());
-            value.putDouble("heat_capacity", state.heatCapacity());
-            value.putDouble("recharge", state.recharge());
-            ListTag species = new ListTag();
-            for (Map.Entry<CompositionData, Double> part : state.species().entrySet()) {
-                CompoundTag speciesTag = new CompoundTag();
-                speciesTag.put("composition", LiquidSpeciesTag.write(part.getKey()));
-                speciesTag.putDouble("fraction", part.getValue());
-                species.add(speciesTag);
+            if (!stored.contains(entry.getKey())) {
+                continue;
             }
-            value.put("species", species);
-            Long representative = representatives.get(entry.getKey());
-            if (representative != null) {
-                value.putLong("representative", representative);
+            CompoundTag value = stateTag(entry.getKey(), entry.getValue(), representatives.get(entry.getKey()));
+            CompoundTag baseline = migrationBaselines.get(entry.getKey());
+            if (baseline != null) {
+                value.put("migration_baseline", baseline.copy());
             }
             list.add(value);
         }
