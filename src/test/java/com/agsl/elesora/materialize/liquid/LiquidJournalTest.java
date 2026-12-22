@@ -155,6 +155,34 @@ class LiquidJournalTest {
     }
 
     @Test
+    void malformedFrameHeaderSizesAndInverseAreRejected() throws IOException {
+        Path path = dir.resolve("bad-frame-size.wal");
+        int[][] headers = {
+                {0, ~0},
+                {-1, ~-1},
+                {(4 << 20) + 1, ~((4 << 20) + 1)},
+                {16, 0}
+        };
+        for (int[] header : headers) {
+            try (var output = new DataOutputStream(Files.newOutputStream(path))) {
+                output.writeInt(0x454C4A31);
+                output.writeInt(header[0]);
+                output.writeInt(header[1]);
+                output.writeInt(0);
+            }
+            byte[] original = Files.readAllBytes(path);
+            var damaged = new LiquidJournal(path);
+            var plan = damaged.planRecovery(LEFT, Map.of(LEFT, L), 10);
+            assertEquals(LiquidJournal.RecoveryStatus.UNAVAILABLE, plan.status());
+            assertTrue(plan.updates().isEmpty());
+            assertTrue(plan.missing().isEmpty());
+            assertSame(L, damaged.recover(LEFT, L));
+            assertEquals(0, damaged.commit(Map.of(LEFT, L), Map.of(LEFT, MID)));
+            assertArrayEquals(original, Files.readAllBytes(path));
+        }
+    }
+
+    @Test
     void rejectsInvalidCellsBeforeWritingTheJournal() throws IOException {
         Path path = dir.resolve("invalid-before-write.wal");
         var journal = new LiquidJournal(path);
