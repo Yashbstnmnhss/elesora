@@ -271,3 +271,11 @@ cell.mixture(); // 期望保留两个变体
 - 全量单测 `1322 tests / 28 failed / 3 skipped`（干净 HEAD 基线 `1318/17/1`）；17 条为 D11/A7 既有，新增 11 条失败：`DropBiologyBindingTest.inorganicDropUsesTraceWithoutFabricatingAnOrgan`、`H1WbMaterialIdentityTest.shippedMaterialDataRelationsDecode`、`FieldRulesTest.containersAreNotHeatContributions`、`GasExperimentTest.throttlingThroughOrificeFlowsAndCools`、`ElesoraLiquidHandlersTest.bothPlaceHandlersAgreeOnWaterloggableTargets`、`ElesoraLiquidHandlersTest.breakReleaseClearsTheFocusAndSyncsOnce`、`LiquidBatchTest.fourWayFlowDoesNotEmptyOrOverfillTheCenter`、`RefactorPortionMathTest.splitMatchesGoldenPortionAndResidual`、`ReservoirHeatTest.rechargeExchangesOnlyBoundMediumEvenWhenItIsNotDominant`、`RefactorBiologyWaterTest.spongeLedgerIsWiredThroughPlaceAndRightClick`、`RefactorVisualTextTest.sampleEmptyAndLayerChangeLeaveNoStaleCells`。
 - `runGameTestServer` 崩溃：`NullPointerException` at `PacketDistributor.sendToPlayer` ← `LiquidFieldManager.sendPlayerSnapshot(LiquidFieldManager.java:785)` ← `flushSync:740` ← `LiquidFieldTicker.tick:89`（`player.connection == null`）；崩溃前 14 个 GameTest 失败（列表见工作记录）。
 - 普通模型未改主目录源码/未提交用户工作；该崩溃与 11 条失败需用户完成其进行中改动后重跑验证。
+
+### 普通模型交接：干净 HEAD mixin 包路径缺失阻断 GameTestServer（2026-12-22，待用户提交完整迁移）
+
+在干净 `HEAD 3b0cf4a` 上尝试新增 H1:15 的 LiquidJournal 损坏/截断 GameTest；`compileTestJava` 通过，但 `runGameTestServer` 启动即失败（详见 `docs/work/h1-journal-corruption-gametest-blocked.md`）：
+- `elesora.mixins.json` 的 `package` 为 `com.agsl.elesora.materialize.liquid.mixin`，但 `HEAD` 中该目录无源文件；所列 5 个通用 mixin 中仅 `WaterloggedFluidMixin.java` 位于 `presentation/client/mixin`，其余 4 个在 `HEAD` 中缺失；
+- 报错 `ClassNotFoundException: com.agsl.elesora.materialize.liquid.mixin.WaterloggedFluidMixin`（`MixinApplyError ... FAILED during PREPARE`），GameTest 0 项执行；
+- 已登记 `docs/BUGS.md` D14；主目录未提交改动含完整迁移文件，需用户提交后重跑 `runGameTestServer` 与全量单测。未将未验证 GameTest 合入 `main`。
+
