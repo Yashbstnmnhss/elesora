@@ -347,6 +347,37 @@ class FluidCheckpointTest {
                         + "indistinguishable from data loss");
     }
 
+    @Test
+    void currentCheckpointRejectsInnerEntryCorruptionAndMalformedExchanges() {
+        var badFieldVariant = versionTwoSave();
+        badFieldVariant.getCompound("field").getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("species", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("counts", Tag.TAG_COMPOUND).getCompound(0).putInt("variant", -1);
+        assertThrows(IllegalArgumentException.class, () -> FluidCheckpoint.load(badFieldVariant, null));
+
+        var badFieldHash = versionTwoSave();
+        badFieldHash.getCompound("field").getList("cells", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("species", Tag.TAG_COMPOUND).getCompound(0)
+                .putString("structure_hash", "not-a-long");
+        assertThrows(IllegalArgumentException.class, () -> FluidCheckpoint.load(badFieldHash, null));
+
+        var badReservoir = versionTwoSave();
+        badReservoir.getCompound("reservoirs").getList("states", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("species", Tag.TAG_COMPOUND).getCompound(0).getCompound("composition")
+                .getList("counts", Tag.TAG_COMPOUND).getCompound(0).putInt("variant", -1);
+        assertThrows(IllegalArgumentException.class, () -> FluidCheckpoint.load(badReservoir, null));
+
+        var badGas = versionTwoSave();
+        badGas.getCompound("gas").getList("nodes", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("parts", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("counts", Tag.TAG_COMPOUND).getCompound(0).putInt("variant", -1);
+        assertThrows(IllegalArgumentException.class, () -> FluidCheckpoint.load(badGas, null));
+
+        var badExchanges = versionTwoSave();
+        badExchanges.putString("exchanges", "invalid");
+        assertThrows(IllegalStateException.class, () -> FluidCheckpoint.load(badExchanges, null));
+    }
+
     private static CompoundTag versionTwoSave() {
         return migrate(versionOneSave(), next(new CompoundTag(), 0)).save(new CompoundTag(), null);
     }
