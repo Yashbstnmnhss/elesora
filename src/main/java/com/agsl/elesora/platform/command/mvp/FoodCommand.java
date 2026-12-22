@@ -6,8 +6,10 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 
 public final class FoodCommand {
@@ -35,12 +37,35 @@ public final class FoodCommand {
                 text.append(effect.effect()).append('@').append(effect.weight()).append(' ');
             }
             text.append("] returned=").append(observable.returnedContainer());
-        } else if (food != null) {
-            text.append(" nutrition=").append(food.nutrition())
+        }
+        if (food != null) {
+            if (observable == null) {
+                text.append(" nutrition=").append(food.nutrition())
+                        .append(" saturation=").append(food.saturation())
+                        .append(" source=component");
+            }
+            text.append(" stack={nutrition=").append(food.nutrition())
                     .append(" saturation=").append(food.saturation())
-                    .append(" source=component");
+                    .append(" eat_seconds=").append(food.eatSeconds())
+                    .append(" can_always_eat=").append(food.canAlwaysEat())
+                    .append(" effects=[");
+            for (var effect : food.effects()) {
+                MobEffectInstance instance = effect.effect();
+                text.append(BuiltInRegistries.MOB_EFFECT.getKey(instance.getEffect().value()))
+                        .append('@').append(effect.probability())
+                        .append('/').append(instance.getDuration())
+                        .append('/').append(instance.getAmplifier()).append(' ');
+            }
+            text.append("] remainder=")
+                    .append(food.usingConvertsTo()
+                            .map(item -> BuiltInRegistries.ITEM.getKey(item.getItem()).toString())
+                            .orElse("none"))
+                    .append('}');
         } else {
-            text.append(" no observable");
+            if (observable == null) {
+                text.append(" no observable");
+            }
+            text.append(" stack=none");
         }
         FoodSystem.Nutrients nutrients = FoodSystem.nutrients(stack);
         if (nutrients != null) {

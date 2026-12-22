@@ -2,6 +2,7 @@
     "itemGroup.elesora": "Elesora",
     "elesora.tooltip.domain.food": "食物  营养 %s · 饱和度 %s",
     "elesora.tooltip.domain.food_details": "食用 %s 秒 · %s 种效果",
+    "elesora.tooltip.domain.food_always": "可随时食用",
     "elesora.tooltip.domain.food_effect": "%s · 概率 %s",
     "elesora.tooltip.domain.food_more": "另有 %s 种效果",
     "elesora.tooltip.domain.food_remainder": "食后返还 %s",

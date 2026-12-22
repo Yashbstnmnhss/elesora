@@ -2,6 +2,7 @@
     "itemGroup.elesora": "Elesora",
     "elesora.tooltip.domain.food": "Food  Nutrition %s · Saturation %s",
     "elesora.tooltip.domain.food_details": "Eat %s s · %s effects",
+    "elesora.tooltip.domain.food_always": "Edible anytime",
     "elesora.tooltip.domain.food_effect": "%s · Chance %s",
     "elesora.tooltip.domain.food_more": "%s more effects",
     "elesora.tooltip.domain.food_remainder": "Returns %s",

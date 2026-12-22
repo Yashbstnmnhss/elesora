@@ -27,6 +27,10 @@ public final class DomainTooltips {
             badges.add(new DomainBadge(DomainBadge.Kind.FOOD,
                     Component.translatable("elesora.tooltip.domain.food_details",
                             String.format(Locale.ROOT, "%.1f", food.eatSeconds()), food.effects().size())));
+            if (food.canAlwaysEat()) {
+                badges.add(new DomainBadge(DomainBadge.Kind.FOOD,
+                        Component.translatable("elesora.tooltip.domain.food_always")));
+            }
             for (var effect : food.effects().stream().limit(2).toList()) {
                 float probability = effect.probability();
                 String chance = Float.isFinite(probability) && probability >= 0 && probability <= 1
@@ -57,12 +61,13 @@ public final class DomainTooltips {
             int bursts = actualFireworks != null ? actualFireworks.explosions().size() : 1;
             badges.add(new DomainBadge(DomainBadge.Kind.FIREWORK,
                     Component.translatable("elesora.tooltip.domain.firework_actual", bursts), stack));
-        }
-        FireworkSnapshot firework = FireworkView.of(BuiltInRegistries.ITEM.getKey(stack.getItem()));
-        if (firework != null) {
-            badges.add(new DomainBadge(DomainBadge.Kind.FIREWORK,
-                    Component.translatable("elesora.tooltip.domain.firework", firework.rays(),
-                            firework.layers())));
+        } else {
+            FireworkSnapshot firework = FireworkView.of(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+            if (firework != null) {
+                badges.add(new DomainBadge(DomainBadge.Kind.FIREWORK,
+                        Component.translatable("elesora.tooltip.domain.firework", firework.rays(),
+                                firework.layers()), stack));
+            }
         }
         var structure = stack.get(ElesoraComponents.STRUCTURE.get());
         var heat = stack.get(ElesoraComponents.HEAT.get());
