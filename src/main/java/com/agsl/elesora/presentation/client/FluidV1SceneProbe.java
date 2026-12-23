@@ -19,15 +19,17 @@ import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
@@ -78,6 +80,8 @@ public final class FluidV1SceneProbe {
     private static volatile BlockPos lateralPos;
     private static volatile BlockPos fillSourcePos;
     private static volatile BlockPos fillStairsPos;
+    private static volatile BlockPos outflowStairsPos;
+    private static volatile BlockPos outflowFreePos;
     private static volatile BlockPos cauldronPos;
     private static volatile BlockPos naturalPos;
     private static volatile BlockPos oceanPos;
@@ -93,6 +97,7 @@ public final class FluidV1SceneProbe {
     private static volatile long bucketPickupTime;
     private static boolean bucketPoured;
     private static boolean bucketServerPositioned;
+    private static boolean bucketPickupServerPositioned;
     private static boolean bucketInputChecked;
     private static boolean bucketCaptured;
     private static boolean bucketPickupInput;
@@ -144,9 +149,11 @@ public final class FluidV1SceneProbe {
             lateralPos = center.offset(0, 0, -3);
             fillSourcePos = center.offset(1, 0, 2);
             fillStairsPos = center.offset(2, 0, 2);
+            outflowStairsPos = center.offset(-3, 0, -5);
+            outflowFreePos = center.offset(-2, 0, -5);
             cauldronPos = center.offset(-2, 0, 3);
             bucketPos = center.offset(4, 3, 3);
-            bucketPickupPos = center.offset(7, 0, 3);
+            bucketPickupPos = center.offset(5, 0, 2);
             server.execute(() -> setup(server.overworld(), minecraft));
         }
         if (setupDone) {
@@ -174,8 +181,13 @@ public final class FluidV1SceneProbe {
                     oceanPos.getZ() + 0.5, 90.0F, 0.0F);
         }
         if (setupDone && bucketReady && bucketPos != null && ticks < EXIT_TICK) {
-            setCamera(minecraft, center.getX() + 5.5, center.getY(),
-                    center.getZ(), -5.0F, 0.0F);
+            if (bucketCaptured) {
+                setCamera(minecraft, center.getX() + 7.5, center.getY(),
+                        center.getZ() - 1.0, 20.0F, 0.0F);
+            } else {
+                setCamera(minecraft, center.getX() + 5.5, center.getY() + 3.0,
+                        center.getZ(), 35.0F, 7.0F);
+            }
         }
         if (setupDone && ticks == FIRST_CAPTURE_TICK) {
             if (!flowLogged) {
@@ -224,7 +236,7 @@ public final class FluidV1SceneProbe {
             }
             if (bucketReady && !bucketServerPositioned && gameTime >= bucketInputTime - 2) {
                 bucketServerPositioned = true;
-                server.execute(() -> positionBucketPlayer(server.overworld(), server));
+                server.execute(() -> positionBucketPlayer(server.overworld(), server, true));
             }
             if (!bucketPoured && gameTime >= bucketInputTime) {
                 bucketPoured = true;
@@ -239,6 +251,11 @@ public final class FluidV1SceneProbe {
                 server.execute(() -> logBucket(server.overworld(), "bucket pour"));
                 logClientState(minecraft, "bucket");
                 capture(minecraft, "fluid_v1_bucket.png");
+            }
+            if (bucketCaptured && !bucketPickupServerPositioned
+                    && gameTime >= bucketPickupTime - 2) {
+                bucketPickupServerPositioned = true;
+                server.execute(() -> positionBucketPlayer(server.overworld(), server, false));
             }
             if (bucketCaptured && !bucketPickupInput && gameTime >= bucketPickupTime) {
                 bucketPickupInput = true;
@@ -315,6 +332,10 @@ public final class FluidV1SceneProbe {
         level.setBlock(stairsPos.below(), Blocks.STONE.defaultBlockState(), 2);
         level.setBlock(stairsPos, Blocks.OAK_STAIRS.defaultBlockState()
                 .setValue(BlockStateProperties.WATERLOGGED, false), 2);
+        for (BlockPos wall : new BlockPos[]{stairsPos.north(), stairsPos.south(),
+                stairsPos.east(), stairsPos.west()}) {
+            level.setBlock(wall, Blocks.BARRIER.defaultBlockState(), 2);
+        }
         for (int dy = 0; dy <= 4; dy++) {
             BlockPos column = fallTop.below(dy);
             level.setBlock(column, Blocks.AIR.defaultBlockState(), 2);
@@ -337,6 +358,13 @@ public final class FluidV1SceneProbe {
         }
         level.setBlock(fillStairsPos, Blocks.OAK_STAIRS.defaultBlockState()
                 .setValue(BlockStateProperties.WATERLOGGED, false), 2);
+        level.setBlock(outflowStairsPos, Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(BlockStateProperties.WATERLOGGED, false), 2);
+        level.setBlock(outflowFreePos, Blocks.AIR.defaultBlockState(), 2);
+        for (BlockPos wall : new BlockPos[]{outflowStairsPos.south(),
+                outflowFreePos.south(), outflowFreePos.east()}) {
+            level.setBlock(wall, Blocks.BARRIER.defaultBlockState(), 2);
+        }
         level.setBlock(cauldronPos, Blocks.CAULDRON.defaultBlockState(), 2);
         for (BlockPos wall : new BlockPos[]{cauldronPos.north(), cauldronPos.south(),
                 cauldronPos.east(), cauldronPos.west()}) {
@@ -350,6 +378,10 @@ public final class FluidV1SceneProbe {
         double voidCapacity = LiquidGeometry.capacity(stairsState, level, stairsPos);
         FluidContent waterlogged = WorldgenWaterBaseline.sourceCell(
                 table, water, temperature, voidCapacity);
+        double outflowCapacity = LiquidGeometry.capacity(
+                level.getBlockState(outflowStairsPos), level, outflowStairsPos);
+        FluidContent outflowStairs = WorldgenWaterBaseline.sourceCell(
+                table, water, temperature, outflowCapacity);
         FluidServerRuntime.commit(level, Map.of(
                 fullPos, full,
                 partialPos, partial,
@@ -357,7 +389,8 @@ public final class FluidV1SceneProbe {
                 fallTop, full,
                 lateralPos, full,
                 fillSourcePos, full,
-                cauldronPos, full));
+                cauldronPos, full,
+                outflowStairsPos, outflowStairs));
         setupDone = true;
         Elesora.LOGGER.info("fluid v1 scene: setup status={} full={} partial={} stairs={} "
                         + "voidCap={} fullState={} partialState={} stairsState={} cauldronState={}",
@@ -644,7 +677,6 @@ public final class FluidV1SceneProbe {
         bucketPlatformBefore = platformVolume(level, table);
         for (int dx = 3; dx <= 6; dx++) {
             level.setBlock(center.offset(dx, 2, 3), Blocks.STONE.defaultBlockState(), 2);
-            level.setBlock(center.offset(dx, 3, 2), Blocks.BARRIER.defaultBlockState(), 2);
             level.setBlock(center.offset(dx, 3, 4), Blocks.BARRIER.defaultBlockState(), 2);
         }
         for (int dy = 0; dy <= 1; dy++) {
@@ -652,6 +684,8 @@ public final class FluidV1SceneProbe {
             level.setBlock(center.offset(6, dy, 3), Blocks.STONE.defaultBlockState(), 2);
         }
         level.setBlock(center.offset(2, 3, 3), Blocks.BARRIER.defaultBlockState(), 2);
+        level.setBlock(center.offset(5, 1, -1), Blocks.STONE.defaultBlockState(), 2);
+        level.setBlock(center.offset(5, 1, 0), Blocks.STONE.defaultBlockState(), 2);
         level.setBlock(bucketPos, Blocks.AIR.defaultBlockState(), 2);
         bucketOriginalMode = player.gameMode.getGameModeForPlayer();
         player.setGameMode(GameType.SURVIVAL);
@@ -664,14 +698,34 @@ public final class FluidV1SceneProbe {
                 player.getItemInHand(InteractionHand.MAIN_HAND).getItem(), bucketPlatformBefore);
         ChunkPos platformChunk = new ChunkPos(center);
         level.getChunk(platformChunk.x, platformChunk.z);
-        player.teleportTo(level, center.getX() + 5.5, center.getY(),
-                center.getZ(), -5.0F, 0.0F);
+        player.teleportTo(level, center.getX() + 5.5, center.getY() + 3.0,
+                center.getZ(), 35.0F, 7.0F);
         Elesora.LOGGER.info("fluid v1 scene: bucket teleport pos={} loaded={}",
                 player.blockPosition(), level.hasChunkAt(center));
         bucketReady = true;
     }
 
-    private static void positionBucketPlayer(ServerLevel level, MinecraftServer server) {
+    private static Vec3 bucketTarget(boolean pour) {
+        if (pour) {
+            BlockPos beam = center.offset(4, 2, 3);
+            return new Vec3(beam.getX() + 0.5, beam.getY() + 1.0, beam.getZ() + 0.5);
+        }
+        return new Vec3(bucketPickupPos.getX() + 0.5, bucketPickupPos.getY() + 0.05,
+                bucketPickupPos.getZ() + 0.5);
+    }
+
+    private static float[] lookAngles(Vec3 eye, Vec3 target) {
+        double dx = target.x - eye.x;
+        double dy = target.y - eye.y;
+        double dz = target.z - eye.z;
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, horizontal));
+        return new float[]{yaw, pitch};
+    }
+
+    private static void positionBucketPlayer(ServerLevel level, MinecraftServer server,
+                                             boolean pour) {
         var players = server.getPlayerList().getPlayers();
         if (players.isEmpty()) {
             return;
@@ -679,9 +733,14 @@ public final class FluidV1SceneProbe {
         ServerPlayer player = players.getFirst();
         ChunkPos platformChunk = new ChunkPos(center);
         level.getChunk(platformChunk.x, platformChunk.z);
-        player.teleportTo(level, center.getX() + 5.5, center.getY(), center.getZ(),
-                -5.0F, 0.0F);
-        Elesora.LOGGER.info("fluid v1 scene: bucket reposition pos={}", player.blockPosition());
+        double x = pour ? center.getX() + 5.5 : center.getX() + 7.5;
+        double y = pour ? center.getY() + 3.0 : center.getY();
+        double z = pour ? center.getZ() : center.getZ() - 1.0;
+        Vec3 eye = new Vec3(x, y + player.getEyeHeight(), z);
+        float[] angles = lookAngles(eye, bucketTarget(pour));
+        player.teleportTo(level, x, y, z, angles[0], angles[1]);
+        Elesora.LOGGER.info("fluid v1 scene: bucket reposition pour={} pos={} rot={}/{}",
+                pour, player.blockPosition(), angles[1], angles[0]);
     }
 
     private static void logBucketInputState(ServerLevel level, MinecraftServer server) {
@@ -706,21 +765,33 @@ public final class FluidV1SceneProbe {
             bucketOriginalClientMode = minecraft.gameMode.getPlayerMode();
         }
         minecraft.gameMode.setLocalMode(GameType.SURVIVAL);
-        BlockHitResult hit;
-        if (pour) {
-            minecraft.player.setItemInHand(InteractionHand.MAIN_HAND,
-                    new ItemStack(Items.WATER_BUCKET));
-            BlockPos beam = center.offset(4, 2, 3);
-            hit = new BlockHitResult(new Vec3(beam.getX() + 0.5, beam.getY() + 1.0,
-                    beam.getZ() + 0.5), Direction.UP, beam, false);
-        } else {
-            minecraft.player.setItemInHand(InteractionHand.MAIN_HAND,
-                    new ItemStack(Items.BUCKET));
-            hit = new BlockHitResult(Vec3.atCenterOf(bucketPickupPos), Direction.UP,
-                    bucketPickupPos, false);
+        minecraft.player.setItemInHand(InteractionHand.MAIN_HAND,
+                new ItemStack(pour ? Items.WATER_BUCKET : Items.BUCKET));
+        double standX = pour ? center.getX() + 5.5 : center.getX() + 7.5;
+        double standY = pour ? center.getY() + 3.0 : center.getY();
+        double standZ = pour ? center.getZ() : center.getZ() - 1.0;
+        minecraft.player.setPos(standX, standY, standZ);
+        float[] angles = lookAngles(minecraft.player.getEyePosition(), bucketTarget(pour));
+        minecraft.player.setXRot(angles[1]);
+        minecraft.player.setYRot(angles[0]);
+        minecraft.player.setYHeadRot(angles[0]);
+        minecraft.player.xRotO = angles[1];
+        minecraft.player.yRotO = angles[0];
+        BlockHitResult pov = Item.getPlayerPOVHitResult(minecraft.level, minecraft.player,
+                pour ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY);
+        BlockState targetState = minecraft.level.getBlockState(bucketPickupPos);
+        LiquidFieldPayload.Cell targetCell = LiquidFieldState.cellAt(bucketPickupPos);
+        Elesora.LOGGER.info("fluid v1 scene: bucket client {} pov type={} pos={} face={} "
+                        + "eye={} target={} state={} fluid={} cellVol={}",
+                pour ? "pour" : "pickup", pov.getType(), pov.getBlockPos(), pov.getDirection(),
+                minecraft.player.getEyePosition(), bucketTarget(pour), targetState,
+                targetState.getFluidState(),
+                targetCell == null ? -1.0 : targetCell.volume());
+        InteractionResult result = InteractionResult.PASS;
+        if (pov.getType() == HitResult.Type.BLOCK) {
+            result = minecraft.gameMode.useItemOn(minecraft.player,
+                    InteractionHand.MAIN_HAND, pov);
         }
-        InteractionResult result = minecraft.gameMode.useItemOn(minecraft.player,
-                InteractionHand.MAIN_HAND, hit);
         Elesora.LOGGER.info("fluid v1 scene: bucket client {} input result={} hand={}",
                 pour ? "pour" : "pickup", result,
                 minecraft.player.getItemInHand(InteractionHand.MAIN_HAND).getItem());
@@ -819,8 +890,9 @@ public final class FluidV1SceneProbe {
         StringBuilder seen = new StringBuilder();
         for (LiquidFieldPayload.Cell cell : LiquidFieldState.cells()) {
             for (BlockPos pos : new BlockPos[]{fullPos, partialPos, stairsPos,
-                    lateralPos, fillSourcePos, fillStairsPos, cauldronPos, naturalPos,
-                    oceanPos, bucketPos, bucketPickupPos}) {
+                    lateralPos, fillSourcePos, fillStairsPos, outflowStairsPos,
+                    outflowFreePos, cauldronPos, naturalPos, oceanPos, bucketPos,
+                    bucketPickupPos}) {
                 if (pos != null && cell.x() == pos.getX() && cell.y() == pos.getY()
                         && cell.z() == pos.getZ()) {
                     seen.append(' ').append(pos.toShortString())
@@ -906,16 +978,25 @@ public final class FluidV1SceneProbe {
                 fillStairsPos.east(), fillStairsPos.below()}) {
             fillLeak += VolumeModel.volume(table, FluidServerRuntime.cell(level, side));
         }
+        double outflowLeak = 0.0;
+        for (BlockPos side : new BlockPos[]{outflowStairsPos.south(),
+                outflowFreePos.south(), outflowFreePos.east(), outflowFreePos.below()}) {
+            outflowLeak += VolumeModel.volume(table, FluidServerRuntime.cell(level, side));
+        }
         Elesora.LOGGER.info("fluid v1 scene: lateral cells={} totalVol={} sourceVol={} "
                         + "extentX={}..{} extentZ={}..{} near={} stairsVol={} stairsLeak={} "
                         + "fillSourceVol={} fillStairsVol={} fillStairsLeak={} "
-                        + "fillStairsState={} worldCells={}",
+                        + "fillStairsState={} outflowStairsVol={} outflowFreeVol={} "
+                        + "outflowLeak={} outflowFreeState={} worldCells={}",
                 count, volume, VolumeModel.volume(table, atSource), minX, maxX, minZ, maxZ,
                 level.getBlockState(lateralPos),
                 VolumeModel.volume(table, FluidServerRuntime.cell(level, stairsPos)), leak,
                 VolumeModel.volume(table, FluidServerRuntime.cell(level, fillSourcePos)),
                 VolumeModel.volume(table, FluidServerRuntime.cell(level, fillStairsPos)),
                 fillLeak, level.getBlockState(fillStairsPos),
+                VolumeModel.volume(table, FluidServerRuntime.cell(level, outflowStairsPos)),
+                VolumeModel.volume(table, FluidServerRuntime.cell(level, outflowFreePos)),
+                outflowLeak, level.getBlockState(outflowFreePos),
                 FluidServerRuntime.snapshot(level).size());
     }
 

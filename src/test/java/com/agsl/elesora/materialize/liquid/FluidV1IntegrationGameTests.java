@@ -149,7 +149,7 @@ public final class FluidV1IntegrationGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1ServerRuntime")
-    public static void freeWaterFillsAdjacentWaterloggedStairsWithoutSpill(GameTestHelper helper) {
+    public static void freeWaterFillsAdjacentWaterloggedStairsAndEqualizesByHead(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().isEmpty()) {
             helper.fail("no element table");
@@ -183,16 +183,20 @@ public final class FluidV1IntegrationGameTests {
             double full = LiquidGeometry.fullVolume();
             FluidContent cell = WorldgenWaterBaseline.sourceCell(table, water, 300.0, full);
             FluidServerRuntime.commit(level, Map.of(source, cell));
-            for (int tick = 0; tick < 4; tick++) {
+            for (int tick = 0; tick < 100; tick++) {
                 FluidServerRuntime.tick(level);
             }
             double capacity = LiquidGeometry.capacity(level.getBlockState(stairs), level, stairs);
             double sourceVolume = VolumeModel.volume(table, FluidServerRuntime.cell(level, source));
             double stairsVolume = VolumeModel.volume(table, FluidServerRuntime.cell(level, stairs));
-            if (Math.abs(sourceVolume - (full - capacity)) > 1.0e-9
-                    || Math.abs(stairsVolume - capacity) > 1.0e-9) {
-                helper.fail("contained fill mismatch source=" + sourceVolume
-                        + " stairs=" + stairsVolume + " capacity=" + capacity);
+            double expectedHead = full / (LiquidGeometry.fullVolume() + capacity);
+            double expectedSource = expectedHead * LiquidGeometry.fullVolume();
+            double expectedStairs = expectedHead * capacity;
+            if (Math.abs(sourceVolume - expectedSource) > 1.0e-6
+                    || Math.abs(stairsVolume - expectedStairs) > 1.0e-6
+                    || stairsVolume > capacity + 1.0e-9) {
+                helper.fail("contained head equalization mismatch source=" + sourceVolume
+                        + " stairs=" + stairsVolume + " cap=" + capacity);
                 return;
             }
             if (!level.getBlockState(stairs).getValue(BlockStateProperties.WATERLOGGED)) {

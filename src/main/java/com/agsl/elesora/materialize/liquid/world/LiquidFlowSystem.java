@@ -48,7 +48,7 @@ public final class LiquidFlowSystem {
             double sourceVolume = VolumeModel.volume(table, content);
             double sourceCapacity = geometry.capacity(pos);
             capacities.put(pos, Math.max(sourceVolume, sourceCapacity));
-            if (geometry.sealed(pos) || geometry.contained(pos)) {
+            if (geometry.sealed(pos)) {
                 continue;
             }
             BlockPos below = pos.below();

@@ -110,7 +110,7 @@ class LiquidFlowSystemTest {
     }
 
     @Test
-    void containedWaterloggedCellHoldsLiquidAndAcceptsFreeWaterUpToCapacity() {
+    void containedWaterloggedCellFillsEqualizesByHeadAndFlowsOut() {
         ElementTable table = table();
         BlockPos source = new BlockPos(0, 64, 0);
         BlockPos stairs = new BlockPos(1, 64, 0);
@@ -132,8 +132,12 @@ class LiquidFlowSystemTest {
         Map<BlockPos, FluidContent> filled = LiquidFlowSystem.step(table, initial, geometry);
         assertEquals(0.75, VolumeModel.volume(table, filled.get(source)), 1.0e-9);
         assertEquals(0.25, VolumeModel.volume(table, filled.get(stairs)), 1.0e-9);
-        Map<BlockPos, FluidContent> held = LiquidFlowSystem.step(table, filled, geometry);
-        assertEquals(filled, held);
+        Map<BlockPos, FluidContent> settled = filled;
+        for (int step = 0; step < 80; step++) {
+            settled = LiquidFlowSystem.step(table, settled, geometry);
+        }
+        assertEquals(0.8, VolumeModel.volume(table, settled.get(source)), 1.0e-9);
+        assertEquals(0.2, VolumeModel.volume(table, settled.get(stairs)), 1.0e-9);
         LiquidFlowSystem.Geometry openNeighbour = new LiquidFlowSystem.Geometry() {
             @Override
             public double capacity(BlockPos pos) {
@@ -149,14 +153,16 @@ class LiquidFlowSystemTest {
             }
         };
         Map<BlockPos, FluidContent> fullStairs = Map.of(stairs, volumeContent(table, 0.25));
-        Map<BlockPos, FluidContent> after = LiquidFlowSystem.step(table, fullStairs, openNeighbour);
-        assertEquals(0.25, VolumeModel.volume(table, after.get(stairs)), 1.0e-9);
-        assertEquals(0.0, VolumeModel.volume(table,
-                after.getOrDefault(stairs.east(), FluidContent.EMPTY)), 1.0e-9);
+        Map<BlockPos, FluidContent> after = fullStairs;
+        for (int step = 0; step < 80; step++) {
+            after = LiquidFlowSystem.step(table, after, openNeighbour);
+        }
+        assertEquals(0.05, VolumeModel.volume(table, after.get(stairs)), 1.0e-9);
+        assertEquals(0.2, VolumeModel.volume(table, after.get(stairs.east())), 1.0e-9);
     }
 
     @Test
-    void partialContainedCellAtHigherHeadDoesNotDrawFromLowerFreeFilm() {
+    void partialContainedCellAtHigherHeadFlowsOutToLowerFreeFilm() {
         ElementTable table = table();
         BlockPos film = new BlockPos(0, 64, 0);
         BlockPos stairs = new BlockPos(1, 64, 0);
@@ -177,9 +183,12 @@ class LiquidFlowSystemTest {
         Map<BlockPos, FluidContent> initial = Map.of(
                 film, volumeContent(table, 0.2),
                 stairs, volumeContent(table, 0.15));
-        Map<BlockPos, FluidContent> result = LiquidFlowSystem.step(table, initial, geometry);
-        assertEquals(0.2, VolumeModel.volume(table, result.get(film)), 1.0e-9);
-        assertEquals(0.15, VolumeModel.volume(table, result.get(stairs)), 1.0e-9);
+        Map<BlockPos, FluidContent> result = initial;
+        for (int step = 0; step < 80; step++) {
+            result = LiquidFlowSystem.step(table, result, geometry);
+        }
+        assertEquals(0.28, VolumeModel.volume(table, result.get(film)), 1.0e-9);
+        assertEquals(0.07, VolumeModel.volume(table, result.get(stairs)), 1.0e-9);
     }
 
     @Test
