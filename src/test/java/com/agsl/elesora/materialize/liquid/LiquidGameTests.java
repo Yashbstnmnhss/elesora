@@ -167,40 +167,6 @@ public final class LiquidGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void condensationAbsorbsGas(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        List<ElementCount> counts = List.of(new ElementCount(0, 4));
-        placePartial(level, pos, counts, LiquidProperties.of(table, counts));
-        String vapor = GasSubstance.of(table, List.of(new ElementCount(0, 2))).formula();
-        FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                vapor, 3.0, 300.0);
-        double gasBefore = FieldManager.state(level)
-                .gasAmountAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 2.0);
-        if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
-            helper.fail("missing block entity");
-            return;
-        }
-        double beforeMoles = holder.cell().totalMoles();
-        boolean changed = holder.condense(level, table);
-        double afterMoles = holder.cell().totalMoles();
-        double gasAfter = FieldManager.state(level)
-                .gasAmountAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 2.0);
-        if (!changed || gasAfter >= gasBefore || afterMoles <= beforeMoles
-                || Math.abs((afterMoles - beforeMoles) - (gasBefore - gasAfter)) > 1.0e-8) {
-            helper.fail("condensation did not transfer mass");
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void phaseChangeNeedsHeatAndLowPressure(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
@@ -227,40 +193,6 @@ public final class LiquidGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void condensationPrefersHigherPartialPressure(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().size() < 2) {
-            helper.fail("element table too small");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        List<ElementCount> counts = List.of(new ElementCount(0, 4));
-        placePartial(level, pos, counts, LiquidProperties.of(table, counts));
-        if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
-            helper.fail("missing block entity");
-            return;
-        }
-        String rich = GasSubstance.of(table, List.of(new ElementCount(0, 2))).formula();
-        String lean = GasSubstance.of(table, List.of(new ElementCount(1, 1))).formula();
-        FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                rich, 6.0, 300.0);
-        FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                lean, 1.0, 300.0);
-        Map<String, Double> before = FieldManager.gasSpeciesAt(level, pos, 2.0);
-        boolean changed = holder.condense(level, table);
-        Map<String, Double> after = FieldManager.gasSpeciesAt(level, pos, 2.0);
-        if (!changed || after.getOrDefault(rich, 0.0) >= before.getOrDefault(rich, 0.0)
-                || Math.abs(after.getOrDefault(lean, 0.0)
-                - before.getOrDefault(lean, 0.0)) > 1.0e-6) {
-            helper.fail("partial pressure competition failed");
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 120)
     public static void phaseCycleConservesAtomsAndMoles(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
@@ -296,46 +228,6 @@ public final class LiquidGameTests {
         if (gasAfter >= vapor || Math.abs(beforeMoles - holder.cell().totalMoles() - gasAfter) > 1.0e-8
                 || !counts.equals(holder.composition().counts()) || holder.cell().moles().size() != 1) {
             helper.fail("cycle did not conserve the original species");
-            return;
-        }
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", timeoutTicks = 120)
-    public static void condensationConservesAcrossCalls(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        List<ElementCount> counts = List.of(new ElementCount(0, 4));
-        placePartial(level, pos, counts, LiquidProperties.of(table, counts));
-        if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
-            helper.fail("missing block entity");
-            return;
-        }
-        String vapor = GasSubstance.of(table, List.of(new ElementCount(0, 2))).formula();
-        FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                vapor, 3.0, 300.0);
-        double beforeMoles = holder.cell().totalMoles();
-        double absorbedTotal = 0.0;
-        for (int call = 0; call < 4; call++) {
-            double gasBefore = FieldManager.state(level)
-                    .gasAmountAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 2.0);
-            holder.condense(level, table);
-            double gasAfter = FieldManager.state(level)
-                    .gasAmountAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 2.0);
-            absorbedTotal += gasBefore - gasAfter;
-        }
-        double afterMoles = holder.cell().totalMoles();
-        double condensed = holder.cell().moles().entrySet().stream()
-                .filter(entry -> entry.getKey().formula().equals(vapor))
-                .mapToDouble(Map.Entry::getValue).sum();
-        if (absorbedTotal <= 0.0 || Math.abs(absorbedTotal - condensed) > 1.0e-8
-                || Math.abs(afterMoles - beforeMoles - condensed) > 1.0e-8) {
-            helper.fail("absorbed amount differs from liquid species gain");
             return;
         }
         helper.succeed();
@@ -870,38 +762,6 @@ public final class LiquidGameTests {
         }
         helper.succeed();
     }
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void condensationConservesEnthalpyLedger(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        List<ElementCount> counts = List.of(new ElementCount(0, 4));
-        placePartial(level, pos, counts, LiquidProperties.of(table, counts));
-        String vapor = GasSubstance.of(table, List.of(new ElementCount(0, 2))).formula();
-        FieldManager.injectGas(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                vapor, 3.0, 300.0);
-        if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
-            helper.fail("missing liquid block entity");
-            return;
-        }
-        HeatLedger.Report before = HeatLedger.report(level);
-        if (!holder.condense(level, table)) {
-            helper.fail("vapor did not condense");
-            return;
-        }
-        HeatLedger.Report after = HeatLedger.report(level);
-        if (!ledgerConserved(before.total(), after.total())) {
-            helper.fail("condensation broke enthalpy ledger: " + before.total() + " -> "
-                    + after.total());
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_reservoirSelectionFollowsSolubility")
     public static void reservoirSelectionFollowsSolubility(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

@@ -56,6 +56,7 @@ public final class FluidServerRuntime {
         private final Set<CompositionData> waterLikeSpecies;
         private boolean projectAll = true;
         private boolean viewDirty = true;
+        private long ticks;
 
         private State(FluidWorldSavedData data, CompositionData primaryWater,
                       Set<CompositionData> waterLikeSpecies) {
@@ -403,6 +404,14 @@ public final class FluidServerRuntime {
                 state.viewDirty = true;
                 LiquidLevelProjection.project(level, table, world, state.managed,
                         evaporated, state.primaryWater, state.waterLikeSpecies);
+            }
+            if (++state.ticks % 40L == 0L) {
+                Set<BlockPos> condensed = LiquidCondensation.tick(level, table, state.data);
+                if (!condensed.isEmpty()) {
+                    state.viewDirty = true;
+                    LiquidLevelProjection.project(level, table, world, state.managed,
+                            condensed, state.primaryWater, state.waterLikeSpecies);
+                }
             }
             Set<BlockPos> reacted = LiquidAnchorReaction.tick(level, table, state.data);
             if (!reacted.isEmpty()) {
