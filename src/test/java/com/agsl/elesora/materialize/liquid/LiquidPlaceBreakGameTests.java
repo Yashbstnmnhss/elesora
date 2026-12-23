@@ -23,7 +23,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -337,61 +336,6 @@ public final class LiquidPlaceBreakGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void bucketInteractionHandlesAnyFluidContainer(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState());
-        List<ElementCount> lava = CompositionStore.get(
-                ResourceLocation.parse("minecraft:lava_bucket"));
-        if (lava.isEmpty()) {
-            helper.fail("lava bucket anchor composition missing");
-            return;
-        }
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.LAVA_BUCKET));
-        LiquidBucketInteraction.use(level, pos, player, InteractionHand.MAIN_HAND);
-        ContentCell filled = LiquidFieldManager.cell(level, pos);
-        boolean poured = filled.moles().keySet().stream()
-                .anyMatch(species -> species.counts().equals(lava));
-        ContentCell left = player.getMainHandItem().get(ElesoraComponents.CONTENT_CELL.get());
-        ReservoirRules.Entry rule = ReservoirRules.Holder.get().reservoirs().stream()
-                .filter(entry -> entry.composition().equals(ResourceLocation.parse("minecraft:lava_bucket")))
-                .findFirst().orElseThrow();
-        if (!poured || left == null || !player.getMainHandItem().is(Items.LAVA_BUCKET)
-                || Math.abs(filled.temperature() - rule.temperature()) > 1.0e-6
-                || Math.abs(left.volume() + filled.volume() - LiquidVolume.FULL) > 1.0e-9) {
-            helper.fail("hot bucket lost composition, temperature or remaining volume");
-            return;
-        }
-        BlockPos solid = pos.above(30);
-        try {
-            level.setBlockAndUpdate(solid, Blocks.BARRIER.defaultBlockState());
-            if (LiquidFieldManager.canHold(level, solid)) {
-                helper.fail("expected a nonporous face");
-                return;
-            }
-            LiquidBucketInteraction.use(level, solid, player, InteractionHand.MAIN_HAND, Direction.UP);
-            if (!player.getMainHandItem().is(Items.BUCKET)
-                    || !LiquidFieldManager.cell(level, solid.above()).equals(left)) {
-                helper.fail("partial bucket expected " + left + " got "
-                        + LiquidFieldManager.cell(level, solid.above()) + " hand=" + player.getMainHandItem());
-                return;
-            }
-        } finally {
-            ContentField.get(level).put(solid.above(), ContentCell.EMPTY);
-            level.setBlockAndUpdate(solid, Blocks.AIR.defaultBlockState());
-        }
-        LiquidBucketInteraction.use(level, pos, player, InteractionHand.MAIN_HAND);
-        if (!LiquidFieldManager.cell(level, pos).empty()
-                || !player.getItemInHand(InteractionHand.MAIN_HAND).is(Items.LAVA_BUCKET)) {
-            helper.fail("empty bucket did not refill into the matching fluid bucket");
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 120, required = false, batch = "serial_liquid_diagnosticCellInWaterloggedSpaceLifetime")
     public static void diagnosticCellInWaterloggedSpaceLifetime(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

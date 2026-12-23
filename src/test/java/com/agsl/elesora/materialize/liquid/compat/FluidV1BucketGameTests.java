@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid.compat;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
@@ -14,12 +15,14 @@ import com.agsl.elesora.materialize.liquid.world.LiquidTransfer;
 import com.agsl.elesora.materialize.liquid.world.LiquidWorld;
 import com.agsl.elesora.materialize.liquid.world.WaterSpecies;
 import com.agsl.elesora.materialize.liquid.world.WorldgenWaterBaseline;
+import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -214,6 +217,97 @@ public final class FluidV1BucketGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1Bucket")
+    public static void lavaBucketPartialPourOntoStairsAndRefillConservesContent(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos stairs = helper.absolutePos(new BlockPos(1, 2, 1));
+        BlockPos solid = helper.absolutePos(new BlockPos(4, 2, 1));
+        BlockPos target = solid.above();
+        List<BlockPos> touched = List.of(stairs, solid, target);
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos pos : touched) {
+            originals.add(level.getBlockState(pos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(110L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            level.setBlock(stairs, Blocks.OAK_STAIRS.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, false), 2);
+            level.setBlock(solid, Blocks.BARRIER.defaultBlockState(), 2);
+            level.setBlock(target, Blocks.AIR.defaultBlockState(), 2);
+            double capacity = LiquidGeometry.capacity(level.getBlockState(stairs), level, stairs);
+            double full = LiquidGeometry.fullVolume();
+            if (!(capacity > 0.0 && capacity < full)) {
+                helper.fail("unexpected stairs capacity " + capacity);
+                return;
+            }
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.LAVA_BUCKET));
+            InteractionResult pour = FluidBucketCompat.use(level, stairs, player,
+                    InteractionHand.MAIN_HAND, Direction.UP);
+            FluidContent stairsCell = FluidServerRuntime.cell(level, stairs);
+            ItemStack partial = player.getItemInHand(InteractionHand.MAIN_HAND);
+            ContentCell left = partial.get(ElesoraComponents.CONTENT_CELL.get());
+            double leftVolume = left == null ? -1.0 : VolumeModel.volume(table,
+                    new FluidContent(left.moles(), left.temperature()));
+            if (pour != InteractionResult.CONSUME || partial.getItem() != Items.LAVA_BUCKET
+                    || left == null || left.empty()
+                    || Math.abs(VolumeModel.volume(table, stairsCell) - capacity) > 1.0e-9
+                    || Math.abs(leftVolume + capacity - full) > 1.0e-9) {
+                helper.fail("partial lava pour onto stairs mismatch result=" + pour
+                        + " hand=" + partial + " cell=" + stairsCell
+                        + " cellVolume=" + VolumeModel.volume(table, stairsCell)
+                        + " left=" + leftVolume + " capacity=" + capacity
+                        + " state=" + level.getBlockState(stairs));
+                return;
+            }
+            InteractionResult rest = FluidBucketCompat.use(level, solid, player,
+                    InteractionHand.MAIN_HAND, Direction.UP);
+            FluidContent placed = FluidServerRuntime.cell(level, target);
+            if (rest != InteractionResult.CONSUME
+                    || player.getItemInHand(InteractionHand.MAIN_HAND).getItem() != Items.BUCKET
+                    || Math.abs(VolumeModel.volume(table, placed) - leftVolume) > 1.0e-9
+                    || !level.getBlockState(target).is(Blocks.LAVA)
+                    || Math.abs(placed.temperature() - 1300.0) > 1.0e-6) {
+                helper.fail("partial lava remainder pour mismatch result=" + rest
+                        + " hand=" + player.getItemInHand(InteractionHand.MAIN_HAND)
+                        + " placed=" + placed + " state=" + level.getBlockState(target));
+                return;
+            }
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
+            InteractionResult refill = FluidBucketCompat.use(level, stairs, player,
+                    InteractionHand.MAIN_HAND, null);
+            ItemStack filled = player.getItemInHand(InteractionHand.MAIN_HAND);
+            ContentCell stored = filled.get(ElesoraComponents.CONTENT_CELL.get());
+            double storedVolume = stored == null ? -1.0 : VolumeModel.volume(table,
+                    new FluidContent(stored.moles(), stored.temperature()));
+            if (refill != InteractionResult.CONSUME || filled.getItem() != Items.LAVA_BUCKET
+                    || Math.abs(storedVolume - capacity) > 1.0e-9
+                    || !FluidServerRuntime.cell(level, stairs).empty()) {
+                helper.fail("stairs lava refill mismatch result=" + refill + " hand=" + filled
+                        + " stored=" + storedVolume + " cell="
+                        + FluidServerRuntime.cell(level, stairs)
+                        + " state=" + level.getBlockState(stairs));
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1Bucket")
     public static void lavaBucketPourAndPickupConservesHotContent(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         CompositionData water = WaterSpecies.fromRules();
@@ -259,6 +353,18 @@ public final class FluidV1BucketGameTests {
             if (placed.empty() || !level.getBlockState(target).is(Blocks.LAVA)) {
                 helper.fail("lava cell not projected as lava: state=" + level.getBlockState(target)
                         + " content=" + placed);
+                return;
+            }
+            List<ElementCount> lavaContent = ContainerContentSpec.composition(table, "lava")
+                    .orElse(List.of());
+            boolean lavaSpecies = !lavaContent.isEmpty()
+                    && placed.amounts().keySet().stream()
+                    .anyMatch(species -> species.counts().equals(lavaContent));
+            boolean waterSpecies = placed.amounts().keySet().stream()
+                    .anyMatch(species -> species.counts().equals(water.counts()));
+            if (!lavaSpecies || waterSpecies) {
+                helper.fail("lava bucket content was not the hot anchor content species: "
+                        + placed.amounts().keySet() + " content/lava=" + lavaContent);
                 return;
             }
             double volume = VolumeModel.volume(table, placed);

@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid.world;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.materialize.liquid.FluidRules;
@@ -35,11 +36,12 @@ public final class WaterSpecies {
         if (item == null) {
             return CompositionData.EMPTY;
         }
+        ElementTable current = table == null ? ElementTableHolder.get() : table;
         List<ElementCount> counts = CompositionStore.get(item);
-        if (counts.isEmpty()) {
-            return CompositionData.EMPTY;
-        }
         ContainerView.Content container = ContainerView.of(item);
+        if (counts.isEmpty()) {
+            return contentSpecies(current, container);
+        }
         if (container.present() && container.shellId() != null) {
             List<ElementCount> shell = CompositionStore.get(container.shellId());
             if (shell.isEmpty()) {
@@ -53,18 +55,35 @@ public final class WaterSpecies {
                 remaining.merge(ElementVariantKey.of(part), -part.count(), Math::addExact);
             }
             if (remaining.values().stream().anyMatch(amount -> amount < 0)) {
-                return CompositionData.EMPTY;
+                return contentSpecies(current, container);
             }
             counts = remaining.entrySet().stream()
                     .filter(part -> part.getValue() > 0)
                     .map(part -> part.getKey().withCount(part.getValue()))
                     .toList();
             if (counts.isEmpty()) {
-                return CompositionData.EMPTY;
+                return contentSpecies(current, container);
             }
         }
-        ElementTable current = table == null ? ElementTableHolder.get() : table;
-        String formula = current == null ? "" : GasSubstance.of(current, counts).formula();
-        return new CompositionData(formula, counts);
+        return species(current, counts);
+    }
+
+    private static CompositionData contentSpecies(ElementTable table, ContainerView.Content container) {
+        if (container == null || !container.present() || container.content() == null) {
+            return CompositionData.EMPTY;
+        }
+        List<ElementCount> content = ContainerContentSpec.composition(table, container.content())
+                .orElse(List.of());
+        if (content.isEmpty()) {
+            return CompositionData.EMPTY;
+        }
+        return species(table, content);
+    }
+
+    private static CompositionData species(ElementTable table, List<ElementCount> counts) {
+        if (table == null) {
+            return CompositionData.EMPTY;
+        }
+        return new CompositionData(GasSubstance.of(table, counts).formula(), counts);
     }
 }
