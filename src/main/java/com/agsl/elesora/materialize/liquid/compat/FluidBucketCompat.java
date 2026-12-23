@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.liquid.compat;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.content.ElesoraComponents;
+import com.agsl.elesora.materialize.liquid.AbsorbentSpec;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.LiquidVolume;
@@ -210,6 +211,9 @@ public final class FluidBucketCompat {
         if (table == null) {
             return InteractionResult.PASS;
         }
+        if (AbsorbentSpec.Holder.match(level.getBlockState(pos).getBlock()) != null) {
+            return InteractionResult.PASS;
+        }
         FluidContent content = FluidServerRuntime.cell(level, pos);
         if (content.empty()) {
             return InteractionResult.PASS;
@@ -242,6 +246,9 @@ public final class FluidBucketCompat {
             return false;
         }
         BlockState state = level.getBlockState(pos);
+        if (AbsorbentSpec.Holder.match(state.getBlock()) != null) {
+            return false;
+        }
         if (state.hasProperty(BlockStateProperties.WATERLOGGED)
                 && !(state.getBlock() instanceof LiquidBlock)
                 && state.getValue(BlockStateProperties.WATERLOGGED)) {

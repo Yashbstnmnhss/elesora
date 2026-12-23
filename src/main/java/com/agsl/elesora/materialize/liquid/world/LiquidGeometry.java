@@ -1,5 +1,6 @@
 package com.agsl.elesora.materialize.liquid.world;
 
+import com.agsl.elesora.materialize.liquid.AbsorbentSpec;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
@@ -34,7 +35,7 @@ public final class LiquidGeometry {
             return 0.0;
         }
         double full = fullVolume();
-        if (CauldronWater.isWaterCauldron(state)) {
+        if (CauldronWater.isWaterCauldron(state) || absorbent(state)) {
             return full;
         }
         if (state.getBlock() instanceof LiquidBlock) {
@@ -52,7 +53,11 @@ public final class LiquidGeometry {
     }
 
     public static boolean sealed(BlockState state) {
-        return CauldronWater.isWaterCauldron(state);
+        return CauldronWater.isWaterCauldron(state) || absorbent(state);
+    }
+
+    private static boolean absorbent(BlockState state) {
+        return state != null && AbsorbentSpec.Holder.match(state.getBlock()) != null;
     }
 
     public static double capacityFor(boolean free, boolean waterloggable, double voidFraction) {
