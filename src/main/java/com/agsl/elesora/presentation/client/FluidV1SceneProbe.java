@@ -27,6 +27,7 @@ import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -121,6 +122,21 @@ public final class FluidV1SceneProbe {
     private static volatile BlockPos layersPos;
     private static FluidRules layersOriginalRules;
     private static boolean layersRulesOverridden;
+    private static boolean interactPrepared;
+    private static boolean interactReady;
+    private static boolean interactPlaced;
+    private static boolean interactPlacedChecked;
+    private static boolean interactCreative;
+    private static boolean interactBroken;
+    private static boolean interactBrokenChecked;
+    private static boolean interactCaptured;
+    private static volatile long interactTime;
+    private static volatile BlockPos interactTarget;
+    private static volatile BlockPos interactWall;
+    private static volatile Vec3 interactEyePos;
+    private static volatile Vec3 interactAim;
+    private static volatile float interactYaw;
+    private static volatile float interactPitch;
     private static boolean riverPrepared;
     private static boolean riverReady;
     private static boolean riverSynced;
@@ -316,9 +332,51 @@ public final class FluidV1SceneProbe {
                 logClientState(minecraft, "layers");
                 capture(minecraft, "fluid_v1_layers.png");
             }
-            if (bucketPicked && !riverPrepared
+            if (bucketPicked && !interactPrepared
                     && (layersCaptured || (layersReady && layersPos == null)
                     || gameTime >= layersTime + 30)
+                    && gameTime >= bucketPickupTime + 4) {
+                interactPrepared = true;
+                server.execute(() -> prepareInteract(server.overworld(), server));
+            }
+            if (interactReady) {
+                if (!interactPlaced && gameTime >= interactTime + 8) {
+                    interactPlaced = true;
+                    clientPlaceInteract(minecraft);
+                }
+                if (interactPlaced && !interactPlacedChecked && gameTime >= interactTime + 13) {
+                    interactPlacedChecked = true;
+                    server.execute(() -> checkInteract(server.overworld(), "placed"));
+                }
+                if (interactPlacedChecked && !interactCreative && gameTime >= interactTime + 15) {
+                    interactCreative = true;
+                    if (minecraft.gameMode != null) {
+                        minecraft.gameMode.setLocalMode(GameType.CREATIVE);
+                    }
+                    server.execute(() -> {
+                        var players = server.getPlayerList().getPlayers();
+                        if (!players.isEmpty()) {
+                            players.getFirst().setGameMode(GameType.CREATIVE);
+                        }
+                    });
+                }
+                if (interactCreative && !interactBroken && gameTime >= interactTime + 18) {
+                    interactBroken = true;
+                    clientBreakInteract(minecraft);
+                }
+                if (interactBroken && !interactBrokenChecked && gameTime >= interactTime + 24) {
+                    interactBrokenChecked = true;
+                    server.execute(() -> checkInteract(server.overworld(), "broken"));
+                }
+                if (interactBrokenChecked && !interactCaptured && gameTime >= interactTime + 26) {
+                    interactCaptured = true;
+                    logClientState(minecraft, "gui interact");
+                    capture(minecraft, "fluid_v1_gui_interact.png");
+                }
+            }
+            if (bucketPicked && !riverPrepared
+                    && (interactCaptured || (interactReady && interactTarget == null)
+                    || (interactPrepared && gameTime >= interactTime + 40))
                     && gameTime >= bucketPickupTime + 4) {
                 riverPrepared = true;
                 riverTime = gameTime;
@@ -355,6 +413,10 @@ public final class FluidV1SceneProbe {
                 && !exited) {
             setCamera(minecraft, layersPos.getX() + 0.5, layersPos.getY() + 3.2,
                     layersPos.getZ() - 4.2, 28.0F, 0.0F);
+        } else if (setupDone && interactReady && interactEyePos != null
+                && !interactCaptured && !exited) {
+            setCamera(minecraft, interactEyePos.x, interactEyePos.y - 1.62,
+                    interactEyePos.z, interactPitch, interactYaw);
         } else if (setupDone && riverReady && riverOrigin != null && !exited) {
             setCamera(minecraft, riverOrigin.getX() + 8.5, riverOrigin.getY() + 12.0,
                     riverOrigin.getZ() - 10.0, 42.0F, 0.0F);
@@ -362,6 +424,8 @@ public final class FluidV1SceneProbe {
         if (System.getenv("ELESORA_SCENE_EXIT") != null && ticks >= EXIT_TICK
                 && (bucketPicked || ticks >= EXIT_DEADLINE)
                 && (layersCaptured || (layersReady && layersPos == null)
+                || ticks >= EXIT_DEADLINE)
+                && (interactCaptured || (interactReady && interactTarget == null)
                 || ticks >= EXIT_DEADLINE)
                 && (riverCaptured || ticks >= EXIT_DEADLINE)
                 && (naturalRiverCaptured || (naturalRiverReady && naturalRiverPos == null)
@@ -976,6 +1040,106 @@ public final class FluidV1SceneProbe {
             }
         }
         return total;
+    }
+
+    private static void prepareInteract(ServerLevel level, MinecraftServer server) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            interactReady = true;
+            Elesora.LOGGER.error("fluid v1 scene: interact missing table or species");
+            return;
+        }
+        BlockPos target = center.offset(6, 0, -4);
+        BlockPos wall = target.north();
+        interactTarget = target;
+        interactWall = wall;
+        level.setBlock(target.below(), Blocks.STONE.defaultBlockState(), 2);
+        level.setBlock(target.west(), Blocks.BARRIER.defaultBlockState(), 2);
+        level.setBlock(target.east(), Blocks.BARRIER.defaultBlockState(), 2);
+        level.setBlock(target.south(), Blocks.BARRIER.defaultBlockState(), 2);
+        level.setBlock(target.above(), Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(wall, Blocks.STONE.defaultBlockState(), 2);
+        level.setBlock(target, Blocks.AIR.defaultBlockState(), 2);
+        double full = LiquidGeometry.fullVolume();
+        double temperature = FluidRules.get().anchor("neutral").temperature();
+        FluidContent source = WorldgenWaterBaseline.sourceCell(table, water, temperature, full);
+        FluidContent quarter = LiquidTransfer.split(table, source, full * 0.25).portion();
+        FluidServerRuntime.commit(level, Map.of(target, quarter));
+        Vec3 eye = new Vec3(target.getX() + 0.5, target.getY() + 2.5, target.getZ() + 2.2);
+        Vec3 aim = new Vec3(wall.getX() + 0.5, wall.getY() + 0.5, wall.getZ() + 1.001);
+        float[] angles = lookAngles(eye, aim);
+        interactEyePos = eye;
+        interactAim = aim;
+        interactYaw = angles[0];
+        interactPitch = angles[1];
+        interactTime = level.getGameTime();
+        var players = server.getPlayerList().getPlayers();
+        if (!players.isEmpty()) {
+            ServerPlayer player = players.getFirst();
+            player.setGameMode(GameType.CREATIVE);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.OAK_STAIRS));
+            player.teleportTo(level, eye.x, eye.y - 1.62, eye.z, angles[0], angles[1]);
+        }
+        interactReady = true;
+        Elesora.LOGGER.info("fluid v1 scene: interact setup target={} wall={} state={} "
+                        + "cellVol={} eye={} aim={} rot={}/{}",
+                target, wall, level.getBlockState(target),
+                VolumeModel.volume(table, FluidServerRuntime.cell(level, target)),
+                eye, aim, angles[1], angles[0]);
+    }
+
+    private static void checkInteract(ServerLevel level, String stage) {
+        ElementTable table = ElementTableHolder.get();
+        BlockPos target = interactTarget;
+        if (table == null || target == null) {
+            return;
+        }
+        BlockState state = level.getBlockState(target);
+        Elesora.LOGGER.info("fluid v1 scene: interact server {} state={} cellVol={} "
+                        + "cellEmpty={} waterlogged={}",
+                stage, state,
+                VolumeModel.volume(table, FluidServerRuntime.cell(level, target)),
+                FluidServerRuntime.cell(level, target).empty(),
+                state.hasProperty(BlockStateProperties.WATERLOGGED)
+                        ? state.getValue(BlockStateProperties.WATERLOGGED) : "none");
+    }
+
+    private static void clientPlaceInteract(Minecraft minecraft) {
+        if (minecraft.player == null || interactEyePos == null) {
+            return;
+        }
+        minecraft.player.setPos(interactEyePos.x, interactEyePos.y - 1.62, interactEyePos.z);
+        minecraft.player.setXRot(interactPitch);
+        minecraft.player.setYRot(interactYaw);
+        minecraft.player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.OAK_STAIRS));
+        BlockHitResult hit = Item.getPlayerPOVHitResult(minecraft.level, minecraft.player,
+                ClipContext.Fluid.NONE);
+        Elesora.LOGGER.info("fluid v1 scene: interact client place hit type={} pos={} face={} "
+                        + "aim={} eye={} rot={}/{}",
+                hit.getType(), hit.getBlockPos(), hit.getDirection(), interactAim,
+                interactEyePos, interactPitch, interactYaw);
+        if (hit.getType() != HitResult.Type.BLOCK || minecraft.gameMode == null) {
+            return;
+        }
+        InteractionResult result = minecraft.gameMode.useItemOn(minecraft.player,
+                InteractionHand.MAIN_HAND, hit);
+        Elesora.LOGGER.info("fluid v1 scene: interact client place result={} hand={}",
+                result, minecraft.player.getItemInHand(InteractionHand.MAIN_HAND).getItem());
+    }
+
+    private static void clientBreakInteract(Minecraft minecraft) {
+        if (minecraft.player == null || interactTarget == null || minecraft.gameMode == null) {
+            return;
+        }
+        if (interactEyePos != null) {
+            minecraft.player.setPos(interactEyePos.x, interactEyePos.y - 1.62, interactEyePos.z);
+            minecraft.player.setXRot(interactPitch);
+            minecraft.player.setYRot(interactYaw);
+        }
+        boolean started = minecraft.gameMode.startDestroyBlock(interactTarget, Direction.UP);
+        Elesora.LOGGER.info("fluid v1 scene: interact client break target={} started={} mode={}",
+                interactTarget, started, minecraft.gameMode.getPlayerMode());
     }
 
     private static void prepareLayers(ServerLevel level) {

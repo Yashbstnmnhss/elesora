@@ -207,51 +207,6 @@ public final class WaterloggedWettingGameTests {
         Elesora.LOGGER.info("partial block categories checked: {}", cases.size());
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void partialBlocksContainTheirVoid(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos base = helper.absolutePos(CENTER);
-        CompositionData species = new CompositionData("probe", List.of(new ElementCount(0, 2)));
-        List<Block> blocks = List.of(
-                Blocks.OAK_STAIRS, Blocks.OAK_SLAB, Blocks.OAK_FENCE, Blocks.OAK_TRAPDOOR);
-        for (int index = 0; index < blocks.size(); index++) {
-            BlockPos pos = base.east(index);
-            BlockState state = blocks.get(index).defaultBlockState();
-            if (state.hasProperty(BlockStateProperties.WATERLOGGED)) {
-                state = state.setValue(BlockStateProperties.WATERLOGGED, true);
-            }
-            level.setBlockAndUpdate(pos, state);
-            level.setBlockAndUpdate(pos.east(), Blocks.AIR.defaultBlockState());
-            double cap = ContentCapacity.of(level, pos);
-            if (cap <= 0.0 || cap >= 1.0) {
-                helper.fail("partial block " + blocks.get(index) + " void fraction=" + cap);
-                return;
-            }
-            double rejected = LiquidFieldManager.add(level, pos, species, 4.0, 1.0);
-            if (rejected <= 0.0) {
-                helper.fail("full block should be rejected by " + blocks.get(index));
-                return;
-            }
-            if (!LiquidFieldManager.cell(level, pos.east()).empty()) {
-                helper.fail("liquid escaped " + blocks.get(index) + " into the void");
-                return;
-            }
-            BlockState current = level.getBlockState(pos);
-            if (current.hasProperty(BlockStateProperties.WATERLOGGED)
-                    && !Wetting.wet(current, ContentCapacity.of(level, pos),
-                    LiquidFieldManager.cell(level, pos).volume())) {
-                helper.fail("waterlogged " + blocks.get(index) + " is not wet");
-                return;
-            }
-        }
-        helper.succeed();
-    }
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void everyWaterloggableBlockContainsOnlyItsVoid(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

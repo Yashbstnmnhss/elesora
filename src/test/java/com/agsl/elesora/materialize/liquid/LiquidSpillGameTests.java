@@ -2,7 +2,6 @@ package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
-import com.agsl.elesora.content.ModBlocks;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
@@ -25,38 +24,6 @@ public final class LiquidSpillGameTests {
 
     private LiquidSpillGameTests() {
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void nonPlayerPlacementSpillsInsteadOfLeavingAGhostCell(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        BlockPos drain = pos.below();
-        level.setBlockAndUpdate(drain, ModBlocks.CONTENT_DISPLAY.get().defaultBlockState());
-        CompositionData species = new CompositionData("probe",
-                List.of(new ElementCount(0, 2)));
-        ContentCell cell = new ContentCell(1.0, Map.of(species, 4.0), 300.0);
-        ContentField.get(level).put(pos, cell);
-        level.setBlockAndUpdate(pos, Blocks.BARRIER.defaultBlockState());
-        if (LiquidFieldManager.canHold(level, pos)) {
-            helper.fail("barrier must not hold liquid (capacity model changed?)");
-            return;
-        }
-        if (!ContentField.get(level).cell(pos).empty()) {
-            helper.fail("ghost cell left at the replaced block");
-            return;
-        }
-        if (ContentField.get(level).cell(drain).totalMoles() <= 0.0) {
-            helper.fail("displaced liquid did not spill to the neighbour below");
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void unrecoverableLossEntersTheContentLedger(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

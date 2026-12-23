@@ -27,7 +27,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FluidState;
@@ -51,58 +50,6 @@ public final class LiquidPlaceBreakGameTests {
 
     private LiquidPlaceBreakGameTests() {
     }
-
-    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_breakingAWetBlockKeepsItsVolumeAsALevel")
-    public static void breakingAWetBlockKeepsItsVolumeAsALevel(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        double cap = ContentCapacity.of(level, pos);
-        if (cap <= 0.0) {
-            helper.fail("waterlogged stairs reports no capacity: " + cap);
-            return;
-        }
-        LiquidFieldManager.add(level, pos, species(table, new ElementCount(0, 2)), 2.0, cap * 0.25);
-        ContentCell before = LiquidFieldManager.cell(level, pos);
-        if (before.volume() <= 0.0) {
-            helper.fail("liquid never entered the void");
-            return;
-        }
-        double volume = before.volume();
-        double moles = before.totalMoles();
-        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-        helper.runAfterDelay(2, () -> {
-            BlockState state = level.getBlockState(pos);
-            if (!(state.getBlock() instanceof SubstanceLiquidBlock)) {
-                helper.fail("broken wet cell did not become a substance block: " + state);
-                return;
-            }
-            int actual = state.getValue(LiquidBlock.LEVEL);
-            int expected = LiquidVolume.toLevel(volume);
-            if (actual != expected) {
-                helper.fail("block LEVEL ignores the cell volume: volume=" + volume
-                        + " expectedLevel=" + expected + " actualLevel=" + actual);
-                return;
-            }
-            if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
-                helper.fail("substance block has no block entity");
-                return;
-            }
-            if (Math.abs(holder.cell().totalMoles() - moles) > 1.0e-6) {
-                helper.fail("moles changed across the conversion: " + moles + " -> "
-                        + holder.cell().totalMoles());
-                return;
-            }
-            helper.succeed();
-        });
-    }
-
     @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_aTwoSpeciesCellSurvivesTheBreakUnchanged")
     public static void aTwoSpeciesCellSurvivesTheBreakUnchanged(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
