@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -136,6 +137,74 @@ public final class FluidV1IntegrationGameTests {
             if (FluidServerRuntime.status(level).cells() != 0) {
                 helper.fail("clear did not empty v1 world cells");
                 return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1ServerRuntime")
+    public static void freeWaterFillsAdjacentWaterloggedStairsWithoutSpill(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null || table.elements().isEmpty()) {
+            helper.fail("no element table");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos source = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos stairs = source.east();
+        List<BlockPos> touched = List.of(source, stairs, source.north(), source.south(),
+                source.west(), stairs.north(), stairs.south(), stairs.east(),
+                source.below(), stairs.below());
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos pos : touched) {
+            originals.add(level.getBlockState(pos));
+        }
+        try {
+            level.setBlock(source, Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(stairs, Blocks.OAK_STAIRS.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, false), 2);
+            for (BlockPos wall : List.of(source.north(), source.south(), source.west(),
+                    stairs.north(), stairs.south(), stairs.east())) {
+                level.setBlock(wall, Blocks.STONE.defaultBlockState(), 2);
+            }
+            level.setBlock(source.below(), Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(stairs.below(), Blocks.STONE.defaultBlockState(), 2);
+            CompositionData water = new CompositionData("W", List.of(new ElementCount(0, 1)));
+            FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                    FluidWorldMetadata.initial(78L), null);
+            FluidServerRuntime.activate(level, data, water, Set.of(water));
+            FluidServerRuntime.clear(level);
+            double full = LiquidGeometry.fullVolume();
+            FluidContent cell = WorldgenWaterBaseline.sourceCell(table, water, 300.0, full);
+            FluidServerRuntime.commit(level, Map.of(source, cell));
+            for (int tick = 0; tick < 4; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            double capacity = LiquidGeometry.capacity(level.getBlockState(stairs), level, stairs);
+            double sourceVolume = VolumeModel.volume(table, FluidServerRuntime.cell(level, source));
+            double stairsVolume = VolumeModel.volume(table, FluidServerRuntime.cell(level, stairs));
+            if (Math.abs(sourceVolume - (full - capacity)) > 1.0e-9
+                    || Math.abs(stairsVolume - capacity) > 1.0e-9) {
+                helper.fail("contained fill mismatch source=" + sourceVolume
+                        + " stairs=" + stairsVolume + " capacity=" + capacity);
+                return;
+            }
+            if (!level.getBlockState(stairs).getValue(BlockStateProperties.WATERLOGGED)) {
+                helper.fail("filled stairs were not projected waterlogged: "
+                        + level.getBlockState(stairs));
+                return;
+            }
+            for (BlockPos side : List.of(stairs.north(), stairs.south(), stairs.east())) {
+                if (!FluidServerRuntime.cell(level, side).empty()) {
+                    helper.fail("water leaked out of contained stairs to " + side);
+                    return;
+                }
             }
             helper.succeed();
         } finally {

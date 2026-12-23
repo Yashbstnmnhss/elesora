@@ -41,6 +41,12 @@ class LiquidFieldRendererSourceTest {
                 "the upper layer of a free stack must derive interface rims");
         assertTrue(text.contains("List<Integer> rims = uppermost ? rims(stacked, index, cellVolume)"),
                 "the upper layer of a contained stack must derive interface rims");
+        assertTrue(text.contains("block/water_still"),
+                "water cells must use the vanilla water sprite");
+        assertTrue(text.contains("double scale = cell.water() ? WATER_SURFACE : 1.0;"),
+                "water depth must map to the vanilla 8/9 source surface height");
+        assertTrue(text.contains("double ceiling = cell.water() ? WATER_SURFACE : 1.0;"),
+                "full water cells must not rise above the vanilla water surface");
         assertTrue(text.contains("private static void surface("),
                 "the surface must be drawn with its interface rings");
         assertTrue(text.contains("private static List<Integer> rims("),

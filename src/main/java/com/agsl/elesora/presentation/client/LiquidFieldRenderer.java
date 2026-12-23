@@ -210,7 +210,9 @@ public final class LiquidFieldRenderer {
         }
         double bottom = 0.0;
         double volume = Math.max(1.0e-6, cell.volume());
-        double totalTop = Math.min(1.0, Math.max(0.0, cell.volume()));
+        double scale = cell.water() ? WATER_SURFACE : 1.0;
+        double ceiling = cell.water() ? WATER_SURFACE : 1.0;
+        double totalTop = Math.min(ceiling, Math.max(0.0, cell.volume() * scale));
         double[] neighborTops = {
                 neighborTop(level, pos.north(), totalTop),
                 neighborTop(level, pos.south(), totalTop),
@@ -220,14 +222,14 @@ public final class LiquidFieldRenderer {
         boolean coveredAbove = coveredAbove(level, pos);
         for (int index = 0; index < layers.size(); index++) {
             var layer = layers.get(index);
-            double top = Math.min(1.0, bottom + layer.height());
+            double top = Math.min(ceiling, bottom + layer.height() * scale);
             int color = waterTint(level, pos, layer.tint(), cell.water());
             float red = ((color >> 16) & 0xFF) / 255.0F;
             float green = ((color >> 8) & 0xFF) / 255.0F;
             float blue = (color & 0xFF) / 255.0F;
             boolean uppermost = index == layers.size() - 1;
             List<Integer> rims = uppermost ? rims(layers, index, volume) : List.of();
-            freeBox(consumer, pose, pos, 0.0, 0.0, 1.0, 1.0, bottom, top - bottom, 1.0,
+            freeBox(consumer, pose, pos, 0.0, 0.0, 1.0, 1.0, bottom, top - bottom, ceiling,
                     red, green, blue, alpha, rims, uppermost ? neighborTops : null,
                     !coveredAbove);
             bottom = top;
@@ -249,7 +251,8 @@ public final class LiquidFieldRenderer {
         }
         LiquidFieldPayload.Cell neighbor = LiquidFieldState.cellAt(pos);
         if (neighbor != null) {
-            return Math.max(0.0, Math.min(1.0, neighbor.volume()));
+            double scale = neighbor.water() ? WATER_SURFACE : 1.0;
+            return Math.max(0.0, Math.min(1.0, neighbor.volume() * scale));
         }
         if (state.getBlock() instanceof LiquidBlock
                 && !(state.getBlock() instanceof SubstanceLiquidBlock)) {
