@@ -107,9 +107,8 @@ public class PressureGaugeBlockEntity extends GaugeBlockEntity {
 
     @Override
     public Component value() {
-        return available ? Component.translatable("elesora.gauge.value",
-                String.format(Locale.ROOT, "%.4g", reading))
-                : Component.translatable("elesora.gauge.unavailable");
+        return Component.translatable("elesora.gauge.value",
+                String.format(Locale.ROOT, "%.2f", reading));
     }
 
     @Override

@@ -608,7 +608,7 @@ public final class LiquidFieldManager {
             remaining = plan.source();
         }
         if (!remaining.empty()) {
-            field.holdDisplaced(pos, remaining);
+            ContentLedger.addEnvironment(level, remaining.totalMoles(), remaining.volume());
         }
         sync(level, pos);
     }
