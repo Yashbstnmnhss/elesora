@@ -82,7 +82,7 @@ public final class LiquidBucketInteraction {
             if (!world.hasChunkAt(pos) || !world.getBlockState(pos).isAir()) {
                 return null;
             }
-            ContentCell cell = ContentField.get(world).cell(pos);
+            ContentCell cell = LiquidAccess.cell(world, pos);
             if (cell.empty()) {
                 return null;
             }
@@ -105,8 +105,10 @@ public final class LiquidBucketInteraction {
         if (held.isEmpty()) {
             return InteractionResult.PASS;
         }
-        if (FluidServerRuntime.deferOldChain(server) && held.getItem() instanceof BucketItem) {
-            return FluidBucketCompat.use(server, pos, player, hand, face);
+        if (FluidServerRuntime.deferOldChain(server)) {
+            return held.getItem() instanceof BucketItem
+                    ? FluidBucketCompat.use(server, pos, player, hand, face)
+                    : InteractionResult.PASS;
         }
         ResourceLocation heldId = BuiltInRegistries.ITEM.getKey(held.getItem());
         if (heldId == null) {
@@ -126,7 +128,7 @@ public final class LiquidBucketInteraction {
                 return InteractionResult.FAIL;
             }
             boolean contained = server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity
-                    || !ContentField.get(server).cell(pos).empty() || Reservoir.entryAt(server, pos) != null
+                    || !LiquidAccess.cell(server, pos).empty() || Reservoir.entryAt(server, pos) != null
                     || server.getBlockState(pos).hasProperty(BlockStateProperties.WATERLOGGED);
             if (!contained && face != null && canPour(server, pos.relative(face))) {
                 pos = pos.relative(face);
@@ -156,7 +158,7 @@ public final class LiquidBucketInteraction {
             InteractionResult result = PlayerFluidExchange.execute(server, player, hand,
                     () -> fill(server, target, player, hand, heldId));
             if (result == InteractionResult.PASS && (server.getBlockEntity(target) instanceof SubstanceLiquidBlockEntity
-                    || !ContentField.get(server).cell(target).empty() || Reservoir.entryAt(server, target) != null)) {
+                    || !LiquidAccess.cell(server, target).empty() || Reservoir.entryAt(server, target) != null)) {
                 return InteractionResult.FAIL;
             }
             return result;
@@ -183,7 +185,7 @@ public final class LiquidBucketInteraction {
             if (species.empty()) {
                 return InteractionResult.PASS;
             }
-            double temperature = LiquidFieldManager.ambient(level, pos);
+            double temperature = LiquidAccess.ambient(level, pos);
             for (ReservoirRules.Entry entry : ReservoirRules.Holder.get().reservoirs()) {
                 if (heldId.equals(entry.composition())) {
                     temperature = entry.temperature();
@@ -197,11 +199,11 @@ public final class LiquidBucketInteraction {
                 return InteractionResult.PASS;
             }
         }
-        boolean reservoir = ContentField.get(level).cell(pos).empty()
+        boolean reservoir = LiquidAccess.cell(level, pos).empty()
                 && Reservoir.entryAt(level, pos) != null;
         ContentCell left = reservoir
                 ? Reservoir.inject(level, pos, stored) ? ContentCell.EMPTY : stored
-                : LiquidFieldManager.insert(level, pos, stored);
+                : LiquidAccess.insert(level, pos, stored);
         if (left.empty()) {
             player.setItemInHand(hand, ItemUtils.createFilledResult(held, player, new ItemStack(shell)));
         } else {
@@ -216,7 +218,7 @@ public final class LiquidBucketInteraction {
 
     private static boolean canPour(ServerLevel level, BlockPos pos) {
         return level.hasChunkAt(pos) && (Reservoir.entryAt(level, pos) != null
-                || LiquidFieldManager.canHold(level, pos));
+                || LiquidAccess.canHold(level, pos));
     }
 
     private static InteractionResult fill(ServerLevel level, BlockPos pos, Player player,
@@ -227,7 +229,7 @@ public final class LiquidBucketInteraction {
             return InteractionResult.PASS;
         }
         ContentCell cell = level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
-                ? holder.cell() : LiquidFieldManager.cell(level, pos);
+                ? holder.cell() : LiquidAccess.cell(level, pos);
         if (cell.empty()) {
             var plan = Reservoir.previewMixture(level, pos, LiquidVolume.FULL);
             if (plan == null) {
@@ -243,7 +245,7 @@ public final class LiquidBucketInteraction {
             record(level, pos, hand, player, filled, extraction.cell());
             return InteractionResult.CONSUME;
         }
-        ContentCell removed = LiquidFieldManager.takeLayer(level, pos, 1.0,
+        ContentCell removed = LiquidAccess.takeLayer(level, pos, 1.0,
                 LiquidVolume.FULL, true);
         if (removed.empty()) {
             return InteractionResult.PASS;

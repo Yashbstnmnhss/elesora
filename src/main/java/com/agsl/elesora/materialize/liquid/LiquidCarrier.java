@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.liquid;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
+import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
@@ -23,10 +24,15 @@ public final class LiquidCarrier {
         if (stack.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             return InteractionResult.FAIL;
         }
-        NativeLiquidBridge.prepareInteraction(level, pos);
+        if (!FluidServerRuntime.active(level)) {
+            NativeLiquidBridge.prepareInteraction(level, pos);
+        }
         ContentCell cell = level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
-                ? holder.cell() : LiquidFieldManager.cell(level, pos);
+                ? holder.cell() : LiquidAccess.cell(level, pos);
         if (cell.empty()) {
+            if (FluidServerRuntime.active(level)) {
+                return InteractionResult.PASS;
+            }
             Reservoir.Extraction extraction = Reservoir.extractMixture(level, pos,
                     LiquidVolume.FULL);
             if (extraction == null) {
@@ -39,7 +45,7 @@ public final class LiquidCarrier {
                     1.0F, 1.0F);
             return InteractionResult.CONSUME;
         }
-        ContentCell removed = LiquidFieldManager.takeLayer(level, pos, 1.0, LiquidVolume.FULL, true);
+        ContentCell removed = LiquidAccess.takeLayer(level, pos, 1.0, LiquidVolume.FULL, true);
         if (removed.empty()) {
             return InteractionResult.PASS;
         }
@@ -57,16 +63,27 @@ public final class LiquidCarrier {
         CompositionData stored = stack.get(ElesoraComponents.COMPOSITION.get());
         if ((cell == null || cell.empty()) && stored != null && !stored.empty()) {
             cell = ContentCell.fromVolume(ElementTableHolder.get(), stored, LiquidVolume.FULL,
-                    LiquidFieldManager.ambient(level, pos));
+                    LiquidAccess.ambient(level, pos));
         }
         if (cell == null || cell.empty()) {
             return InteractionResult.PASS;
         }
-        NativeLiquidBridge.prepareInteraction(level, pos);
-        boolean reservoir = Reservoir.entryAt(level, pos) != null;
-        boolean injected = reservoir && Reservoir.inject(level, pos, cell);
-        if (injected || !reservoir && LiquidFieldManager.canHold(level, pos)) {
-            ContentCell left = injected ? ContentCell.EMPTY : LiquidFieldManager.insert(level, pos, cell);
+        ContentCell left;
+        if (FluidServerRuntime.active(level)) {
+            if (!LiquidAccess.canHold(level, pos)) {
+                return InteractionResult.PASS;
+            }
+            left = LiquidAccess.insert(level, pos, cell);
+        } else {
+            NativeLiquidBridge.prepareInteraction(level, pos);
+            boolean reservoir = Reservoir.entryAt(level, pos) != null;
+            boolean injected = reservoir && Reservoir.inject(level, pos, cell);
+            if (!injected && (reservoir || !LiquidAccess.canHold(level, pos))) {
+                return InteractionResult.PASS;
+            }
+            left = injected ? ContentCell.EMPTY : LiquidFieldManager.insert(level, pos, cell);
+        }
+        {
             if (left.empty()) {
                 stack.remove(ElesoraComponents.COMPOSITION.get());
                 stack.remove(ElesoraComponents.CONTENT_CELL.get());
@@ -77,7 +94,6 @@ public final class LiquidCarrier {
             level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
             return InteractionResult.CONSUME;
         }
-        return InteractionResult.PASS;
     }
 
     public static CompositionData sampleOf(ContentCell cell) {

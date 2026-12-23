@@ -31,9 +31,7 @@ import com.agsl.elesora.materialize.gas.engine.GasCompartmentGraph;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.materialize.liquid.AbsorbentSpec;
-import com.agsl.elesora.materialize.liquid.ContentCapacity;
 import com.agsl.elesora.materialize.liquid.ContentCell;
-import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.DebugSceneRules;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.LiquidBucketInteraction;
@@ -41,6 +39,7 @@ import com.agsl.elesora.materialize.liquid.compat.CauldronCompat;
 import com.agsl.elesora.materialize.liquid.LiquidCalibration;
 import com.agsl.elesora.materialize.liquid.LiquidCellIndex;
 import com.agsl.elesora.materialize.liquid.LiquidDemoSamples;
+import com.agsl.elesora.materialize.liquid.LiquidAccess;
 import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
 import com.agsl.elesora.materialize.liquid.LiquidFieldTicker;
 import com.agsl.elesora.materialize.liquid.LiquidPlacement;
@@ -1576,7 +1575,7 @@ public class Elesora {
             source.sendFailure(Component.literal("no element table"));
             return 0;
         }
-        if (!LiquidFieldManager.canHold(level, pos)) {
+        if (!LiquidAccess.canHold(level, pos)) {
             source.sendFailure(Component.literal("block cannot hold liquid at "
                     + pos.toShortString()));
             return 0;
@@ -1594,10 +1593,10 @@ public class Elesora {
         }
         String text = GasSubstance.of(table, counts)
                 .formula();
-        double rejected = LiquidFieldManager.add(level, pos,
-                new CompositionData(text, counts), atoms, 1.0);
+        double rejected = LiquidAccess.add(level, pos,
+                new CompositionData(text, counts), atoms, 1.0, LiquidAccess.ambient(level, pos));
         ContentCell cell =
-                LiquidFieldManager.cell(level, pos);
+                LiquidAccess.cell(level, pos);
         source.sendSuccess(() -> Component.literal("liquid cell " + text
                 + " volume=" + Math.round(cell.volume() * 1000.0) / 1000.0
                 + " species=" + cell.moles().size()
@@ -1624,15 +1623,13 @@ public class Elesora {
             source.sendFailure(Component.literal("debug scene rules reference unknown blocks"));
             return 0;
         }
-        ContentField field =
-                ContentField.get(level);
         for (Map.Entry<BlockPos, ContentCell> entry
-                : field.snapshot().entrySet()) {
+                : LiquidAccess.snapshot(level).entrySet()) {
             BlockPos candidate = entry.getKey();
             if (Math.abs(candidate.getX() - center.getX()) <= size
                     && Math.abs(candidate.getY() - center.getY()) <= size
                     && Math.abs(candidate.getZ() - center.getZ()) <= size) {
-                field.put(candidate, ContentCell.EMPTY);
+                LiquidAccess.put(level, candidate, ContentCell.EMPTY);
             }
         }
         int interior = Math.max(0, rules.interiorHeight());
@@ -1686,7 +1683,7 @@ public class Elesora {
             source.sendFailure(Component.literal("element table too small"));
             return 0;
         }
-        if (!LiquidFieldManager.canHold(level, pos)) {
+        if (!LiquidAccess.canHold(level, pos)) {
             source.sendFailure(Component.literal("block cannot hold liquid at "
                     + pos.toShortString()));
             return 0;
@@ -1698,18 +1695,17 @@ public class Elesora {
         }
         List<ElementCount> firstCounts = samples.get().get(0);
         List<ElementCount> secondCounts = samples.get().get(1);
-        ContentField field =
-                ContentField.get(level);
-        field.put(pos, ContentCell.EMPTY);
-        field.put(pos.above(), ContentCell.EMPTY);
-        field.put(pos.below(), ContentCell.EMPTY);
-        double cap = ContentCapacity.of(level, pos);
-        LiquidFieldManager.add(level, pos,
-                species(table, firstCounts), 2.0, cap * 0.5);
-        LiquidFieldManager.add(level, pos,
-                species(table, secondCounts), 2.0, cap * 0.5);
+        LiquidAccess.put(level, pos, ContentCell.EMPTY);
+        LiquidAccess.put(level, pos.above(), ContentCell.EMPTY);
+        LiquidAccess.put(level, pos.below(), ContentCell.EMPTY);
+        double cap = LiquidAccess.capacity(level, pos);
+        double ambient = LiquidAccess.ambient(level, pos);
+        LiquidAccess.add(level, pos,
+                species(table, firstCounts), 2.0, cap * 0.5, ambient);
+        LiquidAccess.add(level, pos,
+                species(table, secondCounts), 2.0, cap * 0.5, ambient);
         ContentCell cell =
-                LiquidFieldManager.cell(level, pos);
+                LiquidAccess.cell(level, pos);
         int layers = LiquidLayers
                 .of(table, cell).size();
         source.sendSuccess(() -> Component.literal("liquid layers species="

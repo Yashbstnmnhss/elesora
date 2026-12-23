@@ -4,6 +4,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.materialize.PlayerFluidExchange;
+import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.binding.CompositionData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -32,7 +33,9 @@ public class CompoundSampleItem extends Item implements ContentCarrier {
                 || context.getItemInHand().has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             return InteractionResult.FAIL;
         }
-        NativeLiquidBridge.prepareInteraction(server, pos);
+        if (!FluidServerRuntime.active(server)) {
+            NativeLiquidBridge.prepareInteraction(server, pos);
+        }
         if (server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity) {
             return PlayerFluidExchange.fromBlock(server, server.getChunkAt(pos), context.getPlayer(),
                     ElesoraComponents.EXCHANGES.get(), context.getItemInHand(), () -> exchange(context, server, pos));
@@ -49,8 +52,8 @@ public class CompoundSampleItem extends Item implements ContentCarrier {
             return LiquidCarrier.pour(server, pos, stack);
         }
         double localY = context.getClickLocation().y - pos.getY();
-        ContentCell taken = LiquidFieldManager.takeLayer(server, pos, localY,
-                LiquidVolume.FULL);
+        ContentCell taken = LiquidAccess.takeLayer(server, pos, localY,
+                LiquidVolume.FULL, false);
         if (!taken.empty()) {
             stack.set(ElesoraComponents.COMPOSITION.get(), LiquidCarrier.sampleOf(taken));
             stack.set(ElesoraComponents.CONTENT_CELL.get(), taken);

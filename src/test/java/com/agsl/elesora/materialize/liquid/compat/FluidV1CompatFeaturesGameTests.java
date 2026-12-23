@@ -6,6 +6,9 @@ import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.ContentLedger;
 import com.agsl.elesora.materialize.liquid.LiquidAccess;
+import com.agsl.elesora.materialize.liquid.LiquidCarrier;
+import com.agsl.elesora.content.ElesoraComponents;
+import com.agsl.elesora.content.ModItems;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.materialize.liquid.world.CauldronWater;
@@ -538,6 +541,74 @@ public final class FluidV1CompatFeaturesGameTests {
 
     private static int uniqueSize(List<BlockState> values) {
         return values.size();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void liquidCarrierFillsAndPoursOnV1Ledger(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos source = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos target = source.east(2);
+        List<BlockPos> touched = box(source);
+        touched.addAll(box(target));
+        List<BlockPos> unique = touched.stream().distinct().toList();
+        List<BlockState> originals = new ArrayList<>(unique.size());
+        for (BlockPos blockPos : unique) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(133L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : unique) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            for (BlockPos open : List.of(source, target)) {
+                level.setBlock(open, Blocks.AIR.defaultBlockState(), 2);
+                level.setBlock(open.below(), Blocks.STONE.defaultBlockState(), 2);
+            }
+            FluidContent full = WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                    LiquidGeometry.fullVolume());
+            FluidServerRuntime.commit(level, Map.of(source, full));
+            ItemStack stack = new ItemStack(ModItems.COMPOUND_SAMPLE.get());
+            if (!LiquidCarrier.fill(level, source, stack).consumesAction()
+                    || !FluidServerRuntime.cell(level, source).empty()) {
+                helper.fail("v1 carrier did not take layer: " + stack);
+                return;
+            }
+            ContentCell carried = stack.get(ElesoraComponents.CONTENT_CELL.get());
+            if (carried == null || carried.empty()
+                    || carried.moles().size() != full.amounts().size()) {
+                helper.fail("v1 carrier sample missing: " + carried);
+                return;
+            }
+            if (!LiquidCarrier.pour(level, target, stack).consumesAction()
+                    || stack.has(ElesoraComponents.CONTENT_CELL.get())
+                    || stack.has(ElesoraComponents.COMPOSITION.get())) {
+                helper.fail("v1 carrier pour did not clear stack: " + stack);
+                return;
+            }
+            FluidContent poured = FluidServerRuntime.cell(level, target);
+            if (Math.abs(VolumeModel.volume(table, poured) - LiquidGeometry.fullVolume()) > 1.0e-9
+                    || Math.abs(poured.totalMoles() - full.totalMoles()) > 1.0e-9
+                    || !ContentField.get(level).cell(target).empty()) {
+                helper.fail("v1 carrier pour mismatch: " + poured);
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < unique.size(); index++) {
+                level.setBlock(unique.get(index), originals.get(index), 2);
+            }
+        }
     }
 
     private static List<BlockPos> box(BlockPos center) {

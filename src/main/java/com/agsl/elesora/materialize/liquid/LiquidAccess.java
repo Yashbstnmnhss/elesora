@@ -7,6 +7,7 @@ import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.materialize.liquid.world.LiquidGeometry;
 import com.agsl.elesora.substance.element.ElementTable;
+import java.util.List;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -155,6 +156,78 @@ public final class LiquidAccess {
         }
         put(level, pos, after);
         return true;
+    }
+
+    public static ContentCell insert(ServerLevel level, BlockPos pos, ContentCell cell) {
+        if (!FluidServerRuntime.active(level)) {
+            return LiquidFieldManager.insert(level, pos, cell);
+        }
+        if (cell == null || cell.empty()) {
+            return ContentCell.EMPTY;
+        }
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return cell;
+        }
+        ContentCell before = cell(level, pos);
+        double capacity = capacity(level, pos);
+        if (!(capacity > 0.0)) {
+            return cell;
+        }
+        LiquidTransfer plan = LiquidTransfer.plan(table, cell, before, cell.volume(), capacity);
+        if (plan == null) {
+            return cell;
+        }
+        put(level, pos, plan.target());
+        return plan.source();
+    }
+
+    public static ContentCell takeLayer(ServerLevel level, BlockPos pos, double localY,
+                                        double volume, boolean allowNextLayer) {
+        if (!FluidServerRuntime.active(level)) {
+            return LiquidFieldManager.takeLayer(level, pos, localY, volume, allowNextLayer);
+        }
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return ContentCell.EMPTY;
+        }
+        ContentCell cell = cell(level, pos);
+        if (cell.empty() || !(volume > 0.0)) {
+            return ContentCell.EMPTY;
+        }
+        if (allowNextLayer && volume >= cell.volume() && cell.volume() <= LiquidVolume.FULL) {
+            put(level, pos, ContentCell.EMPTY);
+            return cell;
+        }
+        List<PhaseDistribution.Phase> phases = PhaseDistribution.of(table, cell).phases();
+        if (phases.size() <= 1) {
+            double taken = Math.min(volume, cell.volume());
+            if (!(taken > 0.0)) {
+                return ContentCell.EMPTY;
+            }
+            double ratio = taken / cell.volume();
+            Map<CompositionData, Double> amounts = new LinkedHashMap<>();
+            for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
+                amounts.put(entry.getKey(), entry.getValue() * ratio);
+            }
+            ContentCell remaining = cell.remove(taken);
+            put(level, pos, remaining);
+            return new ContentCell(taken, amounts, cell.temperature());
+        }
+        List<LiquidFieldManager.LayerAccess> plan = LiquidFieldManager.planLayerAccess(
+                phases, localY, volume, allowNextLayer);
+        if (plan.isEmpty()) {
+            return ContentCell.EMPTY;
+        }
+        Map<CompositionData, Double> amounts = new LinkedHashMap<>();
+        double takenVolume = 0.0;
+        for (LiquidFieldManager.LayerAccess access : plan) {
+            takenVolume += access.volume();
+            access.amounts().forEach((species, amount) -> amounts.merge(species, amount, Double::sum));
+        }
+        ContentCell remaining = cell.removeFraction(amounts, takenVolume);
+        put(level, pos, remaining);
+        return new ContentCell(takenVolume, amounts, cell.temperature());
     }
 
     private static ContentCell toCell(ElementTable table, FluidContent content) {
