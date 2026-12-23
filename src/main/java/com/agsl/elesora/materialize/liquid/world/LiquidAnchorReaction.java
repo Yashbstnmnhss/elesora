@@ -101,14 +101,15 @@ public final class LiquidAnchorReaction {
                 if (!(extent > 0.0) || !Double.isFinite(extent)) {
                     continue;
                 }
-                if (!LiquidGasAccess.canVent(level, pos)) {
+                BlockPos vent = LiquidGasAccess.vent(level, pos);
+                if (vent == null) {
                     continue;
                 }
                 FluidContent next = current.withAmount(resolved.volatileSpecies(),
                         Math.max(0.0, volatileAvailable - extent));
                 GasSubstance gas = GasSubstance.of(table, resolved.volatileSpecies().identity());
                 boolean deposited = FieldManager.state(level).gasGrid().tryDeposit(
-                        pos.getX(), pos.getY() + 1, pos.getZ(), Map.of(gas, extent),
+                        vent.getX(), vent.getY(), vent.getZ(), Map.of(gas, extent),
                         current.temperature(), () -> {
                             data.commit(Map.of(pos, next));
                             return true;

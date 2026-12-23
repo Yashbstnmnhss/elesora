@@ -55,7 +55,8 @@ public final class LiquidEvaporation {
             if (content.empty() || VolumeModel.volume(table, content) <= 1.0e-3) {
                 continue;
             }
-            if (!LiquidGasAccess.canVent(level, pos)) {
+            BlockPos vent = LiquidGasAccess.vent(level, pos);
+            if (vent == null) {
                 continue;
             }
             double temperature = content.temperature();
@@ -127,7 +128,7 @@ public final class LiquidEvaporation {
             FluidContent cooled = remaining.empty() ? FluidContent.EMPTY
                     : remaining.withTemperature(nextTemperature);
             boolean deposited = FieldManager.state(level).gasGrid().tryDeposit(
-                    pos.getX(), pos.getY() + 1, pos.getZ(), batch, nextTemperature, () -> {
+                    vent.getX(), vent.getY(), vent.getZ(), batch, nextTemperature, () -> {
                         data.commit(Map.of(pos, cooled));
                         HeatLedger.addLatent(level, latent);
                         return true;
