@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid.world;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.liquid.LiquidCalibration;
+import com.agsl.elesora.materialize.liquid.LiquidVolume;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.substance.compound.ElementCount;
@@ -217,6 +218,21 @@ class LiquidFlowSystemTest {
         assertEquals(1.0, VolumeModel.volume(table, held.get(cauldron)), 1.0e-9);
         assertEquals(0.0, VolumeModel.volume(table,
                 held.getOrDefault(free, FluidContent.EMPTY)), 1.0e-9);
+    }
+
+    @Test
+    void surfaceHeightMatchesProjectedFluidAmountForRayShape() {
+        assertEquals(8.0 / 9.0, LiquidVolume.surfaceHeight(1.0), 1.0e-9);
+        assertEquals(4.0 / 9.0, LiquidVolume.surfaceHeight(0.5), 1.0e-9);
+        assertEquals(1.0 / 9.0, LiquidVolume.surfaceHeight(0.18), 1.0e-9);
+        assertEquals(1.0 / 9.0, LiquidVolume.surfaceHeight(0.01), 1.0e-9);
+        assertEquals(0.0, LiquidVolume.surfaceHeight(0.0), 0.0);
+        for (int amount = 1; amount <= 7; amount++) {
+            double volume = (amount - 0.4) / 8.0;
+            assertEquals(amount, LiquidVolume.flowAmount(volume));
+            assertEquals(amount / 9.0, LiquidVolume.surfaceHeight(volume), 1.0e-9);
+        }
+        assertEquals(8, LiquidVolume.flowAmount(1.0));
     }
 
     @Test

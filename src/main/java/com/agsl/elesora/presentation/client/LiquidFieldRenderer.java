@@ -216,9 +216,11 @@ public final class LiquidFieldRenderer {
         }
         double bottom = 0.0;
         double volume = Math.max(1.0e-6, cell.volume());
-        double scale = cell.water() ? WATER_SURFACE : 1.0;
         double ceiling = cell.water() ? WATER_SURFACE : 1.0;
-        double totalTop = Math.min(ceiling, Math.max(0.0, cell.volume() * scale));
+        double totalTop = cell.water()
+                ? LiquidVolume.surfaceHeight(cell.volume())
+                : Math.min(ceiling, Math.max(0.0, cell.volume()));
+        double scale = totalTop / volume;
         double[] neighborTops = {
                 neighborTop(level, pos.north(), totalTop),
                 neighborTop(level, pos.south(), totalTop),
@@ -269,8 +271,9 @@ public final class LiquidFieldRenderer {
             if (neighbor.water() && coveredAbove(level, pos)) {
                 return 1.0;
             }
-            double scale = neighbor.water() ? WATER_SURFACE : 1.0;
-            return Math.max(0.0, Math.min(1.0, neighbor.volume() * scale));
+            return neighbor.water()
+                    ? LiquidVolume.surfaceHeight(neighbor.volume())
+                    : Math.max(0.0, Math.min(1.0, neighbor.volume()));
         }
         if (state.getBlock() instanceof LiquidBlock
                 && !(state.getBlock() instanceof SubstanceLiquidBlock)) {

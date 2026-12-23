@@ -32,10 +32,10 @@ public abstract class LevelLiquidClientProjectionMixin {
         if (!(state.getBlock() instanceof LiquidBlock) || state.getBlock() instanceof SubstanceLiquidBlock) {
             return;
         }
-        if (cell.volume() >= LiquidVolume.FULL - 1.0e-6) {
+        int amount = LiquidVolume.flowAmount(cell.volume());
+        if (amount >= LiquidVolume.LEVELS) {
             result.setReturnValue(ModFluids.SUBSTANCE.get().getSource(false));
-        } else if (cell.volume() > 0.0F) {
-            int amount = Math.max(1, Math.min(7, (int) Math.ceil(cell.volume() * LiquidVolume.LEVELS)));
+        } else if (amount > 0) {
             result.setReturnValue(ModFluids.SUBSTANCE.get().getFlowing(amount, false));
         }
     }

@@ -28,4 +28,19 @@ public final class LiquidVolume {
     public static double clamp(double volume) {
         return Math.max(0.0, Math.min(FULL, volume));
     }
+
+    public static int flowAmount(double volume) {
+        if (volume >= FULL - 1.0e-9) {
+            return LEVELS;
+        }
+        if (volume <= 1.0e-9) {
+            return 0;
+        }
+        return Math.max(1, Math.min(LEVELS - 1, (int) Math.round(volume * LEVELS)));
+    }
+
+    public static double surfaceHeight(double volume) {
+        int amount = flowAmount(volume);
+        return amount <= 0 ? 0.0 : amount / (double) (LEVELS + 1);
+    }
 }
