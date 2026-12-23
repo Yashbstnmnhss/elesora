@@ -2,14 +2,19 @@ package com.agsl.elesora.materialize.liquid.world;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
+import com.agsl.elesora.materialize.liquid.presentation.LiquidView;
+import com.agsl.elesora.materialize.liquid.presentation.LiquidViewBuilder;
+import com.agsl.elesora.materialize.liquid.presentation.LiquidViewPayload;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.WeakHashMap;
 
@@ -45,6 +51,7 @@ public final class FluidServerRuntime {
         private final CompositionData primaryWater;
         private final Set<CompositionData> waterLikeSpecies;
         private boolean projectAll = true;
+        private boolean viewDirty = true;
 
         private State(FluidWorldSavedData data, CompositionData primaryWater,
                       Set<CompositionData> waterLikeSpecies) {
@@ -255,6 +262,7 @@ public final class FluidServerRuntime {
             if (!generated.isEmpty()) {
                 state.data.commit(generated);
                 state.projectAll = false;
+                state.viewDirty = true;
                 LiquidLevelProjection.project(level, table, world, state.managed,
                         generated.keySet(), state.primaryWater, state.waterLikeSpecies);
             }
@@ -266,13 +274,16 @@ public final class FluidServerRuntime {
                         world.snapshot().keySet(), state.primaryWater, state.waterLikeSpecies);
             }
         }
-        if (world.size() == 0) {
-            return true;
+        if (world.size() > 0) {
+            LiquidWorldTicker.Step step = state.data.tick(table, LiquidGeometry.forLevel(level));
+            if (step.changed()) {
+                state.viewDirty = true;
+                LiquidLevelProjection.project(level, table, world, state.managed,
+                        step.changedPositions(), state.primaryWater, state.waterLikeSpecies);
+            }
         }
-        LiquidWorldTicker.Step step = state.data.tick(table, LiquidGeometry.forLevel(level));
-        if (step.changed()) {
-            LiquidLevelProjection.project(level, table, world, state.managed,
-                    step.changedPositions(), state.primaryWater, state.waterLikeSpecies);
+        if (state.viewDirty && level.getGameTime() % 2L == 0L) {
+            syncAll(level, state);
         }
         return true;
     }
@@ -280,6 +291,7 @@ public final class FluidServerRuntime {
     public static void commit(ServerLevel level, Map<BlockPos, FluidContent> next) {
         State state = requireActive(level);
         state.data.commit(next);
+        state.viewDirty = true;
         ElementTable table = ElementTableHolder.get();
         if (table != null && next != null && !next.isEmpty()) {
             state.projectAll = false;
@@ -297,6 +309,42 @@ public final class FluidServerRuntime {
         state.data.clear();
         WorldgenWaterInitializer.clear(level);
         state.projectAll = true;
+        state.viewDirty = true;
+    }
+
+    public static void syncViews(ServerLevel level, ServerPlayer player) {
+        State state = ACTIVE.get(level);
+        if (state == null || player == null || player.connection == null) {
+            return;
+        }
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        BlockPos center = player.blockPosition();
+        Map<BlockPos, FluidContent> near = new TreeMap<>();
+        for (Map.Entry<BlockPos, FluidContent> entry : state.data.world().snapshot().entrySet()) {
+            BlockPos pos = entry.getKey();
+            if (Math.abs(pos.getX() - center.getX()) <= 48
+                    && Math.abs(pos.getZ() - center.getZ()) <= 48
+                    && Math.abs(pos.getY() - center.getY()) <= 32) {
+                near.put(pos, entry.getValue());
+            }
+        }
+        LiquidView view = LiquidViewBuilder.build(table, near, state.waterLikeSpecies,
+                state.primaryWater, LiquidGeometry.forLevel(level));
+        PacketDistributor.sendToPlayer(player, new LiquidViewPayload(view));
+    }
+
+    private static void syncAll(ServerLevel level, State state) {
+        var players = level.players();
+        if (players.isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : players) {
+            syncViews(level, player);
+        }
+        state.viewDirty = false;
     }
 
     public static Status status(ServerLevel level) {

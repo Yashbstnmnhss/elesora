@@ -21,6 +21,9 @@ public abstract class LevelLiquidClientProjectionMixin {
         if (!((Object) this instanceof ClientLevel level)) {
             return;
         }
+        if (LiquidFieldState.isView(pos)) {
+            return;
+        }
         var cell = LiquidFieldState.cellAt(pos);
         if (cell == null) {
             return;

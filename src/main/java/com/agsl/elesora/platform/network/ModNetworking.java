@@ -3,6 +3,7 @@ package com.agsl.elesora.platform.network;
 import com.agsl.elesora.materialize.gas.presentation.GasHazePayload;
 import com.agsl.elesora.materialize.gas.presentation.GasRenderPayload;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
+import com.agsl.elesora.materialize.liquid.presentation.LiquidViewPayload;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
@@ -27,6 +28,9 @@ public final class ModNetworking {
         registrar.playToClient(LiquidFieldPayload.TYPE, LiquidFieldPayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> ClientPayloadBridge.acceptLiquidField(payload)));
+        registrar.playToClient(LiquidViewPayload.TYPE, LiquidViewPayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> ClientPayloadBridge.acceptLiquidView(payload)));
         registrar.playToClient(FireworkPayload.TYPE, FireworkPayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> ClientPayloadBridge.acceptFireworks(payload)));

@@ -179,6 +179,8 @@ public class Elesora {
         NeoForge.EVENT_BUS.addListener((ChunkWatchEvent.Sent event) -> {
             if (!FluidServerRuntime.deferOldChain(event.getLevel())) {
                 LiquidFieldManager.requestPlayerSync(event.getPlayer());
+            } else {
+                FluidServerRuntime.syncViews(event.getLevel(), event.getPlayer());
             }
             if (!PlayerFluidExchange.reconcileChunk(event.getLevel(), event.getChunk(), event.getPlayer(),
                     ElesoraComponents.EXCHANGES.get())) {

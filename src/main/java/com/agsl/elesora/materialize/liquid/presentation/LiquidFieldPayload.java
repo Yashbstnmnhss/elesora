@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public record LiquidFieldPayload(List<Cell> cells) implements CustomPacketPayload {
+    public static final LiquidFieldPayload EMPTY = new LiquidFieldPayload(List.of());
     public static final Type<LiquidFieldPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath("elesora", "liquid_field"));
     public static final StreamCodec<RegistryFriendlyByteBuf, LiquidFieldPayload> CODEC =
