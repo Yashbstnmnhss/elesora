@@ -65,8 +65,7 @@ public final class Reservoir {
             inputVolume += volume;
             next = next.inject(species.getKey(), volume, cell.temperature());
         }
-        if (Math.abs(inputVolume - cell.volume()) > cell.volume() * 1.0e-9
-                || Math.abs(next.volume() - before.volume() - inputVolume) > inputVolume * 1.0e-9) {
+        if (Math.abs(next.volume() - before.volume() - inputVolume) > inputVolume * 1.0e-9) {
             return null;
         }
         double heat = before.heat() + HeatCapacity.of(table, cell) * cell.temperature();
