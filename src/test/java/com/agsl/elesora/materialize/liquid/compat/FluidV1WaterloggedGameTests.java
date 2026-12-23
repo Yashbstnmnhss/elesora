@@ -222,6 +222,11 @@ public final class FluidV1WaterloggedGameTests {
                 total += volume;
                 spread += volume;
             }
+            double closedFace = VolumeModel.volume(table, FluidServerRuntime.cell(level, pos.north()));
+            if (closedFace > 1.0e-6) {
+                helper.fail("stairs leaked through solid north face: " + closedFace);
+                return;
+            }
             if (!(spread > 1.0e-6) || Math.abs(total - capacity) > 1.0e-6
                     || stairVolume >= capacity - 1.0e-6) {
                 helper.fail("open waterlogged stairs did not flow out on all sides: stair="

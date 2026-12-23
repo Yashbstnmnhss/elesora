@@ -60,6 +60,79 @@ public final class LiquidGeometry {
         return state != null && AbsorbentSpec.Holder.match(state.getBlock()) != null;
     }
 
+    public static double openFraction(BlockState state, BlockGetter level, BlockPos pos,
+                                      net.minecraft.core.Direction direction) {
+        if (state == null || direction == null || !(state.hasProperty(BlockStateProperties.WATERLOGGED)
+                && state.getValue(BlockStateProperties.WATERLOGGED))) {
+            return 1.0;
+        }
+        BlockGetter getter = level == null ? EmptyBlockGetter.INSTANCE : level;
+        BlockPos query = pos == null ? BlockPos.ZERO : pos;
+        VoxelShape shape = state.getShape(getter, query);
+        if (shape.isEmpty()) {
+            return 1.0;
+        }
+        int open = 0;
+        int total = 0;
+        for (int a = 0; a < 4; a++) {
+            double u = 0.125 + a * 0.25;
+            for (int b = 0; b < 4; b++) {
+                double v = 0.125 + b * 0.25;
+                double x;
+                double y;
+                double z;
+                switch (direction) {
+                    case UP -> {
+                        x = u;
+                        y = 1.0;
+                        z = v;
+                    }
+                    case DOWN -> {
+                        x = u;
+                        y = 0.0;
+                        z = v;
+                    }
+                    case NORTH -> {
+                        x = u;
+                        y = v;
+                        z = 0.0;
+                    }
+                    case SOUTH -> {
+                        x = u;
+                        y = v;
+                        z = 1.0;
+                    }
+                    case WEST -> {
+                        x = 0.0;
+                        y = v;
+                        z = u;
+                    }
+                    default -> {
+                        x = 1.0;
+                        y = v;
+                        z = u;
+                    }
+                }
+                total++;
+                if (!inside(shape, x, y, z)) {
+                    open++;
+                }
+            }
+        }
+        return total == 0 ? 1.0 : open / (double) total;
+    }
+
+    private static boolean inside(VoxelShape shape, double x, double y, double z) {
+        for (AABB box : shape.toAabbs()) {
+            if (x >= box.minX - 1.0e-6 && x <= box.maxX + 1.0e-6
+                    && y >= box.minY - 1.0e-6 && y <= box.maxY + 1.0e-6
+                    && z >= box.minZ - 1.0e-6 && z <= box.maxZ + 1.0e-6) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static double capacityFor(boolean free, boolean waterloggable, double voidFraction) {
         double full = fullVolume();
         if (free) {

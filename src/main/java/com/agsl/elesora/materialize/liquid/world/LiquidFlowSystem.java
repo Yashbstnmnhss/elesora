@@ -26,6 +26,10 @@ public final class LiquidFlowSystem {
         default boolean sealed(BlockPos pos) {
             return false;
         }
+
+        default double openFraction(BlockPos from, BlockPos to) {
+            return 1.0;
+        }
     }
 
     public static Map<BlockPos, FluidContent> step(ElementTable table,
@@ -56,7 +60,8 @@ public final class LiquidFlowSystem {
             if (belowCapacity > 1.0e-9) {
                 capacities.put(below, belowCapacity);
                 FluidContent belowContent = base.getOrDefault(below, FluidContent.EMPTY);
-                if (VolumeModel.volume(table, belowContent) < belowCapacity - 1.0e-9) {
+                if (geometry.openFraction(pos, below) > 1.0e-6
+                        && VolumeModel.volume(table, belowContent) < belowCapacity - 1.0e-9) {
                     double residual = 0.0;
                     if (!base.getOrDefault(pos.above(), FluidContent.EMPTY).empty()) {
                         residual = Math.min(sourceVolume,
@@ -86,6 +91,9 @@ public final class LiquidFlowSystem {
                         continue;
                     }
                     if (dx != 0 && dz != 0) {
+                        if (geometry.contained(pos)) {
+                            continue;
+                        }
                         BlockPos support = next.below();
                         double supportCapacity = geometry.capacity(support);
                         if (supportCapacity > 1.0e-9
@@ -96,6 +104,9 @@ public final class LiquidFlowSystem {
                     }
                     double nextCapacity = geometry.capacity(next);
                     if (nextCapacity <= 1.0e-9) {
+                        continue;
+                    }
+                    if (geometry.openFraction(pos, next) <= 1.0e-6) {
                         continue;
                     }
                     capacities.put(next, nextCapacity);

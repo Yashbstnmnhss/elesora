@@ -356,6 +356,31 @@ public final class FluidServerRuntime {
                     }
                     return LiquidGeometry.sealed(level.getBlockState(pos));
                 }
+
+                @Override
+                public double openFraction(BlockPos from, BlockPos to) {
+                    if (from == null || to == null) {
+                        return 1.0;
+                    }
+                    int dx = Integer.signum(to.getX() - from.getX());
+                    int dy = Integer.signum(to.getY() - from.getY());
+                    int dz = Integer.signum(to.getZ() - from.getZ());
+                    if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 1) {
+                        return 1.0;
+                    }
+                    net.minecraft.core.Direction direction = net.minecraft.core.Direction.fromDelta(dx, dy, dz);
+                    if (direction == null) {
+                        return 1.0;
+                    }
+                    double fromOpen = LiquidGeometry.openFraction(level.getBlockState(from), level,
+                            from, direction);
+                    if (fromOpen <= 0.0) {
+                        return 0.0;
+                    }
+                    double toOpen = LiquidGeometry.openFraction(level.getBlockState(to), level,
+                            to, direction.getOpposite());
+                    return Math.min(fromOpen, toOpen);
+                }
             };
             LiquidWorldTicker.Step step = state.data.tick(table, geometry);
             if (step.changed()) {
