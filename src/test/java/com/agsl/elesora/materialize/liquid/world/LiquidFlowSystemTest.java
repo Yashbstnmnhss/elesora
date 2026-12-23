@@ -73,6 +73,37 @@ class LiquidFlowSystemTest {
     }
 
     @Test
+    void dualSourceIntoCapacityLimitedTargetEqualizesHeadWithoutOverfill() {
+        ElementTable table = table();
+        BlockPos left = new BlockPos(0, 64, 0);
+        BlockPos receiver = new BlockPos(1, 64, 0);
+        BlockPos right = new BlockPos(2, 64, 0);
+        Map<BlockPos, FluidContent> state = Map.of(
+                left, volumeContent(table, 1.0),
+                right, volumeContent(table, 1.0));
+        LiquidFlowSystem.Geometry geometry = pos -> {
+            if (pos.getY() != 64 || pos.getZ() != 0) {
+                return 0.0;
+            }
+            if (pos.equals(receiver)) {
+                return 0.5;
+            }
+            return pos.equals(left) || pos.equals(right) ? 1.0 : 0.0;
+        };
+        for (int tick = 0; tick < 600; tick++) {
+            state = LiquidFlowSystem.step(table, state, geometry);
+        }
+        double leftVolume = VolumeModel.volume(table, state.getOrDefault(left, FluidContent.EMPTY));
+        double receiverVolume = VolumeModel.volume(table, state.getOrDefault(receiver, FluidContent.EMPTY));
+        double rightVolume = VolumeModel.volume(table, state.getOrDefault(right, FluidContent.EMPTY));
+        assertEquals(2.0, leftVolume + receiverVolume + rightVolume, 1.0e-5);
+        assertTrue(receiverVolume <= 0.5 + 1.0e-9);
+        assertEquals(0.4, receiverVolume, 1.0e-4);
+        assertEquals(0.8, leftVolume, 1.0e-4);
+        assertEquals(0.8, rightVolume, 1.0e-4);
+    }
+
+    @Test
     void gravityMovesFullCellDownBeforeLateralSpread() {
         ElementTable table = table();
         BlockPos source = new BlockPos(0, 64, 0);
