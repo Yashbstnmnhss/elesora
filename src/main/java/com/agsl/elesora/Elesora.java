@@ -46,12 +46,9 @@ import com.agsl.elesora.materialize.liquid.LiquidFieldTicker;
 import com.agsl.elesora.materialize.liquid.LiquidPlacement;
 import com.agsl.elesora.materialize.liquid.LiquidLayers;
 import com.agsl.elesora.materialize.liquid.LiquidProperties;
-import com.agsl.elesora.materialize.liquid.LiquidVolume;
 import com.agsl.elesora.materialize.liquid.NativeLiquidBridge;
 import com.agsl.elesora.materialize.liquid.ReservoirBody;
-import com.agsl.elesora.materialize.liquid.Solubility;
 import com.agsl.elesora.materialize.liquid.SpongeContent;
-import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock;
 import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.notation.NotationRulesReloadListener;
@@ -110,9 +107,8 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
@@ -280,7 +276,8 @@ public class Elesora {
                         if (FluidServerRuntime.active(notified)) {
                             BlockPos changed = event.getPos().immutable();
                             if (!FluidServerRuntime.cell(notified, changed).empty()
-                                    || FluidServerRuntime.manages(notified, changed)) {
+                                    || FluidServerRuntime.manages(notified, changed)
+                                    || notified.getBlockState(changed).getBlock() instanceof BaseFireBlock) {
                                 notified.getServer().execute(() ->
                                         FluidServerRuntime.onBlockChanged(notified, changed));
                             }

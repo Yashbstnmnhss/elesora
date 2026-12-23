@@ -11,6 +11,8 @@
     "LevelLiquidProjectionMixin",
     "NativeLiquidPickupMixin",
     "LayeredCauldronBlockMixin",
+    "CauldronBlockMixin",
+    "PointedDripstoneBlockMixin",
     "SpongeBlockMixin",
     "V1LiquidBlockGuardMixin"
   ],

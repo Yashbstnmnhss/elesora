@@ -7,6 +7,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -39,7 +40,7 @@ public final class LiquidGeometry {
         if (CauldronWater.isWaterCauldron(state) || absorbent(state)) {
             return full;
         }
-        if (state.getBlock() instanceof LiquidBlock) {
+        if (state.getBlock() instanceof LiquidBlock || state.getBlock() instanceof BaseFireBlock) {
             return full;
         }
         if (state.isAir() || state.canBeReplaced() && !state.hasProperty(BlockStateProperties.WATERLOGGED)) {

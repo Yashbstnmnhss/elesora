@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid.world;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.liquid.FluidRules;
+import com.agsl.elesora.materialize.liquid.compat.FireCompat;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.materialize.liquid.equilibrium.AqueousView;
@@ -10,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -91,10 +93,13 @@ public final class LiquidLevelProjection {
             if (capacity <= 0.0) {
                 continue;
             }
+            AqueousView aqueous = AqueousView.of(table, content, waterLike, primaryWater,
+                    FluidRules.get().v1().aqueous());
+            if (aqueous.aqueous()) {
+                FireCompat.extinguishAround(level, pos, aqueous);
+            }
             if (current.hasProperty(BlockStateProperties.WATERLOGGED)
                     && !(current.getBlock() instanceof LiquidBlock)) {
-                AqueousView aqueous = AqueousView.of(table, content, waterLike, primaryWater,
-                        FluidRules.get().v1().aqueous());
                 boolean filled = aqueous.aqueous();
                 if (current.getValue(BlockStateProperties.WATERLOGGED) != filled) {
                     level.setBlock(pos, current.setValue(BlockStateProperties.WATERLOGGED, filled), 2);
@@ -105,7 +110,9 @@ public final class LiquidLevelProjection {
                 }
                 continue;
             }
-            if (!current.isAir() && !current.canBeReplaced() && !(current.getBlock() instanceof LiquidBlock)) {
+            if (!current.isAir() && !current.canBeReplaced()
+                    && !(current.getBlock() instanceof LiquidBlock)
+                    && !(current.getBlock() instanceof BaseFireBlock)) {
                 continue;
             }
             LiquidProjection.View view = LiquidProjection.of(table, content, capacity);

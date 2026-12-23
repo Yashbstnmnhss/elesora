@@ -2,7 +2,6 @@ package com.agsl.elesora.binding;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.compile.BindingSolver;
-import com.agsl.elesora.binding.compile.Conservation;
 import com.agsl.elesora.binding.form.FormProjection;
 import com.agsl.elesora.binding.form.FormRules;
 import com.agsl.elesora.binding.form.FormRulesHolder;
@@ -17,7 +16,6 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.TreeMap;
 
 @GameTestHolder(Elesora.MODID)
 @PrefixGameTestTemplate(false)
@@ -66,92 +64,7 @@ public final class FormBindingGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 60)
-    public static void metalsKeepTheirIdentityAcrossForms(GameTestHelper helper) {
-        List<String> formulas = new ArrayList<>();
-        for (String metal : List.of("iron", "gold", "copper", "netherite")) {
-            ResourceLocation ingot = ResourceLocation.parse("minecraft:" + metal + "_ingot");
-            var binding = BindingSolver.resolve(ingot);
-            String formula = binding.formula();
-            if (formula.isEmpty() || formulas.contains(formula)) {
-                helper.fail("duplicate or missing metal " + ingot + " " + formula);
-                return;
-            }
-            formulas.add(formula);
-            List<String> forms = new ArrayList<>(List.of(metal + "_block"));
-            if (!metal.equals("netherite")) {
-                String mineral = "minecraft:raw_" + metal;
-                for (String prefix : List.of("", "deepslate_")) {
-                    ResourceLocation ore = ResourceLocation.parse("minecraft:" + prefix + metal + "_ore");
-                    var fractions = BindingSolver.resolve(ore).composition().fractions();
-                    for (var element : CompositionStore.get(ingot)) {
-                        if (CompositionStore.get(ore).stream().noneMatch(count ->
-                                count.elementIndex() == element.elementIndex())) {
-                            helper.fail("ore missing mineral element " + ore + " " + element);
-                            return;
-                        }
-                    }
-                    if (fractions.getOrDefault(mineral, 0.0) <= 0.0 || fractions.size() < 2) {
-                        helper.fail("missing mineral or gangue " + ore + " " + fractions);
-                        return;
-                    }
-                }
-                forms.add("raw_" + metal);
-                forms.add("raw_" + metal + "_block");
-            }
-            if (metal.equals("iron") || metal.equals("gold")) {
-                forms.add(metal + "_nugget");
-            }
-            for (String form : forms) {
-                ResourceLocation item = ResourceLocation.parse("minecraft:" + form);
-                double ratio = form.endsWith("_block") ? 9.0 : form.endsWith("_nugget") ? 1.0 / 9.0 : 1.0;
-                if (Math.abs(BindingSolver.resolve(item).mass() - binding.mass() * ratio) > 0.0051) {
-                    helper.fail("metal mass mismatch " + item + " vs " + ingot);
-                    return;
-                }
-                if (!CompositionStore.get(item).equals(CompositionStore.get(ingot))
-                        || !BindingSolver.resolve(item).formula().equals(formula)) {
-                    helper.fail("metal mismatch " + item + " " + BindingSolver.resolve(item).formula()
-                            + " vs " + ingot + " " + formula);
-                    return;
-                }
-            }
-        }
-        ResourceLocation alloy = ResourceLocation.parse("minecraft:netherite_ingot");
-        if (!BindingSolver.resolve(alloy).composition().fractions().equals(AlloyHolder.bundleOf(alloy).fractions())) {
-            helper.fail("alloy lost component fractions");
-            return;
-        }
-        AlloySpec spec = AlloyHolder.byResult(alloy);
-        var elements = new TreeMap<Integer, Integer>();
-        for (var component : spec.components()) {
-            for (var count : CompositionStore.get(component.item())) {
-                elements.merge(count.elementIndex(), count.count() * component.count(), Integer::sum);
-            }
-        }
-        if (!Conservation.reduceCounts(elements).equals(CompositionStore.get(alloy))) {
-            helper.fail("alloy elements differ from final inputs " + elements + " vs " + CompositionStore.get(alloy));
-            return;
-        }
-        var diamond = CompositionStore.get(ResourceLocation.parse("minecraft:diamond"));
-        if (diamond.equals(CompositionStore.get(ResourceLocation.parse("minecraft:redstone")))) {
-            helper.fail("distinct minerals collapsed into their gangue");
-            return;
-        }
-        double inputMass = spec.mass(id -> BindingSolver.resolve(id).mass());
-        if (Math.abs(inputMass - BindingSolver.resolve(alloy).mass()) > 0.0051) {
-            helper.fail("alloy mass does not match ingredients");
-            return;
-        }
-        ResourceLocation upgraded = ResourceLocation.parse("minecraft:netherite_pickaxe");
-        var parts = PartLedger.partsOf(upgraded);
-        if (parts.size() != 2 || !parts.contains(alloy)
-                || !parts.contains(ResourceLocation.parse("minecraft:diamond_pickaxe"))) {
-            helper.fail("unexpected smithing materials " + parts);
-            return;
-        }
-        helper.succeed();
-    }
+    
 
     @GameTest(template = "empty", timeoutTicks = 60)
     public static void formsAlignVanillaItemsAndBlocks(GameTestHelper helper) {

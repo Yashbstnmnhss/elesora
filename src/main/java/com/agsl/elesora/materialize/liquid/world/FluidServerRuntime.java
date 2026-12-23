@@ -2,10 +2,13 @@ package com.agsl.elesora.materialize.liquid.world;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.liquid.ContentLedger;
+import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.compat.ConcreteCompat;
+import com.agsl.elesora.materialize.liquid.compat.FireCompat;
 import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
+import com.agsl.elesora.materialize.liquid.equilibrium.AqueousView;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidView;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidViewBuilder;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidViewPayload;
@@ -17,6 +20,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -250,6 +254,16 @@ public final class FluidServerRuntime {
         return state != null && state.managed.contains(pos);
     }
 
+    public static CompositionData primaryWater(ServerLevel level) {
+        State state = level == null ? null : ACTIVE.get(level);
+        return state == null || state.primaryWater == null ? CompositionData.EMPTY : state.primaryWater;
+    }
+
+    public static Set<CompositionData> waterLikeSpecies(ServerLevel level) {
+        State state = level == null ? null : ACTIVE.get(level);
+        return state == null ? Set.of() : state.waterLikeSpecies;
+    }
+
     public static FluidContent cell(ServerLevel level, BlockPos pos) {
         if (level == null || pos == null) {
             return FluidContent.EMPTY;
@@ -277,6 +291,31 @@ public final class FluidServerRuntime {
         state.viewDirty = true;
     }
 
+    private static void extinguishFireAt(ServerLevel level, BlockPos pos, State state) {
+        if (!(level.getBlockState(pos).getBlock() instanceof BaseFireBlock)) {
+            return;
+        }
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        for (Direction direction : Direction.values()) {
+            BlockPos next = pos.relative(direction);
+            if (!level.hasChunkAt(next) || level.isOutsideBuildHeight(next)) {
+                continue;
+            }
+            FluidContent content = state.data.world().cell(next);
+            if (content.empty()) {
+                continue;
+            }
+            AqueousView view = AqueousView.of(table, content, state.waterLikeSpecies,
+                    state.primaryWater, FluidRules.get().v1().aqueous());
+            if (view.extinguishesFire() && FireCompat.extinguish(level, pos)) {
+                return;
+            }
+        }
+    }
+
     public static void onBlockChanged(ServerLevel level, BlockPos pos) {
         State state = level == null ? null : ACTIVE.get(level);
         if (state == null || pos == null || !level.hasChunkAt(pos)
@@ -286,6 +325,7 @@ public final class FluidServerRuntime {
         BlockPos at = pos.immutable();
         FluidContent content = state.data.world().cell(at);
         if (content.empty()) {
+            extinguishFireAt(level, at, state);
             if (state.managed.remove(at)) {
                 state.viewDirty = true;
             }
