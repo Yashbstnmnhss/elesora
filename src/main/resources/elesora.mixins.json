@@ -13,6 +13,7 @@
     "LayeredCauldronBlockMixin",
     "CauldronBlockMixin",
     "PointedDripstoneBlockMixin",
+    "BucketItemMixin",
     "SpongeBlockMixin",
     "V1LiquidBlockGuardMixin"
   ],
