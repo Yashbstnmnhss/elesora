@@ -59,6 +59,77 @@ class LiquidFlowSystemTest {
     }
 
     @Test
+    void singleSourceStopsAtCoarsePuddleInsteadOfThinFilm() {
+        ElementTable table = table();
+        BlockPos source = new BlockPos(0, 64, 0);
+        Map<BlockPos, FluidContent> initial = Map.of(source, volumeContent(table, 1.0));
+        LiquidFlowSystem.Geometry geometry = pos -> pos.getY() == 64 ? 1.0 : 0.0;
+        Map<BlockPos, FluidContent> result = LiquidFlowSystem.step(table, initial, geometry);
+        assertEquals(9, result.size());
+        assertEquals(0.5, VolumeModel.volume(table, result.get(source)), 1.0e-9);
+        assertEquals(0.0625, VolumeModel.volume(table, result.get(source.east())), 1.0e-9);
+        assertEquals(0.0625, VolumeModel.volume(table, result.get(source.offset(1, 0, 1))), 1.0e-9);
+        Map<BlockPos, FluidContent> settled = result;
+        for (int step = 0; step < 200; step++) {
+            settled = LiquidFlowSystem.step(table, settled, geometry);
+        }
+        assertEquals(9, settled.size());
+        double layer = 1.0 / 9.0;
+        assertEquals(layer, VolumeModel.volume(table, settled.get(source)), 1.0e-4);
+        assertEquals(layer, VolumeModel.volume(table, settled.get(source.east())), 1.0e-4);
+        assertEquals(layer, VolumeModel.volume(table, settled.get(source.offset(1, 0, 1))), 1.0e-4);
+        assertEquals(0.0, VolumeModel.volume(table,
+                settled.getOrDefault(new BlockPos(2, 64, 0), FluidContent.EMPTY)), 1.0e-9);
+        assertEquals(settled, LiquidFlowSystem.step(table, settled, geometry));
+    }
+
+    @Test
+    void containedWaterloggedCellHoldsLiquidAndAcceptsFreeWaterUpToCapacity() {
+        ElementTable table = table();
+        BlockPos source = new BlockPos(0, 64, 0);
+        BlockPos stairs = new BlockPos(1, 64, 0);
+        LiquidFlowSystem.Geometry geometry = new LiquidFlowSystem.Geometry() {
+            @Override
+            public double capacity(BlockPos pos) {
+                if (pos.equals(source)) {
+                    return 1.0;
+                }
+                return pos.equals(stairs) ? 0.25 : 0.0;
+            }
+
+            @Override
+            public boolean contained(BlockPos pos) {
+                return pos.equals(stairs);
+            }
+        };
+        Map<BlockPos, FluidContent> initial = Map.of(source, volumeContent(table, 1.0));
+        Map<BlockPos, FluidContent> filled = LiquidFlowSystem.step(table, initial, geometry);
+        assertEquals(0.75, VolumeModel.volume(table, filled.get(source)), 1.0e-9);
+        assertEquals(0.25, VolumeModel.volume(table, filled.get(stairs)), 1.0e-9);
+        Map<BlockPos, FluidContent> held = LiquidFlowSystem.step(table, filled, geometry);
+        assertEquals(filled, held);
+        LiquidFlowSystem.Geometry openNeighbour = new LiquidFlowSystem.Geometry() {
+            @Override
+            public double capacity(BlockPos pos) {
+                if (pos.equals(stairs)) {
+                    return 0.25;
+                }
+                return pos.equals(new BlockPos(2, 64, 0)) ? 1.0 : 0.0;
+            }
+
+            @Override
+            public boolean contained(BlockPos pos) {
+                return pos.equals(stairs);
+            }
+        };
+        Map<BlockPos, FluidContent> fullStairs = Map.of(stairs, volumeContent(table, 0.25));
+        Map<BlockPos, FluidContent> after = LiquidFlowSystem.step(table, fullStairs, openNeighbour);
+        assertEquals(0.25, VolumeModel.volume(table, after.get(stairs)), 1.0e-9);
+        assertEquals(0.0, VolumeModel.volume(table,
+                after.getOrDefault(stairs.east(), FluidContent.EMPTY)), 1.0e-9);
+    }
+
+    @Test
     void projectionMapsFullCellsToSourceAndPartialCellsToFlowingLevels() {
         ElementTable table = table();
         CompositionData species = new CompositionData("W", List.of(new ElementCount(0, 1)));

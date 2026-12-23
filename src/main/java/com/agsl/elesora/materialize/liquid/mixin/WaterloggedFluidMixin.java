@@ -5,6 +5,7 @@ import com.agsl.elesora.materialize.liquid.InfiniteWaterSupply;
 import com.agsl.elesora.materialize.liquid.NativeLiquidBridge;
 import com.agsl.elesora.materialize.liquid.Reservoir;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
+import com.agsl.elesora.materialize.liquid.world.WorldgenWaterInitializer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -25,7 +26,9 @@ public abstract class WaterloggedFluidMixin {
     private void elesora$keepWaterloggedContained(Level level, BlockPos pos, FluidState state,
                                                   CallbackInfo callback) {
         if (level instanceof ServerLevel server && FluidServerRuntime.deferOldChain(server)) {
-            callback.cancel();
+            if (WorldgenWaterInitializer.isMainFluid(state)) {
+                callback.cancel();
+            }
             return;
         }
         if (level instanceof ServerLevel server && NativeLiquidBridge.tick(server, pos)) {
@@ -47,7 +50,9 @@ public abstract class WaterloggedFluidMixin {
     private void elesora$protectLiquidField(LevelAccessor level, BlockPos pos, BlockState block,
                                             Direction direction, FluidState fluid, CallbackInfo callback) {
         if (level instanceof ServerLevel server && FluidServerRuntime.deferOldChain(server)) {
-            callback.cancel();
+            if (WorldgenWaterInitializer.isMainFluid(fluid)) {
+                callback.cancel();
+            }
             return;
         }
         if (level instanceof ServerLevel server && !ContentField.get(server).cell(pos).empty()) {

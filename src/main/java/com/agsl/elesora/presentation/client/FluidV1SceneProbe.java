@@ -11,15 +11,20 @@ import com.agsl.elesora.materialize.liquid.world.LiquidGeometry;
 import com.agsl.elesora.materialize.liquid.world.LiquidTransfer;
 import com.agsl.elesora.materialize.liquid.world.WaterSpecies;
 import com.agsl.elesora.materialize.liquid.world.WorldgenWaterBaseline;
+import com.agsl.elesora.materialize.liquid.world.WorldgenWaterInitializer;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.material.Fluid;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -27,6 +32,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT)
@@ -35,8 +41,12 @@ public final class FluidV1SceneProbe {
     private static final int TOP_CAMERA_START = 120;
     private static final int FIRST_CAPTURE_TICK = 170;
     private static final int SIDE_CAMERA_START = 185;
-    private static final int SECOND_CAPTURE_TICK = 225;
-    private static final int EXIT_TICK = 265;
+    private static final int SECOND_CAPTURE_TICK = 215;
+    private static final int NATURAL_PREPARE_TICK = 225;
+    private static final int NATURAL_CAMERA_START = 232;
+    private static final int NATURAL_SYNC_TICK = 240;
+    private static final int NATURAL_CAPTURE_TICK = 270;
+    private static final int EXIT_TICK = 300;
     private static final int EXIT_DEADLINE = EXIT_TICK + 80;
     private static final AtomicInteger PENDING = new AtomicInteger();
     private static int ticks;
@@ -48,6 +58,16 @@ public final class FluidV1SceneProbe {
     private static volatile BlockPos stairsPos;
     private static volatile BlockPos fallTop;
     private static volatile BlockPos fallBottom;
+    private static volatile BlockPos lateralPos;
+    private static volatile BlockPos naturalPos;
+    private static volatile BlockPos bodyBoundary;
+    private static volatile int bodyMinX;
+    private static volatile int bodyMaxX;
+    private static volatile int bodyMinZ;
+    private static volatile int bodyMaxZ;
+    private static volatile int bodyMinY;
+    private static volatile int bodyMaxY;
+    private static volatile boolean naturalReady;
     private static boolean flowLogged;
     private static boolean exited;
 
@@ -77,6 +97,7 @@ public final class FluidV1SceneProbe {
             stairsPos = center.east(4);
             fallTop = center.offset(-2, 4, 0);
             fallBottom = center.offset(-2, 0, 0);
+            lateralPos = center.offset(0, 0, -3);
             server.execute(() -> setup(server.overworld(), minecraft));
         }
         if (setupDone) {
@@ -87,16 +108,24 @@ public final class FluidV1SceneProbe {
         }
         if (setupDone && ticks >= TOP_CAMERA_START && ticks < SIDE_CAMERA_START) {
             setCamera(minecraft, center.getX() + 2.5, center.getY() + 5.2,
-                    center.getZ() + 0.5, 90.0F, 0.0F);
+                    center.getZ() - 1.5, 90.0F, 0.0F);
         }
-        if (setupDone && ticks >= SIDE_CAMERA_START && ticks < EXIT_TICK) {
+        if (setupDone && ticks >= SIDE_CAMERA_START && ticks < NATURAL_CAMERA_START) {
             setCamera(minecraft, center.getX() + 2.5, center.getY() + 2.0,
-                    center.getZ() - 5.5, 16.0F, 0.0F);
+                    center.getZ() - 6.5, 16.0F, 0.0F);
+        }
+        if (setupDone && naturalReady && naturalPos != null
+                && ticks >= NATURAL_CAMERA_START && ticks < EXIT_TICK) {
+            setCamera(minecraft, naturalPos.getX() + 0.5, naturalPos.getY() + 12.0,
+                    naturalPos.getZ() + 0.5, 90.0F, 0.0F);
         }
         if (setupDone && ticks == FIRST_CAPTURE_TICK) {
             if (!flowLogged) {
                 flowLogged = true;
-                server.execute(() -> logFlow(server.overworld()));
+                server.execute(() -> {
+                    logFlow(server.overworld());
+                    logLateral(server.overworld());
+                });
             }
             logClientState(minecraft, "top");
             capture(minecraft, "fluid_v1_top.png");
@@ -104,6 +133,16 @@ public final class FluidV1SceneProbe {
         if (setupDone && ticks == SECOND_CAPTURE_TICK) {
             logClientState(minecraft, "side");
             capture(minecraft, "fluid_v1_side.png");
+        }
+        if (setupDone && ticks == NATURAL_PREPARE_TICK && !naturalReady) {
+            server.execute(() -> prepareWaterbody(server.overworld(), server));
+        }
+        if (setupDone && ticks == NATURAL_SYNC_TICK && naturalReady && naturalPos != null) {
+            server.execute(() -> syncWaterbody(server.overworld(), server));
+        }
+        if (setupDone && ticks == NATURAL_CAPTURE_TICK && naturalReady && naturalPos != null) {
+            logClientState(minecraft, "waterbody");
+            capture(minecraft, "fluid_v1_waterbody.png");
         }
         if (System.getenv("ELESORA_SCENE_EXIT") != null && ticks >= EXIT_TICK
                 && (PENDING.get() == 0 || ticks >= EXIT_DEADLINE) && !exited) {
@@ -141,19 +180,27 @@ public final class FluidV1SceneProbe {
                 for (int dy = 0; dy <= 7; dy++) {
                     level.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2);
                 }
-                if (dz >= -4 && dz <= 4) {
-                    level.setBlock(floor.offset(dx, 0, dz), Blocks.STONE.defaultBlockState(), 2);
-                }
+                level.setBlock(floor.offset(dx, 0, dz), Blocks.STONE.defaultBlockState(), 2);
             }
         }
-        for (BlockPos cell : new BlockPos[]{fullPos, partialPos, stairsPos}) {
-            level.setBlock(cell, Blocks.AIR.defaultBlockState(), 2);
-            level.setBlock(cell.north(), Blocks.BARRIER.defaultBlockState(), 2);
-            level.setBlock(cell.south(), Blocks.BARRIER.defaultBlockState(), 2);
-            level.setBlock(cell.east(), Blocks.BARRIER.defaultBlockState(), 2);
-            level.setBlock(cell.west(), Blocks.BARRIER.defaultBlockState(), 2);
+        for (int dx = -4; dx <= 8; dx++) {
+            level.setBlock(base.offset(dx, 0, -6), Blocks.BARRIER.defaultBlockState(), 2);
+            level.setBlock(base.offset(dx, 0, 4), Blocks.BARRIER.defaultBlockState(), 2);
+        }
+        for (int dz = -6; dz <= 4; dz++) {
+            level.setBlock(base.offset(-4, 0, dz), Blocks.BARRIER.defaultBlockState(), 2);
+            level.setBlock(base.offset(8, 0, dz), Blocks.BARRIER.defaultBlockState(), 2);
+        }
+        for (BlockPos cell : new BlockPos[]{fullPos, partialPos}) {
+            for (BlockPos wall : new BlockPos[]{cell, cell.north(), cell.south(),
+                    cell.east(), cell.west()}) {
+                level.setBlock(wall, wall.equals(cell) ? Blocks.AIR.defaultBlockState()
+                        : Blocks.BARRIER.defaultBlockState(), 2);
+            }
             level.setBlock(cell.below(), Blocks.STONE.defaultBlockState(), 2);
         }
+        level.setBlock(stairsPos, Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(stairsPos.below(), Blocks.STONE.defaultBlockState(), 2);
         level.setBlock(stairsPos, Blocks.OAK_STAIRS.defaultBlockState()
                 .setValue(BlockStateProperties.WATERLOGGED, false), 2);
         for (int dy = 0; dy <= 4; dy++) {
@@ -165,6 +212,8 @@ public final class FluidV1SceneProbe {
             level.setBlock(column.west(), Blocks.BARRIER.defaultBlockState(), 2);
         }
         level.setBlock(fallBottom.below(), Blocks.STONE.defaultBlockState(), 2);
+        level.setBlock(lateralPos, Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(lateralPos.below(), Blocks.STONE.defaultBlockState(), 2);
         double fullVolume = LiquidGeometry.fullVolume();
         double temperature = FluidRules.get().anchor("neutral").temperature();
         FluidContent full = WorldgenWaterBaseline.sourceCell(table, water, temperature, fullVolume);
@@ -177,7 +226,8 @@ public final class FluidV1SceneProbe {
                 fullPos, full,
                 partialPos, partial,
                 stairsPos, waterlogged,
-                fallTop, full));
+                fallTop, full,
+                lateralPos, full));
         setupDone = true;
         Elesora.LOGGER.info("fluid v1 scene: setup status={} full={} partial={} stairs={} "
                         + "voidCap={} fullState={} partialState={} stairsState={}",
@@ -187,11 +237,164 @@ public final class FluidV1SceneProbe {
                 level.getBlockState(stairsPos));
     }
 
+    private static void prepareWaterbody(ServerLevel level, MinecraftServer server) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            naturalReady = true;
+            Elesora.LOGGER.error("fluid v1 scene: waterbody missing table or species");
+            return;
+        }
+        ChunkPos chunk = new ChunkPos(center);
+        int originX = (chunk.x << 4) + 10;
+        int originZ = (chunk.z << 4) + 2;
+        int minX = originX;
+        int maxX = originX + 11;
+        int minZ = originZ;
+        int maxZ = originZ + 8;
+        int yBase = Math.min(level.getMaxBuildHeight() - 12, center.getY() + 14);
+        for (int x = minX - 2; x <= maxX + 2; x++) {
+            for (int z = minZ - 2; z <= maxZ + 2; z++) {
+                for (int y = yBase - 1; y <= yBase + 14; y++) {
+                    level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                }
+                level.setBlock(new BlockPos(x, yBase - 1, z), Blocks.STONE.defaultBlockState(), 2);
+            }
+        }
+        for (int x = minX - 1; x <= maxX + 1; x++) {
+            for (int y = yBase; y <= yBase + 2; y++) {
+                level.setBlock(new BlockPos(x, y, minZ - 1), Blocks.STONE.defaultBlockState(), 2);
+                level.setBlock(new BlockPos(x, y, maxZ + 1), Blocks.STONE.defaultBlockState(), 2);
+            }
+        }
+        for (int z = minZ - 1; z <= maxZ + 1; z++) {
+            for (int y = yBase; y <= yBase + 2; y++) {
+                level.setBlock(new BlockPos(minX - 1, y, z), Blocks.STONE.defaultBlockState(), 2);
+                level.setBlock(new BlockPos(maxX + 1, y, z), Blocks.STONE.defaultBlockState(), 2);
+            }
+        }
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                for (int y = yBase; y <= yBase + 2; y++) {
+                    level.setBlock(new BlockPos(x, y, z), Blocks.WATER.defaultBlockState(), 2);
+                }
+            }
+        }
+        int chunkMaxX = (chunk.x << 4) + 15;
+        Fluid main = WorldgenWaterInitializer.mainFluid();
+        double temperature = FluidRules.get().anchor("neutral").temperature();
+        Map<BlockPos, FluidContent> cells = convertWaterbody(
+                level, table, water, main, temperature, minX, Math.min(maxX, chunkMaxX),
+                minZ, maxZ, yBase);
+        if (!cells.isEmpty()) {
+            FluidServerRuntime.commit(level, cells);
+        }
+        bodyMinX = minX;
+        bodyMaxX = maxX;
+        bodyMinZ = minZ;
+        bodyMaxZ = maxZ;
+        bodyMinY = yBase;
+        bodyMaxY = yBase + 2;
+        bodyBoundary = new BlockPos(chunkMaxX, yBase + 1, (minZ + maxZ) / 2);
+        naturalPos = new BlockPos((minX + maxX) / 2, yBase, (minZ + maxZ) / 2);
+        naturalReady = true;
+        var players = server.getPlayerList().getPlayers();
+        if (!players.isEmpty()) {
+            ServerPlayer player = players.getFirst();
+            player.teleportTo(level, naturalPos.getX() + 0.5, yBase + 12.0,
+                    naturalPos.getZ() + 0.5, 0.0F, 90.0F);
+        }
+        FluidContent boundaryCell = FluidServerRuntime.cell(level, bodyBoundary);
+        Elesora.LOGGER.info("fluid v1 scene: waterbody setup cells={} bounds={}..{} {}..{} y={}..{} "
+                        + "boundary={} boundaryVol={} boundaryState={} nextState={}",
+                cells.size(), minX, maxX, minZ, maxZ, yBase, yBase + 2,
+                bodyBoundary, VolumeModel.volume(table, boundaryCell),
+                level.getBlockState(bodyBoundary),
+                level.getBlockState(bodyBoundary.east()));
+    }
+
+    private static Map<BlockPos, FluidContent> convertWaterbody(ServerLevel level,
+                                                                 ElementTable table,
+                                                                 CompositionData water,
+                                                                 Fluid main, double temperature,
+                                                                 int fromX, int toX, int minZ,
+                                                                 int maxZ, int yBase) {
+        Map<BlockPos, FluidContent> cells = new TreeMap<>();
+        for (int x = fromX; x <= toX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                for (int y = yBase; y <= yBase + 2; y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    BlockState state = level.getBlockState(pos);
+                    FluidContent content = WorldgenWaterInitializer.convert(
+                            level, table, water, pos, state, main, temperature);
+                    if (!content.empty()) {
+                        cells.put(pos, content);
+                    }
+                }
+            }
+        }
+        return cells;
+    }
+
+    private static void syncWaterbody(ServerLevel level, MinecraftServer server) {
+        var players = server.getPlayerList().getPlayers();
+        ServerPlayer player = players.isEmpty() ? null : players.getFirst();
+        if (player != null) {
+            FluidServerRuntime.syncViews(level, player);
+        }
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        logWaterbody(level, table, "waterbody phase1");
+        CompositionData water = WaterSpecies.fromRules();
+        Fluid main = WorldgenWaterInitializer.mainFluid();
+        if (water.empty() || main == null) {
+            return;
+        }
+        double temperature = FluidRules.get().anchor("neutral").temperature();
+        int chunkMaxX = Math.floorDiv(bodyBoundary.getX(), 16) * 16 + 15;
+        Map<BlockPos, FluidContent> rest = convertWaterbody(
+                level, table, water, main, temperature, chunkMaxX + 1, bodyMaxX,
+                bodyMinZ, bodyMaxZ, bodyMinY);
+        if (!rest.isEmpty()) {
+            FluidServerRuntime.commit(level, rest);
+        }
+        if (player != null) {
+            FluidServerRuntime.syncViews(level, player);
+        }
+        logWaterbody(level, table, "waterbody phase2");
+    }
+
+    private static void logWaterbody(ServerLevel level, ElementTable table, String label) {
+        int count = 0;
+        double total = 0.0;
+        for (Map.Entry<BlockPos, FluidContent> entry : FluidServerRuntime.snapshot(level).entrySet()) {
+            BlockPos pos = entry.getKey();
+            if (pos.getX() >= bodyMinX && pos.getX() <= bodyMaxX
+                    && pos.getZ() >= bodyMinZ && pos.getZ() <= bodyMaxZ
+                    && pos.getY() >= bodyMinY && pos.getY() <= bodyMaxY) {
+                count++;
+                total += VolumeModel.volume(table, entry.getValue());
+            }
+        }
+        double boundary = VolumeModel.volume(table,
+                FluidServerRuntime.cell(level, bodyBoundary));
+        Elesora.LOGGER.info("fluid v1 scene: {} cells={} totalVol={} boundaryVol={} "
+                        + "boundaryState={} nextState={} nextCellEmpty={}",
+                label, count, total, boundary,
+                level.getBlockState(bodyBoundary),
+                level.getBlockState(bodyBoundary.east()),
+                FluidServerRuntime.cell(level, bodyBoundary.east()).empty());
+    }
+
     private static void logClientState(Minecraft minecraft, String label) {
         StringBuilder seen = new StringBuilder();
         for (LiquidFieldPayload.Cell cell : LiquidFieldState.cells()) {
-            for (BlockPos pos : new BlockPos[]{fullPos, partialPos, stairsPos}) {
-                if (cell.x() == pos.getX() && cell.y() == pos.getY() && cell.z() == pos.getZ()) {
+            for (BlockPos pos : new BlockPos[]{fullPos, partialPos, stairsPos,
+                    lateralPos, naturalPos}) {
+                if (pos != null && cell.x() == pos.getX() && cell.y() == pos.getY()
+                        && cell.z() == pos.getZ()) {
                     seen.append(' ').append(pos.toShortString())
                             .append("v=").append(cell.volume())
                             .append(" water=").append(cell.water())
@@ -238,6 +441,45 @@ public final class FluidV1SceneProbe {
                 table == null ? -1.0 : VolumeModel.volume(table, FluidServerRuntime.cell(level, fallBottom)),
                 level.getBlockState(fallBottom), level.getBlockState(fallTop),
                 FluidServerRuntime.status(level));
+    }
+
+    private static void logLateral(ServerLevel level) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        int count = 0;
+        double volume = 0.0;
+        int minX = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+        for (Map.Entry<BlockPos, FluidContent> entry : FluidServerRuntime.snapshot(level).entrySet()) {
+            BlockPos pos = entry.getKey();
+            if (pos.getY() != center.getY() || Math.abs(pos.getX() - center.getX()) > 12
+                    || Math.abs(pos.getZ() - center.getZ()) > 10) {
+                continue;
+            }
+            count++;
+            volume += VolumeModel.volume(table, entry.getValue());
+            minX = Math.min(minX, pos.getX());
+            maxX = Math.max(maxX, pos.getX());
+            minZ = Math.min(minZ, pos.getZ());
+            maxZ = Math.max(maxZ, pos.getZ());
+        }
+        FluidContent atSource = FluidServerRuntime.cell(level, lateralPos);
+        double leak = 0.0;
+        for (BlockPos side : new BlockPos[]{stairsPos.north(), stairsPos.south(),
+                stairsPos.east(), stairsPos.west()}) {
+            leak += VolumeModel.volume(table, FluidServerRuntime.cell(level, side));
+        }
+        Elesora.LOGGER.info("fluid v1 scene: lateral cells={} totalVol={} sourceVol={} "
+                        + "extentX={}..{} extentZ={}..{} near={} stairsVol={} stairsLeak={} "
+                        + "worldCells={}",
+                count, volume, VolumeModel.volume(table, atSource), minX, maxX, minZ, maxZ,
+                level.getBlockState(lateralPos),
+                VolumeModel.volume(table, FluidServerRuntime.cell(level, stairsPos)), leak,
+                FluidServerRuntime.snapshot(level).size());
     }
 
     private static void cleanup(ServerLevel level) {

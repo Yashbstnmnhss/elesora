@@ -207,6 +207,14 @@ public final class WorldgenWaterInitializer {
         return !fluidState.isEmpty() && matchesFluid(fluidState, main);
     }
 
+    public static boolean isMainFluid(FluidState fluidState) {
+        if (fluidState == null || fluidState.isEmpty()) {
+            return false;
+        }
+        Fluid main = mainFluid();
+        return main != Fluids.EMPTY && matchesFluid(fluidState, main);
+    }
+
     private static boolean matchesFluid(FluidState fluidState, Fluid main) {
         Fluid type = fluidState.getType();
         if (type == main) {

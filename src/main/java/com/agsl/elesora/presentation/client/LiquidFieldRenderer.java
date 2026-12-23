@@ -43,6 +43,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class LiquidFieldRenderer {
     private static final ResourceLocation STILL =
             ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block/fluid_still_cool");
+    private static final ResourceLocation WATER_STILL =
+            ResourceLocation.withDefaultNamespace("block/water_still");
     private static final double FILM = 0.003;
     private static final double SURFACE_OFFSET = 0.006;
     private static final double RIM = 0.05;
@@ -53,6 +55,8 @@ public final class LiquidFieldRenderer {
     private static final Map<BlockState, List<AABB>> VOIDS = new ConcurrentHashMap<>();
     private static int light = LightTexture.FULL_BRIGHT;
     private static TextureAtlasSprite sprite;
+    private static TextureAtlasSprite stillSprite;
+    private static TextureAtlasSprite waterSprite;
 
     private LiquidFieldRenderer() {
     }
@@ -67,10 +71,12 @@ public final class LiquidFieldRenderer {
         if (level == null) {
             return;
         }
-        if (sprite == null) {
-            sprite = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS)
-                    .apply(STILL);
+        if (stillSprite == null || waterSprite == null) {
+            var atlas = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS);
+            stillSprite = atlas.apply(STILL);
+            waterSprite = atlas.apply(WATER_STILL);
         }
+        sprite = stillSprite;
         RenderSystem.disableCull();
         Vec3 camera = event.getCamera().getPosition();
         PoseStack poseStack = event.getPoseStack();
@@ -91,11 +97,13 @@ public final class LiquidFieldRenderer {
             BlockPos pos = new BlockPos(cell.x(), cell.y(), cell.z());
             BlockState state = level.getBlockState(pos);
             VoxelShape shape = state.getShape(level, pos);
+            sprite = cell.water() ? waterSprite : stillSprite;
+            float cellAlpha = cell.water() ? 1.0F : 0.55F;
             if (shape.isEmpty() && !state.hasProperty(BlockStateProperties.WATERLOGGED)) {
                 if (state.isAir() || state.getBlock() instanceof LiquidBlock
                         && !(state.getBlock() instanceof SubstanceLiquidBlock)) {
                     light = LevelRenderer.getLightColor(level, pos);
-                    freeLiquid(consumer, poseStack.last(), level, pos, cell);
+                    freeLiquid(consumer, poseStack.last(), level, pos, cell, cellAlpha);
                 }
                 continue;
             }
@@ -149,7 +157,7 @@ public final class LiquidFieldRenderer {
                                 continue;
                             }
                             waterBox(consumer, poseStack.last(), pos, shape, voids, box, y0, y1,
-                                    red, green, blue, 0.55F, rims);
+                                    red, green, blue, cellAlpha, rims);
                         }
                     }
                 }
@@ -183,7 +191,7 @@ public final class LiquidFieldRenderer {
                     double localTop = box.minY + Math.min(1.0, to) * range;
                     box(consumer, poseStack.last(), pos, box.minX - 0.002, box.minZ - 0.002,
                             box.maxX + 0.002, box.maxZ + 0.002, localBottom,
-                            localTop - localBottom, box.maxY, red, green, blue, 0.75F, rims);
+                            localTop - localBottom, box.maxY, red, green, blue, cellAlpha, rims);
                 }
                 consumed += layer.height();
             }
@@ -195,13 +203,21 @@ public final class LiquidFieldRenderer {
     }
 
     private static void freeLiquid(VertexConsumer consumer, PoseStack.Pose pose, ClientLevel level,
-                                   BlockPos pos, LiquidFieldPayload.Cell cell) {
+                                   BlockPos pos, LiquidFieldPayload.Cell cell, float alpha) {
         List<LiquidFieldPayload.Layer> layers = cell.layers();
         if (layers.isEmpty()) {
             layers = List.of(new LiquidFieldPayload.Layer(cell.volume(), cell.tint()));
         }
         double bottom = 0.0;
         double volume = Math.max(1.0e-6, cell.volume());
+        double totalTop = Math.min(1.0, Math.max(0.0, cell.volume()));
+        double[] neighborTops = {
+                neighborTop(level, pos.north(), totalTop),
+                neighborTop(level, pos.south(), totalTop),
+                neighborTop(level, pos.west(), totalTop),
+                neighborTop(level, pos.east(), totalTop)
+        };
+        boolean coveredAbove = coveredAbove(level, pos);
         for (int index = 0; index < layers.size(); index++) {
             var layer = layers.get(index);
             double top = Math.min(1.0, bottom + layer.height());
@@ -209,15 +225,114 @@ public final class LiquidFieldRenderer {
             float red = ((color >> 16) & 0xFF) / 255.0F;
             float green = ((color >> 8) & 0xFF) / 255.0F;
             float blue = (color & 0xFF) / 255.0F;
-            List<Integer> rims = index == layers.size() - 1 ? rims(layers, index, volume) : List.of();
-            box(consumer, pose, pos, 0.0, 0.0, 1.0, 1.0, bottom, top - bottom, 1.0,
-                    red, green, blue, 0.55F, rims);
+            boolean uppermost = index == layers.size() - 1;
+            List<Integer> rims = uppermost ? rims(layers, index, volume) : List.of();
+            freeBox(consumer, pose, pos, 0.0, 0.0, 1.0, 1.0, bottom, top - bottom, 1.0,
+                    red, green, blue, alpha, rims, uppermost ? neighborTops : null,
+                    !coveredAbove);
             bottom = top;
+        }
+    }
+
+    private static boolean coveredAbove(ClientLevel level, BlockPos pos) {
+        BlockPos above = pos.above();
+        BlockState state = level.getBlockState(above);
+        boolean open = state.isAir() || state.getBlock() instanceof LiquidBlock
+                && !(state.getBlock() instanceof SubstanceLiquidBlock);
+        return open && LiquidFieldState.cellAt(above) != null;
+    }
+
+    private static double neighborTop(ClientLevel level, BlockPos pos, double ownTop) {
+        BlockState state = level.getBlockState(pos);
+        if (!state.isAir() && !(state.getBlock() instanceof LiquidBlock)) {
+            return 0.0;
+        }
+        LiquidFieldPayload.Cell neighbor = LiquidFieldState.cellAt(pos);
+        if (neighbor != null) {
+            return Math.max(0.0, Math.min(1.0, neighbor.volume()));
+        }
+        if (state.getBlock() instanceof LiquidBlock
+                && !(state.getBlock() instanceof SubstanceLiquidBlock)) {
+            return Math.max(0.0, Math.min(ownTop,
+                    state.getFluidState().getOwnHeight()));
+        }
+        return 0.0;
+    }
+
+    private static void freeBox(VertexConsumer consumer, PoseStack.Pose pose, BlockPos pos,
+                                double minX, double minZ, double maxX, double maxZ,
+                                double bottom, double height, double ceiling,
+                                float red, float green, float blue, float alpha,
+                                List<Integer> rims, double[] neighborTops,
+                                boolean drawTop) {
+        if (height <= 1.0e-4) {
+            return;
+        }
+        double offset = Math.min(SURFACE_OFFSET, height * 0.25);
+        double top = Math.min(ceiling + FILM, bottom + height + offset);
+        if (top - bottom <= 1.0e-4) {
+            return;
+        }
+        if (drawTop) {
+            surface(consumer, pose, pos, minX, minZ, maxX, maxZ, top,
+                    red, green, blue, alpha, rims);
+        }
+        float sideRed = red * SIDE_SHADE;
+        float sideGreen = green * SIDE_SHADE;
+        float sideBlue = blue * SIDE_SHADE;
+        double north = neighborTops == null ? 0.0 : neighborTops[0];
+        double south = neighborTops == null ? 0.0 : neighborTops[1];
+        double west = neighborTops == null ? 0.0 : neighborTops[2];
+        double east = neighborTops == null ? 0.0 : neighborTops[3];
+        if (north < top - 0.01) {
+            double low = Math.max(bottom, Math.min(top, north));
+            if (top - low > 0.002) {
+                quad(consumer, pose, pos,
+                        minX, low, minZ,
+                        maxX, low, minZ,
+                        maxX, top, minZ,
+                        minX, top, minZ,
+                        0.0F, 0.0F, -1.0F, sideRed, sideGreen, sideBlue, alpha);
+            }
+        }
+        if (south < top - 0.01) {
+            double low = Math.max(bottom, Math.min(top, south));
+            if (top - low > 0.002) {
+                quad(consumer, pose, pos,
+                        maxX, low, maxZ,
+                        minX, low, maxZ,
+                        minX, top, maxZ,
+                        maxX, top, maxZ,
+                        0.0F, 0.0F, 1.0F, sideRed, sideGreen, sideBlue, alpha);
+            }
+        }
+        if (west < top - 0.01) {
+            double low = Math.max(bottom, Math.min(top, west));
+            if (top - low > 0.002) {
+                quad(consumer, pose, pos,
+                        minX, low, maxZ,
+                        minX, low, minZ,
+                        minX, top, minZ,
+                        minX, top, maxZ,
+                        -1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
+            }
+        }
+        if (east < top - 0.01) {
+            double low = Math.max(bottom, Math.min(top, east));
+            if (top - low > 0.002) {
+                quad(consumer, pose, pos,
+                        maxX, low, minZ,
+                        maxX, low, maxZ,
+                        maxX, top, maxZ,
+                        maxX, top, minZ,
+                        1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
+            }
         }
     }
 
     private static void drawNatural(VertexConsumer consumer, PoseStack.Pose pose,
                                     ClientLevel level, Vec3 camera) {
+        sprite = waterSprite;
         for (BlockPos pos : NaturalWaterlogged.positions()) {
             int tint = waterTint(level, pos, FluidRules.get().anchor("neutral").tint(), true);
             float red = ((tint >> 16) & 0xFF) / 255.0F;

@@ -1,10 +1,10 @@
 package com.agsl.elesora.materialize.liquid.world;
 
+import com.agsl.elesora.materialize.liquid.LiquidVolume;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,6 +18,10 @@ public final class LiquidFlowSystem {
 
     public interface Geometry {
         double capacity(BlockPos pos);
+
+        default boolean contained(BlockPos pos) {
+            return false;
+        }
     }
 
     public static Map<BlockPos, FluidContent> step(ElementTable table,
@@ -40,6 +44,9 @@ public final class LiquidFlowSystem {
             double sourceVolume = VolumeModel.volume(table, content);
             double sourceCapacity = geometry.capacity(pos);
             capacities.put(pos, Math.max(sourceVolume, sourceCapacity));
+            if (geometry.contained(pos)) {
+                continue;
+            }
             BlockPos below = pos.below();
             double belowCapacity = geometry.capacity(below);
             if (belowCapacity > 1.0e-9) {
@@ -51,18 +58,38 @@ public final class LiquidFlowSystem {
                 }
             }
             List<BlockPos> sides = new ArrayList<>();
-            for (Direction direction : Direction.Plane.HORIZONTAL) {
-                BlockPos next = pos.relative(direction);
-                double nextCapacity = geometry.capacity(next);
-                if (nextCapacity <= 1.0e-9) {
-                    continue;
+            List<BlockPos> wet = new ArrayList<>();
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dz == 0) {
+                        continue;
+                    }
+                    if (dx != 0 && dz != 0 && (geometry.capacity(pos.offset(dx, 0, 0)) <= 1.0e-9
+                            || geometry.capacity(pos.offset(0, 0, dz)) <= 1.0e-9)) {
+                        continue;
+                    }
+                    BlockPos next = pos.offset(dx, 0, dz);
+                    double nextCapacity = geometry.capacity(next);
+                    if (nextCapacity <= 1.0e-9) {
+                        continue;
+                    }
+                    capacities.put(next, nextCapacity);
+                    FluidContent nextContent = base.getOrDefault(next, FluidContent.EMPTY);
+                    double nextVolume = VolumeModel.volume(table, nextContent);
+                    if (sourceVolume > nextVolume + 1.0e-9) {
+                        sides.add(next);
+                        if (nextVolume > 1.0e-12) {
+                            wet.add(next);
+                        }
+                    }
                 }
-                capacities.put(next, nextCapacity);
-                FluidContent nextContent = base.getOrDefault(next, FluidContent.EMPTY);
-                double nextVolume = VolumeModel.volume(table, nextContent);
-                if (sourceVolume > nextVolume + 1.0e-9) {
-                    sides.add(next);
-                }
+            }
+            if (sides.isEmpty()) {
+                continue;
+            }
+            double minimumFilm = LiquidVolume.FULL / (LiquidVolume.LEVELS * 2.0);
+            if (wet.size() < sides.size() && sourceVolume * 0.5 / sides.size() < minimumFilm) {
+                sides = wet;
             }
             if (sides.isEmpty()) {
                 continue;

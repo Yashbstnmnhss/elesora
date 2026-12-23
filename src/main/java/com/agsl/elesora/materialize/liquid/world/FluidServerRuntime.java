@@ -12,6 +12,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -246,6 +247,11 @@ public final class FluidServerRuntime {
         return state == null ? FluidContent.EMPTY : state.data.world().cell(pos);
     }
 
+    public static Map<BlockPos, FluidContent> snapshot(ServerLevel level) {
+        State state = level == null ? null : ACTIVE.get(level);
+        return state == null ? Map.of() : state.data.world().snapshot();
+    }
+
     public static boolean tick(ServerLevel level) {
         State state = ACTIVE.get(level);
         if (state == null) {
@@ -275,7 +281,30 @@ public final class FluidServerRuntime {
             }
         }
         if (world.size() > 0) {
-            LiquidWorldTicker.Step step = state.data.tick(table, LiquidGeometry.forLevel(level));
+            LiquidFlowSystem.Geometry geometry = new LiquidFlowSystem.Geometry() {
+                @Override
+                public double capacity(BlockPos pos) {
+                    if (pos == null || !level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos)) {
+                        return 0.0;
+                    }
+                    BlockState blockState = level.getBlockState(pos);
+                    if (WorldgenWaterInitializer.isMainFluid(blockState.getFluidState())
+                            && world.cell(pos).empty()) {
+                        return 0.0;
+                    }
+                    return LiquidGeometry.capacity(blockState, level, pos);
+                }
+
+                @Override
+                public boolean contained(BlockPos pos) {
+                    if (pos == null || !level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos)) {
+                        return false;
+                    }
+                    double capacity = LiquidGeometry.capacity(level.getBlockState(pos), level, pos);
+                    return capacity > 0.0 && capacity < LiquidGeometry.fullVolume() - 1.0e-9;
+                }
+            };
+            LiquidWorldTicker.Step step = state.data.tick(table, geometry);
             if (step.changed()) {
                 state.viewDirty = true;
                 LiquidLevelProjection.project(level, table, world, state.managed,
