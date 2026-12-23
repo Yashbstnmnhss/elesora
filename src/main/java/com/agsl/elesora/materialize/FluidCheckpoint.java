@@ -5,7 +5,6 @@ import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.ContentLedger;
 import com.agsl.elesora.materialize.liquid.HeatLedger;
 import com.agsl.elesora.materialize.liquid.ReservoirHeat;
-import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -16,13 +15,10 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.nio.file.Files;
-import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
 
 public final class FluidCheckpoint extends SavedData {
     private static final String NAME = "elesora_fluids";
-    private static final Map<ServerLevel, FluidCheckpoint> DETACHED = new WeakHashMap<>();
     private final ContentField field;
     private final ReservoirHeat reservoirs;
     private final GasSavedData gas;
@@ -80,11 +76,6 @@ public final class FluidCheckpoint extends SavedData {
     }
 
     public static FluidCheckpoint get(ServerLevel level) {
-        if (FluidServerRuntime.deferOldChain(level)) {
-            return DETACHED.computeIfAbsent(level, ignored -> new FluidCheckpoint(
-                    new ContentField(), new ReservoirHeat(), new GasSavedData(),
-                    new HeatLedger(), new ContentLedger()));
-        }
         return level.getDataStorage().computeIfAbsent(
                 new Factory<>(() -> migrate(level), (tag, registries) -> {
                     if (tag.getInt("version") == 1) {
