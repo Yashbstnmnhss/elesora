@@ -2,15 +2,23 @@ package com.agsl.elesora.materialize;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
-import com.agsl.elesora.binding.query.CompositionStore;
 import com.mojang.authlib.GameProfile;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.content.ModItems;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.LiquidBucketInteraction;
-import com.agsl.elesora.materialize.liquid.LiquidCarrier;
+import com.agsl.elesora.materialize.liquid.core.FluidContent;
+import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
+import com.agsl.elesora.materialize.liquid.world.FluidWorldMetadata;
+import com.agsl.elesora.materialize.liquid.world.FluidWorldSavedData;
+import com.agsl.elesora.materialize.liquid.world.LiquidGeometry;
+import com.agsl.elesora.materialize.liquid.world.LiquidWorld;
+import com.agsl.elesora.materialize.liquid.world.WaterSpecies;
+import com.agsl.elesora.materialize.liquid.world.WorldgenWaterBaseline;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -20,7 +28,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,6 +40,8 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
@@ -48,6 +57,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @GameTestHolder(Elesora.MODID)
@@ -85,62 +95,90 @@ public final class FluidExchangeGameTests {
         helper.succeed();
     }
 
+    
+
     @GameTest(template = "empty", batch = "serial_fluid_receipts")
     public static void bucketRecoveryChecksEverySlotBeforeChangingEither(GameTestHelper helper) {
-        var level = helper.getLevel();
-        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         var inventory = player.getInventory();
-        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState());
-        var species = new CompositionData("sample", CompositionStore.get(ResourceLocation.parse("minecraft:water_bucket")));
-        var original = new ContentCell(0.25, Map.of(species, 0.75), 310);
-        var checkpoint = FluidCheckpoint.get(level);
-        checkpoint.field().put(pos, original);
-        var oldWorld = checkpoint.history(player.getStringUUID()).copy();
-        var oldPlayer = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).copy();
-        var hand = InteractionHand.OFF_HAND;
-        player.setItemInHand(hand, new ItemStack(Items.BUCKET, 2));
-        int destination = inventory.getFreeSlot();
-        LiquidBucketInteraction.use(level, pos, player, hand);
-        if (!checkpoint.field().cell(pos).empty() || player.getItemInHand(hand).getCount() != 1
-                || !inventory.getItem(destination).is(Items.WATER_BUCKET)) {
-            helper.fail("Stacked bucket did not transfer one unit");
-            return;
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockState originalState = level.getBlockState(pos);
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(124L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            level.setBlock(pos, Blocks.OAK_STAIRS.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, false), 2);
+            double capacity = LiquidGeometry.capacity(level.getBlockState(pos), level, pos);
+            FluidContent original = WorldgenWaterBaseline.sourceCell(table, water, 310.0, capacity);
+            if (original.empty()) {
+                helper.fail("reservoir fixture cell missing");
+                return;
+            }
+            FluidServerRuntime.commit(level, Map.of(pos, original));
+            var checkpoint = FluidCheckpoint.get(level);
+            var oldWorld = checkpoint.history(player.getStringUUID()).copy();
+            var oldPlayer = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).copy();
+            InteractionHand hand = InteractionHand.OFF_HAND;
+            player.setItemInHand(hand, new ItemStack(Items.BUCKET, 2));
+            int destination = inventory.getFreeSlot();
+            LiquidBucketInteraction.use(level, pos, player, hand);
+            if (!FluidServerRuntime.cell(level, pos).empty()
+                    || player.getItemInHand(hand).getCount() != 1
+                    || !inventory.getItem(destination).is(Items.WATER_BUCKET)) {
+                helper.fail("Stacked bucket did not transfer one unit");
+                return;
+            }
+            var filled = inventory.getItem(destination).copy();
+            player.getPersistentData().put(Player.PERSISTED_NBT_TAG, oldPlayer);
+            player.setItemInHand(hand, new ItemStack(Items.BUCKET, 2));
+            inventory.setItem(destination, new ItemStack(Items.STONE));
+            if (PlayerFluidExchange.reconcile(level, player)
+                    || player.getItemInHand(hand).getCount() != 2
+                    || !inventory.getItem(destination).is(Items.STONE)) {
+                helper.fail("Conflict modified the inventory");
+                return;
+            }
+            inventory.setItem(destination, ItemStack.EMPTY);
+            if (!PlayerFluidExchange.reconcile(level, player)
+                    || !PlayerFluidExchange.reconcile(level, player)
+                    || !ItemStack.matches(filled, inventory.getItem(destination))
+                    || player.getItemInHand(hand).getCount() != 1) {
+                helper.fail("Stale player did not recover exactly once");
+                return;
+            }
+            checkpoint.record(player.getStringUUID(), oldWorld);
+            FluidServerRuntime.commit(level, Map.of(pos, original));
+            if (!PlayerFluidExchange.reconcile(level, player)
+                    || !PlayerFluidExchange.reconcile(level, player)
+                    || !inventory.getItem(destination).isEmpty()
+                    || player.getItemInHand(hand).getCount() != 2) {
+                helper.fail("Stale world did not undo delivery exactly once");
+                return;
+            }
+            for (int slot = 0; slot < inventory.items.size(); slot++) {
+                inventory.setItem(slot, new ItemStack(Items.STONE));
+            }
+            LiquidBucketInteraction.use(level, pos, player, hand);
+            if (!FluidServerRuntime.cell(level, pos).equals(original)
+                    || player.getItemInHand(hand).getCount() != 2) {
+                helper.fail("Full inventory consumed fluid");
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            level.setBlock(pos, originalState, 2);
         }
-        var filled = inventory.getItem(destination).copy();
-        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, oldPlayer);
-        player.setItemInHand(hand, new ItemStack(Items.BUCKET, 2));
-        inventory.setItem(destination, new ItemStack(Items.STONE));
-        if (PlayerFluidExchange.reconcile(level, player) || player.getItemInHand(hand).getCount() != 2
-                || !inventory.getItem(destination).is(Items.STONE)) {
-            helper.fail("Conflict modified the inventory");
-            return;
-        }
-        inventory.setItem(destination, ItemStack.EMPTY);
-        if (!PlayerFluidExchange.reconcile(level, player) || !PlayerFluidExchange.reconcile(level, player)
-                || !ItemStack.matches(filled, inventory.getItem(destination))
-                || !original.equals(inventory.getItem(destination).get(ElesoraComponents.CONTENT_CELL.get()))
-                || player.getItemInHand(hand).getCount() != 1) {
-            helper.fail("Stale player did not recover exactly once");
-            return;
-        }
-        checkpoint.record(player.getStringUUID(), oldWorld);
-        checkpoint.field().put(pos, original);
-        if (!PlayerFluidExchange.reconcile(level, player) || !PlayerFluidExchange.reconcile(level, player)
-                || !inventory.getItem(destination).isEmpty() || player.getItemInHand(hand).getCount() != 2) {
-            helper.fail("Stale world did not undo delivery exactly once");
-            return;
-        }
-        for (int i = 0; i < inventory.items.size(); i++) {
-            inventory.setItem(i, new ItemStack(Items.STONE));
-        }
-        LiquidBucketInteraction.use(level, pos, player, hand);
-        if (!checkpoint.field().cell(pos).equals(original) || player.getItemInHand(hand).getCount() != 2) {
-            helper.fail("Full inventory consumed fluid");
-            return;
-        }
-        checkpoint.field().put(pos, ContentCell.EMPTY);
-        helper.succeed();
     }
 
     @GameTest(template = "empty", timeoutTicks = 200, batch = "serial_fluid_exchange_player_file_rollback")

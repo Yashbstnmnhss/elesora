@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.liquid.compat;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.content.ElesoraComponents;
+import com.agsl.elesora.materialize.PlayerFluidExchange;
 import com.agsl.elesora.materialize.liquid.AbsorbentSpec;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.FluidRules;
@@ -34,9 +35,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -45,7 +44,6 @@ import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import java.util.Map;
-import java.util.Set;
 
 public final class FluidBucketCompat {
     private FluidBucketCompat() {
@@ -180,13 +178,15 @@ public final class FluidBucketCompat {
             if (!matchesFluid(bucket.content, spec.fluid())) {
                 return InteractionResult.PASS;
             }
-            return pour(level, pos, face, player, hand, held, spec);
+            return PlayerFluidExchange.execute(level, player, hand,
+                    () -> pour(level, pos, face, player, hand, held, spec));
         }
         if (bucket.content != Fluids.EMPTY
                 && !matchesFluid(bucket.content, spec.fluid())) {
             return InteractionResult.PASS;
         }
-        return fill(level, pos, player, hand, held, spec);
+        return PlayerFluidExchange.execute(level, player, hand,
+                () -> fill(level, pos, player, hand, held, spec));
     }
 
     private static InteractionResult pour(ServerLevel level, BlockPos pos, Direction face,

@@ -2,12 +2,12 @@ package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
-import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.content.ModFluids;
 import com.agsl.elesora.content.ModItems;
+import com.agsl.elesora.materialize.liquid.world.WaterSpecies;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
@@ -18,7 +18,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -634,10 +633,10 @@ public final class LiquidGameTests {
             helper.fail("natural water did not resolve to a reservoir sample");
             return;
         }
-        List<ElementCount> water = CompositionStore
-                .get(ResourceLocation.parse("minecraft:water_bucket"));
-        if (water.isEmpty() || !sample.composition().counts().equals(water)) {
-            helper.fail("reservoir composition does not match the water anchor");
+        CompositionData water = WaterSpecies.fromRules();
+        if (water.empty() || !sample.composition().counts().equals(water.counts())) {
+            helper.fail("reservoir composition does not match the water anchor: "
+                    + sample.composition().counts() + " vs " + water.counts());
             return;
         }
         if (sample.temperature() <= 0.0) {

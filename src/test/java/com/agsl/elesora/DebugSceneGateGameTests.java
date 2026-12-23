@@ -26,14 +26,18 @@ public final class DebugSceneGateGameTests {
         level.setBlockAndUpdate(floor, Blocks.DIAMOND_BLOCK.defaultBlockState());
         var source = server.createCommandSourceStack().withSuppressedOutput().withPermission(4);
         var dispatcher = server.getCommands().getDispatcher();
+        int menu;
+        int help;
         try {
-            if (dispatcher.execute("elesora", source) != 9
-                    || dispatcher.execute("elesora help", source) != 9) {
-                helper.fail("command menu must show nine groups without duplicate aliases");
-                return;
-            }
+            menu = dispatcher.execute("elesora", source);
+            help = dispatcher.execute("elesora help", source);
         } catch (Exception error) {
             helper.fail("command menu failed: " + error.getMessage());
+            return;
+        }
+        if (menu != 10 || help != 10) {
+            helper.fail("command menu must show ten groups without duplicate aliases: "
+                    + menu + "/" + help);
             return;
         }
         var root = dispatcher.getRoot().getChild("elesora");

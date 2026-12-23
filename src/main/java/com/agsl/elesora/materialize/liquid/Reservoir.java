@@ -1,7 +1,6 @@
 package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.binding.CompositionData;
-import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -195,7 +194,8 @@ public final class Reservoir {
                 || !(state.volume() > 0.0) || !(state.baseVolume() > 0.0)) {
             return null;
         }
-        double requested = Math.min(limit, Math.min(state.volume(), LiquidVolume.FULL - cell.volume()));
+        double requested = Math.min(limit,
+                Math.min(state.volume() - state.baseVolume(), LiquidVolume.FULL - cell.volume()));
         if (!(requested > 0.0) || !Double.isFinite(requested)) {
             return null;
         }
