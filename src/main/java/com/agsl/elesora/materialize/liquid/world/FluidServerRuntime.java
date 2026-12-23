@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.liquid.world;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.materialize.liquid.compat.ConcreteCompat;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidView;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidViewBuilder;
@@ -387,6 +388,11 @@ public final class FluidServerRuntime {
                 state.viewDirty = true;
                 LiquidLevelProjection.project(level, table, world, state.managed,
                         step.changedPositions(), state.primaryWater, state.waterLikeSpecies);
+                for (BlockPos changed : step.changedPositions()) {
+                    if (!world.cell(changed).empty()) {
+                        ConcreteCompat.hardenAround(level, changed);
+                    }
+                }
             }
         }
         if (state.viewDirty && level.getGameTime() % 2L == 0L) {
@@ -404,6 +410,11 @@ public final class FluidServerRuntime {
             state.projectAll = false;
             LiquidLevelProjection.project(level, table, state.data.world(), state.managed,
                     next.keySet(), state.primaryWater, state.waterLikeSpecies);
+            for (BlockPos pos : next.keySet()) {
+                if (!state.data.world().cell(pos).empty()) {
+                    ConcreteCompat.hardenAround(level, pos);
+                }
+            }
         }
     }
 
