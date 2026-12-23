@@ -63,8 +63,6 @@ public final class NativeLiquidBridge {
             return;
         }
         ContentField.get(level);
-        LiquidRemovalReceipts.loaded(level, chunk);
-        NativeLiquidReceipts.loaded(level, chunk);
         ScanQueue queue = SCANS.computeIfAbsent(level, ignored -> new ScanQueue());
         if (queue.queued.add(chunk.getPos().toLong())) {
             queue.pending.addLast(new Cursor(chunk.getPos().x, chunk.getPos().z));
@@ -72,8 +70,6 @@ public final class NativeLiquidBridge {
     }
 
     static void scanLoaded(ServerLevel level) {
-        LiquidRemovalReceipts.recover(level);
-        NativeLiquidReceipts.recover(level);
         ScanQueue queue = SCANS.get(level);
         if (queue == null || queue.pending.isEmpty() || ElementTableHolder.get() == null) {
             return;
@@ -427,13 +423,8 @@ public final class NativeLiquidBridge {
         if (field == null || !field.nativeOwned(pos) || !level.hasChunkAt(pos)) {
             return;
         }
-        BlockState before = level.getBlockState(pos);
-        String fluid = field.nativeFluid(pos);
-        if (before.getBlock() instanceof LiquidBlock && !(before.getBlock() instanceof SubstanceLiquidBlock)
-                && before.getFluidState().isSource() && Reservoir.matches(before.getFluidState(), fluid)
-                && !(after.getBlock() instanceof LiquidBlock && !(after.getBlock() instanceof SubstanceLiquidBlock)
-                && Reservoir.matches(after.getFluidState(), fluid))) {
-            NativeLiquidReceipts.record(level, pos, before, field.nativeReservoir(pos));
+        if (field.nativeFluid(pos) == null) {
+            return;
         }
     }
 

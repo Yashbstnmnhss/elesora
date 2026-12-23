@@ -67,11 +67,7 @@ public class SubstanceLiquidBlock extends LiquidBlock implements EntityBlock {
         ContentCell displaced = ContentCell.EMPTY;
         if (level instanceof ServerLevel server && !state.is(newState.getBlock())) {
             if (server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder) {
-                boolean deferred = !movedByPiston && LiquidPlacement.defer(server, pos, holder);
-                if (!deferred && !server.restoringBlockSnapshots) {
-                    if (!movedByPiston && !holder.recovering()) {
-                        LiquidRemovalReceipts.record(server, pos, holder.recoveryState());
-                    }
+                if (!movedByPiston && !server.restoringBlockSnapshots) {
                     if (!newState.isAir() && newState.getFluidState().isEmpty()) {
                         displaced = holder.cell();
                     }

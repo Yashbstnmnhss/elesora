@@ -4,7 +4,6 @@
   "package": "com.agsl.elesora.materialize.liquid.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "LiquidPlacementMixin",
     "WaterloggedFluidMixin",
     "BoatLiquidMixin",
     "EntityLiquidMixin",

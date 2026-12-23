@@ -8,12 +8,10 @@ public final class CarrierExchange {
     }
 
     public static void put(ServerLevel level, BlockPos pos, ContentCell cell) {
-        ContentField.get(level).put(pos, cell);
-        LiquidFieldManager.sync(level, pos);
+        LiquidAccess.put(level, pos, cell);
     }
 
     public static void clear(ServerLevel level, BlockPos pos) {
-        ContentField.get(level).put(pos, ContentCell.EMPTY);
-        LiquidFieldManager.sync(level, pos);
+        LiquidAccess.put(level, pos, ContentCell.EMPTY);
     }
 }

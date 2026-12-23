@@ -15,7 +15,7 @@ public final class LiquidProbe {
             return holder.properties();
         }
         if (level instanceof ServerLevel server && pos != null && server.hasChunkAt(pos)) {
-            ContentCell cell = ContentField.get(server).cell(pos);
+            ContentCell cell = LiquidAccess.cell(server, pos);
             var table = ElementTableHolder.get();
             if (!cell.empty() && table != null) {
                 var counts = cell.moles().size() == 1

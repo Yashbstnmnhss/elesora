@@ -3,6 +3,9 @@ package com.agsl.elesora.materialize.liquid.compat;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.liquid.AbsorbentSpec;
+import com.agsl.elesora.materialize.liquid.CarrierExchange;
+import com.agsl.elesora.materialize.liquid.LiquidProperties;
+import com.agsl.elesora.materialize.liquid.LiquidProbe;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.ContentLedger;
@@ -667,6 +670,68 @@ public final class FluidV1CompatFeaturesGameTests {
             FluidServerRuntime.disable(level);
             for (int index = 0; index < touched.size(); index++) {
                 level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void liquidProbeAndCarrierExchangeUseV1Ledger(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos target = pos.east();
+        List<BlockPos> touched = box(pos);
+        touched.addAll(box(target));
+        List<BlockPos> unique = touched.stream().distinct().toList();
+        List<BlockState> originals = new ArrayList<>(unique.size());
+        for (BlockPos blockPos : unique) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(135L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : unique) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            for (BlockPos open : List.of(pos, target)) {
+                level.setBlock(open, Blocks.AIR.defaultBlockState(), 2);
+                level.setBlock(open.below(), Blocks.STONE.defaultBlockState(), 2);
+            }
+            FluidContent full = WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                    LiquidGeometry.fullVolume());
+            FluidServerRuntime.commit(level, Map.of(pos, full));
+            LiquidProperties expected = LiquidProperties.of(table, water.counts(), 300.0);
+            LiquidProperties probed = LiquidProbe.properties(level, pos);
+            if (probed.temperature() != expected.temperature()
+                    || probed.tint() != expected.tint()) {
+                helper.fail("v1 liquid probe mismatch expected=" + expected + " got=" + probed);
+                return;
+            }
+            ContentCell cell = LiquidAccess.cell(level, pos);
+            CarrierExchange.put(level, target, cell);
+            if (Math.abs(VolumeModel.volume(table, FluidServerRuntime.cell(level, target)) - 1.0) > 1.0e-9) {
+                helper.fail("carrier exchange did not write v1 cell: "
+                        + FluidServerRuntime.cell(level, target));
+                return;
+            }
+            CarrierExchange.clear(level, target);
+            if (!FluidServerRuntime.cell(level, target).empty()) {
+                helper.fail("carrier exchange clear did not empty v1 cell");
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < unique.size(); index++) {
+                level.setBlock(unique.get(index), originals.get(index), 2);
             }
         }
     }
