@@ -1,5 +1,6 @@
 package com.agsl.elesora.materialize.liquid.mixin;
 
+import com.agsl.elesora.materialize.liquid.compat.CauldronWeatherCompat;
 import com.agsl.elesora.materialize.liquid.compat.DripstoneCompat;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
@@ -57,6 +58,7 @@ public abstract class LayeredCauldronBlockMixin {
         if (level instanceof ServerLevel server && FluidServerRuntime.deferOldChain(server)
                 && CauldronWater.isWaterCauldron(state)) {
             callback.cancel();
+            CauldronWeatherCompat.handleRain(server, pos, state, precipitation);
         }
     }
 

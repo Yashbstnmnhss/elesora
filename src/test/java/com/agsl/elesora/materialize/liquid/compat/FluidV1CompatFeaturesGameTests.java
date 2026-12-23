@@ -23,10 +23,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.block.BubbleColumnBlock;
 import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.PointedDripstoneBlock;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DripstoneThickness;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -358,6 +361,108 @@ public final class FluidV1CompatFeaturesGameTests {
             FluidServerRuntime.disable(level);
             for (int index = 0; index < unique.size(); index++) {
                 level.setBlock(unique.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void rainFillsV1CauldronWithBalancedEnvironmentLedger(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        List<BlockPos> touched = box(pos);
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos blockPos : touched) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(130L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : touched) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            level.setBlock(pos, Blocks.WATER_CAULDRON.defaultBlockState()
+                    .setValue(LayeredCauldronBlock.LEVEL, 1), 2);
+            FluidContent initial = WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                    CauldronWater.unit());
+            FluidServerRuntime.commit(level, Map.of(pos, initial));
+            double beforeMoles = ContentLedger.environmentMoles(level);
+            for (int attempt = 0; attempt < 200; attempt++) {
+                BlockState state = level.getBlockState(pos);
+                if (state.getBlock() instanceof LayeredCauldronBlock) {
+                    state.getBlock().handlePrecipitation(state, level, pos, Biome.Precipitation.RAIN);
+                }
+            }
+            FluidContent after = FluidServerRuntime.cell(level, pos);
+            double expected = Math.min(LiquidGeometry.fullVolume(),
+                    VolumeModel.volume(table, initial) + 2.0 * CauldronWater.unit());
+            double stored = VolumeModel.volume(table, after);
+            double contributed = ContentLedger.environmentMoles(level) - beforeMoles;
+            if (Math.abs(stored - expected) > 1.0e-9
+                    || Math.abs(contributed + after.totalMoles() - initial.totalMoles()) > 1.0e-9
+                    || !CauldronWater.isWaterCauldron(level.getBlockState(pos))) {
+                helper.fail("rain cauldron mismatch stored=" + stored + " expected=" + expected
+                        + " contributed=" + contributed
+                        + " state=" + level.getBlockState(pos));
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void v1WaterProjectsSourceFluidStateForFishing(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        List<BlockPos> touched = box(pos);
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos blockPos : touched) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(131L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : touched) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            FluidContent full = WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                    LiquidGeometry.fullVolume());
+            FluidServerRuntime.commit(level, Map.of(pos, full));
+            var fluid = level.getFluidState(pos);
+            if (!fluid.is(FluidTags.WATER) || !fluid.isSource()
+                    || fluid.getHeight(level, pos) <= 0.0F) {
+                helper.fail("v1 water projection is not a fishable vanilla source: " + fluid
+                        + " block=" + level.getBlockState(pos));
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
             }
         }
     }
