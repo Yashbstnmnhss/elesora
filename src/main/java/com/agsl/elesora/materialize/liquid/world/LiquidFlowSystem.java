@@ -22,6 +22,10 @@ public final class LiquidFlowSystem {
         default boolean contained(BlockPos pos) {
             return false;
         }
+
+        default boolean sealed(BlockPos pos) {
+            return false;
+        }
     }
 
     public static Map<BlockPos, FluidContent> step(ElementTable table,
@@ -44,11 +48,11 @@ public final class LiquidFlowSystem {
             double sourceVolume = VolumeModel.volume(table, content);
             double sourceCapacity = geometry.capacity(pos);
             capacities.put(pos, Math.max(sourceVolume, sourceCapacity));
-            if (geometry.contained(pos)) {
+            if (geometry.sealed(pos) || geometry.contained(pos)) {
                 continue;
             }
             BlockPos below = pos.below();
-            double belowCapacity = geometry.capacity(below);
+            double belowCapacity = geometry.sealed(below) ? 0.0 : geometry.capacity(below);
             if (belowCapacity > 1.0e-9) {
                 capacities.put(below, belowCapacity);
                 FluidContent belowContent = base.getOrDefault(below, FluidContent.EMPTY);
@@ -78,6 +82,9 @@ public final class LiquidFlowSystem {
                         continue;
                     }
                     BlockPos next = pos.offset(dx, 0, dz);
+                    if (geometry.sealed(next)) {
+                        continue;
+                    }
                     if (dx != 0 && dz != 0) {
                         BlockPos support = next.below();
                         double supportCapacity = geometry.capacity(support);

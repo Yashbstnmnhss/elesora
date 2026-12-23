@@ -34,6 +34,9 @@ public final class LiquidGeometry {
             return 0.0;
         }
         double full = fullVolume();
+        if (CauldronWater.isWaterCauldron(state)) {
+            return full;
+        }
         if (state.getBlock() instanceof LiquidBlock) {
             return full;
         }
@@ -46,6 +49,10 @@ public final class LiquidGeometry {
             return full * voidFraction(state.getShape(getter, query));
         }
         return 0.0;
+    }
+
+    public static boolean sealed(BlockState state) {
+        return CauldronWater.isWaterCauldron(state);
     }
 
     public static double capacityFor(boolean free, boolean waterloggable, double voidFraction) {

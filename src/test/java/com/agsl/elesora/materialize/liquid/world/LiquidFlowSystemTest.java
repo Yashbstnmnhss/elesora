@@ -183,6 +183,34 @@ class LiquidFlowSystemTest {
     }
 
     @Test
+    void sealedCellNeitherDrainsNorReceivesSideFlow() {
+        ElementTable table = table();
+        BlockPos free = new BlockPos(0, 64, 0);
+        BlockPos cauldron = new BlockPos(1, 64, 0);
+        LiquidFlowSystem.Geometry geometry = new LiquidFlowSystem.Geometry() {
+            @Override
+            public double capacity(BlockPos pos) {
+                return pos.equals(free) || pos.equals(cauldron) ? 1.0 : 0.0;
+            }
+
+            @Override
+            public boolean sealed(BlockPos pos) {
+                return pos.equals(cauldron);
+            }
+        };
+        Map<BlockPos, FluidContent> initial = Map.of(free, volumeContent(table, 1.0));
+        Map<BlockPos, FluidContent> result = LiquidFlowSystem.step(table, initial, geometry);
+        assertEquals(1.0, VolumeModel.volume(table, result.get(free)), 1.0e-9);
+        assertEquals(0.0, VolumeModel.volume(table,
+                result.getOrDefault(cauldron, FluidContent.EMPTY)), 1.0e-9);
+        Map<BlockPos, FluidContent> sealedFull = Map.of(cauldron, volumeContent(table, 1.0));
+        Map<BlockPos, FluidContent> held = LiquidFlowSystem.step(table, sealedFull, geometry);
+        assertEquals(1.0, VolumeModel.volume(table, held.get(cauldron)), 1.0e-9);
+        assertEquals(0.0, VolumeModel.volume(table,
+                held.getOrDefault(free, FluidContent.EMPTY)), 1.0e-9);
+    }
+
+    @Test
     void projectionMapsFullCellsToSourceAndPartialCellsToFlowingLevels() {
         ElementTable table = table();
         CompositionData species = new CompositionData("W", List.of(new ElementCount(0, 1)));

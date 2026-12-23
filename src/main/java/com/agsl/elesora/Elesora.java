@@ -37,6 +37,7 @@ import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.DebugSceneRules;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.LiquidBucketInteraction;
+import com.agsl.elesora.materialize.liquid.compat.CauldronCompat;
 import com.agsl.elesora.materialize.liquid.LiquidCalibration;
 import com.agsl.elesora.materialize.liquid.LiquidCellIndex;
 import com.agsl.elesora.materialize.liquid.LiquidDemoSamples;
@@ -217,6 +218,16 @@ public class Elesora {
             }
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) -> {
+            if (event.getLevel() instanceof ServerLevel server
+                    && FluidServerRuntime.deferOldChain(server)) {
+                InteractionResult cauldron = CauldronCompat.use(server, event.getPos(),
+                        event.getEntity(), event.getHand());
+                if (cauldron != InteractionResult.PASS) {
+                    event.setCanceled(true);
+                    event.setCancellationResult(cauldron);
+                    return;
+                }
+            }
             if (event.getLevel() instanceof ServerLevel server
                     && !FluidServerRuntime.deferOldChain(server)) {
                 AbsorbentSpec absorbent =

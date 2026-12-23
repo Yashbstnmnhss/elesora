@@ -303,6 +303,14 @@ public final class FluidServerRuntime {
                     double capacity = LiquidGeometry.capacity(level.getBlockState(pos), level, pos);
                     return capacity > 0.0 && capacity < LiquidGeometry.fullVolume() - 1.0e-9;
                 }
+
+                @Override
+                public boolean sealed(BlockPos pos) {
+                    if (pos == null || !level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos)) {
+                        return false;
+                    }
+                    return LiquidGeometry.sealed(level.getBlockState(pos));
+                }
             };
             LiquidWorldTicker.Step step = state.data.tick(table, geometry);
             if (step.changed()) {

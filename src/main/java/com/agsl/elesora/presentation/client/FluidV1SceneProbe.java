@@ -77,6 +77,7 @@ public final class FluidV1SceneProbe {
     private static volatile BlockPos lateralPos;
     private static volatile BlockPos fillSourcePos;
     private static volatile BlockPos fillStairsPos;
+    private static volatile BlockPos cauldronPos;
     private static volatile BlockPos naturalPos;
     private static volatile BlockPos oceanPos;
     private static volatile BlockPos bucketPos;
@@ -135,6 +136,7 @@ public final class FluidV1SceneProbe {
             lateralPos = center.offset(0, 0, -3);
             fillSourcePos = center.offset(1, 0, 2);
             fillStairsPos = center.offset(2, 0, 2);
+            cauldronPos = center.offset(-2, 0, 3);
             bucketPos = center.offset(4, 3, 3);
             bucketPickupPos = center.offset(7, 0, 3);
             server.execute(() -> setup(server.overworld(), minecraft));
@@ -306,6 +308,11 @@ public final class FluidV1SceneProbe {
         }
         level.setBlock(fillStairsPos, Blocks.OAK_STAIRS.defaultBlockState()
                 .setValue(BlockStateProperties.WATERLOGGED, false), 2);
+        level.setBlock(cauldronPos, Blocks.CAULDRON.defaultBlockState(), 2);
+        for (BlockPos wall : new BlockPos[]{cauldronPos.north(), cauldronPos.south(),
+                cauldronPos.east(), cauldronPos.west()}) {
+            level.setBlock(wall, Blocks.BARRIER.defaultBlockState(), 2);
+        }
         double fullVolume = LiquidGeometry.fullVolume();
         double temperature = FluidRules.get().anchor("neutral").temperature();
         FluidContent full = WorldgenWaterBaseline.sourceCell(table, water, temperature, fullVolume);
@@ -320,14 +327,15 @@ public final class FluidV1SceneProbe {
                 stairsPos, waterlogged,
                 fallTop, full,
                 lateralPos, full,
-                fillSourcePos, full));
+                fillSourcePos, full,
+                cauldronPos, full));
         setupDone = true;
         Elesora.LOGGER.info("fluid v1 scene: setup status={} full={} partial={} stairs={} "
-                        + "voidCap={} fullState={} partialState={} stairsState={}",
+                        + "voidCap={} fullState={} partialState={} stairsState={} cauldronState={}",
                 FluidServerRuntime.status(level), VolumeModel.volume(table, full),
                 VolumeModel.volume(table, partial), VolumeModel.volume(table, waterlogged),
                 voidCapacity, level.getBlockState(fullPos), level.getBlockState(partialPos),
-                level.getBlockState(stairsPos));
+                level.getBlockState(stairsPos), level.getBlockState(cauldronPos));
     }
 
     private static void prepareWaterbody(ServerLevel level, MinecraftServer server) {
@@ -731,8 +739,8 @@ public final class FluidV1SceneProbe {
         StringBuilder seen = new StringBuilder();
         for (LiquidFieldPayload.Cell cell : LiquidFieldState.cells()) {
             for (BlockPos pos : new BlockPos[]{fullPos, partialPos, stairsPos,
-                    lateralPos, fillSourcePos, fillStairsPos, naturalPos, oceanPos,
-                    bucketPos, bucketPickupPos}) {
+                    lateralPos, fillSourcePos, fillStairsPos, cauldronPos, naturalPos,
+                    oceanPos, bucketPos, bucketPickupPos}) {
                 if (pos != null && cell.x() == pos.getX() && cell.y() == pos.getY()
                         && cell.z() == pos.getZ()) {
                     seen.append(' ').append(pos.toShortString())

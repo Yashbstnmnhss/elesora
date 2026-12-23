@@ -9,6 +9,7 @@ import com.agsl.elesora.materialize.liquid.LiquidVolume;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.materialize.liquid.equilibrium.AqueousView;
+import com.agsl.elesora.materialize.liquid.world.CauldronWater;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.materialize.liquid.world.LiquidGeometry;
 import com.agsl.elesora.materialize.liquid.world.LiquidTransfer;
@@ -159,12 +160,21 @@ public final class FluidBucketCompat {
             return InteractionResult.PASS;
         }
         BlockPos target = null;
-        if (canReceive(level, table, pos)) {
+        boolean cauldron = CauldronWater.isWaterCauldron(level.getBlockState(pos));
+        if (cauldron) {
+            if (!canReceive(level, table, pos)) {
+                return InteractionResult.CONSUME;
+            }
+            target = pos;
+        } else if (canReceive(level, table, pos)) {
             target = pos;
         } else if (face != null && canReceive(level, table, pos.relative(face))) {
             target = pos.relative(face);
         }
         if (target == null) {
+            if (face != null && CauldronWater.isWaterCauldron(level.getBlockState(pos.relative(face)))) {
+                return InteractionResult.CONSUME;
+            }
             return InteractionResult.PASS;
         }
         BlockState state = level.getBlockState(target);
@@ -173,7 +183,8 @@ public final class FluidBucketCompat {
         double free = capacity - VolumeModel.volume(table, current);
         double movable = Math.min(VolumeModel.volume(table, bucketContent), free);
         if (!(movable > 1.0e-12)) {
-            return InteractionResult.PASS;
+            return CauldronWater.isWaterCauldron(state) ? InteractionResult.CONSUME
+                    : InteractionResult.PASS;
         }
         LiquidTransfer.Split split = LiquidTransfer.split(table, bucketContent, movable);
         FluidContent next = LiquidTransfer.credit(table, current, split.portion(), capacity);

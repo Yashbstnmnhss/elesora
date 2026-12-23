@@ -3,12 +3,14 @@ package com.agsl.elesora.materialize.liquid.world;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
+import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.materialize.liquid.equilibrium.AqueousView;
 import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -64,6 +66,21 @@ public final class LiquidLevelProjection {
             }
             FluidContent content = world.cell(pos);
             BlockState current = level.getBlockState(pos);
+            if (CauldronWater.isWaterCauldron(current)) {
+                double full = LiquidGeometry.fullVolume();
+                double volume = VolumeModel.volume(table, content);
+                BlockState target = CauldronWater.stateFor(volume, full);
+                if (!current.equals(target)) {
+                    level.setBlock(pos, target, 2);
+                    changed++;
+                }
+                if (volume > 0.0) {
+                    managed.add(pos);
+                } else {
+                    managed.remove(pos);
+                }
+                continue;
+            }
             if (content.empty()) {
                 if (managed.remove(pos) && clear(level, pos, current)) {
                     changed++;
@@ -122,6 +139,12 @@ public final class LiquidLevelProjection {
     }
 
     private static boolean clear(ServerLevel level, BlockPos pos, BlockState current) {
+        if (CauldronWater.isWaterCauldron(current)) {
+            if (current.is(Blocks.CAULDRON)) {
+                return false;
+            }
+            return level.setBlock(pos, Blocks.CAULDRON.defaultBlockState(), 2);
+        }
         if (current.hasProperty(BlockStateProperties.WATERLOGGED)
                 && !(current.getBlock() instanceof LiquidBlock)) {
             if (!current.getValue(BlockStateProperties.WATERLOGGED)) {

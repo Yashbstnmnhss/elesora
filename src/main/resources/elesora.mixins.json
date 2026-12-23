@@ -9,7 +9,8 @@
     "BoatLiquidMixin",
     "EntityLiquidMixin",
     "LevelLiquidProjectionMixin",
-    "NativeLiquidPickupMixin"
+    "NativeLiquidPickupMixin",
+    "LayeredCauldronBlockMixin"
   ],
   "injectors": {
     "defaultRequire": 1
