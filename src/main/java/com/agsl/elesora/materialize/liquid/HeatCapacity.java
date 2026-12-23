@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.substance.compound.CompoundMetrics;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -42,6 +43,17 @@ public final class HeatCapacity {
         }
         double capacity = 0.0;
         for (Map.Entry<CompositionData, Double> entry : cell.moles().entrySet()) {
+            capacity += entry.getValue() * of(table, entry.getKey());
+        }
+        return capacity;
+    }
+
+    public static double of(ElementTable table, FluidContent content) {
+        if (table == null || content == null || content.empty()) {
+            return 0.0;
+        }
+        double capacity = 0.0;
+        for (Map.Entry<CompositionData, Double> entry : content.amounts().entrySet()) {
             capacity += entry.getValue() * of(table, entry.getKey());
         }
         return capacity;

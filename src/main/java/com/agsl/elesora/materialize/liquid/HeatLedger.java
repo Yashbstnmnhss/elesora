@@ -6,6 +6,8 @@ import com.agsl.elesora.materialize.form.FormBlockEntity;
 import com.agsl.elesora.materialize.form.FormBlockIndex;
 import com.agsl.elesora.materialize.form.FormHeat;
 import com.agsl.elesora.materialize.form.FormItemHeat;
+import com.agsl.elesora.materialize.liquid.core.FluidContent;
+import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.materialize.gas.engine.GasGrid;
 import com.agsl.elesora.materialize.gas.engine.GasParcel;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
@@ -56,6 +58,11 @@ public final class HeatLedger extends FluidPart {
                 cells += HeatCapacity.of(table, cell) * cell.temperature();
             }
             cells += LiquidCellArchive.unloadedHeat(level);
+            for (FluidContent content : FluidServerRuntime.snapshot(level).values()) {
+                if (!content.empty()) {
+                    cells += HeatCapacity.of(table, content) * content.temperature();
+                }
+            }
         }
         double gas = 0.0;
         double gasPhase = HeatRules.Holder.get().phaseSpecific().getOrDefault("gas", 1.0);

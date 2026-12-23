@@ -394,6 +394,12 @@ public final class FluidServerRuntime {
                     }
                 }
             }
+            Set<BlockPos> evaporated = LiquidEvaporation.tick(level, table, state.data);
+            if (!evaporated.isEmpty()) {
+                state.viewDirty = true;
+                LiquidLevelProjection.project(level, table, world, state.managed,
+                        evaporated, state.primaryWater, state.waterLikeSpecies);
+            }
             Set<BlockPos> reacted = LiquidAnchorReaction.tick(level, table, state.data);
             if (!reacted.isEmpty()) {
                 state.viewDirty = true;

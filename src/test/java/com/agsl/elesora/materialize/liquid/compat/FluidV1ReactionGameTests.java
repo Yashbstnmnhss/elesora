@@ -182,7 +182,7 @@ public final class FluidV1ReactionGameTests {
             double waterBefore = waterPart.amounts().get(water);
             double lavaBefore = lavaPart.amounts().get(lava);
             FluidContent mixed = new FluidContent(Map.of(
-                    water, waterBefore, lava, lavaBefore), 1300.0);
+                    water, waterBefore, lava, lavaBefore), 300.0);
             data.commit(Map.of(pos, mixed));
             for (int tick = 0; tick < 20; tick++) {
                 FluidServerRuntime.tick(level);

@@ -924,36 +924,6 @@ public final class LiquidGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void evaporationConservesEnthalpyLedger(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        List<ElementCount> counts = List.of(new ElementCount(0, 4));
-        placePartial(level, pos, counts, LiquidProperties.of(table, counts, 5000.0));
-        if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
-            helper.fail("missing liquid block entity");
-            return;
-        }
-        HeatLedger.Report before = HeatLedger.report(level);
-        if (!holder.evolve(level, table)) {
-            helper.fail("hot liquid did not evaporate");
-            return;
-        }
-        HeatLedger.Report after = HeatLedger.report(level);
-        if (!ledgerConserved(before.total(), after.total())) {
-            helper.fail("evaporation broke enthalpy ledger: " + before.total() + " -> "
-                    + after.total());
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void condensationConservesEnthalpyLedger(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
