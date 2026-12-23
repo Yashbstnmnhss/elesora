@@ -7,6 +7,7 @@ import com.agsl.elesora.materialize.liquid.core.FluidProperties;
 import com.agsl.elesora.materialize.liquid.equilibrium.AqueousView;
 import com.agsl.elesora.materialize.liquid.equilibrium.LiquidEquilibrium;
 import com.agsl.elesora.materialize.liquid.equilibrium.LiquidEquilibriumCache;
+import com.agsl.elesora.materialize.liquid.equilibrium.PhaseAllocation;
 import com.agsl.elesora.materialize.liquid.world.LiquidFlowSystem;
 import com.agsl.elesora.materialize.liquid.world.LiquidProjection;
 import com.agsl.elesora.rules.RulesReloadListener;
@@ -66,10 +67,25 @@ public final class LiquidViewBuilder {
                     interaction, ruleHash);
             FluidProperties properties = aqueous.properties();
             int phaseCount = equilibrium.evaluated() ? equilibrium.phases().size() : 0;
+            List<LiquidView.Layer> layers = new ArrayList<>();
+            if (equilibrium.evaluated() && !equilibrium.phases().isEmpty()) {
+                for (PhaseAllocation phase : equilibrium.phases()) {
+                    if (!(phase.volume() > 0.0)) {
+                        continue;
+                    }
+                    FluidContent phaseContent = new FluidContent(phase.amounts(), content.temperature());
+                    AqueousView phaseView = AqueousView.of(table, phaseContent, waterLikeSpecies,
+                            primaryWater, aqueousRules);
+                    layers.add(new LiquidView.Layer(phase.volume(),
+                            phaseView.properties().tint()));
+                }
+            } else if (projection.volume() > 0.0) {
+                layers.add(new LiquidView.Layer(projection.volume(), properties.tint()));
+            }
             cells.add(new LiquidView.Cell(pos.asLong(), projection.volume(), projection.fraction(),
                     projection.vanillaLevel(), projection.source(), aqueous.aqueous(),
                     properties.hot(), aqueous.waterLikeFraction(), aqueous.temperature(),
-                    phaseCount, properties.tint()));
+                    phaseCount, properties.tint(), layers));
         }
         return new LiquidView(cells);
     }

@@ -84,4 +84,26 @@ class LiquidViewBuilderTest {
         assertEquals(LiquidView.empty(), LiquidViewBuilder.build(table, Map.of(), Set.of(WATER),
                 WATER, geometry));
     }
+
+    @Test
+    void immiscibleSpeciesExposeDensityOrderedLayersOnTheViewCell() {
+        ElementTable table = new ElementTable(4321L, List.of(
+                new Element(0, 1, 1, "L", "l", 1, 9.0, 0.05, 2.0, 0.05, List.of(), false),
+                new Element(1, 1, 1, "H", "h", 1, 9.0, 200.0, 2.0, 200.0, List.of(), false)));
+        CompositionData light = new CompositionData("L", List.of(new ElementCount(0, 1)));
+        CompositionData heavy = new CompositionData("H", List.of(new ElementCount(1, 1)));
+        FluidContent mixed = new FluidContent(Map.of(light, 1.0, heavy, 1.0), 300.0);
+        BlockPos pos = new BlockPos(2, 64, 2);
+        LiquidView view = LiquidViewBuilder.build(table, Map.of(pos, mixed), Set.of(),
+                null, ignored -> 10.0, new LiquidEquilibriumCache(8));
+        LiquidView.Cell cell = view.cells().getFirst();
+        assertEquals(2, cell.phaseCount());
+        assertEquals(2, cell.layers().size());
+        assertEquals(cell.volume(), cell.layers().stream().mapToDouble(LiquidView.Layer::volume)
+                .sum(), 1.0e-9);
+        assertTrue(cell.layers().get(0).volume() > 0.0);
+        assertTrue(cell.layers().get(1).volume() > 0.0);
+        LiquidFieldPayload payload = new LiquidViewPayload(view).fieldPayload();
+        assertEquals(2, payload.cells().getFirst().layers().size());
+    }
 }

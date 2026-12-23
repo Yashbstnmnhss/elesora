@@ -18,9 +18,20 @@ public record LiquidView(List<Cell> cells) {
         return new LiquidView(List.of());
     }
 
+    public record Layer(double volume, int tint) {
+        public static final Codec<Layer> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.DOUBLE.fieldOf("volume").forGetter(Layer::volume),
+                Codec.INT.fieldOf("tint").forGetter(Layer::tint)
+        ).apply(instance, Layer::new));
+
+        public Layer {
+            volume = Math.max(0.0, Double.isFinite(volume) ? volume : 0.0);
+        }
+    }
+
     public record Cell(long packedPos, double volume, double fraction, int vanillaLevel,
                        boolean source, boolean aqueous, boolean hot, double waterLikeFraction,
-                       double temperature, int phaseCount, int tint) {
+                       double temperature, int phaseCount, int tint, List<Layer> layers) {
         public static final Codec<Cell> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.LONG.fieldOf("pos").forGetter(Cell::packedPos),
                 Codec.DOUBLE.fieldOf("volume").forGetter(Cell::volume),
@@ -32,7 +43,19 @@ public record LiquidView(List<Cell> cells) {
                 Codec.DOUBLE.fieldOf("water_like_fraction").forGetter(Cell::waterLikeFraction),
                 Codec.DOUBLE.fieldOf("temperature").forGetter(Cell::temperature),
                 Codec.INT.fieldOf("phase_count").forGetter(Cell::phaseCount),
-                Codec.INT.fieldOf("tint").forGetter(Cell::tint)
+                Codec.INT.fieldOf("tint").forGetter(Cell::tint),
+                Layer.CODEC.listOf().optionalFieldOf("layers", List.of()).forGetter(Cell::layers)
         ).apply(instance, Cell::new));
+
+        public Cell {
+            layers = List.copyOf(layers == null ? List.of() : layers);
+        }
+
+        public Cell(long packedPos, double volume, double fraction, int vanillaLevel,
+                    boolean source, boolean aqueous, boolean hot, double waterLikeFraction,
+                    double temperature, int phaseCount, int tint) {
+            this(packedPos, volume, fraction, vanillaLevel, source, aqueous, hot,
+                    waterLikeFraction, temperature, phaseCount, tint, List.of());
+        }
     }
 }

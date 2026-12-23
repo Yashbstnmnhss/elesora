@@ -5,15 +5,23 @@ import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.FluidRules;
+import com.agsl.elesora.materialize.liquid.LiquidCalibration;
+import com.agsl.elesora.materialize.liquid.LiquidProperties;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
+import com.agsl.elesora.materialize.liquid.equilibrium.InteractionModel;
+import com.agsl.elesora.materialize.liquid.equilibrium.LiquidEquilibrium;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
+import com.agsl.elesora.materialize.liquid.presentation.LiquidView;
+import com.agsl.elesora.materialize.liquid.presentation.LiquidViewBuilder;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.materialize.liquid.world.LiquidGeometry;
 import com.agsl.elesora.materialize.liquid.world.LiquidTransfer;
 import com.agsl.elesora.materialize.liquid.world.WaterSpecies;
 import com.agsl.elesora.materialize.liquid.world.WorldgenWaterBaseline;
 import com.agsl.elesora.materialize.liquid.world.WorldgenWaterInitializer;
+import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.client.Minecraft;
@@ -39,12 +47,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.material.Fluids;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -105,6 +114,13 @@ public final class FluidV1SceneProbe {
     private static boolean bucketPickupInput;
     private static boolean bucketPicked;
     private static boolean bucketClientRestored;
+    private static boolean layersPrepared;
+    private static boolean layersReady;
+    private static boolean layersCaptured;
+    private static volatile long layersTime;
+    private static volatile BlockPos layersPos;
+    private static FluidRules layersOriginalRules;
+    private static boolean layersRulesOverridden;
     private static boolean riverPrepared;
     private static boolean riverReady;
     private static boolean riverSynced;
@@ -288,7 +304,22 @@ public final class FluidV1SceneProbe {
                     minecraft.gameMode.setLocalMode(bucketOriginalClientMode);
                 }
             }
-            if (bucketPicked && !riverPrepared && gameTime >= bucketPickupTime + 4) {
+            if (bucketPicked && !layersPrepared && gameTime >= bucketPickupTime + 4) {
+                layersPrepared = true;
+                layersTime = gameTime;
+                server.execute(() -> prepareLayers(server.overworld()));
+            }
+            if (layersReady && layersPos != null && !layersCaptured
+                    && gameTime >= layersTime + 10) {
+                layersCaptured = true;
+                server.execute(() -> logLayers(server.overworld()));
+                logClientState(minecraft, "layers");
+                capture(minecraft, "fluid_v1_layers.png");
+            }
+            if (bucketPicked && !riverPrepared
+                    && (layersCaptured || (layersReady && layersPos == null)
+                    || gameTime >= layersTime + 30)
+                    && gameTime >= bucketPickupTime + 4) {
                 riverPrepared = true;
                 riverTime = gameTime;
                 server.execute(() -> prepareRiver(server.overworld(), server));
@@ -320,12 +351,18 @@ public final class FluidV1SceneProbe {
                 && naturalRiverCamera != null && !exited) {
             setCamera(minecraft, naturalRiverCamera.x, naturalRiverCamera.y,
                     naturalRiverCamera.z, naturalRiverPitch, naturalRiverYaw);
+        } else if (setupDone && layersReady && layersPos != null && !layersCaptured
+                && !exited) {
+            setCamera(minecraft, layersPos.getX() + 0.5, layersPos.getY() + 3.2,
+                    layersPos.getZ() - 4.2, 28.0F, 0.0F);
         } else if (setupDone && riverReady && riverOrigin != null && !exited) {
             setCamera(minecraft, riverOrigin.getX() + 8.5, riverOrigin.getY() + 12.0,
                     riverOrigin.getZ() - 10.0, 42.0F, 0.0F);
         }
         if (System.getenv("ELESORA_SCENE_EXIT") != null && ticks >= EXIT_TICK
                 && (bucketPicked || ticks >= EXIT_DEADLINE)
+                && (layersCaptured || (layersReady && layersPos == null)
+                || ticks >= EXIT_DEADLINE)
                 && (riverCaptured || ticks >= EXIT_DEADLINE)
                 && (naturalRiverCaptured || (naturalRiverReady && naturalRiverPos == null)
                 || ticks >= EXIT_DEADLINE)
@@ -941,6 +978,145 @@ public final class FluidV1SceneProbe {
         return total;
     }
 
+    private static void prepareLayers(ServerLevel level) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            layersPos = null;
+            layersReady = true;
+            Elesora.LOGGER.error("fluid v1 scene: layers missing table");
+            return;
+        }
+        LiquidCalibration.reset();
+        FluidRules.Interaction interaction = FluidRules.get().v1().interaction();
+        double critical = interaction.criticalChi();
+        CompositionData first = null;
+        CompositionData second = null;
+        double selectedChi = 0.0;
+        double selectedDensityGap = 0.0;
+        List<Element> elements = table.elements();
+        CompositionData fallbackFirst = null;
+        CompositionData fallbackSecond = null;
+        double fallbackGap = 0.0;
+        for (int i = 0; i < elements.size(); i++) {
+            CompositionData a = new CompositionData(elements.get(i).symbol() + "1",
+                    List.of(new ElementCount(i, 1)));
+            double densityA = LiquidProperties.of(table, a.counts()).density();
+            if (!(densityA > 0.0)) {
+                continue;
+            }
+            for (int j = i + 1; j < elements.size(); j++) {
+                CompositionData b = new CompositionData(elements.get(j).symbol() + "1",
+                        List.of(new ElementCount(j, 1)));
+                double densityB = LiquidProperties.of(table, b.counts()).density();
+                double gap = Math.abs(densityA - densityB);
+                if (!(densityB > 0.0) || gap < 1.0e-4) {
+                    continue;
+                }
+                if (gap > fallbackGap) {
+                    fallbackFirst = a;
+                    fallbackSecond = b;
+                    fallbackGap = gap;
+                }
+                double chi = InteractionModel.chi(table, a, b, 300.0, interaction);
+                if (!Double.isFinite(chi) || chi <= critical * 1.25 || chi <= selectedChi) {
+                    continue;
+                }
+                first = a;
+                second = b;
+                selectedChi = chi;
+                selectedDensityGap = gap;
+            }
+        }
+        if (first == null || second == null) {
+            if (fallbackFirst == null || fallbackSecond == null) {
+                layersPos = null;
+                layersReady = true;
+                Elesora.LOGGER.warn("fluid v1 scene: layers no pair critical={}", critical);
+                return;
+            }
+            first = fallbackFirst;
+            second = fallbackSecond;
+            selectedChi = 5.0;
+            selectedDensityGap = fallbackGap;
+            List<FluidRules.Interaction.Override> overrides = new ArrayList<>(interaction.overrides());
+            overrides.add(new FluidRules.Interaction.Override(first.formula(), second.formula(),
+                    selectedChi));
+            FluidRules.Interaction forced = new FluidRules.Interaction(interaction.gasConstant(),
+                    interaction.molarVolume(), List.copyOf(overrides), interaction.criticalChi());
+            FluidRules current = FluidRules.get();
+            layersOriginalRules = current;
+            layersRulesOverridden = true;
+            FluidRules.set(new FluidRules(current.axes(), current.flow(), current.motion(),
+                    current.buoyancy(), current.fall(), current.canSwim(), current.canDrown(),
+                    current.anchors(), current.sounds(), current.effects(), current.evaporation(),
+                    current.condensation(), current.phase(), current.reactions(), current.mixing(),
+                    current.immersion(), new FluidRules.V1(current.v1().world(), current.v1().trace(),
+                    current.v1().waterRole(), forced, current.v1().aqueous())));
+        }
+        BlockPos origin = center.offset(4, 0, -3);
+        BlockPos next = origin.south();
+        for (BlockPos cell : new BlockPos[]{origin, next}) {
+            level.setBlock(cell.below(), Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(cell, Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(cell.above(), Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(cell.west(), Blocks.BARRIER.defaultBlockState(), 2);
+            level.setBlock(cell.east(), Blocks.BARRIER.defaultBlockState(), 2);
+        }
+        level.setBlock(origin.north(), Blocks.BARRIER.defaultBlockState(), 2);
+        level.setBlock(next.south(), Blocks.BARRIER.defaultBlockState(), 2);
+        double total = LiquidGeometry.fullVolume();
+        double molarFirst = Math.max(1.0e-9, VolumeModel.molarVolume(table, first));
+        double molarSecond = Math.max(1.0e-9, VolumeModel.molarVolume(table, second));
+        double temperature = FluidRules.get().anchor("neutral").temperature();
+        FluidContent mixed = new FluidContent(Map.of(
+                first, total * 0.5 / molarFirst,
+                second, total * 0.5 / molarSecond), temperature);
+        LiquidEquilibrium.Result equilibrium = LiquidEquilibrium.solve(table, mixed,
+                FluidRules.get().v1().interaction());
+        FluidServerRuntime.commit(level, Map.of(origin, mixed, next, mixed));
+        layersPos = origin;
+        layersReady = true;
+        Elesora.LOGGER.info("fluid v1 scene: layers setup pair={}/{} chi={} densityGap={} "
+                        + "override={} phases={} pos={} state={} nextState={}",
+                first.formula(), second.formula(), selectedChi, selectedDensityGap,
+                layersRulesOverridden, equilibrium.phases().size(), origin,
+                level.getBlockState(origin), level.getBlockState(next));
+    }
+
+    private static void logLayers(ServerLevel level) {
+        ElementTable table = ElementTableHolder.get();
+        BlockPos pos = layersPos;
+        if (table == null || pos == null) {
+            return;
+        }
+        TreeMap<BlockPos, FluidContent> near = new TreeMap<>();
+        for (Map.Entry<BlockPos, FluidContent> entry : FluidServerRuntime.snapshot(level).entrySet()) {
+            BlockPos at = entry.getKey();
+            if (Math.abs(at.getX() - pos.getX()) <= 6 && Math.abs(at.getZ() - pos.getZ()) <= 6
+                    && Math.abs(at.getY() - pos.getY()) <= 6) {
+                near.put(at, entry.getValue());
+            }
+        }
+        LiquidView view = LiquidViewBuilder.build(table, near, Set.of(), null,
+                LiquidGeometry.forLevel(level));
+        for (LiquidView.Cell cell : view.cells()) {
+            if (cell.packedPos() != pos.asLong()) {
+                continue;
+            }
+            Elesora.LOGGER.info("fluid v1 scene: layers capture pos={} volume={} phases={} "
+                            + "layers={} state={}",
+                    pos, cell.volume(), cell.phaseCount(), cell.layers().size(),
+                    level.getBlockState(pos));
+            for (LiquidView.Layer layer : cell.layers()) {
+                Elesora.LOGGER.info("fluid v1 scene: layer volume={} tint=#{}",
+                        layer.volume(), Integer.toHexString(layer.tint()));
+            }
+            return;
+        }
+        Elesora.LOGGER.warn("fluid v1 scene: layers capture missing cell pos={} cells={}",
+                pos, view.cells().size());
+    }
+
     private static int riverBed(int index, int baseY) {
         if (index < 4) {
             return baseY + 3;
@@ -1346,6 +1522,10 @@ public final class FluidV1SceneProbe {
 
     private static void cleanup(ServerLevel level) {
         FluidServerRuntime.clear(level);
+        if (layersRulesOverridden && layersOriginalRules != null) {
+            FluidRules.set(layersOriginalRules);
+            layersRulesOverridden = false;
+        }
         Elesora.LOGGER.info("fluid v1 scene: cleanup status={}",
                 FluidServerRuntime.status(level));
     }

@@ -36,6 +36,11 @@ public record LiquidViewPayload(LiquidView view) implements CustomPacketPayload 
             buffer.writeDouble(cell.temperature());
             buffer.writeVarInt(cell.phaseCount());
             buffer.writeInt(cell.tint());
+            buffer.writeVarInt(cell.layers().size());
+            for (LiquidView.Layer layer : cell.layers()) {
+                buffer.writeDouble(layer.volume());
+                buffer.writeInt(layer.tint());
+            }
         }
     }
 
@@ -43,18 +48,24 @@ public record LiquidViewPayload(LiquidView view) implements CustomPacketPayload 
         int count = Math.max(0, buffer.readVarInt());
         List<LiquidView.Cell> cells = new ArrayList<>(Math.min(count, 65536));
         for (int index = 0; index < count; index++) {
-            cells.add(new LiquidView.Cell(
-                    buffer.readLong(),
-                    buffer.readDouble(),
-                    buffer.readDouble(),
-                    buffer.readVarInt(),
-                    buffer.readBoolean(),
-                    buffer.readBoolean(),
-                    buffer.readBoolean(),
-                    buffer.readDouble(),
-                    buffer.readDouble(),
-                    buffer.readVarInt(),
-                    buffer.readInt()));
+            long packedPos = buffer.readLong();
+            double volume = buffer.readDouble();
+            double fraction = buffer.readDouble();
+            int vanillaLevel = buffer.readVarInt();
+            boolean source = buffer.readBoolean();
+            boolean aqueous = buffer.readBoolean();
+            boolean hot = buffer.readBoolean();
+            double waterLikeFraction = buffer.readDouble();
+            double temperature = buffer.readDouble();
+            int phaseCount = buffer.readVarInt();
+            int tint = buffer.readInt();
+            int layerCount = Math.max(0, buffer.readVarInt());
+            List<LiquidView.Layer> layers = new ArrayList<>(Math.min(layerCount, 1024));
+            for (int layer = 0; layer < layerCount; layer++) {
+                layers.add(new LiquidView.Layer(buffer.readDouble(), buffer.readInt()));
+            }
+            cells.add(new LiquidView.Cell(packedPos, volume, fraction, vanillaLevel, source,
+                    aqueous, hot, waterLikeFraction, temperature, phaseCount, tint, layers));
         }
         return new LiquidView(cells);
     }
@@ -63,12 +74,21 @@ public record LiquidViewPayload(LiquidView view) implements CustomPacketPayload 
         List<LiquidFieldPayload.Cell> cells = new ArrayList<>(view.cells().size());
         for (LiquidView.Cell cell : view.cells()) {
             BlockPos pos = BlockPos.of(cell.packedPos());
-            float volume = (float) Math.max(0.0, Math.min(1.0, cell.volume()));
-            int tint = cell.tint();
-            List<LiquidFieldPayload.Layer> layers = volume > 0.0F
-                    ? List.of(new LiquidFieldPayload.Layer(volume, tint)) : List.of();
+            double rawVolume = Double.isFinite(cell.volume()) ? Math.max(0.0, cell.volume()) : 0.0;
+            double scale = rawVolume > 1.0 ? 1.0 / rawVolume : 1.0;
+            float volume = (float) Math.min(1.0, rawVolume);
+            List<LiquidFieldPayload.Layer> layers = new ArrayList<>();
+            for (LiquidView.Layer layer : cell.layers()) {
+                float height = (float) (layer.volume() * scale);
+                if (height > 0.0F) {
+                    layers.add(new LiquidFieldPayload.Layer(height, layer.tint()));
+                }
+            }
+            if (layers.isEmpty() && volume > 0.0F) {
+                layers.add(new LiquidFieldPayload.Layer(volume, cell.tint()));
+            }
             cells.add(new LiquidFieldPayload.Cell(pos.getX(), pos.getY(), pos.getZ(),
-                    volume, tint, layers, cell.aqueous()));
+                    volume, cell.tint(), List.copyOf(layers), cell.aqueous()));
         }
         return new LiquidFieldPayload(List.copyOf(cells));
     }
