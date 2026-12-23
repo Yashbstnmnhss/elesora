@@ -193,14 +193,16 @@ public final class FluidBucketCompat {
             return InteractionResult.PASS;
         }
         FluidServerRuntime.commit(level, Map.of(target, next));
-        ItemStack result;
-        if (split.remaining().empty()) {
-            result = new ItemStack(spec.emptyBucket());
-        } else {
-            result = new ItemStack(spec.waterBucket());
-            result.set(ElesoraComponents.CONTENT_CELL.get(), toCell(table, split.remaining()));
+        if (!player.hasInfiniteMaterials()) {
+            ItemStack result;
+            if (split.remaining().empty()) {
+                result = new ItemStack(spec.emptyBucket());
+            } else {
+                result = new ItemStack(spec.waterBucket());
+                result.set(ElesoraComponents.CONTENT_CELL.get(), toCell(table, split.remaining()));
+            }
+            replaceHeld(player, hand, held, result);
         }
-        replaceHeld(player, hand, held, result);
         playSound(level, target, "bucket_empty");
         return InteractionResult.CONSUME;
     }
