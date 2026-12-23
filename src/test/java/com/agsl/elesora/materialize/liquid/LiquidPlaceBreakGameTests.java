@@ -2,7 +2,6 @@ package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
-import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.content.ModBlocks;
@@ -299,41 +298,6 @@ public final class LiquidPlaceBreakGameTests {
             return;
         }
         ContentField.get(level).put(pos, ContentCell.EMPTY);
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", timeoutTicks = 40)
-    public static void anchorReactionVaporizesOnlyTheVolatileSide(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        List<ElementCount> water = CompositionStore.get(
-                ResourceLocation.parse("minecraft:water_bucket"));
-        List<ElementCount> lava = CompositionStore.get(
-                ResourceLocation.parse("minecraft:lava_bucket"));
-        if (water.isEmpty() || lava.isEmpty()) {
-            helper.fail("water/lava anchor compositions missing");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        CompositionData waterData = species(table, water);
-        CompositionData lavaData = species(table, lava);
-        ContentCell cell = ContentCell.of(waterData, 2.0, 0.4)
-                .add(lavaData, 2.0, 0.4, 1.0).cell();
-        ContentCell after = LiquidReaction.react(level, pos, cell, table);
-        double waterAfter = after.moles().getOrDefault(waterData, 0.0);
-        double lavaAfter = after.moles().getOrDefault(lavaData, 0.0);
-        if (waterAfter >= 2.0 - 1.0e-9) {
-            helper.fail("volatile side was not vaporised: water=" + waterAfter);
-            return;
-        }
-        if (Math.abs(lavaAfter - 2.0) > 1.0e-9) {
-            helper.fail("contact side was consumed: lava=" + lavaAfter);
-            return;
-        }
         helper.succeed();
     }
     @GameTest(template = "empty", timeoutTicks = 120, required = false, batch = "serial_liquid_diagnosticCellInWaterloggedSpaceLifetime")

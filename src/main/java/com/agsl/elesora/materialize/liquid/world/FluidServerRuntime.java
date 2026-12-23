@@ -394,6 +394,12 @@ public final class FluidServerRuntime {
                     }
                 }
             }
+            Set<BlockPos> reacted = LiquidAnchorReaction.tick(level, table, state.data);
+            if (!reacted.isEmpty()) {
+                state.viewDirty = true;
+                LiquidLevelProjection.project(level, table, world, state.managed,
+                        reacted, state.primaryWater, state.waterLikeSpecies);
+            }
         }
         if (state.viewDirty && level.getGameTime() % 2L == 0L) {
             syncAll(level, state);

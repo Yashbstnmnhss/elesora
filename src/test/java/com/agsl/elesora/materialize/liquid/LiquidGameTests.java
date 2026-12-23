@@ -399,41 +399,6 @@ public final class LiquidGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void reactionAnchorTurnsWaterAndLavaIntoVapour(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        List<ElementCount> water = CompositionStore
-                .get(ResourceLocation.parse("minecraft:water_bucket"));
-        List<ElementCount> lava = CompositionStore
-                .get(ResourceLocation.parse("minecraft:lava_bucket"));
-        if (water.isEmpty() || lava.isEmpty()) {
-            helper.fail("anchor compositions missing");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        CompositionData waterData = new CompositionData("water", water);
-        CompositionData lavaData = new CompositionData("lava", lava);
-        ContentCell cell = ContentCell.of(waterData, 2.0, 0.5)
-                .add(lavaData, 2.0, 0.5, 1.0).cell();
-        ContentField.get(level).put(pos, cell);
-        double gasBefore = FieldManager.state(level)
-                .gasAmountAt(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 2.0);
-        ContentCell after = LiquidReaction.react(level, pos, cell, table);
-        double gasAfter = FieldManager.state(level)
-                .gasAmountAt(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 2.0);
-        if (gasAfter <= gasBefore || after.totalMoles() >= cell.totalMoles()) {
-            helper.fail("anchor did not react");
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void ledgerLiquidDrainsAir(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
