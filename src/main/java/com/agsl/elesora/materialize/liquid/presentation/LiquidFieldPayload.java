@@ -28,6 +28,7 @@ public record LiquidFieldPayload(List<Cell> cells) implements CustomPacketPayloa
                         buffer.writeInt(layer.tint());
                     }
                     buffer.writeBoolean(cell.water());
+                    buffer.writeBoolean(cell.hot());
                 }
             }, buffer -> {
                 int count = buffer.readVarInt();
@@ -43,7 +44,8 @@ public record LiquidFieldPayload(List<Cell> cells) implements CustomPacketPayloa
                     for (int layer = 0; layer < layerCount; layer++) {
                         layers.add(new Layer(buffer.readFloat(), buffer.readInt()));
                     }
-                cells.add(new Cell(x, y, z, volume, tint, List.copyOf(layers), buffer.readBoolean()));
+                cells.add(new Cell(x, y, z, volume, tint, List.copyOf(layers),
+                        buffer.readBoolean(), buffer.readBoolean()));
                 }
                 return new LiquidFieldPayload(List.copyOf(cells));
             });
@@ -53,9 +55,14 @@ public record LiquidFieldPayload(List<Cell> cells) implements CustomPacketPayloa
         return TYPE;
     }
 
-    public record Cell(int x, int y, int z, float volume, int tint, List<Layer> layers, boolean water) {
+    public record Cell(int x, int y, int z, float volume, int tint, List<Layer> layers,
+                       boolean water, boolean hot) {
         public Cell(int x, int y, int z, float volume, int tint, List<Layer> layers) {
-            this(x, y, z, volume, tint, layers, false);
+            this(x, y, z, volume, tint, layers, false, false);
+        }
+
+        public Cell(int x, int y, int z, float volume, int tint, List<Layer> layers, boolean water) {
+            this(x, y, z, volume, tint, layers, water, false);
         }
     }
 

@@ -9,6 +9,7 @@ import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
+import com.agsl.elesora.materialize.liquid.world.LiquidAnchorReaction;
 import com.agsl.elesora.materialize.liquid.world.FluidWorldMetadata;
 import com.agsl.elesora.materialize.liquid.world.FluidWorldSavedData;
 import com.agsl.elesora.materialize.liquid.world.LiquidGeometry;
@@ -103,7 +104,7 @@ public final class FluidV1ReactionGameTests {
             reactant.add(totalAmount(level, water));
             productGas.add(gasMoles(level, gasPos));
             for (int tick = 0; tick < 20; tick++) {
-                FluidServerRuntime.tick(level);
+                LiquidAnchorReaction.tick(level, table, data);
                 reactant.add(totalAmount(level, water));
                 productGas.add(gasMoles(level, gasPos));
             }
@@ -220,7 +221,7 @@ public final class FluidV1ReactionGameTests {
                     water, waterBefore, lava, lavaBefore), 300.0);
             data.commit(Map.of(pos, mixed));
             for (int tick = 0; tick < 20; tick++) {
-                FluidServerRuntime.tick(level);
+                LiquidAnchorReaction.tick(level, table, data);
             }
             FluidContent after = FluidServerRuntime.cell(level, pos);
             double waterRemaining = after.amounts().getOrDefault(water, 0.0);

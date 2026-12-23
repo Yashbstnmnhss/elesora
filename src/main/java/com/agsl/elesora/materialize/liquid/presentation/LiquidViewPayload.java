@@ -88,7 +88,7 @@ public record LiquidViewPayload(LiquidView view) implements CustomPacketPayload 
                 layers.add(new LiquidFieldPayload.Layer(volume, cell.tint()));
             }
             cells.add(new LiquidFieldPayload.Cell(pos.getX(), pos.getY(), pos.getZ(),
-                    volume, cell.tint(), List.copyOf(layers), cell.aqueous()));
+                    volume, cell.tint(), List.copyOf(layers), cell.aqueous(), cell.hot()));
         }
         return new LiquidFieldPayload(List.copyOf(cells));
     }

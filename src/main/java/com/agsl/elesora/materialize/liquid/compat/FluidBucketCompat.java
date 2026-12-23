@@ -207,9 +207,9 @@ public final class FluidBucketCompat {
                 return InteractionResult.CONSUME;
             }
             target = pos;
-        } else if (canReceive(level, table, pos)) {
+        } else if (canPourInto(level, table, pos)) {
             target = pos;
-        } else if (face != null && canReceive(level, table, pos.relative(face))) {
+        } else if (face != null && canPourInto(level, table, pos.relative(face))) {
             target = pos.relative(face);
         }
         if (target == null) {
@@ -218,28 +218,20 @@ public final class FluidBucketCompat {
             }
             return InteractionResult.PASS;
         }
-        BlockState state = level.getBlockState(target);
-        double capacity = LiquidGeometry.capacity(state, level, target);
-        FluidContent current = FluidServerRuntime.cell(level, target);
-        double free = capacity - VolumeModel.volume(table, current);
-        double movable = Math.min(VolumeModel.volume(table, bucketContent), free);
-        if (!(movable > 1.0e-12)) {
-            return CauldronWater.isWaterCauldron(state) ? InteractionResult.CONSUME
-                    : InteractionResult.PASS;
+        double before = VolumeModel.volume(table, bucketContent);
+        FluidContent remaining = FluidServerRuntime.place(level, target, bucketContent);
+        double placed = before - VolumeModel.volume(table, remaining);
+        if (!(placed > 1.0e-12)) {
+            return CauldronWater.isWaterCauldron(level.getBlockState(target))
+                    ? InteractionResult.CONSUME : InteractionResult.PASS;
         }
-        LiquidTransfer.Split split = LiquidTransfer.split(table, bucketContent, movable);
-        FluidContent next = LiquidTransfer.credit(table, current, split.portion(), capacity);
-        if (next == null) {
-            return InteractionResult.PASS;
-        }
-        FluidServerRuntime.commit(level, Map.of(target, next));
         if (!player.hasInfiniteMaterials()) {
             ItemStack result;
-            if (split.remaining().empty()) {
+            if (remaining.empty()) {
                 result = new ItemStack(spec.emptyBucket());
             } else {
                 result = new ItemStack(spec.waterBucket());
-                result.set(ElesoraComponents.CONTENT_CELL.get(), toCell(table, split.remaining()));
+                result.set(ElesoraComponents.CONTENT_CELL.get(), toCell(table, remaining));
             }
             replaceHeld(player, hand, held, result);
         }
@@ -274,6 +266,14 @@ public final class FluidBucketCompat {
         replaceHeld(player, hand, held, result);
         playSound(level, pos, "bucket_fill");
         return InteractionResult.CONSUME;
+    }
+
+    private static boolean canPourInto(ServerLevel level, ElementTable table, BlockPos pos) {
+        if (level == null || pos == null || table == null || !level.hasChunkAt(pos)
+                || level.isOutsideBuildHeight(pos)) {
+            return false;
+        }
+        return LiquidGeometry.capacity(level.getBlockState(pos), level, pos) > 0.0;
     }
 
     private static boolean canReceive(ServerLevel level, ElementTable table, BlockPos pos) {

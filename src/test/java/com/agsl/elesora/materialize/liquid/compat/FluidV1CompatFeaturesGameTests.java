@@ -20,6 +20,10 @@ import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.materialize.liquid.world.FluidWorldMetadata;
 import com.agsl.elesora.materialize.liquid.world.FluidWorldSavedData;
 import com.agsl.elesora.materialize.liquid.world.LiquidGeometry;
+import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
+import com.agsl.elesora.materialize.liquid.presentation.LiquidView;
+import com.agsl.elesora.materialize.liquid.presentation.LiquidViewBuilder;
+import com.agsl.elesora.materialize.liquid.presentation.LiquidViewPayload;
 import com.agsl.elesora.materialize.liquid.world.LiquidWorld;
 import com.agsl.elesora.materialize.liquid.world.WaterSpecies;
 import com.agsl.elesora.materialize.liquid.world.WorldgenWaterBaseline;
@@ -36,10 +40,12 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.BubbleColumnBlock;
 import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.PointedDripstoneBlock;
@@ -734,6 +740,145 @@ public final class FluidV1CompatFeaturesGameTests {
                 level.setBlock(unique.get(index), originals.get(index), 2);
             }
         }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void bucketPourOnFullSurfaceSpillsWithoutLoss(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        List<BlockPos> touched = box(pos);
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos blockPos : touched) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(136L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : touched) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            for (BlockPos open : List.of(pos, pos.north(), pos.east(), pos.above(), pos.above(2))) {
+                level.setBlock(open, Blocks.AIR.defaultBlockState(), 2);
+            }
+            level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 2);
+            FluidContent full = WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                    LiquidGeometry.fullVolume());
+            FluidServerRuntime.commit(level, Map.of(pos, full));
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+            var result = FluidBucketCompat.use(level, pos, player, InteractionHand.MAIN_HAND,
+                    Direction.UP);
+            FluidContent targetAfter = FluidServerRuntime.cell(level, pos);
+            double spilled = 0.0;
+            for (Direction direction : Direction.values()) {
+                spilled += VolumeModel.volume(table,
+                        FluidServerRuntime.cell(level, pos.relative(direction)));
+            }
+            double total = VolumeModel.volume(table, targetAfter) + spilled;
+            if (result != net.minecraft.world.InteractionResult.CONSUME
+                    || player.getMainHandItem().getItem() != Items.BUCKET
+                    || Math.abs(total - 2.0) > 1.0e-6) {
+                helper.fail("pour on full surface did not spill conservatively result=" + result
+                        + " hand=" + player.getMainHandItem() + " total=" + total
+                        + " spilled=" + spilled);
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void lavaWaterContactUsesCoolingConversionData(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        CompositionData lava = WaterSpecies.fromItem(
+                ResourceLocation.parse("minecraft:lava_bucket"), table);
+        if (table == null || water.empty() || lava.empty()) {
+            helper.fail("water or lava species missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos waterPos = pos.east();
+        List<BlockPos> touched = box(pos);
+        touched.addAll(box(waterPos));
+        List<BlockPos> unique = touched.stream().distinct().toList();
+        List<BlockState> originals = new ArrayList<>(unique.size());
+        for (BlockPos blockPos : unique) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(137L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : unique) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            for (BlockPos open : List.of(pos, waterPos)) {
+                level.setBlock(open, Blocks.AIR.defaultBlockState(), 2);
+                level.setBlock(open.below(), Blocks.STONE.defaultBlockState(), 2);
+            }
+            FluidContent hot = WorldgenWaterBaseline.sourceCell(table, lava, 1300.0,
+                    LiquidGeometry.fullVolume());
+            FluidContent cool = WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                    LiquidGeometry.fullVolume());
+            FluidServerRuntime.commit(level, Map.of(pos, hot, waterPos, cool));
+            BlockState cooled = level.getBlockState(pos);
+            if (FluidServerRuntime.cell(level, pos).empty() == false
+                    || cooled.isAir() || cooled.getBlock() instanceof LiquidBlock
+                    || FluidServerRuntime.cell(level, waterPos).empty()) {
+                helper.fail("lava/water cooling mismatch state=" + cooled
+                        + " hotCell=" + FluidServerRuntime.cell(level, pos)
+                        + " waterCell=" + FluidServerRuntime.cell(level, waterPos));
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < unique.size(); index++) {
+                level.setBlock(unique.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void hotCellPayloadCarriesHotFlagForRenderer(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        CompositionData lava = WaterSpecies.fromItem(
+                ResourceLocation.parse("minecraft:lava_bucket"), table);
+        if (table == null || water.empty() || lava.empty()) {
+            helper.fail("water or lava species missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        FluidContent hot = WorldgenWaterBaseline.sourceCell(table, lava, 1300.0,
+                LiquidGeometry.fullVolume());
+        LiquidView view = LiquidViewBuilder.build(table, Map.of(pos, hot), Set.of(water),
+                water, LiquidGeometry.forLevel(level));
+        List<LiquidFieldPayload.Cell> cells = new LiquidViewPayload(view).fieldPayload().cells();
+        if (cells.size() != 1 || !cells.getFirst().hot()) {
+            helper.fail("hot liquid payload missing hot flag: " + cells);
+            return;
+        }
+        helper.succeed();
     }
 
     private static List<BlockPos> box(BlockPos center) {

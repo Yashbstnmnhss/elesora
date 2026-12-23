@@ -45,6 +45,12 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class LiquidFieldRenderer {
     private static final ResourceLocation STILL =
             ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block/fluid_still_cool");
+    private static final ResourceLocation STILL_HOT =
+            ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block/fluid_still_hot");
+    private static final ResourceLocation FLOW_COOL =
+            ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block/fluid_flow_cool");
+    private static final ResourceLocation FLOW_HOT =
+            ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block/fluid_flow_hot");
     private static final ResourceLocation WATER_STILL =
             ResourceLocation.withDefaultNamespace("block/water_still");
     private static final ResourceLocation WATER_FLOW =
@@ -61,6 +67,9 @@ public final class LiquidFieldRenderer {
     private static TextureAtlasSprite sprite;
     private static TextureAtlasSprite sideSprite;
     private static TextureAtlasSprite stillSprite;
+    private static TextureAtlasSprite stillHotSprite;
+    private static TextureAtlasSprite flowCoolSprite;
+    private static TextureAtlasSprite flowHotSprite;
     private static TextureAtlasSprite waterSprite;
     private static TextureAtlasSprite waterFlowSprite;
 
@@ -77,9 +86,13 @@ public final class LiquidFieldRenderer {
         if (level == null) {
             return;
         }
-        if (stillSprite == null || waterSprite == null || waterFlowSprite == null) {
+        if (stillSprite == null || stillHotSprite == null || flowCoolSprite == null
+                || flowHotSprite == null || waterSprite == null || waterFlowSprite == null) {
             var atlas = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS);
             stillSprite = atlas.apply(STILL);
+            stillHotSprite = atlas.apply(STILL_HOT);
+            flowCoolSprite = atlas.apply(FLOW_COOL);
+            flowHotSprite = atlas.apply(FLOW_HOT);
             waterSprite = atlas.apply(WATER_STILL);
             waterFlowSprite = atlas.apply(WATER_FLOW);
         }
@@ -105,17 +118,18 @@ public final class LiquidFieldRenderer {
             BlockPos pos = new BlockPos(cell.x(), cell.y(), cell.z());
             BlockState state = level.getBlockState(pos);
             VoxelShape shape = state.getShape(level, pos);
-            sprite = cell.water() ? waterSprite : stillSprite;
-            float cellAlpha = cell.water() ? 1.0F : 0.55F;
+            boolean hot = cell.hot();
+            sprite = hot ? stillHotSprite : cell.water() ? waterSprite : stillSprite;
+            float cellAlpha = cell.water() || hot ? 1.0F : 0.75F;
             if (shape.isEmpty() && !state.hasProperty(BlockStateProperties.WATERLOGGED)) {
                 if (state.isAir() || state.getBlock() instanceof LiquidBlock
                         && !(state.getBlock() instanceof SubstanceLiquidBlock)) {
-                    light = LevelRenderer.getLightColor(level, pos);
+                    light = hot ? LightTexture.FULL_BRIGHT : LevelRenderer.getLightColor(level, pos);
                     freeLiquid(consumer, poseStack.last(), level, pos, cell, cellAlpha);
                 }
                 continue;
             }
-            light = LevelRenderer.getLightColor(level, pos);
+            light = hot ? LightTexture.FULL_BRIGHT : LevelRenderer.getLightColor(level, pos);
             int tint = cell.tint();
             boolean waterloggable = state.hasProperty(BlockStateProperties.WATERLOGGED)
                     && !(state.getBlock() instanceof LiquidBlock);
@@ -148,7 +162,8 @@ public final class LiquidFieldRenderer {
                         if (to - from <= 1.0e-6) {
                             continue;
                         }
-                        int color = waterTint(level, pos, layer.tint(), cell.water());
+                        int color = hot ? hotTint()
+                                : waterTint(level, pos, layer.tint(), cell.water());
                         float red = ((color >> 16) & 0xFF) / 255.0F;
                         float green = ((color >> 8) & 0xFF) / 255.0F;
                         float blue = (color & 0xFF) / 255.0F;
@@ -186,7 +201,7 @@ public final class LiquidFieldRenderer {
                 boolean uppermost = index == layers.size() - 1;
                 List<Integer> rims = uppermost ? rims(layers, index, cellVolume)
                         : List.of();
-                int color = layer.tint();
+                int color = hot ? hotTint() : layer.tint();
                 float red = ((color >> 16) & 0xFF) / 255.0F;
                 float green = ((color >> 8) & 0xFF) / 255.0F;
                 float blue = (color & 0xFF) / 255.0F;
@@ -218,11 +233,12 @@ public final class LiquidFieldRenderer {
         double bottom = 0.0;
         double volume = Math.max(1.0e-6, cell.volume());
         double displayVolume = LiquidFieldState.displayVolume(pos, cell.volume());
+        boolean hot = cell.hot();
         double ceiling = cell.water() ? WATER_SURFACE : 1.0;
-        double totalTop = cell.water()
-                ? LiquidVolume.renderSurfaceHeight(displayVolume)
-                : Math.min(ceiling, Math.max(0.0, displayVolume));
+        double totalTop = Math.min(ceiling,
+                LiquidVolume.renderSurfaceHeight(displayVolume));
         double scale = totalTop / volume;
+        boolean bottomOpen = freeBottom(level, pos);
         int[] sideModes = {
                 sideMode(level, pos.north()),
                 sideMode(level, pos.south()),
@@ -237,22 +253,23 @@ public final class LiquidFieldRenderer {
             float blue = (color & 0xFF) / 255.0F;
             double[] flat = {1.0, 1.0, 1.0, 1.0};
             freeBox(consumer, pose, pos, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0,
-                    red, green, blue, alpha, List.of(), flat, null, false, true);
+                    red, green, blue, alpha, List.of(), flat, null, false, true, false, false);
             return;
         }
         for (int index = 0; index < layers.size(); index++) {
             var layer = layers.get(index);
             double top = Math.min(ceiling, bottom + layer.height() * scale);
-            int color = waterTint(level, pos, layer.tint(), cell.water());
+            int color = hot ? hotTint() : waterTint(level, pos, layer.tint(), cell.water());
             float red = ((color >> 16) & 0xFF) / 255.0F;
             float green = ((color >> 8) & 0xFF) / 255.0F;
             float blue = (color & 0xFF) / 255.0F;
             boolean uppermost = index == layers.size() - 1;
             List<Integer> rims = uppermost ? rims(layers, index, volume) : List.of();
             double[] corners = corners(level, pos, top, bottom, ceiling);
+            boolean drawBottom = index == 0 && bottom <= 1.0e-9 && bottomOpen;
             freeBox(consumer, pose, pos, 0.0, 0.0, 1.0, 1.0, bottom, top - bottom, ceiling,
                     red, green, blue, alpha, rims, corners, sideModes,
-                    !coveredAbove, cell.water());
+                    !coveredAbove, cell.water(), hot, drawBottom);
             bottom = top;
         }
     }
@@ -269,10 +286,48 @@ public final class LiquidFieldRenderer {
                 && state.getValue(BlockStateProperties.WATERLOGGED)) {
             return 1;
         }
-        if (state.isAir() || state.getShape(level, pos).isEmpty()) {
+        if (state.isAir()) {
             return 0;
         }
-        return 2;
+        var shape = state.getShape(level, pos);
+        if (shape.isEmpty()) {
+            return 0;
+        }
+        if (!fullCube(shape)) {
+            return 0;
+        }
+        return state.isSolidRender(level, pos) ? 2 : 3;
+    }
+
+    private static boolean fullCube(VoxelShape shape) {
+        var boxes = shape.toAabbs();
+        if (boxes.size() != 1) {
+            return false;
+        }
+        AABB box = boxes.getFirst();
+        return box.minX <= 1.0e-4 && box.minY <= 1.0e-4 && box.minZ <= 1.0e-4
+                && box.maxX >= 1.0 - 1.0e-4 && box.maxY >= 1.0 - 1.0e-4
+                && box.maxZ >= 1.0 - 1.0e-4;
+    }
+
+    private static int hotTint() {
+        return FluidRules.get().anchor("hot").tint();
+    }
+
+    private static boolean freeBottom(ClientLevel level, BlockPos pos) {
+        BlockPos below = pos.below();
+        if (!level.hasChunkAt(below)) {
+            return true;
+        }
+        if (LiquidFieldState.cellAt(below) != null) {
+            return false;
+        }
+        BlockState state = level.getBlockState(below);
+        if (state.getBlock() instanceof LiquidBlock
+                && !(state.getBlock() instanceof SubstanceLiquidBlock)) {
+            return false;
+        }
+        return state.isAir() || state.getShape(level, below).isEmpty();
     }
 
     private static double waterTop(ClientLevel level, BlockPos pos) {
@@ -357,7 +412,7 @@ public final class LiquidFieldRenderer {
                                 double bottom, double height, double ceiling,
                                 float red, float green, float blue, float alpha,
                                 List<Integer> rims, double[] corners, int[] sideModes,
-                                boolean drawTop, boolean water) {
+                                boolean drawTop, boolean water, boolean hot, boolean drawBottom) {
         if (height <= 1.0e-4) {
             return;
         }
@@ -385,49 +440,67 @@ public final class LiquidFieldRenderer {
                         red, green, blue, alpha, rims);
             }
         }
-        TextureAtlasSprite savedSide = sideSprite;
-        if (water) {
-            sideSprite = waterFlowSprite;
+        if (drawBottom) {
+            quad(consumer, pose, pos,
+                    minX, bottom, maxZ,
+                    maxX, bottom, maxZ,
+                    maxX, bottom, minZ,
+                    minX, bottom, minZ,
+                    0.0F, -1.0F, 0.0F, red, green, blue, alpha);
         }
-        float shade = water ? 0.92F : SIDE_SHADE;
+        TextureAtlasSprite savedSide = sideSprite;
+        sideSprite = hot ? flowHotSprite : water ? waterFlowSprite : flowCoolSprite;
+        float shade = water || hot ? 0.92F : SIDE_SHADE;
         float sideRed = red * shade;
         float sideGreen = green * shade;
         float sideBlue = blue * shade;
-        boolean northOpen = sideModes == null || sideModes[0] == 0;
-        boolean southOpen = sideModes == null || sideModes[1] == 0;
-        boolean westOpen = sideModes == null || sideModes[2] == 0;
-        boolean eastOpen = sideModes == null || sideModes[3] == 0;
-        if (northOpen && Math.max(nw, ne) > bottom + 0.002) {
-            quad(consumer, pose, pos,
-                    minX, bottom, minZ,
-                    maxX, bottom, minZ,
-                    maxX, ne, minZ,
-                    minX, nw, minZ,
-                    0.0F, 0.0F, -1.0F, sideRed, sideGreen, sideBlue, alpha);
+        int northMode = sideModes == null ? 0 : sideModes[0];
+        int southMode = sideModes == null ? 0 : sideModes[1];
+        int westMode = sideModes == null ? 0 : sideModes[2];
+        int eastMode = sideModes == null ? 0 : sideModes[3];
+        double northZ = northMode == 3 ? minZ + 0.001 : minZ;
+        double southZ = southMode == 3 ? maxZ - 0.001 : maxZ;
+        double westX = westMode == 3 ? minX + 0.001 : minX;
+        double eastX = eastMode == 3 ? maxX - 0.001 : maxX;
+        if (northMode == 0 || northMode == 3) {
+            if (Math.max(nw, ne) > bottom + 0.002) {
+                quad(consumer, pose, pos,
+                        minX, bottom, northZ,
+                        maxX, bottom, northZ,
+                        maxX, ne, northZ,
+                        minX, nw, northZ,
+                        0.0F, 0.0F, -1.0F, sideRed, sideGreen, sideBlue, alpha);
+            }
         }
-        if (southOpen && Math.max(sw, se) > bottom + 0.002) {
-            quad(consumer, pose, pos,
-                    maxX, bottom, maxZ,
-                    minX, bottom, maxZ,
-                    minX, sw, maxZ,
-                    maxX, se, maxZ,
-                    0.0F, 0.0F, 1.0F, sideRed, sideGreen, sideBlue, alpha);
+        if (southMode == 0 || southMode == 3) {
+            if (Math.max(sw, se) > bottom + 0.002) {
+                quad(consumer, pose, pos,
+                        maxX, bottom, southZ,
+                        minX, bottom, southZ,
+                        minX, sw, southZ,
+                        maxX, se, southZ,
+                        0.0F, 0.0F, 1.0F, sideRed, sideGreen, sideBlue, alpha);
+            }
         }
-        if (westOpen && Math.max(nw, sw) > bottom + 0.002) {
-            quad(consumer, pose, pos,
-                    minX, bottom, maxZ,
-                    minX, bottom, minZ,
-                    minX, nw, minZ,
-                    minX, sw, maxZ,
-                    -1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
+        if (westMode == 0 || westMode == 3) {
+            if (Math.max(nw, sw) > bottom + 0.002) {
+                quad(consumer, pose, pos,
+                        westX, bottom, maxZ,
+                        westX, bottom, minZ,
+                        westX, nw, minZ,
+                        westX, sw, maxZ,
+                        -1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
+            }
         }
-        if (eastOpen && Math.max(ne, se) > bottom + 0.002) {
-            quad(consumer, pose, pos,
-                    maxX, bottom, minZ,
-                    maxX, bottom, maxZ,
-                    maxX, se, maxZ,
-                    maxX, ne, minZ,
-                    1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
+        if (eastMode == 0 || eastMode == 3) {
+            if (Math.max(ne, se) > bottom + 0.002) {
+                quad(consumer, pose, pos,
+                        eastX, bottom, minZ,
+                        eastX, bottom, maxZ,
+                        eastX, se, maxZ,
+                        eastX, ne, minZ,
+                        1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
+            }
         }
         sideSprite = savedSide;
     }
@@ -619,6 +692,9 @@ public final class LiquidFieldRenderer {
         }
         BlockState neighborState = level.getBlockState(neighborPos);
         if (neighborState.isAir() || neighborState.getBlock() instanceof LiquidBlock) {
+            return false;
+        }
+        if (!neighborState.isSolidRender(level, neighborPos)) {
             return false;
         }
         double sampleX = direction == Direction.WEST ? 0.999
@@ -868,40 +944,60 @@ public final class LiquidFieldRenderer {
         double ox = pos.getX();
         double oy = pos.getY();
         double oz = pos.getZ();
-        double vScale = 1.0;
-        if (Math.abs(ny) < 0.5) {
-            double vertical = Math.max(Math.abs(yb - ya), Math.abs(yc - yd));
-            vScale = Math.max(0.05, Math.min(1.0, vertical));
+        TextureAtlasSprite tex = sideSprite == null ? sprite : sideSprite;
+        float u0 = tex.getU0();
+        float u1 = tex.getU1();
+        float v0 = tex.getV0();
+        float v1 = tex.getV1();
+        double[] xs = {xa, xb, xc, xd};
+        double[] ys = {ya, yb, yc, yd};
+        double[] zs = {za, zb, zc, zd};
+        float[] us = new float[4];
+        float[] vs = new float[4];
+        for (int index = 0; index < 4; index++) {
+            double along;
+            double vertical;
+            if (Math.abs(ny) >= 0.5) {
+                along = xs[index];
+                vertical = zs[index];
+            } else if (Math.abs(nx) >= 0.5) {
+                along = zs[index];
+                vertical = ys[index];
+            } else {
+                along = xs[index];
+                vertical = ys[index];
+            }
+            us[index] = u0 + (u1 - u0) * clamp01(along);
+            vs[index] = v0 + (v1 - v0) * clamp01(vertical);
         }
         emit(consumer, pose, xa + ox, ya + oy, za + oz, xb + ox, yb + oy, zb + oz,
                 xc + ox, yc + oy, zc + oz, xd + ox, yd + oy, zd + oz,
-                nx, ny, nz, red, green, blue, alpha, (float) vScale);
+                nx, ny, nz, red, green, blue, alpha, us, vs);
+    }
+
+    private static float clamp01(double value) {
+        return (float) Math.max(0.0, Math.min(1.0, value));
     }
 
     private static void emit(VertexConsumer consumer, PoseStack.Pose pose,
                              double xa, double ya, double za, double xb, double yb, double zb,
                              double xc, double yc, double zc, double xd, double yd, double zd,
                              float nx, float ny, float nz, float red, float green, float blue,
-                             float alpha, float vScale) {
-        TextureAtlasSprite tex = sideSprite == null ? sprite : sideSprite;
-        float u0 = tex.getU0();
-        float u1 = tex.getU1();
-        float v0 = tex.getV0();
-        float v1 = v0 + (tex.getV1() - v0) * vScale;
+                             float alpha, float[] us, float[] vs) {
         consumer.addVertex(pose, (float) xa, (float) ya, (float) za)
-                .setColor(red, green, blue, alpha).setUv(u0, v1)
+                .setColor(red, green, blue, alpha).setUv(us[0], vs[0])
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
                 .setNormal(pose, nx, ny, nz);
         consumer.addVertex(pose, (float) xb, (float) yb, (float) zb)
-                .setColor(red, green, blue, alpha).setUv(u1, v1)
+                .setColor(red, green, blue, alpha).setUv(us[1], vs[1])
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
                 .setNormal(pose, nx, ny, nz);
         consumer.addVertex(pose, (float) xc, (float) yc, (float) zc)
-                .setColor(red, green, blue, alpha).setUv(u1, v0)
+                .setColor(red, green, blue, alpha).setUv(us[2], vs[2])
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
                 .setNormal(pose, nx, ny, nz);
         consumer.addVertex(pose, (float) xd, (float) yd, (float) zd)
-                .setColor(red, green, blue, alpha).setUv(u0, v0)
+                .setColor(red, green, blue, alpha).setUv(us[3], vs[3])
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
                 .setNormal(pose, nx, ny, nz);
     }

@@ -111,7 +111,7 @@ public final class LiquidFieldState {
             }
             double elapsed = Math.max(0.0, Math.min(0.25, (now - entry.updatedAt) / 1.0e9));
             entry.updatedAt = now;
-            double alpha = 1.0 - Math.exp(-elapsed * 16.0);
+            double alpha = 1.0 - Math.exp(-elapsed * 6.0);
             entry.value += (target - entry.value) * alpha;
             if (Math.abs(target - entry.value) < 1.0e-5) {
                 entry.value = target;

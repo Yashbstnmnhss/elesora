@@ -778,7 +778,8 @@ public final class LiquidFieldManager {
             }
             cells.add(new LiquidFieldPayload.Cell(pos.getX(), pos.getY(), pos.getZ(),
                     (float) cell.volume(), tint, List.copyOf(layers),
-                    LiquidEntitySupport.anchoredWater(level, cell)));
+                    LiquidEntitySupport.anchoredWater(level, cell),
+                    LiquidProbe.properties(level, pos).hot()));
         }
         LiquidFieldPayload payload = new LiquidFieldPayload(List.copyOf(cells));
         PacketDistributor.sendToPlayer(player, payload);

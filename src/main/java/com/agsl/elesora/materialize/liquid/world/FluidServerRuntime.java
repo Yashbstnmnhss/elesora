@@ -5,6 +5,7 @@ import com.agsl.elesora.materialize.liquid.ContentLedger;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.compat.ConcreteCompat;
 import com.agsl.elesora.materialize.liquid.compat.FireCompat;
+import com.agsl.elesora.materialize.liquid.compat.LavaCompat;
 import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
@@ -445,6 +446,9 @@ public final class FluidServerRuntime {
                         ConcreteCompat.hardenAround(level, changed);
                     }
                 }
+                if (LavaCompat.tick(level, table, step.changedPositions()) > 0) {
+                    state.viewDirty = true;
+                }
             }
             if (PressureCompat.tick(level, table, state.data) > 0) {
                 state.viewDirty = true;
@@ -490,7 +494,102 @@ public final class FluidServerRuntime {
                     ConcreteCompat.hardenAround(level, pos);
                 }
             }
+            if (LavaCompat.tick(level, table, next.keySet()) > 0) {
+                state.viewDirty = true;
+            }
         }
+    }
+
+    public static boolean clearCell(ServerLevel level, BlockPos pos) {
+        State state = level == null ? null : ACTIVE.get(level);
+        if (state == null || pos == null || state.data.world().cell(pos).empty()) {
+            return false;
+        }
+        ElementTable table = ElementTableHolder.get();
+        state.data.commit(Map.of(pos.immutable(), FluidContent.EMPTY));
+        state.viewDirty = true;
+        if (table != null) {
+            LiquidLevelProjection.project(level, table, state.data.world(), state.managed,
+                    Set.of(pos.immutable()), state.primaryWater, state.waterLikeSpecies);
+        }
+        return true;
+    }
+
+    public static FluidContent place(ServerLevel level, BlockPos pos, FluidContent content) {
+        State state = level == null ? null : ACTIVE.get(level);
+        ElementTable table = ElementTableHolder.get();
+        if (state == null || pos == null || table == null || content == null || content.empty()) {
+            return content == null ? FluidContent.EMPTY : content;
+        }
+        FluidContent remaining = content;
+        Map<BlockPos, FluidContent> changes = new TreeMap<>();
+        java.util.List<BlockPos> candidates = new java.util.ArrayList<>();
+        candidates.add(pos.immutable());
+        BlockState targetState = level.getBlockState(pos);
+        boolean spill = !LiquidGeometry.sealed(targetState)
+                && LiquidGeometry.capacity(targetState, level, pos)
+                >= LiquidGeometry.fullVolume() - 1.0e-9;
+        if (spill) {
+            for (Direction direction : SPILL_ORDER) {
+                candidates.add(pos.relative(direction).immutable());
+            }
+        }
+        for (BlockPos candidate : candidates) {
+            if (remaining.empty()) {
+                break;
+            }
+            if (!level.hasChunkAt(candidate) || level.isOutsideBuildHeight(candidate)) {
+                continue;
+            }
+            BlockState stateAt = level.getBlockState(candidate);
+            if (!candidate.equals(pos) && LiquidGeometry.sealed(stateAt)) {
+                continue;
+            }
+            double capacity = LiquidGeometry.capacity(stateAt, level, candidate);
+            if (!(capacity > 0.0)) {
+                continue;
+            }
+            FluidContent current = changes.getOrDefault(candidate,
+                    state.data.world().cell(candidate));
+            if (stateAt.getBlock() instanceof LiquidBlock
+                    && !(stateAt.getBlock() instanceof SubstanceLiquidBlock)
+                    && current.empty()) {
+                continue;
+            }
+            double free = capacity - VolumeModel.volume(table, current);
+            if (!(free > 1.0e-9)) {
+                continue;
+            }
+            double movable = Math.min(VolumeModel.volume(table, remaining), free);
+            if (!(movable > 1.0e-12)) {
+                continue;
+            }
+            LiquidTransfer.Split split = LiquidTransfer.split(table, remaining, movable);
+            if (split.portion().empty()) {
+                continue;
+            }
+            FluidContent next = LiquidTransfer.credit(table, current, split.portion(), capacity);
+            if (next == null) {
+                continue;
+            }
+            changes.put(candidate, next);
+            remaining = split.remaining();
+        }
+        if (!changes.isEmpty()) {
+            state.data.commit(changes);
+            state.viewDirty = true;
+            LiquidLevelProjection.project(level, table, state.data.world(), state.managed,
+                    changes.keySet(), state.primaryWater, state.waterLikeSpecies);
+            for (BlockPos changed : changes.keySet()) {
+                if (!state.data.world().cell(changed).empty()) {
+                    ConcreteCompat.hardenAround(level, changed);
+                }
+            }
+            if (LavaCompat.tick(level, table, changes.keySet()) > 0) {
+                state.viewDirty = true;
+            }
+        }
+        return remaining;
     }
 
     public static boolean spill(ServerLevel level, BlockPos pos, FluidContent content) {
