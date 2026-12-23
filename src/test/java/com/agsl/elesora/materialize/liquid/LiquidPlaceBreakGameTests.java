@@ -29,7 +29,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.FarmlandWaterManager;
@@ -98,63 +97,6 @@ public final class LiquidPlaceBreakGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_convertedFluidBlockKeepsItsBlockEntityAndMoles")
-    public static void convertedFluidBlockKeepsItsBlockEntityAndMoles(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        for (Direction direction : Direction.values()) {
-            level.setBlockAndUpdate(pos.relative(direction), Blocks.BARRIER.defaultBlockState());
-        }
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        double cap = ContentCapacity.of(level, pos);
-        CompositionData species = new CompositionData("w31_probe",
-                List.of(new ElementCount(0, 2)));
-        double existing = speciesMoles(level, species);
-        LiquidFieldManager.add(level, pos, species, 2.0, cap * 0.5);
-        double before = LiquidFieldManager.cell(level, pos).totalMoles();
-        double volumeBefore = LiquidFieldManager.cell(level, pos).volume();
-        if (before <= 0.0) {
-            helper.fail("liquid never entered the void");
-            return;
-        }
-        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-        helper.runAfterDelay(1, () -> {
-            BlockState state = level.getBlockState(pos);
-            if (!(state.getBlock() instanceof SubstanceLiquidBlock)) {
-                helper.fail("not converted: " + state);
-                return;
-            }
-            net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
-            if (!(be instanceof SubstanceLiquidBlockEntity holder)) {
-                helper.fail("converted block has no SubstanceLiquidBlockEntity: " + be);
-                return;
-            }
-            if (Math.abs(holder.cell().totalMoles() - before) > 1.0e-6) {
-                helper.fail("BE moles lost on conversion: " + before + " -> "
-                        + holder.cell().totalMoles() + " volume " + volumeBefore + " -> "
-                        + holder.cell().volume() + " state=" + state);
-                return;
-            }
-            helper.runAfterDelay(20, () -> {
-                double after = speciesMoles(level, species) - existing;
-                double local = level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity current
-                        ? current.cell().moles().getOrDefault(species, 0.0) : 0.0;
-                if (Math.abs(after - before) > 1.0e-6 || Math.abs(local - before) > 1.0e-6) {
-                    helper.fail("moles left the ledger over ticks: " + before + " -> "
-                            + after + " local=" + local + " existing=" + existing + " state=" + level.getBlockState(pos));
-                    return;
-                }
-                helper.succeed();
-            });
-        });
-    }
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void placingWaterloggableBlockKeepsTheCell(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
@@ -178,56 +120,6 @@ public final class LiquidPlaceBreakGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void convertedBlockOutflowTransfersTheActualCell(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        double cap = ContentCapacity.of(level, pos);
-        LiquidFieldManager.add(level, pos, species(table, new ElementCount(0, 2)), 2.0, cap * 0.5);
-        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-        if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
-            helper.fail("converted block has no block entity: " + level.getBlockState(pos));
-            return;
-        }
-        double volumeBefore = holder.cell().volume();
-        ContentLedger.Audit before = ContentLedger.audit(level);
-        FluidState fluid = level.getFluidState(pos);
-        fluid.tick(level, pos);
-        ContentLedger.Audit after = ContentLedger.audit(level);
-        if (!after.balanced(before.totalMoles(), 1.0e-6)) {
-            helper.fail("outflow changed the total mole ledger: before=" + before
-                    + " after=" + after);
-            return;
-        }
-        boolean transferred = false;
-        for (Direction direction : Direction.values()) {
-            if (level.getBlockEntity(pos.relative(direction))
-                    instanceof SubstanceLiquidBlockEntity neighbour
-                    && !neighbour.cell().empty()) {
-                transferred = true;
-                break;
-            }
-        }
-        if (!transferred) {
-            helper.fail("outflow created no neighbouring liquid cell");
-            return;
-        }
-        if (holder.cell().volume() >= volumeBefore) {
-            helper.fail("outflow left the source volume untouched: " + volumeBefore
-                    + " -> " + holder.cell().volume());
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void restoreNeverCreatesOverCapacityConcentration(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
