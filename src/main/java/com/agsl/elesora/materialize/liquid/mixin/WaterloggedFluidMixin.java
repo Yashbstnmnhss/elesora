@@ -1,7 +1,6 @@
 package com.agsl.elesora.materialize.liquid.mixin;
 
 import com.agsl.elesora.materialize.liquid.ContentField;
-import com.agsl.elesora.materialize.liquid.NativeLiquidBridge;
 import com.agsl.elesora.materialize.liquid.Reservoir;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.materialize.liquid.world.WorldgenWaterInitializer;
@@ -28,10 +27,6 @@ public abstract class WaterloggedFluidMixin {
             if (WorldgenWaterInitializer.isMainFluid(state)) {
                 callback.cancel();
             }
-            return;
-        }
-        if (level instanceof ServerLevel server && NativeLiquidBridge.tick(server, pos)) {
-            callback.cancel();
             return;
         }
         if (level instanceof ServerLevel server && Reservoir.tickLegacy(server, pos, state)) {

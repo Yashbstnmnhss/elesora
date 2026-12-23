@@ -44,7 +44,6 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
         LiquidProperties previous = CURRENT.get();
         CURRENT.set(LiquidProbe.properties(level, pos));
         try {
-            NativeLiquidBridge.contact(server, pos);
             BlockPos below = pos.below();
             if (!server.isOutsideBuildHeight(below) && server.hasChunkAt(below)
                     && LiquidGravity.queueSource(server, pos, source)) {

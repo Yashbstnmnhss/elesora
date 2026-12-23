@@ -7,7 +7,6 @@
     "WaterloggedFluidMixin",
     "BoatLiquidMixin",
     "EntityLiquidMixin",
-    "LevelLiquidProjectionMixin",
     "NativeLiquidPickupMixin",
     "LayeredCauldronBlockMixin",
     "CauldronBlockMixin",

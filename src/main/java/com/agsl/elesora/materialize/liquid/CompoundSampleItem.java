@@ -4,7 +4,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.materialize.PlayerFluidExchange;
-import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.binding.CompositionData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -32,9 +31,6 @@ public class CompoundSampleItem extends Item implements ContentCarrier {
         if (context.getItemInHand().getCount() != 1 || !server.hasChunkAt(pos)
                 || context.getItemInHand().has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             return InteractionResult.FAIL;
-        }
-        if (!FluidServerRuntime.active(server)) {
-            NativeLiquidBridge.prepareInteraction(server, pos);
         }
         if (server.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity) {
             return PlayerFluidExchange.fromBlock(server, server.getChunkAt(pos), context.getPlayer(),

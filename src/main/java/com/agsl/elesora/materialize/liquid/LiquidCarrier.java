@@ -24,9 +24,6 @@ public final class LiquidCarrier {
         if (stack.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             return InteractionResult.FAIL;
         }
-        if (!FluidServerRuntime.active(level)) {
-            NativeLiquidBridge.prepareInteraction(level, pos);
-        }
         ContentCell cell = level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
                 ? holder.cell() : LiquidAccess.cell(level, pos);
         if (cell.empty()) {
@@ -75,7 +72,6 @@ public final class LiquidCarrier {
             }
             left = LiquidAccess.insert(level, pos, cell);
         } else {
-            NativeLiquidBridge.prepareInteraction(level, pos);
             boolean reservoir = Reservoir.entryAt(level, pos) != null;
             boolean injected = reservoir && Reservoir.inject(level, pos, cell);
             if (!injected && (reservoir || !LiquidAccess.canHold(level, pos))) {

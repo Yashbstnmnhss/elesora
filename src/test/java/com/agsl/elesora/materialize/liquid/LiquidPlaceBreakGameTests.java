@@ -377,45 +377,6 @@ public final class LiquidPlaceBreakGameTests {
         }
         return total;
     }
-    @GameTest(template = "empty", timeoutTicks = 60, batch = "liquid_mixed_diffusion")
-    public static void diffusionConservesEachSpecies(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER).above(30);
-        ElementTable table = ElementTableHolder.get();
-        CompositionData a = species(table, new ElementCount(0, 3));
-        CompositionData b = species(table, new ElementCount(1, 3));
-        BlockState fluid = ModFluids.SUBSTANCE.get().defaultFluidState().createLegacyBlock();
-        level.setBlockAndUpdate(pos, fluid);
-        level.setBlockAndUpdate(pos.east(), fluid);
-        try {
-            SubstanceLiquidBlockEntity first = (SubstanceLiquidBlockEntity) level.getBlockEntity(pos);
-            SubstanceLiquidBlockEntity second = (SubstanceLiquidBlockEntity) level.getBlockEntity(pos.east());
-            first.setCell(new ContentCell(0.6, Map.of(a, 3.0, b, 1.0)));
-            second.setCell(ContentCell.of(b, 2.0, 0.95));
-            first.diffuse(level);
-            if (!second.cell().moles().containsKey(a)) {
-                helper.fail("no diffusion occurred");
-                return;
-            }
-            for (CompositionData species : List.of(a, b)) {
-                double total = first.cell().moles().getOrDefault(species, 0.0)
-                        + second.cell().moles().getOrDefault(species, 0.0);
-                if (Math.abs(total - 3.0) > 1.0e-9) {
-                    helper.fail("diffusion changed species amount to " + total);
-                    return;
-                }
-            }
-            if (Math.abs(first.cell().volume() + second.cell().volume() - 1.55) > 1.0e-9) {
-                helper.fail("diffusion changed total volume");
-                return;
-            }
-        } finally {
-            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-            level.setBlockAndUpdate(pos.east(), Blocks.AIR.defaultBlockState());
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 60, batch = "liquid_irrigation")
     public static void irrigationFollowsTheMediumAndEndsWhenRemoved(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

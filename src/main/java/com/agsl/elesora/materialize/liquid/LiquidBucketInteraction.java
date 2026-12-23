@@ -169,7 +169,6 @@ public final class LiquidBucketInteraction {
     private static InteractionResult pour(ServerLevel level, BlockPos pos, Player player,
                                           InteractionHand hand, ResourceLocation heldId,
                                           ContainerView.Content content) {
-        NativeLiquidBridge.prepareInteraction(level, pos);
         if (!canPour(level, pos)) {
             return InteractionResult.PASS;
         }
@@ -223,7 +222,6 @@ public final class LiquidBucketInteraction {
 
     private static InteractionResult fill(ServerLevel level, BlockPos pos, Player player,
                                           InteractionHand hand, ResourceLocation shellId) {
-        NativeLiquidBridge.prepareInteraction(level, pos);
         List<ResourceLocation> candidates = ContainerView.itemsForShell(shellId, "fluid");
         if (candidates.isEmpty()) {
             return InteractionResult.PASS;

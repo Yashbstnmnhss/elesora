@@ -1,9 +1,6 @@
 package com.agsl.elesora.materialize.liquid;
 
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import com.agsl.elesora.content.ElesoraComponents;
-import com.agsl.elesora.content.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.server.level.ServerLevel;
@@ -39,26 +36,6 @@ public class SubstanceLiquidBlock extends LiquidBlock implements EntityBlock {
             LiquidCellIndex.supportChanged(server, pos);
         }
         super.neighborChanged(state, level, pos, block, fromPos, isMoving);
-    }
-
-    @Override
-    public <T extends BlockEntity> BlockEntityTicker<T>
-    getTicker(Level level, BlockState state,
-              BlockEntityType<T> type) {
-        if (level.isClientSide || type != ModBlockEntities.SUBSTANCE.get()) {
-            return null;
-        }
-        return (tickLevel, pos, tickState, blockEntity) -> {
-            if (!(blockEntity instanceof SubstanceLiquidBlockEntity holder)) {
-                return;
-            }
-            if (tickLevel.getGameTime() % 20L != Math.floorMod(pos.asLong(), 20L)) {
-                return;
-            }
-            if (tickLevel instanceof ServerLevel server) {
-                holder.diffuse(server);
-            }
-        };
     }
 
     @Override

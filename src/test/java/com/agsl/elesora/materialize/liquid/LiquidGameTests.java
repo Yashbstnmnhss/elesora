@@ -6,7 +6,6 @@ import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.content.ModFluids;
-import com.agsl.elesora.content.ModItems;
 import com.agsl.elesora.materialize.liquid.world.WaterSpecies;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -564,13 +563,6 @@ public final class LiquidGameTests {
         if (level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder) {
             holder.setContent(new CompositionData("test", counts), properties);
         }
-    }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void compoundSampleFillsAndPoursBack(GameTestHelper helper) {
-        carrierFillsAndPoursBack(helper,
-                com.agsl.elesora.content.ModItems.COMPOUND_SAMPLE.get(),
-                "compound_sample");
     }
 
     private static void carrierFillsAndPoursBack(GameTestHelper helper,
@@ -1201,44 +1193,6 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_blockEntityRelaxConservesLedger")
-    public static void blockEntityRelaxConservesLedger(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        ReservoirBody.clear();
-        ReservoirHeat.clear(level);
-        FieldManager.clearGas(level);
-        ContentField.get(level).clear();
-        List<ElementCount> counts = List.of(new ElementCount(0, 4));
-        placePartial(level, pos, counts, LiquidProperties.of(table, counts, 4800.0));
-        if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
-            helper.fail("missing liquid block entity");
-            return;
-        }
-        HeatLedger.Report before = HeatLedger.report(level);
-        if (before.cells() <= 0.0) {
-            helper.fail("block entity cell missing from ledger");
-            return;
-        }
-        double beforeTemperature = holder.cell().temperature();
-        holder.diffuse(level);
-        HeatLedger.Report after = HeatLedger.report(level);
-        if (holder.cell().temperature() >= beforeTemperature) {
-            helper.fail("block entity cell did not relax");
-            return;
-        }
-        if (!ledgerConserved(before.total(), after.total())) {
-            helper.fail("block entity relax broke ledger: " + before + " -> " + after
-                    + " cell " + beforeTemperature + " -> " + holder.cell().temperature());
-            return;
-        }
-        helper.succeed();
-    }
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void heatLedgerTracksLatentHeat(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

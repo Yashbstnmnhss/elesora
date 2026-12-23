@@ -710,7 +710,6 @@ public final class LiquidFieldManager {
             return;
         }
         for (BlockPos center : centers) {
-            NativeLiquidBridge.refreshNativeProjection(level, center);
         }
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
             if (player.level() != level) {
