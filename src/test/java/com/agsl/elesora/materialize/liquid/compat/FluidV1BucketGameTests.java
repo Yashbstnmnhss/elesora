@@ -135,6 +135,151 @@ public final class FluidV1BucketGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1Bucket")
+    public static void creativeBucketPourKeepsBucketAndPlacedWater(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos target = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> touched = new ArrayList<>();
+        touched.add(target);
+        touched.add(target.below());
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            touched.add(target.relative(direction));
+        }
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos pos : touched) {
+            originals.add(level.getBlockState(pos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(103L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            level.setBlock(target.below(), Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(target, Blocks.AIR.defaultBlockState(), 2);
+            for (Direction direction : Direction.Plane.HORIZONTAL) {
+                level.setBlock(target.relative(direction), Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            Player player = helper.makeMockPlayer(GameType.CREATIVE);
+            player.getAbilities().instabuild = true;
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+            InteractionResult result = FluidBucketCompat.use(level, target, player,
+                    InteractionHand.MAIN_HAND, Direction.UP);
+            if (result != InteractionResult.CONSUME) {
+                helper.fail("creative pour did not consume interaction: " + result);
+                return;
+            }
+            if (player.getItemInHand(InteractionHand.MAIN_HAND).getItem() != Items.WATER_BUCKET) {
+                helper.fail("creative pour consumed water bucket: "
+                        + player.getItemInHand(InteractionHand.MAIN_HAND));
+                return;
+            }
+            for (int tick = 0; tick < 10; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            double volume = VolumeModel.volume(table, FluidServerRuntime.cell(level, target));
+            if (Math.abs(volume - LiquidGeometry.fullVolume()) > 1.0e-6) {
+                helper.fail("creative poured water vanished: volume=" + volume
+                        + " state=" + level.getBlockState(target));
+                return;
+            }
+            if (!(level.getBlockState(target).getBlock() instanceof LiquidBlock)) {
+                helper.fail("creative poured water not projected: " + level.getBlockState(target));
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1Bucket")
+    public static void creativeBucketOnOpenFloorSpreadsAndConservesVolume(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos target = helper.absolutePos(new BlockPos(3, 2, 3));
+        List<BlockPos> touched = new ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                touched.add(target.offset(dx, 0, dz));
+                touched.add(target.offset(dx, -1, dz));
+                if (Math.abs(dx) == 2 || Math.abs(dz) == 2) {
+                    touched.add(target.offset(dx, 1, dz));
+                }
+            }
+        }
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos pos : touched) {
+            originals.add(level.getBlockState(pos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(104L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    level.setBlock(target.offset(dx, -1, dz), Blocks.STONE.defaultBlockState(), 2);
+                    level.setBlock(target.offset(dx, 0, dz), Blocks.AIR.defaultBlockState(), 2);
+                    if (Math.abs(dx) == 2 || Math.abs(dz) == 2) {
+                        level.setBlock(target.offset(dx, 1, dz), Blocks.BARRIER.defaultBlockState(), 2);
+                    }
+                }
+            }
+            Player player = helper.makeMockPlayer(GameType.CREATIVE);
+            player.getAbilities().instabuild = true;
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+            InteractionResult result = FluidBucketCompat.use(level, target, player,
+                    InteractionHand.MAIN_HAND, Direction.UP);
+            if (result != InteractionResult.CONSUME) {
+                helper.fail("creative floor pour did not consume interaction: " + result);
+                return;
+            }
+            for (int tick = 0; tick < 20; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            double total = 0.0;
+            int cells = 0;
+            for (var entry : FluidServerRuntime.snapshot(level).entrySet()) {
+                double volume = VolumeModel.volume(table, entry.getValue());
+                if (volume > 0.0) {
+                    total += volume;
+                    if (level.getBlockState(entry.getKey()).getBlock() instanceof LiquidBlock) {
+                        cells++;
+                    }
+                }
+            }
+            if (Math.abs(total - LiquidGeometry.fullVolume()) > 1.0e-6
+                    || cells < 2 || VolumeModel.volume(table,
+                    FluidServerRuntime.cell(level, target)) <= 0.0) {
+                helper.fail("creative floor water vanished or unprojected: total=" + total
+                        + " cells=" + cells);
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1Bucket")
     public static void bucketPourFlowsOffPillarAndConservesVolume(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         CompositionData water = WaterSpecies.fromRules();
