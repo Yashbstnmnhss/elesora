@@ -1,7 +1,6 @@
 package com.agsl.elesora.materialize;
 
 import com.agsl.elesora.Elesora;
-import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -29,6 +28,11 @@ public final class FluidV1CheckpointGameTests {
         if (loaded == null || loaded.gas() == null || loaded.heat() == null
                 || loaded.environment() == null) {
             helper.fail("checkpoint save/load lost gas or heat ledger");
+            return;
+        }
+        if (saved.getInt("version") != 3 || saved.contains("field")
+                || saved.contains("reservoirs")) {
+            helper.fail("v1 checkpoint still contains legacy field/reservoir sections: " + saved);
             return;
         }
         helper.succeed();

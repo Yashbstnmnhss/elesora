@@ -2,7 +2,7 @@ package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.materialize.FluidCheckpoint;
+import com.agsl.elesora.materialize.LegacyLiquidStorage;
 import com.agsl.elesora.materialize.FluidPart;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -134,7 +134,7 @@ public final class ContentField extends FluidPart {
         if (current != null) {
             return current;
         }
-        ContentField field = FluidCheckpoint.get(level).field();
+        ContentField field = LegacyLiquidStorage.get(level).field();
         ACTIVE.put(level, field);
         return field;
     }

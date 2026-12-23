@@ -3,10 +3,14 @@ package com.agsl.elesora.materialize;
 import net.minecraft.world.level.saveddata.SavedData;
 
 public abstract class FluidPart extends SavedData {
-    private FluidCheckpoint owner;
+    private SavedData owner;
 
     final void attach(FluidCheckpoint checkpoint) {
-        owner = checkpoint;
+        attach((SavedData) checkpoint);
+    }
+
+    public final void attach(SavedData parent) {
+        owner = parent;
         super.setDirty(false);
     }
 

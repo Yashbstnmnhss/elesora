@@ -1,10 +1,8 @@
 package com.agsl.elesora.materialize;
 
 import com.agsl.elesora.materialize.gas.engine.GasSavedData;
-import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.ContentLedger;
 import com.agsl.elesora.materialize.liquid.HeatLedger;
-import com.agsl.elesora.materialize.liquid.ReservoirHeat;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
@@ -15,7 +13,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
@@ -149,8 +146,7 @@ class PlayerFluidExchangePerfTest {
         assertEquals(2L, id(at33, 0));
         assertEquals(33L, id(at33, 31));
 
-        var checkpoint = new FluidCheckpoint(new ContentField(), new ReservoirHeat(), new GasSavedData(),
-                new HeatLedger(), new ContentLedger());
+        var checkpoint = new FluidCheckpoint(new GasSavedData(), new HeatLedger(), new ContentLedger());
         CompoundTag sample = history(32);
         for (int i = 0; i < 1000; i++) {
             checkpoint.record("player-" + i, sample.copy());

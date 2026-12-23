@@ -10,7 +10,7 @@ import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.compound.ElementVariantKey;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
-import com.agsl.elesora.materialize.FluidCheckpoint;
+import com.agsl.elesora.materialize.LegacyLiquidStorage;
 import com.agsl.elesora.materialize.FluidPart;
 import com.agsl.elesora.thermo.PhaseResolver;
 import com.agsl.elesora.thermo.ThermoHolder;
@@ -286,7 +286,7 @@ public final class ReservoirHeat extends FluidPart {
     private final Set<String> stored = new HashSet<>();
 
     public static ReservoirHeat get(ServerLevel level) {
-        return FluidCheckpoint.get(level).reservoirs();
+        return LegacyLiquidStorage.get(level).reservoirs();
     }
 
     public static State state(ServerLevel level, ReservoirRules.Entry entry, BlockPos pos) {
