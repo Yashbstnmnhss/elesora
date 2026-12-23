@@ -384,15 +384,11 @@ public final class Reservoir {
             ReservoirBody.invalidate(level, source);
             return true;
         }
-        if (!fluid.isSource() && InfiniteWaterSupply.promoteLegacy(level, source)) {
-            return true;
-        }
-        boolean created = InfiniteWaterSupply.createAdjacent(level, source);
         boolean moved = releaseDown(level, source);
         if (!moved) {
             moved = releaseSides(level, source, entry, fluid);
         }
-        if (moved || created) {
+        if (moved) {
             level.scheduleTick(source, fluid.getType(), Math.max(1, fluid.getType().getTickDelay(level)));
         }
         return true;

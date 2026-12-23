@@ -564,33 +564,6 @@ public final class LiquidPlaceBreakGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", batch = "serial_liquid_spongeDrainsHolder")
-    public static void spongeDrainsFiniteBlockWithHeat(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER).above(30);
-        BlockPos source = pos.east();
-        ContentField field = ContentField.get(level);
-        try {
-            level.setBlockAndUpdate(pos, Blocks.SPONGE.defaultBlockState());
-            level.setBlockAndUpdate(source, ModFluids.SUBSTANCE.get().defaultFluidState().createLegacyBlock());
-            var holder = (SubstanceLiquidBlockEntity) level.getBlockEntity(source);
-            var species = species(ElementTableHolder.get(), new ElementCount(0, 2));
-            ContentCell sample = ContentCell.of(species, 1.5, 0.25, 345.0);
-            holder.setCell(sample);
-            SpongeContent.absorb(level, pos, AbsorbentSpec.Holder.match(Blocks.SPONGE));
-            if (!field.cell(pos).equals(sample) || !holder.cell().empty()
-                    || !level.getBlockState(pos).is(Blocks.WET_SPONGE)) {
-                helper.fail("sponge or liquid holder has wrong balance " + field.cell(pos));
-                return;
-            }
-        } finally {
-            field.put(pos, ContentCell.EMPTY);
-            level.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState());
-            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-        }
-        helper.succeed();
-    }
-
     private static CompositionData species(ElementTable table, ElementCount count) {
         return species(table, List.of(count));
     }

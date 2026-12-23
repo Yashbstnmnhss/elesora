@@ -55,7 +55,6 @@ public final class LiquidFieldTicker {
         for (BlockPos pos : contacts) {
             CONTACT_CURSOR.put(level, pos);
             if (level.hasChunkAt(pos)) {
-                InfiniteWaterSupply.tickField(level, pos);
                 NativeLiquidBridge.contact(level, pos);
             }
         }

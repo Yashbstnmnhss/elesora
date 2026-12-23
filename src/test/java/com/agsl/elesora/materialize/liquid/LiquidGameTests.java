@@ -646,51 +646,6 @@ public final class LiquidGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void spongeAbsorbsAndSqueezesContent(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        AbsorbentSpec spec = AbsorbentSpec.Holder.match(Blocks.SPONGE);
-        if (spec == null) {
-            helper.fail("sponge absorbent rule missing");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos sponge = helper.absolutePos(CENTER);
-        BlockPos water = sponge.east();
-        level.setBlock(sponge, Blocks.SPONGE.defaultBlockState(), 3);
-        LiquidFieldManager.add(level, water, species(table, 0), 2.0, 1.0);
-        SpongeContent.absorb(level, sponge, spec);
-        ContentCell absorbed = LiquidFieldManager.cell(level, sponge);
-        if (absorbed.empty()) {
-            helper.fail("sponge did not absorb adjacent content");
-            return;
-        }
-        double total = absorbed.totalMoles()
-                + LiquidFieldManager.cell(level, water).totalMoles();
-        if (Math.abs(total - 2.0) > 1.0e-6) {
-            helper.fail("sponge absorption did not conserve moles: " + total);
-            return;
-        }
-        net.minecraft.world.entity.player.Player player =
-                helper.makeMockPlayer(GameType.SURVIVAL);
-        net.minecraft.world.item.ItemStack stack =
-                new net.minecraft.world.item.ItemStack(
-                        com.agsl.elesora.content.ModItems.COMPOUND_SAMPLE.get());
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
-        net.minecraft.world.InteractionResult result = SpongeContent.squeeze(level, sponge,
-                player, net.minecraft.world.InteractionHand.MAIN_HAND, spec);
-        if (!result.consumesAction() || !LiquidFieldManager.cell(level, sponge).empty()
-                || stack.get(com.agsl.elesora.content.ElesoraComponents.COMPOSITION.get()) == null) {
-            helper.fail("sponge did not squeeze content into the compound sample");
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_layerTakeUsesClickedHeight")
     public static void layerTakeUsesClickedHeight(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

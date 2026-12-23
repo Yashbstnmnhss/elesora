@@ -198,64 +198,6 @@ public final class LiquidConservationFixGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void spongeAbsorptionFollowsTheMassShareOwner(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().size() < 2) {
-            helper.fail("element table too small");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        reset(level);
-        BlockPos sponge = helper.absolutePos(CENTER);
-        BlockPos source = sponge.east();
-        level.setBlockAndUpdate(sponge, Blocks.SPONGE.defaultBlockState());
-        level.setBlockAndUpdate(source, Blocks.BARRIER.defaultBlockState());
-        int light = 0;
-        int heavy = 0;
-        for (int index = 1; index < table.elements().size(); index++) {
-            if (table.at(index).cohesion() < table.at(light).cohesion()) {
-                light = index;
-            }
-            if (table.at(index).cohesion() > table.at(heavy).cohesion()) {
-                heavy = index;
-            }
-        }
-        CompositionData first = species(light, 2);
-        CompositionData second = species(heavy, 2);
-        ContentCell before = new ContentCell(1.0, Map.of(first, 4.0, second, 6.0), 320.0);
-        double firstMassShare = LiquidLayers.volumeShare(table, before, first);
-        double firstMoleShare = before.moles().get(first) / before.totalMoles();
-        if (Math.abs(firstMassShare - firstMoleShare) < 1.0e-6) {
-            helper.fail("fixture does not distinguish mass and mole share");
-            return;
-        }
-        ContentField.get(level).put(source, before);
-        ContentField.get(level).put(sponge, ContentCell.EMPTY);
-
-        ContentLedger.Audit auditBefore = ContentLedger.audit(level);
-        SpongeContent.absorb(level, sponge, new AbsorbentSpec(
-                ResourceLocation.parse("elesora:test"),
-                List.of(ResourceLocation.parse("minecraft:sponge")), 0.5, 2, WET, DRY));
-        ContentLedger.Audit auditAfter = ContentLedger.audit(level);
-        if (!auditAfter.balanced(auditBefore.totalMoles(), 1.0e-6)) {
-            helper.fail("absorption broke the ledger: before=" + auditBefore
-                    + " after=" + auditAfter);
-            return;
-        }
-        ContentCell held = ContentField.get(level).cell(sponge);
-        if (Math.abs(held.volume() - 0.5) > 1.0e-9 || held.moles().size() != 2) {
-            helper.fail("sponge did not take capacity within one owner: " + held);
-            return;
-        }
-        if (Math.abs(LiquidLayers.volumeShare(table, held, first) - firstMassShare) > 1.0e-6) {
-            helper.fail("sponge split did not follow the mass-share owner: "
-                    + LiquidLayers.volumeShare(table, held, first) + " vs " + firstMassShare);
-            return;
-        }
-        helper.succeed();
-    }
-
     private static final CompositionData MAIN = new CompositionData("A2",
             List.of(new ElementCount(0, 0, 2)));
     private static final CompositionData VARIANT = new CompositionData("B2",

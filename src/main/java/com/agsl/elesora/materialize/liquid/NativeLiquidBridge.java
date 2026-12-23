@@ -210,9 +210,7 @@ public final class NativeLiquidBridge {
             return true;
         }
         if (!before.getFluidState().isSource()) {
-            if (!InfiniteWaterSupply.promoteNative(level, pos)) {
-                level.scheduleTick(pos, fluid, Math.max(1, fluid.getTickDelay(level)));
-            }
+            level.scheduleTick(pos, fluid, Math.max(1, fluid.getTickDelay(level)));
             return true;
         }
         level.scheduleTick(pos, fluid, 1);

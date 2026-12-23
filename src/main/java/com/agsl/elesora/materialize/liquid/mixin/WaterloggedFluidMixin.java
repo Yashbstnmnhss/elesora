@@ -1,7 +1,6 @@
 package com.agsl.elesora.materialize.liquid.mixin;
 
 import com.agsl.elesora.materialize.liquid.ContentField;
-import com.agsl.elesora.materialize.liquid.InfiniteWaterSupply;
 import com.agsl.elesora.materialize.liquid.NativeLiquidBridge;
 import com.agsl.elesora.materialize.liquid.Reservoir;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
@@ -56,10 +55,6 @@ public abstract class WaterloggedFluidMixin {
             return;
         }
         if (level instanceof ServerLevel server && !ContentField.get(server).cell(pos).empty()) {
-            callback.cancel();
-            return;
-        }
-        if (level instanceof ServerLevel server && InfiniteWaterSupply.interceptNativeCreation(server, pos, fluid)) {
             callback.cancel();
         }
     }

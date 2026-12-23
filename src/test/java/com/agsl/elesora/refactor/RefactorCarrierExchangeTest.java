@@ -56,9 +56,10 @@ class RefactorCarrierExchangeTest {
     @Test
     void exchangeOwnsTheLiquidCellCoordination() throws IOException {
         String text = text(EXCHANGE);
-        assertTrue(text.contains("ContentField.get(level).put(pos, cell)"));
-        assertTrue(text.contains("ContentField.get(level).put(pos, ContentCell.EMPTY)"));
-        assertEquals(2, count(text, "LiquidFieldManager.sync(level, pos)"));
+        assertTrue(text.contains("LiquidAccess.put(level, pos, cell)"));
+        assertTrue(text.contains("LiquidAccess.put(level, pos, ContentCell.EMPTY)"));
+        assertFalse(text.contains("ContentField"));
+        assertFalse(text.contains("LiquidFieldManager"));
     }
 
     @Test

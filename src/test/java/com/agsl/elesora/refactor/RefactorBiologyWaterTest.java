@@ -37,7 +37,8 @@ class RefactorBiologyWaterTest {
     private static final Path LIQUID_FIELD_STATE =
             ROOT.resolve("presentation/client/LiquidFieldState.java");
     private static final Path CONTENT_FIELD = ROOT.resolve("materialize/liquid/ContentField.java");
-    private static final Path SPONGE = ROOT.resolve("materialize/liquid/SpongeContent.java");
+    private static final Path SPONGE = ROOT.resolve("materialize/liquid/compat/SpongeCompat.java");
+    private static final Path SPONGE_MIXIN = ROOT.resolve("materialize/liquid/mixin/SpongeBlockMixin.java");
     private static final Path BUCKET = ROOT.resolve("materialize/liquid/LiquidBucketInteraction.java");
 
     private static final CompositionData SPECIES =
@@ -134,11 +135,10 @@ class RefactorBiologyWaterTest {
     @Test
     void spongeLedgerIsWiredThroughPlaceAndRightClick() throws IOException {
         String sponge = text(SPONGE);
-        assertTrue(sponge.contains("public static void absorb"));
+        assertTrue(sponge.contains("public static boolean absorb"));
         assertTrue(sponge.contains("InteractionResult squeeze"));
-        String entry = text(ELESORA);
-        assertTrue(entry.contains("SpongeContent.absorb"));
-        assertTrue(entry.contains("SpongeContent.squeeze"));
+        assertTrue(text(SPONGE_MIXIN).contains("SpongeCompat.absorb"));
+        assertTrue(text(ELESORA).contains("SpongeCompat.squeeze"));
     }
 
     @Test

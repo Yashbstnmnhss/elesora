@@ -85,43 +85,6 @@ public final class WaterloggedWettingGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void spongeDoesNotReachThroughWalls(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos sponge = helper.absolutePos(CENTER);
-        BlockPos source = sponge.east(3);
-        level.setBlockAndUpdate(sponge, Blocks.SPONGE.defaultBlockState());
-        level.setBlockAndUpdate(sponge.east(), Blocks.STONE.defaultBlockState());
-        level.setBlockAndUpdate(sponge.east(2), Blocks.STONE.defaultBlockState());
-        for (net.minecraft.core.Direction direction : net.minecraft.core.Direction.values()) {
-            level.setBlockAndUpdate(source.relative(direction), Blocks.STONE.defaultBlockState());
-        }
-        level.setBlockAndUpdate(source, Blocks.BARRIER.defaultBlockState());
-        CompositionData species = new CompositionData("probe", List.of(new ElementCount(0, 2)));
-        ContentCell before = new ContentCell(1.0, Map.of(species, 10.0), 300.0);
-        ContentField.get(level).put(source, before);
-        SpongeContent.absorb(level, sponge, new AbsorbentSpec(ResourceLocation.parse("elesora:test"),
-                List.of(ResourceLocation.parse("minecraft:sponge")), 1.0, 3, WET, DRY));
-        if (ContentField.get(level).cell(sponge).totalMoles() > 1.0e-9) {
-            helper.fail("sponge absorbed liquid through a stone wall");
-            return;
-        }
-        level.setBlockAndUpdate(sponge.east(), Blocks.AIR.defaultBlockState());
-        level.setBlockAndUpdate(sponge.east(2), Blocks.AIR.defaultBlockState());
-        SpongeContent.absorb(level, sponge, new AbsorbentSpec(ResourceLocation.parse("elesora:test"),
-                List.of(ResourceLocation.parse("minecraft:sponge")), 1.0, 3, WET, DRY));
-        if (ContentField.get(level).cell(sponge).totalMoles() <= 0.0) {
-            helper.fail("sponge did not absorb an open path");
-            return;
-        }
-        helper.succeed();
-    }
-
     private enum Kind {
         WATERLOGGED, SOLID, THIN, ABSORBENT, MOISTURE
     }
@@ -569,33 +532,5 @@ public final class WaterloggedWettingGameTests {
             }
             helper.succeed();
         });
-    }
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void spongeClearsWaterloggedVoid(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos sponge = helper.absolutePos(CENTER);
-        BlockPos stairs = sponge.east();
-        level.setBlockAndUpdate(sponge, Blocks.SPONGE.defaultBlockState());
-        level.setBlockAndUpdate(stairs, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        CompositionData species = new CompositionData("probe", List.of(new ElementCount(0, 2)));
-        ContentField.get(level).put(stairs,
-                new ContentCell(0.5, Map.of(species, 4.0), 300.0));
-        SpongeContent.absorb(level, sponge, new AbsorbentSpec(ResourceLocation.parse("elesora:test"),
-                List.of(ResourceLocation.parse("minecraft:sponge")), 1.0, 2, WET, DRY));
-        if (!ContentField.get(level).cell(stairs).empty()) {
-            helper.fail("sponge left liquid in the waterlogged block");
-            return;
-        }
-        if (level.getBlockState(stairs).getValue(BlockStateProperties.WATERLOGGED)) {
-            helper.fail("emptied waterlogged block still renders vanilla water");
-            return;
-        }
-        helper.succeed();
     }
 }

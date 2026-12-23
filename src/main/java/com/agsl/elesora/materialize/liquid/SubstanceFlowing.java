@@ -51,8 +51,6 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
                 wake(server, pos);
                 return;
             }
-            InfiniteWaterSupply.refill(server, pos, source);
-            InfiniteWaterSupply.createAdjacent(server, pos);
             if (!Reservoir.exchangeBlock(server, pos, source)) {
                 source.levelNetwork(server, this);
             }
