@@ -10,8 +10,10 @@ import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.materialize.liquid.world.FluidWorldMetadata;
 import com.agsl.elesora.materialize.liquid.world.FluidWorldSavedData;
 import com.agsl.elesora.materialize.liquid.world.LiquidGeometry;
+import com.agsl.elesora.materialize.liquid.world.LiquidTransfer;
 import com.agsl.elesora.materialize.liquid.world.LiquidWorld;
 import com.agsl.elesora.materialize.liquid.world.WaterSpecies;
+import com.agsl.elesora.materialize.liquid.world.WorldgenWaterBaseline;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
@@ -35,6 +37,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @GameTestHolder(Elesora.MODID)
@@ -122,6 +125,75 @@ public final class FluidV1BucketGameTests {
             Item waterBucket = Items.WATER_BUCKET;
             if (filled.getItem() != waterBucket) {
                 helper.fail("unexpected bucket item " + filled.getItem());
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1Bucket")
+    public static void bucketPickupFromPartialCellStoresPartialContent(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos target = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> touched = new ArrayList<>();
+        touched.add(target);
+        touched.add(target.below());
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            touched.add(target.relative(direction));
+        }
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos pos : touched) {
+            originals.add(level.getBlockState(pos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(105L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            level.setBlock(target.below(), Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(target, Blocks.AIR.defaultBlockState(), 2);
+            for (Direction direction : Direction.Plane.HORIZONTAL) {
+                level.setBlock(target.relative(direction), Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            double full = LiquidGeometry.fullVolume();
+            FluidContent source = WorldgenWaterBaseline.sourceCell(table, water, 300.0, full);
+            double half = full * 0.5;
+            FluidContent partial = LiquidTransfer.split(table, source, half).portion();
+            FluidServerRuntime.commit(level, Map.of(target, partial));
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
+            InteractionResult result = FluidBucketCompat.use(level, target, player,
+                    InteractionHand.MAIN_HAND, Direction.UP);
+            if (result != InteractionResult.CONSUME) {
+                helper.fail("partial bucket fill did not consume: " + result);
+                return;
+            }
+            ItemStack filled = player.getItemInHand(InteractionHand.MAIN_HAND);
+            ContentCell stored = filled.get(ElesoraComponents.CONTENT_CELL.get());
+            if (filled.getItem() != Items.WATER_BUCKET || stored == null) {
+                helper.fail("partial fill did not create water bucket content: " + filled);
+                return;
+            }
+            FluidContent carried = new FluidContent(stored.moles(), stored.temperature());
+            double carriedVolume = VolumeModel.volume(table, carried);
+            if (Math.abs(carriedVolume - half) > 1.0e-6
+                    || !FluidServerRuntime.cell(level, target).empty()
+                    || level.getBlockState(target).getBlock() instanceof LiquidBlock) {
+                helper.fail("partial bucket pickup mismatch stored=" + carriedVolume
+                        + " expected=" + half + " remaining="
+                        + VolumeModel.volume(table, FluidServerRuntime.cell(level, target)));
                 return;
             }
             helper.succeed();
