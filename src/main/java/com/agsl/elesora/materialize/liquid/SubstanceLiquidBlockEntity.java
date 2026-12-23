@@ -651,7 +651,8 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
         if (compound == null) {
             return null;
         }
-        double temperature = cell.temperature();
+        double temperature = Math.max(cell.temperature(),
+                FieldManager.temperatureAt(level, worldPosition));
         double pressure = FieldManager.state(level).gasPressureAt(worldPosition.getX() + 0.5,
                 worldPosition.getY() + 1.5, worldPosition.getZ() + 0.5);
         List<ReactionChannel> channels = ReactionEngine.evaluate(
