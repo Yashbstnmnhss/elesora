@@ -47,6 +47,32 @@ class LiquidFlowSystemTest {
     }
 
     @Test
+    void twoSourcesSettleIntoEmptyReceiverWithoutOscillation() {
+        ElementTable table = table();
+        BlockPos left = new BlockPos(0, 64, 0);
+        BlockPos receiver = new BlockPos(1, 64, 0);
+        BlockPos right = new BlockPos(2, 64, 0);
+        Map<BlockPos, FluidContent> state = Map.of(
+                left, volumeContent(table, 1.0),
+                right, volumeContent(table, 1.0));
+        LiquidFlowSystem.Geometry geometry = pos -> pos.getY() == 64
+                && pos.getX() >= 0 && pos.getX() <= 2 && pos.getZ() == 0 ? 1.0 : 0.0;
+        for (int tick = 0; tick < 300; tick++) {
+            state = LiquidFlowSystem.step(table, state, geometry);
+        }
+        double leftVolume = VolumeModel.volume(table, state.getOrDefault(left, FluidContent.EMPTY));
+        double receiverVolume = VolumeModel.volume(table, state.getOrDefault(receiver, FluidContent.EMPTY));
+        double rightVolume = VolumeModel.volume(table, state.getOrDefault(right, FluidContent.EMPTY));
+        assertEquals(2.0, leftVolume + receiverVolume + rightVolume, 1.0e-6);
+        assertEquals(2.0 / 3.0, leftVolume, 1.0e-5);
+        assertEquals(2.0 / 3.0, receiverVolume, 1.0e-5);
+        assertEquals(2.0 / 3.0, rightVolume, 1.0e-5);
+        Map<BlockPos, FluidContent> again = LiquidFlowSystem.step(table, state, geometry);
+        assertEquals(receiverVolume,
+                VolumeModel.volume(table, again.getOrDefault(receiver, FluidContent.EMPTY)), 1.0e-5);
+    }
+
+    @Test
     void gravityMovesFullCellDownBeforeLateralSpread() {
         ElementTable table = table();
         BlockPos source = new BlockPos(0, 64, 0);
