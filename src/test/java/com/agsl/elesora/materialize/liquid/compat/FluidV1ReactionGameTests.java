@@ -98,20 +98,39 @@ public final class FluidV1ReactionGameTests {
             }
             double waterBefore = waterBeforeValue;
             double lavaBefore = lavaBeforeValue;
+            List<Double> reactant = new ArrayList<>();
+            List<Double> productGas = new ArrayList<>();
+            reactant.add(totalAmount(level, water));
+            productGas.add(gasMoles(level, gasPos));
             for (int tick = 0; tick < 20; tick++) {
                 FluidServerRuntime.tick(level);
+                reactant.add(totalAmount(level, water));
+                productGas.add(gasMoles(level, gasPos));
             }
-            Map<BlockPos, FluidContent> after = FluidServerRuntime.snapshot(level);
-            double waterRemaining = 0.0;
-            double lavaRemaining = 0.0;
-            for (FluidContent cell : after.values()) {
-                waterRemaining += cell.amounts().getOrDefault(water, 0.0);
-                lavaRemaining += cell.amounts().getOrDefault(lava, 0.0);
+            for (int index = 1; index < reactant.size(); index++) {
+                if (!(reactant.get(index) < reactant.get(index - 1) - 1.0e-9)) {
+                    helper.fail("reactant did not decrease at step " + index + ": " + reactant);
+                    return;
+                }
+                if (!(productGas.get(index) > productGas.get(index - 1) + 1.0e-9)) {
+                    helper.fail("product gas did not increase at step " + index + ": " + productGas);
+                    return;
+                }
             }
-            double gasMoles = 0.0;
+            if (!noStallThenJump(reactant)) {
+                helper.fail("reactant stalled then jumped: " + reactant);
+                return;
+            }
+            if (!noStallThenJump(productGas)) {
+                helper.fail("product gas stalled then jumped: " + productGas);
+                return;
+            }
+            double waterRemaining = reactant.getLast();
+            double lavaRemaining = totalAmount(level, lava);
             boolean waterVapor = false;
             GasGrid.Node node = FieldManager.state(level).gasGrid()
                     .nodeAt(gasPos.getX(), gasPos.getY(), gasPos.getZ());
+            double gasMoles = 0.0;
             if (node != null) {
                 for (Map.Entry<GasSubstance, GasParcel> part : node.parts().entrySet()) {
                     gasMoles += part.getValue().moles();
@@ -129,6 +148,22 @@ public final class FluidV1ReactionGameTests {
                         + " waterRemaining=" + waterRemaining + " gas=" + gasMoles
                         + " waterVapor=" + waterVapor + " lavaBefore=" + lavaBefore
                         + " lavaRemaining=" + lavaRemaining);
+                return;
+            }
+            String gasFormula = GasSubstance.of(table, water.identity()).formula();
+            FieldManager.absorbGas(level, gasPos, 4.0, gasFormula, gasMoles);
+            double gasAfterAbsorb = gasMoles(level, gasPos);
+            double waterBeforeResume = totalAmount(level, water);
+            for (int tick = 0; tick < 5; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            double waterAfterResume = totalAmount(level, water);
+            double gasAfterResume = gasMoles(level, gasPos);
+            if (!(waterAfterResume < waterBeforeResume - 1.0e-12)
+                    || !(gasAfterResume > gasAfterAbsorb + 1.0e-12)) {
+                helper.fail("reaction did not resume after product gas removal: water "
+                        + waterBeforeResume + " -> " + waterAfterResume + " gas "
+                        + gasAfterAbsorb + " -> " + gasAfterResume);
                 return;
             }
             helper.succeed();
@@ -210,5 +245,42 @@ public final class FluidV1ReactionGameTests {
                 level.setBlock(touched.get(index), originals.get(index), 2);
             }
         }
+    }
+
+    private static double totalAmount(ServerLevel level, CompositionData species) {
+        double total = 0.0;
+        for (FluidContent cell : FluidServerRuntime.snapshot(level).values()) {
+            total += cell.amounts().getOrDefault(species, 0.0);
+        }
+        return total;
+    }
+
+    private static double gasMoles(ServerLevel level, BlockPos pos) {
+        GasGrid.Node node = FieldManager.state(level).gasGrid()
+                .nodeAt(pos.getX(), pos.getY(), pos.getZ());
+        if (node == null) {
+            return 0.0;
+        }
+        double total = 0.0;
+        for (GasParcel parcel : node.parts().values()) {
+            total += parcel.moles();
+        }
+        return total;
+    }
+
+    private static boolean noStallThenJump(List<Double> series) {
+        for (int index = 0; index + 3 < series.size(); index++) {
+            double first = series.get(index);
+            double second = series.get(index + 1);
+            double third = series.get(index + 2);
+            double fourth = series.get(index + 3);
+            boolean stalled = Math.abs(second - first) <= 1.0e-9
+                    && Math.abs(third - second) <= 1.0e-9;
+            boolean jumped = Math.abs(fourth - third) > 1.0e-9;
+            if (stalled && jumped) {
+                return false;
+            }
+        }
+        return true;
     }
 }

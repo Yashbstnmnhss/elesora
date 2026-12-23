@@ -2,20 +2,16 @@ package com.agsl.elesora.materialize.liquid;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
-import com.agsl.elesora.binding.query.CompositionStore;
-import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,65 +26,6 @@ public final class ExtractionGameTests {
 
     private ExtractionGameTests() {
     }
-
-    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_behavior_extraction")
-    public static void retainedProductStallsAndResumesAfterDrain(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().size() < 2) {
-            helper.fail("no element table");
-            return;
-        }
-        List<ElementCount> firstCounts = CompositionStore.get(
-                ResourceLocation.parse("minecraft:water_bucket"));
-        List<ElementCount> secondCounts = CompositionStore.get(
-                ResourceLocation.parse("minecraft:lava_bucket"));
-        if (firstCounts.isEmpty() || secondCounts.isEmpty()) {
-            helper.fail("water/lava anchor compositions missing");
-            return;
-        }
-        CompositionData first = new CompositionData("A", firstCounts);
-        CompositionData second = new CompositionData("B", secondCounts);
-        List<ElementCount> combined = new ArrayList<>(firstCounts);
-        combined.addAll(secondCounts);
-        GasSubstance substance = GasSubstance.of(table, combined);
-        CompositionData product = new CompositionData(substance.formula(), substance.counts());
-
-        Map<CompositionData, Double> moles = new LinkedHashMap<>();
-        moles.put(first, 10.0);
-        moles.put(second, 10.0);
-        ContentCell cell = new ContentCell(1.0, moles, 300.0);
-        FluidRules.set(retainAnchor());
-        ExtractionRules.Holder.set(new ExtractionRules(0.2, 1.0, 2.0));
-        try {
-            List<Double> productSeries = new ArrayList<>();
-            for (int step = 0; step < 12; step++) {
-                cell = LiquidReaction.react(null, helper.absolutePos(CENTER), cell, table);
-                productSeries.add(cell.moles().getOrDefault(product, 0.0));
-            }
-            if (productSeries.get(productSeries.size() - 1)
-                    - productSeries.get(productSeries.size() - 4) >= 0.01) {
-                helper.fail("reaction did not stall as the product accumulated: " + productSeries);
-                return;
-            }
-            double stalled = cell.moles().getOrDefault(product, 0.0);
-            double before = cell.moles().getOrDefault(first, 0.0)
-                    + cell.moles().getOrDefault(second, 0.0);
-            cell = cell.remove(product, stalled);
-            ContentCell resumed = LiquidReaction.react(null, helper.absolutePos(CENTER), cell, table);
-            double after = resumed.moles().getOrDefault(first, 0.0)
-                    + resumed.moles().getOrDefault(second, 0.0);
-            if (!(after < before - EPSILON)) {
-                helper.fail("reaction did not resume after the product phase was drained: "
-                        + before + " -> " + after);
-                return;
-            }
-        } finally {
-            FluidRules.set(ORIGINAL_FLUID);
-            ExtractionRules.Holder.set(ORIGINAL_EXTRACTION);
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_behavior_extraction")
     public static void takingAPhaseClosesTheLedger(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

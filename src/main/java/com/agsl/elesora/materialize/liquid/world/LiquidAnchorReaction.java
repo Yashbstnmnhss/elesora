@@ -3,8 +3,10 @@ package com.agsl.elesora.materialize.liquid.world;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
+import com.agsl.elesora.materialize.liquid.ExtractionRules;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
+import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.thermo.FreeEnergy;
 import com.agsl.elesora.thermo.ThermoHolder;
@@ -33,6 +35,10 @@ public final class LiquidAnchorReaction {
                                  FluidRules.ReactionAnchor anchor, ResourceLocation partnerFluid) {
     }
 
+    private record SynthesisAnchor(CompositionData first, CompositionData second,
+                                   CompositionData product, FluidRules.ReactionAnchor anchor) {
+    }
+
     public static Set<BlockPos> tick(ServerLevel level, ElementTable table, FluidWorldSavedData data) {
         TreeSet<BlockPos> changed = new TreeSet<>();
         if (level == null || table == null || data == null) {
@@ -44,7 +50,8 @@ public final class LiquidAnchorReaction {
             return changed;
         }
         List<AnchorSpecies> anchors = resolve(table);
-        if (anchors.isEmpty()) {
+        List<SynthesisAnchor> syntheses = resolveSynthesis(table);
+        if (anchors.isEmpty() && syntheses.isEmpty()) {
             return changed;
         }
         for (BlockPos pos : snapshot.keySet()) {
@@ -112,6 +119,49 @@ public final class LiquidAnchorReaction {
                 current = world.cell(pos);
                 changed.add(pos.immutable());
             }
+            for (SynthesisAnchor synth : syntheses) {
+                current = world.cell(pos);
+                if (current.empty()) {
+                    break;
+                }
+                double firstAvailable = current.amounts()
+                        .getOrDefault(synth.first(), 0.0);
+                double secondAvailable = current.amounts()
+                        .getOrDefault(synth.second(), 0.0);
+                if (!(firstAvailable > 0.0) || !(secondAvailable > 0.0)) {
+                    continue;
+                }
+                double fraction = fraction(synth.anchor(), current.temperature());
+                if (!Double.isFinite(fraction) || fraction <= 0.0) {
+                    continue;
+                }
+                double productAvailable = current.amounts()
+                        .getOrDefault(synth.product(), 0.0);
+                double denominator = Math.max(1.0e-9, firstAvailable
+                        + (synth.first().equals(synth.second()) ? 0.0 : secondAvailable));
+                double load = productAvailable / denominator;
+                double equilibrium = ExtractionRules.Holder.get().equilibriumRatio();
+                if (equilibrium > 0.0) {
+                    fraction *= Math.max(0.0, 1.0 - load / equilibrium);
+                }
+                if (!Double.isFinite(fraction) || fraction <= 0.0) {
+                    continue;
+                }
+                double limit = synth.first().equals(synth.second())
+                        ? firstAvailable / 2.0 : Math.min(firstAvailable, secondAvailable);
+                double extent = limit * fraction;
+                if (!(extent > 0.0) || !Double.isFinite(extent)) {
+                    continue;
+                }
+                FluidContent next = current.withAmount(synth.first(),
+                        Math.max(0.0, firstAvailable - extent));
+                double secondLeft = next.amounts().getOrDefault(synth.second(), 0.0);
+                next = next.withAmount(synth.second(), Math.max(0.0, secondLeft - extent));
+                double productLeft = next.amounts().getOrDefault(synth.product(), 0.0);
+                next = next.withAmount(synth.product(), productLeft + extent);
+                data.commit(Map.of(pos, next));
+                changed.add(pos.immutable());
+            }
         }
         return changed;
     }
@@ -154,6 +204,38 @@ public final class LiquidAnchorReaction {
             String partnerItem = vaporB ? anchor.a() : anchor.b();
             resolved.add(new AnchorSpecies(vaporB ? second : first, vaporB ? first : second,
                     anchor, fluidByItem.get(partnerItem)));
+        }
+        return resolved;
+    }
+
+    private static List<SynthesisAnchor> resolveSynthesis(ElementTable table) {
+        List<FluidRules.ReactionAnchor> sorted = new ArrayList<>(FluidRules.get().reactions());
+        sorted.sort(Comparator.comparing(FluidRules.ReactionAnchor::a)
+                .thenComparing(FluidRules.ReactionAnchor::b)
+                .thenComparing(FluidRules.ReactionAnchor::vapor)
+                .thenComparingDouble(FluidRules.ReactionAnchor::activationEnergy)
+                .thenComparingDouble(FluidRules.ReactionAnchor::rateScale)
+                .thenComparingDouble(FluidRules.ReactionAnchor::maxFraction));
+        List<SynthesisAnchor> resolved = new ArrayList<>();
+        for (FluidRules.ReactionAnchor anchor : sorted) {
+            if (!anchor.retain() || anchor.reservoirOnly()) {
+                continue;
+            }
+            ResourceLocation aId = ResourceLocation.tryParse(anchor.a());
+            ResourceLocation bId = ResourceLocation.tryParse(anchor.b());
+            if (aId == null || bId == null) {
+                continue;
+            }
+            CompositionData first = WaterSpecies.fromItem(aId, table);
+            CompositionData second = WaterSpecies.fromItem(bId, table);
+            if (first.empty() || second.empty()) {
+                continue;
+            }
+            List<ElementCount> counts = new ArrayList<>(first.counts());
+            counts.addAll(second.counts());
+            GasSubstance substance = GasSubstance.of(table, counts);
+            CompositionData product = new CompositionData(substance.formula(), substance.counts());
+            resolved.add(new SynthesisAnchor(first, second, product, anchor));
         }
         return resolved;
     }

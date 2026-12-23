@@ -476,60 +476,6 @@ public final class LiquidGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 200, batch = "serial_liquid_openLiquidsReactAfterMixing")
-    public static void openLiquidsReactAfterMixing(GameTestHelper helper) {
-        openLiquidsReactAfterMixing(helper, 0);
-    }
-
-    private static void openLiquidsReactAfterMixing(GameTestHelper helper, int attempt) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        List<ElementCount> water = CompositionStore
-                .get(ResourceLocation.parse("minecraft:water_bucket"));
-        List<ElementCount> lava = CompositionStore
-                .get(ResourceLocation.parse("minecraft:lava_bucket"));
-        if (water.isEmpty() || lava.isEmpty()) {
-            if (attempt < 80) {
-                helper.runAfterDelay(1, () -> openLiquidsReactAfterMixing(helper, attempt + 1));
-                return;
-            }
-            helper.fail("anchor compositions missing");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos first = helper.absolutePos(CENTER);
-        BlockPos second = first.east();
-        placePartial(level, first, water, LiquidProperties.of(table, water));
-        placePartial(level, second, lava, LiquidProperties.of(table, lava));
-        if (!(level.getBlockEntity(first) instanceof SubstanceLiquidBlockEntity a)
-                || !(level.getBlockEntity(second) instanceof SubstanceLiquidBlockEntity b)) {
-            helper.fail("missing liquid block entities");
-            return;
-        }
-        double gasBefore = FieldManager.state(level)
-                .gasAmountAt(first.getX() + 0.5, first.getY() + 1.0, first.getZ() + 0.5, 4.0);
-        double molesBefore = a.cell().totalMoles() + b.cell().totalMoles();
-        for (int step = 0; step < 80; step++) {
-            a.diffuse(level);
-            b.diffuse(level);
-        }
-        double gasAfter = FieldManager.state(level)
-                .gasAmountAt(first.getX() + 0.5, first.getY() + 1.0, first.getZ() + 0.5, 4.0);
-        double molesAfter = a.cell().totalMoles() + b.cell().totalMoles();
-        if (gasAfter <= gasBefore) {
-            helper.fail("mixing did not trigger the reaction anchor");
-            return;
-        }
-        if (molesAfter >= molesBefore) {
-            helper.fail("anchor did not consume liquid");
-            return;
-        }
-        helper.succeed();
-    }
     @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_immiscibleLiquidsFormLayers")
     public static void immiscibleLiquidsFormLayers(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
