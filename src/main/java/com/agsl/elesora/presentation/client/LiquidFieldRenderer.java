@@ -126,6 +126,7 @@ public final class LiquidFieldRenderer {
             double fill = Math.max(0.0, Math.min(1.0, cell.volume() / capacity));
             boolean contained = waterloggable && capacity < LiquidVolume.FULL - 1.0e-9;
             if (contained || absorbent) {
+                double displayVolume = LiquidFieldState.displayVolume(pos, cell.volume());
                 if (contained) {
                     List<AABB> voids = voidBoxes(state, shape);
                     List<LiquidFieldPayload.Layer> stacked = cell.layers();
@@ -133,15 +134,17 @@ public final class LiquidFieldRenderer {
                         stacked = List.of(new LiquidFieldPayload.Layer(cell.volume(), tint));
                     }
                     double cellVolume = Math.max(1.0e-6, cell.volume());
+                    double displayRatio = Math.max(0.0,
+                            Math.min(1.0, displayVolume / cellVolume));
                     double cursor = 0.0;
                     for (int index = 0; index < stacked.size(); index++) {
                         LiquidFieldPayload.Layer layer = stacked.get(index);
                         boolean uppermost = index == stacked.size() - 1;
                         List<Integer> rims = uppermost ? rims(stacked, index, cellVolume)
                                 : List.of();
-                        double from = cursor / capacity;
+                        double from = cursor / capacity * displayRatio;
                         cursor += layer.height();
-                        double to = Math.min(1.0, cursor / capacity);
+                        double to = Math.min(1.0, cursor / capacity * displayRatio);
                         if (to - from <= 1.0e-6) {
                             continue;
                         }
@@ -165,7 +168,7 @@ public final class LiquidFieldRenderer {
                         }
                     }
                 }
-                double wet = Wetting.of(state, capacity, cell.volume());
+                double wet = Wetting.of(state, capacity, displayVolume);
                 if (wet > 0.0) {
                     int shellTint = waterTint(level, pos, tint, cell.water());
                     shell(consumer, poseStack.last(), level, pos, shape, shellTint, wet);
@@ -214,10 +217,11 @@ public final class LiquidFieldRenderer {
         }
         double bottom = 0.0;
         double volume = Math.max(1.0e-6, cell.volume());
+        double displayVolume = LiquidFieldState.displayVolume(pos, cell.volume());
         double ceiling = cell.water() ? WATER_SURFACE : 1.0;
         double totalTop = cell.water()
-                ? LiquidVolume.surfaceHeight(cell.volume())
-                : Math.min(ceiling, Math.max(0.0, cell.volume()));
+                ? LiquidVolume.renderSurfaceHeight(displayVolume)
+                : Math.min(ceiling, Math.max(0.0, displayVolume));
         double scale = totalTop / volume;
         double[] neighborTops = {
                 neighborTop(level, pos.north(), totalTop),
@@ -269,9 +273,10 @@ public final class LiquidFieldRenderer {
             if (neighbor.water() && coveredAbove(level, pos)) {
                 return 1.0;
             }
+            double display = LiquidFieldState.displayVolume(pos, neighbor.volume());
             return neighbor.water()
-                    ? LiquidVolume.surfaceHeight(neighbor.volume())
-                    : Math.max(0.0, Math.min(1.0, neighbor.volume()));
+                    ? LiquidVolume.renderSurfaceHeight(display)
+                    : Math.max(0.0, Math.min(1.0, display));
         }
         if (state.getBlock() instanceof LiquidBlock
                 && !(state.getBlock() instanceof SubstanceLiquidBlock)) {

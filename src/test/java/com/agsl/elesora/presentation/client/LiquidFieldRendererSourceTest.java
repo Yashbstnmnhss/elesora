@@ -43,10 +43,12 @@ class LiquidFieldRendererSourceTest {
                 "the upper layer of a contained stack must derive interface rims");
         assertTrue(text.contains("block/water_still"),
                 "water cells must use the vanilla water sprite");
-        assertTrue(text.contains("LiquidVolume.surfaceHeight(cell.volume())"),
-                "water height must follow the shared quantized surface contract");
-        assertTrue(text.contains("LiquidVolume.surfaceHeight(neighbor.volume())"),
-                "neighbor clipping must use the same quantized surface height");
+        assertTrue(text.contains("LiquidVolume.renderSurfaceHeight(displayVolume)"),
+                "water height must use the smoothed continuous surface contract");
+        assertTrue(text.contains("LiquidVolume.renderSurfaceHeight(display)"),
+                "neighbor clipping must use the same smoothed continuous surface height");
+        assertTrue(text.contains("LiquidFieldState.displayVolume(pos, cell.volume())"),
+                "render heights must interpolate payload volumes smoothly");
         assertTrue(text.contains("double ceiling = cell.water() ? WATER_SURFACE : 1.0;"),
                 "full water cells must not rise above the vanilla water surface");
         assertTrue(text.contains("private static void surface("),

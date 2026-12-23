@@ -184,6 +184,62 @@ public final class FluidV1WaterloggedGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1Waterlogged")
+    public static void openWaterloggedStairsFlowsOutAllOpenSides(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> sides = List.of(pos.north(), pos.south(), pos.east(), pos.west());
+        List<BlockPos> touched = new ArrayList<>(sides);
+        touched.add(pos);
+        touched.add(pos.below());
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos at : touched) {
+            originals.add(level.getBlockState(at));
+        }
+        if (!activate(helper, level, 102L)) {
+            return;
+        }
+        try {
+            level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 2);
+            for (BlockPos side : sides) {
+                level.setBlock(side, Blocks.AIR.defaultBlockState(), 2);
+                level.setBlock(side.below(), Blocks.STONE.defaultBlockState(), 2);
+            }
+            level.setBlock(pos, Blocks.OAK_STAIRS.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, false), 2);
+            double capacity = LiquidGeometry.capacity(level.getBlockState(pos), level, pos);
+            FluidContent cell = WorldgenWaterBaseline.sourceCell(table, water, 300.0, capacity);
+            FluidServerRuntime.commit(level, Map.of(pos, cell));
+            for (int tick = 0; tick < 30; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            double stairVolume = VolumeModel.volume(table, FluidServerRuntime.cell(level, pos));
+            double total = stairVolume;
+            double spread = 0.0;
+            for (BlockPos side : sides) {
+                double volume = VolumeModel.volume(table, FluidServerRuntime.cell(level, side));
+                total += volume;
+                spread += volume;
+            }
+            if (!(spread > 1.0e-6) || Math.abs(total - capacity) > 1.0e-6
+                    || stairVolume >= capacity - 1.0e-6) {
+                helper.fail("open waterlogged stairs did not flow out on all sides: stair="
+                        + stairVolume + " spread=" + spread + " total=" + total
+                        + " capacity=" + capacity);
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1Waterlogged")
     public static void adjacentWaterloggedCellsHoldSeparateCellsWithoutLeak(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ElementTable table = ElementTableHolder.get();

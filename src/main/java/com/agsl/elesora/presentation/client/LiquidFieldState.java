@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 
 import java.util.HashSet;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,6 +18,17 @@ public final class LiquidFieldState {
     private static volatile Set<Long> positions = Set.of();
     private static volatile Set<Long> viewPositions = Set.of();
     private static volatile Map<Long, LiquidFieldPayload.Cell> indexed = Map.of();
+    private static final Map<Long, Smoothed> SMOOTH = new HashMap<>();
+
+    private static final class Smoothed {
+        private double value;
+        private long updatedAt;
+
+        private Smoothed(double value, long updatedAt) {
+            this.value = value;
+            this.updatedAt = updatedAt;
+        }
+    }
 
     private LiquidFieldState() {
     }
@@ -50,6 +62,14 @@ public final class LiquidFieldState {
         }
         indexed = Map.copyOf(byPosition);
         positions = Set.copyOf(next);
+        synchronized (SMOOTH) {
+            Iterator<Map.Entry<Long, Smoothed>> iterator = SMOOTH.entrySet().iterator();
+            while (iterator.hasNext()) {
+                if (!next.contains(iterator.next().getKey())) {
+                    iterator.remove();
+                }
+            }
+        }
         Set<SectionPos> dirty = new HashSet<>();
         for (long pos : previous) {
             if (!next.contains(pos)) {
@@ -72,6 +92,32 @@ public final class LiquidFieldState {
         positions = Set.of();
         viewPositions = Set.of();
         indexed = Map.of();
+        synchronized (SMOOTH) {
+            SMOOTH.clear();
+        }
+    }
+
+    public static double displayVolume(BlockPos pos, double target) {
+        if (pos == null || !Double.isFinite(target)) {
+            return 0.0;
+        }
+        long key = pos.asLong();
+        long now = System.nanoTime();
+        synchronized (SMOOTH) {
+            Smoothed entry = SMOOTH.get(key);
+            if (entry == null) {
+                SMOOTH.put(key, new Smoothed(target, now));
+                return target;
+            }
+            double elapsed = Math.max(0.0, Math.min(0.25, (now - entry.updatedAt) / 1.0e9));
+            entry.updatedAt = now;
+            double alpha = 1.0 - Math.exp(-elapsed * 16.0);
+            entry.value += (target - entry.value) * alpha;
+            if (Math.abs(target - entry.value) < 1.0e-5) {
+                entry.value = target;
+            }
+            return entry.value;
+        }
     }
 
     public static boolean isView(BlockPos pos) {

@@ -114,7 +114,8 @@ public final class LiquidFlowSystem {
                 continue;
             }
             double minimumFilm = LiquidVolume.FULL / (LiquidVolume.LEVELS * 2.0);
-            if (wet.size() < sides.size() && sourceVolume * 0.5 / sides.size() < minimumFilm) {
+            if (!geometry.contained(pos) && wet.size() < sides.size()
+                    && sourceVolume * 0.5 / sides.size() < minimumFilm) {
                 sides = wet;
             }
             if (sides.isEmpty()) {

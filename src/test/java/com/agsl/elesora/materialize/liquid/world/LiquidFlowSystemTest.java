@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LiquidFlowSystemTest {
     private static ElementTable table() {
@@ -221,18 +222,22 @@ class LiquidFlowSystemTest {
     }
 
     @Test
-    void surfaceHeightMatchesProjectedFluidAmountForRayShape() {
-        assertEquals(8.0 / 9.0, LiquidVolume.surfaceHeight(1.0), 1.0e-9);
-        assertEquals(4.0 / 9.0, LiquidVolume.surfaceHeight(0.5), 1.0e-9);
-        assertEquals(1.0 / 9.0, LiquidVolume.surfaceHeight(0.18), 1.0e-9);
-        assertEquals(1.0 / 9.0, LiquidVolume.surfaceHeight(0.01), 1.0e-9);
-        assertEquals(0.0, LiquidVolume.surfaceHeight(0.0), 0.0);
-        for (int amount = 1; amount <= 7; amount++) {
-            double volume = (amount - 0.4) / 8.0;
-            assertEquals(amount, LiquidVolume.flowAmount(volume));
-            assertEquals(amount / 9.0, LiquidVolume.surfaceHeight(volume), 1.0e-9);
+    void shapeAmountCeilsAboveContinuousRenderSurface() {
+        assertEquals(8, LiquidVolume.shapeAmount(1.0));
+        assertEquals(0, LiquidVolume.shapeAmount(0.0));
+        assertEquals(1, LiquidVolume.shapeAmount(0.01));
+        assertEquals(2, LiquidVolume.shapeAmount(0.18));
+        assertEquals(8.0 / 9.0, LiquidVolume.renderSurfaceHeight(1.0), 1.0e-9);
+        assertEquals(0.18 * 8.0 / 9.0, LiquidVolume.renderSurfaceHeight(0.18), 1.0e-9);
+        assertEquals(1.0 / 9.0, LiquidVolume.renderSurfaceHeight(0.01), 1.0e-9);
+        assertEquals(0.0, LiquidVolume.renderSurfaceHeight(0.0), 0.0);
+        for (int step = 1; step <= 100; step++) {
+            double volume = step / 100.0;
+            double shape = LiquidVolume.shapeAmount(volume) / 9.0;
+            double render = LiquidVolume.renderSurfaceHeight(volume);
+            assertTrue(render <= shape + 1.0e-9,
+                    "render surface must stay within projected fluid shape: volume=" + volume);
         }
-        assertEquals(8, LiquidVolume.flowAmount(1.0));
     }
 
     @Test

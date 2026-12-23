@@ -29,18 +29,22 @@ public final class LiquidVolume {
         return Math.max(0.0, Math.min(FULL, volume));
     }
 
-    public static int flowAmount(double volume) {
+    public static int shapeAmount(double volume) {
         if (volume >= FULL - 1.0e-9) {
             return LEVELS;
         }
         if (volume <= 1.0e-9) {
             return 0;
         }
-        return Math.max(1, Math.min(LEVELS - 1, (int) Math.round(volume * LEVELS)));
+        return Math.max(1, Math.min(LEVELS,
+                (int) Math.ceil(volume * LEVELS - 1.0e-9)));
     }
 
-    public static double surfaceHeight(double volume) {
-        int amount = flowAmount(volume);
-        return amount <= 0 ? 0.0 : amount / (double) (LEVELS + 1);
+    public static double renderSurfaceHeight(double volume) {
+        if (volume <= 1.0e-9) {
+            return 0.0;
+        }
+        double continuous = clamp(volume) * LEVELS / (double) (LEVELS + 1);
+        return Math.max(1.0 / (LEVELS + 1), continuous);
     }
 }
