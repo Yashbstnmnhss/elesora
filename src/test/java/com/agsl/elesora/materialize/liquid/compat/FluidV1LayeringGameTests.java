@@ -7,6 +7,7 @@ import com.agsl.elesora.materialize.liquid.LiquidCalibration;
 import com.agsl.elesora.materialize.liquid.LiquidProperties;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
+import com.agsl.elesora.materialize.liquid.equilibrium.InteractionModel;
 import com.agsl.elesora.materialize.liquid.equilibrium.LiquidEquilibrium;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidView;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidViewBuilder;
@@ -46,22 +47,9 @@ public final class FluidV1LayeringGameTests {
     private record Pair(CompositionData first, CompositionData second) {
     }
 
-    private static FluidRules withOverride(FluidRules rules, CompositionData first,
-                                           CompositionData second) {
-        FluidRules.Interaction current = rules.v1().interaction();
-        List<FluidRules.Interaction.Override> overrides = new ArrayList<>(current.overrides());
-        overrides.add(new FluidRules.Interaction.Override(first.formula(), second.formula(), 5.0));
-        FluidRules.Interaction interaction = new FluidRules.Interaction(current.gasConstant(),
-                current.molarVolume(), List.copyOf(overrides), current.criticalChi());
-        return new FluidRules(rules.axes(), rules.flow(), rules.motion(), rules.buoyancy(),
-                rules.fall(), rules.canSwim(), rules.canDrown(), rules.anchors(), rules.sounds(),
-                rules.effects(), rules.evaporation(), rules.condensation(), rules.phase(),
-                rules.reactions(), rules.mixing(), rules.immersion(),
-                new FluidRules.V1(rules.v1().world(), rules.v1().trace(), rules.v1().waterRole(),
-                        interaction, rules.v1().aqueous()));
-    }
-
     private static Pair immisciblePair(ElementTable table) {
+        FluidRules.Interaction interaction = FluidRules.get().v1().interaction();
+        double critical = interaction.criticalChi();
         List<Element> elements = table.elements();
         for (int first = 0; first < elements.size(); first++) {
             CompositionData a = new CompositionData(elements.get(first).symbol() + "1",
@@ -74,7 +62,11 @@ public final class FluidV1LayeringGameTests {
                 CompositionData b = new CompositionData(elements.get(second).symbol() + "1",
                         List.of(new ElementCount(second, 1)));
                 double densityB = LiquidProperties.of(table, b.counts()).density();
-                if (densityB > 0.0 && Math.abs(densityA - densityB) > 1.0e-3) {
+                if (!(densityB > 0.0) || Math.abs(densityA - densityB) < 1.0e-3) {
+                    continue;
+                }
+                double chi = InteractionModel.chi(table, a, b, 300.0, interaction);
+                if (Double.isFinite(chi) && chi > critical * 1.05) {
                     return new Pair(a, b);
                 }
             }
@@ -93,11 +85,9 @@ public final class FluidV1LayeringGameTests {
         LiquidCalibration.reset();
         Pair pair = immisciblePair(table);
         if (pair == null) {
-            helper.fail("element table has no density-contrast element pair");
+            helper.fail("default rules and element table have no naturally immiscible pair");
             return;
         }
-        FluidRules originalRules = FluidRules.get();
-        FluidRules.set(withOverride(originalRules, pair.first(), pair.second()));
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
         BlockPos below = pos.below();
@@ -184,7 +174,6 @@ public final class FluidV1LayeringGameTests {
         } finally {
             FluidServerRuntime.clear(level);
             FluidServerRuntime.disable(level);
-            FluidRules.set(originalRules);
             for (int index = 0; index < touched.size(); index++) {
                 level.setBlock(touched.get(index), originals.get(index), 2);
             }

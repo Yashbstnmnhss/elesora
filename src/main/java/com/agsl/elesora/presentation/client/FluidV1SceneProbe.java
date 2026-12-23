@@ -1182,7 +1182,7 @@ public final class FluidV1SceneProbe {
                     fallbackGap = gap;
                 }
                 double chi = InteractionModel.chi(table, a, b, 300.0, interaction);
-                if (!Double.isFinite(chi) || chi <= critical * 1.25 || chi <= selectedChi) {
+                if (!Double.isFinite(chi) || chi <= critical * 1.05 || chi <= selectedChi) {
                     continue;
                 }
                 first = a;

@@ -150,7 +150,7 @@
     "interaction": {
       "gas_constant": 8.314,
       "molar_volume": 100.0,
-      "critical_chi": 2.0,
+      "critical_chi": 0.01,
       "overrides": []
     },
     "aqueous": {
