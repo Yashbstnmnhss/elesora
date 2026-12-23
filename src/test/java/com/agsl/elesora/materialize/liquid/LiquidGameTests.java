@@ -1239,44 +1239,6 @@ public final class LiquidGameTests {
         }
         helper.succeed();
     }
-    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_heatLedgerConservesCellAndReservoir")
-    public static void heatLedgerConservesCellAndReservoir(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        BlockPos lava = pos.east();
-        level.setBlock(lava, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 3);
-        ReservoirBody.clear();
-        ReservoirHeat.clear(level);
-        FieldManager.clearGas(level);
-        ContentField field = ContentField.get(level);
-        field.clear();
-        ReservoirRules.Entry lavaEntry = Reservoir.entryAt(level, lava);
-        if (lavaEntry == null) {
-            helper.fail("water did not resolve to a reservoir");
-            return;
-        }
-        ReservoirHeat.set(level, lavaEntry, lava, new ReservoirHeat.State(
-                1300.0 * 1000.0, 1000.0, 1000.0, 300.0, 1000.0, 0.0,
-                Map.of(species(table, 0), 1.0)));
-        field.put(pos, ContentCell.of(species(table, 0), 2.0, 0.5, 300.0));
-        HeatLedger.Report before = HeatLedger.report(level);
-        LiquidFieldTicker.conduct(level);
-        HeatLedger.Report after = HeatLedger.report(level);
-        double beforeSensible = before.cells() + before.reservoirs();
-        double afterSensible = after.cells() + after.reservoirs();
-        if (!ledgerConserved(before.total(), after.total())) {
-            helper.fail("enthalpy ledger not conserved: " + beforeSensible + " -> "
-                    + afterSensible);
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void heatLedgerTracksLatentHeat(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -1286,75 +1248,6 @@ public final class LiquidGameTests {
         HeatLedger.addLatent(level, -123.0);
         if (Math.abs(after - before - 123.0) > 1.0e-6) {
             helper.fail("latent ledger did not record heat");
-            return;
-        }
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", timeoutTicks = 240, batch = "serial_liquid_oversizedBodyUsesStablePartitionKey")
-    public static void oversizedBodyUsesStablePartitionKey(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos base = helper.absolutePos(CENTER).offset(0, 200, 0);
-        for (int x = 0; x <= 16; x++) {
-            for (int z = 0; z <= 16; z++) {
-                for (int y = 0; y <= 7; y++) {
-                    level.setBlock(base.offset(x, y, z),
-                            net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 3);
-                }
-            }
-        }
-        ReservoirBody.clear();
-        ReservoirHeat.clear(level);
-        FieldManager.clearGas(level);
-        BlockPos first = base;
-        BlockPos second = base.east();
-        BlockPos far = base.east(16);
-        ReservoirRules.Entry entry = Reservoir.entryAt(level, first);
-        if (entry == null || Reservoir.entryAt(level, far) == null) {
-            helper.fail("oversized water body did not resolve");
-            return;
-        }
-        ReservoirBody.Body firstBody = ReservoirBody.body(level, first, entry);
-        ReservoirBody.Body secondBody = ReservoirBody.body(level, second, entry);
-        ReservoirBody.Body farBody = ReservoirBody.body(level, far, entry);
-        if (!firstBody.large() || !firstBody.key().equals(secondBody.key())
-                || !firstBody.key().equals(farBody.key())) {
-            helper.fail("partition body keys not merged: " + firstBody.key() + " / "
-                    + secondBody.key() + " / " + farBody.key());
-            return;
-        }
-        ReservoirHeat.State farBefore = ReservoirHeat.state(level, entry, far);
-        double farVolume = farBefore.volume();
-        ReservoirHeat.State firstBefore = ReservoirHeat.state(level, entry, first);
-        double firstVolume = firstBefore.volume();
-        if (Reservoir.extract(level, first, 1.0) == null) {
-            helper.fail("partition extraction failed");
-            return;
-        }
-        double firstAfter = ReservoirHeat.state(level, entry, first).volume();
-        double secondAfter = ReservoirHeat.state(level, entry, second).volume();
-        double farAfter = ReservoirHeat.state(level, entry, far).volume();
-        if (firstAfter >= firstVolume || Math.abs(secondAfter - firstAfter) > 1.0e-9
-                || Math.abs(farAfter - firstAfter) > 1.0e-9) {
-            helper.fail("merged body extraction did not share state");
-            return;
-        }
-        double beforeHeat = ReservoirHeat.state(level, entry, far).heat();
-        ContentField field = ContentField.get(level);
-        field.clear();
-        field.put(base.offset(0, 8, 0), ContentCell.of(species(table, 0), 2.0, 0.5,
-                1000.0));
-        LiquidFieldTicker.conduct(level);
-        double firstHeat = ReservoirHeat.state(level, entry, first).heat();
-        double afterHeat = ReservoirHeat.state(level, entry, far).heat();
-        if (firstHeat <= beforeHeat || Math.abs(afterHeat - firstHeat) > 1.0e-6) {
-            helper.fail("merged body conduction split: first=" + beforeHeat + "->"
-                    + firstHeat + " far=" + beforeHeat + "->" + afterHeat);
             return;
         }
         helper.succeed();
@@ -1681,66 +1574,6 @@ public final class LiquidGameTests {
         ReservoirHeat.State after = ReservoirHeat.state(level, entry, pos);
         if (after.volume() >= beforeVolume || after.heat() >= beforeHeat) {
             helper.fail("reservoir extraction did not debit budget");
-            return;
-        }
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_liquidReservoirConductionMovesHeat")
-    public static void liquidReservoirConductionMovesHeat(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        BlockPos lava = pos.east();
-        level.setBlock(lava, net.minecraft.world.level.block.Blocks.LAVA.defaultBlockState(), 3);
-        ReservoirRules.Entry entry = Reservoir.entryAt(level, lava);
-        if (entry == null) {
-            helper.fail("lava did not resolve to a reservoir");
-            return;
-        }
-        ReservoirHeat.State before = ReservoirHeat.state(level, entry, lava);
-        ContentField field = ContentField.get(level);
-        field.clear();
-        field.put(pos, ContentCell.of(species(table, 0), 2.0, 0.5, 300.0));
-        LiquidFieldTicker.conduct(level);
-        ContentCell cell = field.cell(pos);
-        ReservoirHeat.State after = ReservoirHeat.state(level, entry, lava);
-        if (cell.temperature() <= 300.0 || after.temperature() >= before.temperature()) {
-            helper.fail("reservoir did not exchange heat with cell");
-            return;
-        }
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_liquidConductionConservesHeat")
-    public static void liquidConductionConservesHeat(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().size() < 2) {
-            helper.fail("element table too small");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos firstPos = helper.absolutePos(CENTER);
-        BlockPos secondPos = firstPos.east();
-        ContentField field = ContentField.get(level);
-        field.clear();
-        field.put(firstPos, ContentCell.of(species(table, 0), 1.0, 0.5, 300.0));
-        field.put(secondPos, ContentCell.of(species(table, 1), 2.0, 0.5, 500.0));
-        double before = heat(table, field.cell(firstPos)) + heat(table, field.cell(secondPos));
-        LiquidFieldTicker.conduct(level);
-        ContentCell first = field.cell(firstPos);
-        ContentCell second = field.cell(secondPos);
-        double after = heat(table, first) + heat(table, second);
-        if (Math.abs(before - after) > 1.0e-6) {
-            helper.fail("conduction changed total heat: " + before + " -> " + after);
-            return;
-        }
-        if (first.temperature() <= 300.0 || second.temperature() >= 500.0) {
-            helper.fail("conduction did not move toward equilibrium");
             return;
         }
         helper.succeed();

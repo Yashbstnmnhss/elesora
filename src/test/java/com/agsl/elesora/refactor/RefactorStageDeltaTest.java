@@ -163,7 +163,7 @@ class RefactorStageDeltaTest {
         String failing = found;
         assertNotNull(failing, "R38 evidence: sequential conduction must expose the recorded order bias");
         assertTrue(Math.abs(originalDeltas.get(failing).heat() - swappedDeltas.get(failing).heat()) > 1.0,
-                () -> "numerical order bias at LiquidFieldTicker.conduct sequential stage cell "
+                () -> "numerical order bias at sequential conduction stage cell "
                         + failing + "; original=" + originalDeltas.get(failing)
                         + " swapped=" + swappedDeltas.get(failing));
     }

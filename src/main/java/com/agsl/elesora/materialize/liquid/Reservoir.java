@@ -133,7 +133,7 @@ public final class Reservoir {
             Exchange plan = null;
             if (intoReservoir) {
                 Contact opening = contact(table, cell, List.of(), face, legacyShape);
-                double limit = face == Direction.DOWN ? cell.volume() : difference * LiquidFieldTicker.SHARE;
+                double limit = face == Direction.DOWN ? cell.volume() : difference * LiquidBatch.SHARE;
                 double wanted = limit * opening.area();
                 var moving = face == Direction.DOWN
                         ? LiquidTransfer.planDownward(table, cell, wanted)
@@ -146,7 +146,7 @@ public final class Reservoir {
             } else if (fromReservoir && cell.volume() < LiquidVolume.FULL) {
                 Contact opening = contact(table, sample, legacyShape, face.getOpposite(), List.of());
                 double limit = face == Direction.UP ? LiquidVolume.FULL - cell.volume()
-                        : -difference * LiquidFieldTicker.SHARE;
+                        : -difference * LiquidBatch.SHARE;
                 double wanted = Math.min(LiquidVolume.FULL - cell.volume(), limit * opening.area());
                 var moving = face == Direction.UP
                         ? LiquidTransfer.planDownward(table, sample, wanted)
@@ -436,7 +436,7 @@ public final class Reservoir {
                 contacts.add(part);
             }
             double requested = Math.max(0.0, faces.surface() - targetFaces.surface())
-                    * LiquidFieldTicker.SHARE * Math.min(1.0, area);
+                    * LiquidBatch.SHARE * Math.min(1.0, area);
             double balance = faces.equalizingVolume(targetFaces);
             if (requested > 0.0 && balance > 0.0) {
                 requests.add(new LiquidBatch.Request(source, target, requested, targetCapacity, contacts, balance));

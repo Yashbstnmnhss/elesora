@@ -1,8 +1,15 @@
 package com.agsl.elesora.materialize.liquid;
 
+import com.agsl.elesora.materialize.gas.engine.GasSubstance;
+import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.agsl.elesora.binding.CompositionData;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -14,6 +21,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 final class LiquidBatch {
+    static final double SHARE = 0.4;
     record Request(BlockPos from, BlockPos to, double volume, double capacity, List<Double> contact,
                    double equalizingVolume) {
         Request(BlockPos from, BlockPos to, double volume, double capacity) {
@@ -31,6 +39,65 @@ final class LiquidBatch {
     private record Delivery(BlockPos from, BlockPos to, ContentCell portion, double capacity) {}
 
     private LiquidBatch() {}
+
+    static boolean requestHorizontal(ServerLevel level, ContentField field, BlockPos pos,
+                                     BlockPos next, WettedFaces faces,
+                                     Direction direction, List<Request> requests) {
+        if (!level.hasChunkAt(next) || level.isOutsideBuildHeight(next)) {
+            return false;
+        }
+        BlockState target = level.getBlockState(next);
+        ContentCell targetCell = field.cell(next);
+        if (targetCell.empty() && LiquidFieldManager.waterlogged(target)
+                || targetCell.volume() >= LiquidVolume.FULL) {
+            return false;
+        }
+        double capacity = ContentCapacity.of(target, level, next);
+        if (capacity - targetCell.volume() <= 1.0e-9
+                || targetCell.empty() && Reservoir.entryAt(level, next) != null) {
+            return false;
+        }
+        var shape = ContentCapacity.free(target) ? List.<AABB>of() : target.getShape(level, next).toAabbs();
+        return requestHorizontal(pos, next, faces, direction, targetCell, shape, capacity, requests);
+    }
+
+    static boolean requestHorizontal(BlockPos pos, BlockPos next, WettedFaces faces, Direction direction,
+                                     ContentCell targetCell, List<AABB> shape, double capacity,
+                                     List<Request> requests) {
+        double[] areas = new double[faces.layerCount()];
+        faces.add(areas, direction, 1.0, shape);
+        double area = 0.0;
+        for (double value : areas) {
+            area += value;
+        }
+        if (!(area > 0.0)) {
+            return false;
+        }
+        var targetFaces = new WettedFaces(LiquidLayers.of(ElementTableHolder.get(), targetCell), shape);
+        double limit = Math.max(0.0, faces.surface() - targetFaces.surface()) * SHARE;
+        double moved = Math.min(capacity - targetCell.volume(), limit * Math.min(1.0, area));
+        if (!(moved > 1.0e-9)) {
+            return false;
+        }
+        var contact = new ArrayList<Double>(areas.length);
+        for (double value : areas) {
+            contact.add(value);
+        }
+        double balance = faces.equalizingVolume(targetFaces);
+        if (!(balance > 1.0e-9)) {
+            return false;
+        }
+        requests.add(new Request(pos, next, moved, capacity, contact, balance));
+        return true;
+    }
+
+    static CompositionData placedComposition(ElementTable table, ContentCell portion) {
+        if (portion.moles().size() == 1) {
+            return portion.moles().keySet().iterator().next();
+        }
+        List<ElementCount> counts = portion.mixture();
+        return new CompositionData(GasSubstance.of(table, counts).formula(), counts);
+    }
 
     static Map<BlockPos, ContentCell> spread(ElementTable table, Map<BlockPos, ContentCell> initial,
                                               List<Request> requests) {

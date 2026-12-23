@@ -236,7 +236,7 @@ public class SubstanceLiquidBlockEntity extends BlockEntity {
                     if (faces == null) {
                         faces = new WettedFaces(LiquidLayers.of(ElementTableHolder.get(), here.cell), List.of());
                     }
-                    LiquidFieldTicker.requestHorizontal(here.worldPosition, next, faces, face,
+                    LiquidBatch.requestHorizontal(here.worldPosition, next, faces, face,
                             other.cell, List.of(), LiquidVolume.FULL, requests);
                 }
             }

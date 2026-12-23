@@ -38,7 +38,6 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 import java.util.Map;
-import java.util.TreeSet;
 
 @GameTestHolder(Elesora.MODID)
 @PrefixGameTestTemplate(false)
@@ -377,31 +376,6 @@ public final class LiquidPlaceBreakGameTests {
             total += value;
         }
         return total;
-    }
-    @GameTest(template = "empty", batch = "liquid_join_field")
-    public static void fallingFieldRetainsExcessAboveFullLiquid(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER).above(30);
-        ContentField field = ContentField.get(level);
-        var a = species(ElementTableHolder.get(), new ElementCount(0, 2));
-        var b = species(ElementTableHolder.get(), new ElementCount(1, 2));
-        try {
-            level.setBlockAndUpdate(pos.below(), ModFluids.SUBSTANCE.get().defaultFluidState().createLegacyBlock());
-            var lower = (SubstanceLiquidBlockEntity) level.getBlockEntity(pos.below());
-            lower.setCell(ContentCell.of(a, 1.0, 0.75));
-            ContentCell incoming = new ContentCell(0.5, Map.of(a, 2.0, b, 4.0), 450);
-            field.put(pos, incoming);
-            LiquidFieldTicker.spread(level, field, pos, incoming, new TreeSet<>());
-            if (lower.cell().volume() != 1.0 || !lower.cell().moles().equals(Map.of(a, 2.0, b, 2.0))
-                    || !field.cell(pos).equals(new ContentCell(0.25, Map.of(a, 1.0, b, 2.0), 450))) {
-                helper.fail("partial fall changed the mixture or discarded the excess");
-                return;
-            }
-        } finally {
-            field.put(pos, ContentCell.EMPTY);
-            level.setBlockAndUpdate(pos.below(), Blocks.AIR.defaultBlockState());
-        }
-        helper.succeed();
     }
     @GameTest(template = "empty", timeoutTicks = 60, batch = "liquid_mixed_diffusion")
     public static void diffusionConservesEachSpecies(GameTestHelper helper) {

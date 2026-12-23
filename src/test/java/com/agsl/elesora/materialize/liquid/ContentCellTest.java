@@ -200,7 +200,7 @@ class ContentCellTest {
         ContentCell cell = ContentCell.of(species(0, 2), 2.0, 0.5)
                 .add(species(1, 2), 2.0, 0.5, 1.0).cell();
         ContentCell portion = cell.remove(0.25);
-        CompositionData placed = LiquidFieldTicker.placedComposition(table(), portion);
+        CompositionData placed = LiquidBatch.placedComposition(table(), portion);
         java.util.Set<Integer> elements = new java.util.TreeSet<>();
         for (ElementCount count : placed.counts()) {
             elements.add(count.elementIndex());

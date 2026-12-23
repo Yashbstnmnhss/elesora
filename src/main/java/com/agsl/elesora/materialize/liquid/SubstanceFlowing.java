@@ -160,7 +160,7 @@ public abstract class SubstanceFlowing extends BaseFlowingFluid {
                     || state.getValue(BlockStateProperties.WATERLOGGED) && targetCell.empty())) {
                 continue;
             }
-            if (!LiquidFieldTicker.requestHorizontal(level, field, pos, target, sourceFaces, direction, requests)) {
+            if (!LiquidBatch.requestHorizontal(level, field, pos, target, sourceFaces, direction, requests)) {
                 continue;
             }
             initial.put(target, targetCell);

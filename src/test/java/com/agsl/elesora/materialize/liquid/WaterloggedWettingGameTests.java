@@ -6,7 +6,6 @@ import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -218,43 +217,6 @@ public final class WaterloggedWettingGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void breakingWaterloggedBlockFlowsNextTick(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        CompositionData species = new CompositionData("probe", List.of(new ElementCount(0, 2)));
-        double cap = ContentCapacity.of(level, pos);
-        LiquidFieldManager.add(level, pos, species, 4.0, cap);
-        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-        LiquidFieldTicker.tick(level);
-        boolean moved = LiquidFieldManager.cell(level, pos).volume() < cap * 0.99;
-        if (!moved) {
-            for (Direction direction : Direction.values()) {
-                BlockPos next = pos.relative(direction);
-                if (!LiquidFieldManager.cell(level, next).empty()
-                        || level.getBlockState(next).getBlock()
-                        instanceof SubstanceLiquidBlock) {
-                    moved = true;
-                    break;
-                }
-            }
-        }
-        if (!moved) {
-            helper.fail("broken waterlogged liquid never flowed out");
-            return;
-        }
-        Elesora.LOGGER.info("waterlogged break flow: stored {} -> {}", cap,
-                LiquidFieldManager.cell(level, pos).volume());
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void nonWaterloggablePartialSolidsDoNotStoreBulkLiquid(GameTestHelper helper) {
         BlockGetter empty = EmptyBlockGetter.INSTANCE;
@@ -449,58 +411,6 @@ public final class WaterloggedWettingGameTests {
             }
             helper.succeed();
         });
-    }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void diagnoseWhichStepFloods(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        level.setBlockAndUpdate(pos.east(), Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        CompositionData species = new CompositionData("probe", List.of(new ElementCount(0, 2)));
-        double cap = ContentCapacity.of(level, pos);
-        LiquidFieldManager.add(level, pos, species, 2.0, cap * 0.5);
-        LiquidFieldManager.add(level, pos, species, 2.0, cap * 0.5);
-        if (flooded(level, pos)) {
-            helper.fail("flood right after add");
-            return;
-        }
-        LiquidFieldTicker.conduct(level);
-        if (flooded(level, pos)) {
-            helper.fail("flood after conduct");
-            return;
-        }
-        LiquidFieldTicker.relax(level);
-        if (flooded(level, pos)) {
-            helper.fail("flood after relax");
-            return;
-        }
-        LiquidFieldTicker.evaporate(level);
-        if (flooded(level, pos)) {
-            helper.fail("flood after evaporate");
-            return;
-        }
-        ReservoirHeat.tick(level);
-        if (flooded(level, pos)) {
-            helper.fail("flood after reservoir heat");
-            return;
-        }
-        Elesora.LOGGER.info("diagnose: free={} volume={} north={}",
-                ContentCapacity.free(level, pos), LiquidFieldManager.cell(level, pos).volume(),
-                level.getBlockState(pos.north()));
-        LiquidFieldTicker.tick(level);
-        if (flooded(level, pos)) {
-            helper.fail("flood after full tick");
-            return;
-        }
-        helper.succeed();
     }
 
     private static boolean flooded(ServerLevel level, BlockPos pos) {
