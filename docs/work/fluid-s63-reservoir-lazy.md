@@ -1,0 +1,6 @@
+# 流体系统 v1 · S63 旧 Reservoir 状态惰性建立与回收热账（2026-12-23）
+
+- `ReservoirHeat.state(level, entry, pos)`：不再要求 `entry` 必须已有持久 baseline；先按 `resolveKey` 定位（无匹配时由 `keyFor` 对独立新水体回退到当前 `body.key()`），不存在时用 `State.of(entry)` 建立默认状态、记录 representative、加入 `stored` 并标脏，使旧 Reservoir API（`Reservoir.at/extract/inject/gravity`、`ReservoirHeat.set`）在未预置状态时可直接工作。
+- `ReservoirHeat.set`：允许写入新状态并自动登记 `stored`/representative（仍拒绝与已有其他存储体共享成员的冲突 key），不再因缺少 baseline 静默丢弃。
+- `ReservoirHeat.pruneOn`：移除 vanished 状态时不再跳过 `stored` 项，并把移除状态的 `heat()` 汇总通过 `HeatLedger.addEnvironment(level, removedHeat)` 记入环境账，保证清理后 `HeatLedger` 总焓守恒。
+- GameTest：`321 GAME TESTS COMPLETE`，`18 required tests failed`（S62 稳定基线 33 → 18；无新增失败；`bodyIndexHasNoPartitionCap`、`legacySaveIsPrunedWithoutAccess`、`liquidReservoirConductionMovesHeat`、`localPressureChangesPhaseFilter`、`meltRetainsAddedSpeciesAtReservoirTemperature`、`oversizedBodySpansManyPartitions`、`oversizedBodyUsesStablePartitionKey`、`phaseFilteredExtractionOnlyTouchesPhase`、`representativesSurviveReload`、`reservoirBodiesAreIsolated`、`reservoirCompositionIsBodyLocal`、`reservoirExtractionDebitsHeatBudget`、`reservoirMediumFollowsDominantSolvent`、`reservoirSelectionFollowsSolubility`、`vanishedReservoirStateIsReclaimed` 等 15 项恢复通过）。日志 `run/logs/fluid-v1-s63-gametest.log`。

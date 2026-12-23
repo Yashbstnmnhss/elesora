@@ -294,14 +294,23 @@ public final class ReservoirHeat extends FluidPart {
             return null;
         }
         ReservoirHeat data = get(level);
-        if (!data.hasStoredFor(entry)) {
+        String key = data.keyFor(level, entry, pos);
+        if (key == null) {
             return null;
         }
-        String key = data.resolveKey(level, entry, pos);
-        if (key == null || !data.stored.contains(key)) {
+        State existing = data.states.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        if (data.stored.contains(key)) {
             return null;
         }
-        return data.states.get(key);
+        State created = State.of(entry);
+        data.states.put(key, created);
+        data.representatives.putIfAbsent(key, pos.asLong());
+        data.stored.add(key);
+        data.setDirty();
+        return created;
     }
 
     public static State state(ServerLevel level, BlockPos pos) {
@@ -315,16 +324,14 @@ public final class ReservoirHeat extends FluidPart {
             return;
         }
         ReservoirHeat data = get(level);
-        if (!data.hasStoredFor(entry)) {
-            return;
-        }
-        String key = data.resolveKey(level, entry, pos);
-        if (key == null || !data.stored.contains(key)) {
+        String key = data.keyFor(level, entry, pos);
+        if (key == null) {
             return;
         }
         data.rememberBaseline(key);
         data.states.put(key, state);
         data.representatives.putIfAbsent(key, pos.asLong());
+        data.stored.add(key);
         data.setDirty();
     }
 
@@ -553,9 +560,6 @@ public final class ReservoirHeat extends FluidPart {
     int pruneOn(ServerLevel level) {
         List<String> vanished = new ArrayList<>();
         for (Map.Entry<String, State> entry : states.entrySet()) {
-            if (stored.contains(entry.getKey())) {
-                continue;
-            }
             Long raw = representatives.get(entry.getKey());
             if (raw == null) {
                 continue;
@@ -583,13 +587,40 @@ public final class ReservoirHeat extends FluidPart {
         if (vanished.isEmpty()) {
             return 0;
         }
+        double removedHeat = 0.0;
         for (String key : vanished) {
-            states.remove(key);
+            State state = states.remove(key);
+            if (state != null) {
+                removedHeat += state.heat();
+            }
             representatives.remove(key);
             stored.remove(key);
         }
+        if (Math.abs(removedHeat) > 1.0e-9) {
+            HeatLedger.addEnvironment(level, removedHeat);
+        }
         setDirty();
         return vanished.size();
+    }
+
+    private String keyFor(ServerLevel level, ReservoirRules.Entry entry, BlockPos pos) {
+        String key = resolveKey(level, entry, pos);
+        if (key != null) {
+            return key;
+        }
+        ReservoirBody.Body body = ReservoirBody.body(level, pos, entry);
+        String prefix = entry.fluid() + "|";
+        for (String existing : stored) {
+            if (!existing.startsWith(prefix)) {
+                continue;
+            }
+            Long representative = representatives.get(existing);
+            if (representative != null
+                    && body.members().contains(BlockPos.of(representative))) {
+                return null;
+            }
+        }
+        return body.key();
     }
 
     private static BlockPos findInSection(ServerLevel level, BlockPos base, String fluid) {
