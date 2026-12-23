@@ -266,7 +266,7 @@ public final class LiquidFieldRenderer {
     private static double neighborTop(ClientLevel level, BlockPos pos, double ownTop) {
         BlockState state = level.getBlockState(pos);
         if (!state.isAir() && !(state.getBlock() instanceof LiquidBlock)) {
-            return 0.0;
+            return ownTop;
         }
         LiquidFieldPayload.Cell neighbor = LiquidFieldState.cellAt(pos);
         if (neighbor != null) {
@@ -301,8 +301,11 @@ public final class LiquidFieldRenderer {
             return;
         }
         if (drawTop) {
-            surface(consumer, pose, pos, minX, minZ, maxX, maxZ, top,
-                    red, green, blue, alpha, rims);
+            if (!slopedSurface(consumer, pose, pos, minX, minZ, maxX, maxZ, top,
+                    neighborTops, bottom, red, green, blue, alpha)) {
+                surface(consumer, pose, pos, minX, minZ, maxX, maxZ, top,
+                        red, green, blue, alpha, rims);
+            }
         }
         TextureAtlasSprite savedSide = sideSprite;
         if (water) {
@@ -708,6 +711,41 @@ public final class LiquidFieldRenderer {
                 maxX, top, maxZ,
                 maxX, top, minZ,
                 1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
+    }
+
+    private static boolean slopedSurface(VertexConsumer consumer, PoseStack.Pose pose, BlockPos pos,
+                                         double minX, double minZ, double maxX, double maxZ,
+                                         double top, double[] neighborTops, double bottom,
+                                         float red, float green, float blue, float alpha) {
+        if (neighborTops == null) {
+            return false;
+        }
+        double north = clampHeight(neighborTops[0], bottom, top);
+        double south = clampHeight(neighborTops[1], bottom, top);
+        double west = clampHeight(neighborTops[2], bottom, top);
+        double east = clampHeight(neighborTops[3], bottom, top);
+        if (Math.abs(north - top) < 0.01 && Math.abs(south - top) < 0.01
+                && Math.abs(west - top) < 0.01 && Math.abs(east - top) < 0.01) {
+            return false;
+        }
+        double sw = (south + west) * 0.5;
+        double se = (south + east) * 0.5;
+        double ne = (north + east) * 0.5;
+        double nw = (north + west) * 0.5;
+        quad(consumer, pose, pos,
+                minX, sw, maxZ,
+                maxX, se, maxZ,
+                maxX, ne, minZ,
+                minX, nw, minZ,
+                0.0F, 1.0F, 0.0F, red, green, blue, alpha);
+        return true;
+    }
+
+    private static double clampHeight(double value, double bottom, double top) {
+        if (!Double.isFinite(value)) {
+            return top;
+        }
+        return Math.max(bottom, Math.min(top, value));
     }
 
     private static void surface(VertexConsumer consumer, PoseStack.Pose pose, BlockPos pos,
