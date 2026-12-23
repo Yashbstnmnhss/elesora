@@ -97,7 +97,6 @@ public final class LiquidEvaporation {
                 }
                 atomMoles += entry.getValue() * atoms;
             }
-            double latent = LatentHeat.energy(atomMoles);
             FluidContent remaining = new FluidContent(remainingAmounts, temperature);
             double initialHeat = HeatCapacity.of(table, content) * temperature;
             double liquidCapacity = HeatCapacity.of(table, remaining);
@@ -109,6 +108,11 @@ public final class LiquidEvaporation {
                 batch.merge(gas, entry.getValue(), Double::sum);
             }
             double gasCapacity = PlasmaEvolution.capacity(parcels, table);
+            double vaporLiquidCapacity = Math.max(0.0,
+                    HeatCapacity.of(table, content) - liquidCapacity);
+            double sensibleDifference = Math.max(0.0, vaporLiquidCapacity - gasCapacity)
+                    * temperature;
+            double latent = LatentHeat.energy(atomMoles) + sensibleDifference;
             double capacity = liquidCapacity + gasCapacity;
             double available = initialHeat - latent;
             if (!(capacity > 0.0) || !(gasCapacity > 0.0) || !Double.isFinite(available)) {

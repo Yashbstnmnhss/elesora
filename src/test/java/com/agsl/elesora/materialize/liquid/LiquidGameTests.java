@@ -2032,35 +2032,6 @@ public final class LiquidGameTests {
     private static double heat(ElementTable table, ContentCell cell) {
         return HeatCapacity.of(table, cell) * cell.temperature();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void evaporationDeductsLatentHeat(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        List<ElementCount> counts = List.of(new ElementCount(0, 4));
-        placePartial(level, pos, counts, LiquidProperties.of(table, counts, 5000.0));
-        if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
-            helper.fail("missing liquid block entity");
-            return;
-        }
-        double before = holder.cell().temperature();
-        if (!holder.canEvaporate(level, table) || !holder.evolve(level, table)) {
-            helper.fail("hot liquid did not evaporate");
-            return;
-        }
-        if (holder.cell().temperature() >= before) {
-            helper.fail("evaporation did not deduct latent heat: " + before + " -> "
-                    + holder.cell().temperature());
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_mixtureTemperatureUsesHeatCapacity")
     public static void mixtureTemperatureUsesHeatCapacity(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

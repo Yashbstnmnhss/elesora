@@ -41,7 +41,7 @@ public final class FluidV1EvaporationGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Evaporation")
-    public static void hotCellEvaporatesIntoGasFieldWithLatentLedger(GameTestHelper helper) {
+    public static void hotCellEvaporatesIntoGasFieldAndCools(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         CompositionData water = WaterSpecies.fromRules();
         if (table == null || water.empty()) {
@@ -82,8 +82,10 @@ public final class FluidV1EvaporationGameTests {
                 FluidServerRuntime.tick(level);
             }
             double liquidAfter = 0.0;
+            double temperatureAfter = 0.0;
             for (FluidContent cell : FluidServerRuntime.snapshot(level).values()) {
                 liquidAfter += cell.amounts().getOrDefault(water, 0.0);
+                temperatureAfter = Math.max(temperatureAfter, cell.temperature());
             }
             GasGrid.Node node = FieldManager.state(level).gasGrid()
                     .nodeAt(gasPos.getX(), gasPos.getY(), gasPos.getZ());
@@ -94,11 +96,12 @@ public final class FluidV1EvaporationGameTests {
                     Math.abs(ledgerAfter.total())));
             if (!(liquidAfter < liquidBefore) || !(gas > 0.0)
                     || Math.abs((liquidBefore - liquidAfter) - gas) > 1.0e-9
+                    || !(temperatureAfter < initialTemperature)
                     || !(ledgerAfter.latent() > ledgerBefore.latent())
                     || Math.abs(ledgerBefore.total() - ledgerAfter.total()) > scale * 1.0e-9) {
                 helper.fail("hot evaporation mismatch before=" + liquidBefore
                         + " after=" + liquidAfter + " gas=" + gas
-                        + " temp=" + initialTemperature
+                        + " temp=" + initialTemperature + "->" + temperatureAfter
                         + " latent=" + ledgerBefore.latent() + "->" + ledgerAfter.latent()
                         + " ledger=" + ledgerBefore.total() + "->" + ledgerAfter.total());
                 return;
