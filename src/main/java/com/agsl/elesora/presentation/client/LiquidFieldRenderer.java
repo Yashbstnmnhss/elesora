@@ -22,8 +22,10 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.CauldronBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -115,12 +117,14 @@ public final class LiquidFieldRenderer {
             }
             light = LevelRenderer.getLightColor(level, pos);
             int tint = cell.tint();
-            double voidFraction = ContentCapacity.voidFraction(level, pos, state);
-            boolean partial = voidFraction > 0.0 && voidFraction < 0.999;
-            boolean contained = state.hasProperty(BlockStateProperties.WATERLOGGED) || partial;
+            boolean waterloggable = state.hasProperty(BlockStateProperties.WATERLOGGED)
+                    && !(state.getBlock() instanceof LiquidBlock);
             boolean absorbent = AbsorbentSpec.Holder.match(state.getBlock()) != null;
-            double capacity = Math.max(1.0e-9, ContentCapacity.of(level, pos));
+            boolean cauldron = state.getBlock() instanceof CauldronBlock;
+            double capacity = Math.max(1.0e-9,
+                    cauldron || absorbent ? LiquidVolume.FULL : ContentCapacity.of(level, pos));
             double fill = Math.max(0.0, Math.min(1.0, cell.volume() / capacity));
+            boolean contained = waterloggable && capacity < LiquidVolume.FULL - 1.0e-9;
             if (contained || absorbent) {
                 if (contained) {
                     List<AABB> voids = voidBoxes(state, shape);
@@ -129,27 +133,16 @@ public final class LiquidFieldRenderer {
                         stacked = List.of(new LiquidFieldPayload.Layer(cell.volume(), tint));
                     }
                     double cellVolume = Math.max(1.0e-6, cell.volume());
-                    double voidMinY = 1.0;
-                    double voidMaxY = 0.0;
-                    for (AABB box : voids) {
-                        voidMinY = Math.min(voidMinY, box.minY);
-                        voidMaxY = Math.max(voidMaxY, box.maxY);
-                    }
-                    double spanY = Math.max(1.0e-6, voidMaxY - voidMinY);
-                    double surfaceY = Math.min(voidMaxY, WATER_SURFACE);
                     double cursor = 0.0;
                     for (int index = 0; index < stacked.size(); index++) {
                         LiquidFieldPayload.Layer layer = stacked.get(index);
                         boolean uppermost = index == stacked.size() - 1;
                         List<Integer> rims = uppermost ? rims(stacked, index, cellVolume)
                                 : List.of();
-                        double from = cursor;
+                        double from = cursor / capacity;
                         cursor += layer.height();
-                        double top = Math.min(surfaceY, voidMinY + Math.min(1.0,
-                                cursor / cellVolume * fill) * spanY);
-                        double bottom = Math.min(top, voidMinY + Math.min(1.0,
-                                from / cellVolume * fill) * spanY);
-                        if (top - bottom <= 1.0e-4) {
+                        double to = Math.min(1.0, cursor / capacity);
+                        if (to - from <= 1.0e-6) {
                             continue;
                         }
                         int color = waterTint(level, pos, layer.tint(), cell.water());
@@ -157,20 +150,25 @@ public final class LiquidFieldRenderer {
                         float green = ((color >> 8) & 0xFF) / 255.0F;
                         float blue = (color & 0xFF) / 255.0F;
                         for (AABB box : voids) {
-                            double y0 = Math.max(box.minY, bottom);
-                            double y1 = Math.min(box.maxY, top);
+                            double ceiling = Math.min(box.maxY, WATER_SURFACE);
+                            double span = box.maxY - box.minY;
+                            if (ceiling - box.minY <= 1.0e-4 || span <= 1.0e-4) {
+                                continue;
+                            }
+                            double y0 = box.minY + Math.min(1.0, from) * span;
+                            double y1 = Math.min(ceiling, box.minY + to * span);
                             if (y1 - y0 <= 1.0e-4) {
                                 continue;
                             }
-                            waterBox(consumer, poseStack.last(), pos, shape, voids, box, y0, y1,
-                                    red, green, blue, cellAlpha, rims);
+                            waterBox(consumer, poseStack.last(), level, pos, shape, voids, box,
+                                    y0, y1, red, green, blue, cellAlpha, rims);
                         }
                     }
                 }
-                double wet = Math.max(Wetting.of(state, capacity, cell.volume()),
-                        contained ? 0.6 : 0.0);
+                double wet = Wetting.of(state, capacity, cell.volume());
                 if (wet > 0.0) {
-                    shell(consumer, poseStack.last(), level, pos, shape, tint, wet);
+                    int shellTint = waterTint(level, pos, tint, cell.water());
+                    shell(consumer, poseStack.last(), level, pos, shape, shellTint, wet);
                 }
                 continue;
             }
@@ -383,12 +381,14 @@ public final class LiquidFieldRenderer {
             if (shape.isEmpty()) {
                 continue;
             }
-            for (AABB box : voidBoxes(state, shape)) {                double top = Math.min(box.maxY, WATER_SURFACE);
+            List<AABB> voids = voidBoxes(state, shape);
+            for (AABB box : voids) {
+                double top = Math.min(box.maxY, WATER_SURFACE);
                 if (top - box.minY <= 1.0e-4) {
                     continue;
                 }
-                box(consumer, pose, pos, box.minX, box.minZ, box.maxX, box.maxZ,
-                        box.minY, top - box.minY, box.maxY, red, green, blue, 0.78F, List.of());
+                waterBox(consumer, pose, level, pos, shape, voids, box,
+                        box.minY, top, red, green, blue, 0.78F, List.of());
             }
             shell(consumer, pose, level, pos, shape, tint, 1.0);
         }
@@ -467,8 +467,8 @@ public final class LiquidFieldRenderer {
         return List.copyOf(boxes);
     }
 
-    private static void waterBox(VertexConsumer consumer, PoseStack.Pose pose, BlockPos pos,
-                                 VoxelShape shape, List<AABB> voids, AABB box,
+    private static void waterBox(VertexConsumer consumer, PoseStack.Pose pose, ClientLevel level,
+                                 BlockPos pos, VoxelShape shape, List<AABB> voids, AABB box,
                                  double low, double high,
                                  float red, float green, float blue, float alpha,
                                  List<Integer> rims) {
@@ -480,14 +480,16 @@ public final class LiquidFieldRenderer {
         double centerY = (low + high) / 2.0;
         double top = Math.min(box.maxY - 1.0e-4,
                 high + Math.min(SURFACE_OFFSET, (high - low) * 0.25));
-        if (!covered(shape, voids, box, centerX, high + 0.001, centerZ)) {
+        if (!covered(shape, voids, box, centerX, high + 0.001, centerZ)
+                && !hiddenByNeighbor(level, pos, Direction.UP, box, centerX, high, centerZ)) {
             surface(consumer, pose, pos, box.minX, box.minZ, box.maxX, box.maxZ, top,
                     red, green, blue, alpha, rims);
         }
         float sideRed = red * SIDE_SHADE;
         float sideGreen = green * SIDE_SHADE;
         float sideBlue = blue * SIDE_SHADE;
-        if (!covered(shape, voids, box, centerX, centerY, box.maxZ + 0.001)) {
+        if (!covered(shape, voids, box, centerX, centerY, box.maxZ + 0.001)
+                && !hiddenByNeighbor(level, pos, Direction.SOUTH, box, centerX, centerY, box.maxZ)) {
             quad(consumer, pose, pos,
                     box.minX, low, box.maxZ,
                     box.maxX, low, box.maxZ,
@@ -495,7 +497,8 @@ public final class LiquidFieldRenderer {
                     box.minX, top, box.maxZ,
                     0.0F, 0.0F, 1.0F, sideRed, sideGreen, sideBlue, alpha);
         }
-        if (!covered(shape, voids, box, centerX, centerY, box.minZ - 0.001)) {
+        if (!covered(shape, voids, box, centerX, centerY, box.minZ - 0.001)
+                && !hiddenByNeighbor(level, pos, Direction.NORTH, box, centerX, centerY, box.minZ)) {
             quad(consumer, pose, pos,
                     box.minX, low, box.minZ,
                     box.maxX, low, box.minZ,
@@ -503,7 +506,8 @@ public final class LiquidFieldRenderer {
                     box.minX, top, box.minZ,
                     0.0F, 0.0F, -1.0F, sideRed, sideGreen, sideBlue, alpha);
         }
-        if (!covered(shape, voids, box, box.maxX + 0.001, centerY, centerZ)) {
+        if (!covered(shape, voids, box, box.maxX + 0.001, centerY, centerZ)
+                && !hiddenByNeighbor(level, pos, Direction.EAST, box, box.maxX, centerY, centerZ)) {
             quad(consumer, pose, pos,
                     box.maxX, low, box.minZ,
                     box.maxX, low, box.maxZ,
@@ -511,7 +515,8 @@ public final class LiquidFieldRenderer {
                     box.maxX, top, box.minZ,
                     1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
         }
-        if (!covered(shape, voids, box, box.minX - 0.001, centerY, centerZ)) {
+        if (!covered(shape, voids, box, box.minX - 0.001, centerY, centerZ)
+                && !hiddenByNeighbor(level, pos, Direction.WEST, box, box.minX, centerY, centerZ)) {
             quad(consumer, pose, pos,
                     box.minX, low, box.maxZ,
                     box.minX, low, box.minZ,
@@ -519,6 +524,45 @@ public final class LiquidFieldRenderer {
                     box.minX, top, box.maxZ,
                     -1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
         }
+    }
+
+    private static boolean hiddenByNeighbor(ClientLevel level, BlockPos pos, Direction direction,
+                                            AABB box, double faceX, double faceY, double faceZ) {
+        boolean atEdge = switch (direction) {
+            case EAST -> box.maxX >= 1.0 - 1.0e-4;
+            case WEST -> box.minX <= 1.0e-4;
+            case SOUTH -> box.maxZ >= 1.0 - 1.0e-4;
+            case NORTH -> box.minZ <= 1.0e-4;
+            case UP -> box.maxY >= 1.0 - 1.0e-4;
+            case DOWN -> box.minY <= 1.0e-4;
+        };
+        if (!atEdge) {
+            return false;
+        }
+        BlockPos neighborPos = pos.relative(direction);
+        if (!level.hasChunkAt(neighborPos)) {
+            return false;
+        }
+        BlockState neighborState = level.getBlockState(neighborPos);
+        if (neighborState.isAir() || neighborState.getBlock() instanceof LiquidBlock) {
+            return false;
+        }
+        double sampleX = direction == Direction.WEST ? 0.999
+                : direction == Direction.EAST ? 0.001 : faceX;
+        double sampleZ = direction == Direction.NORTH ? 0.999
+                : direction == Direction.SOUTH ? 0.001 : faceZ;
+        double sampleY = direction == Direction.UP ? 0.001
+                : direction == Direction.DOWN ? 0.999
+                : Math.max(box.minY + 0.001, Math.min(box.maxY - 0.001, faceY));
+        VoxelShape neighborShape = neighborState.getShape(level, neighborPos);
+        if (inside(neighborShape, sampleX, sampleY, sampleZ)) {
+            return true;
+        }
+        if (LiquidFieldState.cellAt(neighborPos) != null) {
+            return true;
+        }
+        return direction.getAxis().isHorizontal()
+                && ContentCapacity.containedVoid(neighborState, level, neighborPos);
     }
 
     private static int waterTint(ClientLevel level, BlockPos pos, int fallback, boolean water) {

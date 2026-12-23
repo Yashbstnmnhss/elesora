@@ -38,6 +38,8 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -110,6 +112,14 @@ public final class FluidV1SceneProbe {
     private static volatile long riverTime;
     private static volatile BlockPos riverOrigin;
     private static volatile double riverVolumeBefore;
+    private static boolean naturalRiverPrepared;
+    private static boolean naturalRiverReady;
+    private static boolean naturalRiverCaptured;
+    private static volatile long naturalRiverTime;
+    private static volatile BlockPos naturalRiverPos;
+    private static volatile Vec3 naturalRiverCamera;
+    private static volatile float naturalRiverPitch;
+    private static volatile float naturalRiverYaw;
     private static long lastBucketTickLogged;
     private static volatile int oceanChunkX;
     private static volatile int oceanChunkZ;
@@ -293,14 +303,32 @@ public final class FluidV1SceneProbe {
                 logClientState(minecraft, "river");
                 capture(minecraft, "fluid_v1_river.png");
             }
+            if (riverCaptured && !naturalRiverPrepared && gameTime >= riverTime + 46) {
+                naturalRiverPrepared = true;
+                naturalRiverTime = gameTime;
+                server.execute(() -> prepareNaturalRiver(server.overworld(), server));
+            }
+            if (naturalRiverReady && naturalRiverPos != null
+                    && !naturalRiverCaptured && gameTime >= naturalRiverTime + 24) {
+                naturalRiverCaptured = true;
+                server.execute(() -> logNaturalRiver(server.overworld()));
+                logClientState(minecraft, "natural river");
+                capture(minecraft, "fluid_v1_natural_river.png");
+            }
         }
-        if (setupDone && riverReady && riverOrigin != null && !exited) {
+        if (setupDone && naturalRiverReady && naturalRiverPos != null
+                && naturalRiverCamera != null && !exited) {
+            setCamera(minecraft, naturalRiverCamera.x, naturalRiverCamera.y,
+                    naturalRiverCamera.z, naturalRiverPitch, naturalRiverYaw);
+        } else if (setupDone && riverReady && riverOrigin != null && !exited) {
             setCamera(minecraft, riverOrigin.getX() + 8.5, riverOrigin.getY() + 12.0,
                     riverOrigin.getZ() - 10.0, 42.0F, 0.0F);
         }
         if (System.getenv("ELESORA_SCENE_EXIT") != null && ticks >= EXIT_TICK
                 && (bucketPicked || ticks >= EXIT_DEADLINE)
                 && (riverCaptured || ticks >= EXIT_DEADLINE)
+                && (naturalRiverCaptured || (naturalRiverReady && naturalRiverPos == null)
+                || ticks >= EXIT_DEADLINE)
                 && (PENDING.get() == 0 || ticks >= EXIT_DEADLINE) && !exited) {
             exited = true;
             Elesora.LOGGER.info("fluid v1 scene: exit requested pending={}", PENDING.get());
@@ -1075,6 +1103,131 @@ public final class FluidV1SceneProbe {
                 maxX == Integer.MIN_VALUE ? 0 : maxX,
                 segments[0], counts[0], segments[1], counts[1], segments[2], counts[2],
                 segments[3], counts[3], origin);
+    }
+
+    private static void prepareNaturalRiver(ServerLevel level, MinecraftServer server) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            naturalRiverReady = true;
+            Elesora.LOGGER.error("fluid v1 scene: natural river missing table or species");
+            return;
+        }
+        ChunkPos home = new ChunkPos(center);
+        ChunkPos bestChunk = null;
+        int bestCount = 0;
+        BlockPos bestSample = null;
+        int scanned = 0;
+        int flowingTotal = 0;
+        for (int cx = home.x - 8; cx <= home.x + 8; cx++) {
+            for (int cz = home.z - 8; cz <= home.z + 8; cz++) {
+                if (level.getChunkSource().getChunkNow(cx, cz) == null) {
+                    continue;
+                }
+                scanned++;
+                int count = 0;
+                BlockPos sample = null;
+                BlockPos waterfall = null;
+                for (int x = 0; x < 16; x++) {
+                    for (int z = 0; z < 16; z++) {
+                        for (int y = 40; y <= 115; y++) {
+                            BlockPos pos = new BlockPos((cx << 4) + x, y, (cz << 4) + z);
+                            BlockState state = level.getBlockState(pos);
+                            if (!state.is(Blocks.WATER)) {
+                                continue;
+                            }
+                            FluidState fluid = state.getFluidState();
+                            if (fluid.isEmpty() || fluid.isSource()) {
+                                continue;
+                            }
+                            count++;
+                            flowingTotal++;
+                            if (sample == null) {
+                                sample = pos.immutable();
+                            }
+                            BlockState below = level.getBlockState(pos.below());
+                            if (!below.is(Blocks.WATER) && below.isAir() && waterfall == null) {
+                                waterfall = pos.immutable();
+                            } else if (y > 0 && level.getBlockState(pos.above()).is(Blocks.WATER)
+                                    && !below.is(Blocks.WATER) && waterfall == null) {
+                                waterfall = pos.immutable();
+                            }
+                        }
+                    }
+                }
+                if (count > bestCount) {
+                    bestCount = count;
+                    bestChunk = new ChunkPos(cx, cz);
+                    bestSample = waterfall != null ? waterfall : sample;
+                }
+            }
+        }
+        if (bestChunk == null || bestSample == null || bestCount <= 0) {
+            naturalRiverPos = null;
+            naturalRiverReady = true;
+            Elesora.LOGGER.warn("fluid v1 scene: natural river none scannedChunks={} flowing={}",
+                    scanned, flowingTotal);
+            return;
+        }
+        Map<BlockPos, FluidContent> cells = WorldgenWaterInitializer.scanChunk(
+                level, table, water, bestChunk);
+        if (!cells.isEmpty()) {
+            FluidServerRuntime.commit(level, cells);
+        }
+        int chunkCells = 0;
+        double chunkVolume = 0.0;
+        for (Map.Entry<BlockPos, FluidContent> entry : FluidServerRuntime.snapshot(level).entrySet()) {
+            BlockPos pos = entry.getKey();
+            if ((pos.getX() >> 4) == bestChunk.x && (pos.getZ() >> 4) == bestChunk.z) {
+                chunkCells++;
+                chunkVolume += VolumeModel.volume(table, entry.getValue());
+            }
+        }
+        double camX = bestSample.getX() + 0.5;
+        double camY = bestSample.getY() + 8.0;
+        double camZ = bestSample.getZ() - 8.0;
+        Vec3 eye = new Vec3(camX, camY + 1.62, camZ);
+        float[] angles = lookAngles(eye, Vec3.atCenterOf(bestSample));
+        naturalRiverCamera = new Vec3(camX, camY, camZ);
+        naturalRiverPitch = angles[1];
+        naturalRiverYaw = angles[0];
+        naturalRiverPos = bestSample.immutable();
+        naturalRiverReady = true;
+        var players = server.getPlayerList().getPlayers();
+        if (!players.isEmpty()) {
+            ServerPlayer player = players.getFirst();
+            player.teleportTo(level, camX, camY, camZ, angles[0], angles[1]);
+            FluidServerRuntime.syncViews(level, player);
+        }
+        Elesora.LOGGER.info("fluid v1 scene: natural river setup chunk={},{} scannedChunks={} "
+                        + "flowing={} bestCount={} sample={} state={} fluid={} cells={} "
+                        + "totalVol={} camera={} rot={}/{}",
+                bestChunk.x, bestChunk.z, scanned, flowingTotal, bestCount, bestSample,
+                level.getBlockState(bestSample), level.getBlockState(bestSample).getFluidState(),
+                chunkCells, chunkVolume, naturalRiverCamera, angles[1], angles[0]);
+    }
+
+    private static void logNaturalRiver(ServerLevel level) {
+        ElementTable table = ElementTableHolder.get();
+        BlockPos pos = naturalRiverPos;
+        if (table == null || pos == null) {
+            return;
+        }
+        int cx = pos.getX() >> 4;
+        int cz = pos.getZ() >> 4;
+        int cells = 0;
+        double total = 0.0;
+        for (Map.Entry<BlockPos, FluidContent> entry : FluidServerRuntime.snapshot(level).entrySet()) {
+            BlockPos at = entry.getKey();
+            if ((at.getX() >> 4) == cx && (at.getZ() >> 4) == cz) {
+                cells++;
+                total += VolumeModel.volume(table, entry.getValue());
+            }
+        }
+        Elesora.LOGGER.info("fluid v1 scene: natural river capture chunk={},{} pos={} "
+                        + "state={} fluid={} cells={} totalVol={}",
+                cx, cz, pos, level.getBlockState(pos), level.getBlockState(pos).getFluidState(),
+                cells, total);
     }
 
     private static void logClientState(Minecraft minecraft, String label) {

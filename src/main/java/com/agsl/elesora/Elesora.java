@@ -277,6 +277,14 @@ public class Elesora {
                         FieldManager.invalidateSeals(notified);
                         ReservoirBody.invalidate(notified,
                                 event.getPos());
+                        if (FluidServerRuntime.active(notified)) {
+                            BlockPos changed = event.getPos().immutable();
+                            if (!FluidServerRuntime.cell(notified, changed).empty()
+                                    || FluidServerRuntime.manages(notified, changed)) {
+                                notified.getServer().execute(() ->
+                                        FluidServerRuntime.onBlockChanged(notified, changed));
+                            }
+                        }
                     }
                 });
         NeoForge.EVENT_BUS.addListener(
@@ -284,6 +292,10 @@ public class Elesora {
                     ReservoirBody.clear();
                     if (event.getLevel() instanceof ServerLevel placed) {
                         boolean legacyPlacement = !FluidServerRuntime.deferOldChain(placed);
+                        if (!legacyPlacement && FluidServerRuntime.active(placed)) {
+                            placed.getServer().execute(() ->
+                                    FluidServerRuntime.onBlockChanged(placed, event.getPos()));
+                        }
                         if (legacyPlacement) {
                             if (event instanceof net.neoforged.neoforge.event.level.BlockEvent.EntityMultiPlaceEvent multi) {
                                 if (!LiquidPlacement.fits(placed, multi.getReplacedBlockSnapshots().stream()

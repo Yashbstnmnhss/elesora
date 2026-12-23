@@ -218,6 +218,9 @@ public final class FluidBucketCompat {
         if (content.empty()) {
             return InteractionResult.PASS;
         }
+        if (LiquidGeometry.capacity(level.getBlockState(pos), level, pos) <= 0.0) {
+            return InteractionResult.PASS;
+        }
         CompositionData water = WaterSpecies.fromRules();
         if (water.empty()) {
             return InteractionResult.PASS;

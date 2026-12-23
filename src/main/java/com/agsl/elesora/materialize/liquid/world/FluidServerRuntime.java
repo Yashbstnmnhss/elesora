@@ -266,6 +266,37 @@ public final class FluidServerRuntime {
         state.viewDirty = true;
     }
 
+    public static void onBlockChanged(ServerLevel level, BlockPos pos) {
+        State state = level == null ? null : ACTIVE.get(level);
+        if (state == null || pos == null || !level.hasChunkAt(pos)
+                || level.isOutsideBuildHeight(pos)) {
+            return;
+        }
+        BlockPos at = pos.immutable();
+        FluidContent content = state.data.world().cell(at);
+        if (content.empty()) {
+            if (state.managed.remove(at)) {
+                state.viewDirty = true;
+            }
+            return;
+        }
+        BlockState current = level.getBlockState(at);
+        double capacity = LiquidGeometry.capacity(current, level, at);
+        if (capacity <= 0.0) {
+            state.data.commit(Map.of(at, FluidContent.EMPTY));
+            state.managed.remove(at);
+            state.viewDirty = true;
+            return;
+        }
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        LiquidLevelProjection.project(level, table, state.data.world(), state.managed,
+                Set.of(at), state.primaryWater, state.waterLikeSpecies);
+        state.viewDirty = true;
+    }
+
     public static boolean tick(ServerLevel level) {
         State state = ACTIVE.get(level);
         if (state == null) {

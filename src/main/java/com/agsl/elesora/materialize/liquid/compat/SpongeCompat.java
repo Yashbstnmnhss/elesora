@@ -130,6 +130,9 @@ public final class SpongeCompat {
         if (content.empty()) {
             return false;
         }
+        if (LiquidGeometry.capacity(level.getBlockState(immutable), level, immutable) <= 0.0) {
+            return false;
+        }
         return AqueousView.of(table, content, Set.of(water), water, rules).aqueous();
     }
 
