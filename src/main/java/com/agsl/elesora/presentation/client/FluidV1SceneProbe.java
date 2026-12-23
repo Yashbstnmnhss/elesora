@@ -794,6 +794,11 @@ public final class FluidV1SceneProbe {
         }
         double volume = oceanVolume(level, table, oceanChunkX, oceanChunkZ);
         int count = oceanCellCount(level, oceanChunkX, oceanChunkZ);
+        if (oceanPos == null) {
+            Elesora.LOGGER.warn("fluid v1 scene: ocean sync missing oceanPos chunk={},{} cells={}",
+                    oceanChunkX, oceanChunkZ, count);
+            return;
+        }
         Elesora.LOGGER.info("fluid v1 scene: ocean sync chunk={},{} cellsBefore={} cells={} "
                         + "volBefore={} vol={} delta={} state={} belowState={}",
                 oceanChunkX, oceanChunkZ, oceanCellsBefore, count,
