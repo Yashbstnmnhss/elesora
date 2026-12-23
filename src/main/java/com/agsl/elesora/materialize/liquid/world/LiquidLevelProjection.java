@@ -12,6 +12,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.BubbleColumnBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -110,9 +111,19 @@ public final class LiquidLevelProjection {
                 }
                 continue;
             }
+            BlockState bubble = bubbleState(level, table, world, pos, content, capacity, aqueous);
+            if (bubble != null) {
+                if (!current.equals(bubble)) {
+                    level.setBlock(pos, bubble, 2);
+                    changed++;
+                }
+                managed.add(pos);
+                continue;
+            }
             if (!current.isAir() && !current.canBeReplaced()
                     && !(current.getBlock() instanceof LiquidBlock)
-                    && !(current.getBlock() instanceof BaseFireBlock)) {
+                    && !(current.getBlock() instanceof BaseFireBlock)
+                    && !(current.getBlock() instanceof BubbleColumnBlock)) {
                 continue;
             }
             LiquidProjection.View view = LiquidProjection.of(table, content, capacity);
@@ -145,7 +156,48 @@ public final class LiquidLevelProjection {
         return changed;
     }
 
+    private static BlockState bubbleState(ServerLevel level, ElementTable table, LiquidWorld world,
+                                          BlockPos pos, FluidContent content, double capacity,
+                                          AqueousView aqueous) {
+        if (content.empty() || capacity <= 0.0 || !aqueous.aqueous()) {
+            return null;
+        }
+        double full = LiquidGeometry.fullVolume();
+        if (VolumeModel.volume(table, content) < Math.min(full, capacity) - 1.0e-9) {
+            return null;
+        }
+        BlockPos base = pos;
+        for (int guard = 0; guard < 32; guard++) {
+            BlockPos below = base.below();
+            if (!level.hasChunkAt(below) || level.isOutsideBuildHeight(below)) {
+                return null;
+            }
+            FluidContent belowContent = world.cell(below);
+            if (belowContent.empty()
+                    || VolumeModel.volume(table, belowContent) < full - 1.0e-9) {
+                break;
+            }
+            BlockState belowState = level.getBlockState(below);
+            if (belowState.hasProperty(BlockStateProperties.WATERLOGGED)
+                    && !(belowState.getBlock() instanceof LiquidBlock)) {
+                break;
+            }
+            base = below;
+        }
+        BlockState support = level.getBlockState(base.below());
+        boolean soul = support.is(Blocks.SOUL_SAND);
+        boolean magma = support.is(Blocks.MAGMA_BLOCK);
+        if (!soul && !magma) {
+            return null;
+        }
+        return Blocks.BUBBLE_COLUMN.defaultBlockState()
+                .setValue(BubbleColumnBlock.DRAG_DOWN, magma);
+    }
+
     private static boolean clear(ServerLevel level, BlockPos pos, BlockState current) {
+        if (current.getBlock() instanceof BubbleColumnBlock) {
+            return level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+        }
         if (CauldronWater.isWaterCauldron(current)) {
             if (current.is(Blocks.CAULDRON)) {
                 return false;

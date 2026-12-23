@@ -446,6 +446,9 @@ public final class FluidServerRuntime {
                     }
                 }
             }
+            if (PressureCompat.tick(level, table, state.data) > 0) {
+                state.viewDirty = true;
+            }
             Set<BlockPos> evaporated = LiquidEvaporation.tick(level, table, state.data);
             if (!evaporated.isEmpty()) {
                 state.viewDirty = true;

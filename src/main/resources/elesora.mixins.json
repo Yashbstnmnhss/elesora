@@ -14,6 +14,7 @@
     "CauldronBlockMixin",
     "PointedDripstoneBlockMixin",
     "BucketItemMixin",
+    "BubbleColumnBlockMixin",
     "SpongeBlockMixin",
     "V1LiquidBlockGuardMixin"
   ],

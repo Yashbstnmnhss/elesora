@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid.compat;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.materialize.liquid.ContentLedger;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.materialize.liquid.world.CauldronWater;
@@ -23,6 +24,7 @@ import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BubbleColumnBlock;
 import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.PointedDripstoneBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -222,6 +224,132 @@ public final class FluidV1CompatFeaturesGameTests {
             if (!partialPickup.isEmpty()
                     || !FluidServerRuntime.cell(level, half).equals(partial)) {
                 helper.fail("partial cell was picked up by bucket: " + partialPickup);
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < unique.size(); index++) {
+                level.setBlock(unique.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void sealedCauldronOverpressureReleasesContent(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos hotPos = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos coldPos = hotPos.east(3);
+        List<BlockPos> touched = box(hotPos);
+        touched.addAll(box(coldPos));
+        List<BlockPos> unique = touched.stream().distinct().toList();
+        List<BlockState> originals = new ArrayList<>(unique.size());
+        for (BlockPos blockPos : unique) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(128L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : unique) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            for (BlockPos cauldron : List.of(hotPos, coldPos)) {
+                level.setBlock(cauldron, Blocks.CAULDRON.defaultBlockState(), 2);
+            }
+            FluidContent hot = WorldgenWaterBaseline.sourceCell(table, water, 1400.0,
+                    CauldronWater.unit());
+            FluidContent cold = WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                    CauldronWater.unit());
+            FluidServerRuntime.commit(level, Map.of(hotPos, hot, coldPos, cold));
+            double beforeMoles = ContentLedger.environmentMoles(level);
+            double beforeVolume = ContentLedger.environmentVolume(level);
+            FluidServerRuntime.tick(level);
+            FluidContent hotAfter = FluidServerRuntime.cell(level, hotPos);
+            FluidContent coldAfter = FluidServerRuntime.cell(level, coldPos);
+            double lostMoles = ContentLedger.environmentMoles(level) - beforeMoles;
+            double lostVolume = ContentLedger.environmentVolume(level) - beforeVolume;
+            if (!hotAfter.empty()
+                    || Math.abs(lostMoles - hot.totalMoles()) > 1.0e-9
+                    || Math.abs(lostVolume - CauldronWater.unit()) > 1.0e-9
+                    || coldAfter.empty()
+                    || !coldAfter.equals(cold)
+                    || !CauldronWater.isWaterCauldron(level.getBlockState(hotPos))) {
+                helper.fail("sealed overpressure mismatch hotAfter=" + hotAfter
+                        + " coldAfter=" + coldAfter + " lostMoles=" + lostMoles
+                        + " expectedMoles=" + hot.totalMoles()
+                        + " lostVolume=" + lostVolume
+                        + " hotState=" + level.getBlockState(hotPos));
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < unique.size(); index++) {
+                level.setBlock(unique.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void v1WaterOverSoulSandAndMagmaProjectsBubbleColumns(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos soulPos = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos magmaPos = soulPos.east(3);
+        List<BlockPos> touched = box(soulPos);
+        touched.addAll(box(magmaPos));
+        List<BlockPos> unique = touched.stream().distinct().toList();
+        List<BlockState> originals = new ArrayList<>(unique.size());
+        for (BlockPos blockPos : unique) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(129L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : unique) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            for (BlockPos base : List.of(soulPos, magmaPos)) {
+                level.setBlock(base, Blocks.AIR.defaultBlockState(), 2);
+                level.setBlock(base.above(), Blocks.AIR.defaultBlockState(), 2);
+                level.setBlock(base.above(2), Blocks.AIR.defaultBlockState(), 2);
+            }
+            level.setBlock(soulPos, Blocks.SOUL_SAND.defaultBlockState(), 2);
+            level.setBlock(magmaPos, Blocks.MAGMA_BLOCK.defaultBlockState(), 2);
+            FluidContent full = WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                    LiquidGeometry.fullVolume());
+            FluidServerRuntime.commit(level, Map.of(
+                    soulPos.above(), full,
+                    soulPos.above(2), full,
+                    magmaPos.above(), full));
+            BlockState soulColumn = level.getBlockState(soulPos.above());
+            BlockState soulTop = level.getBlockState(soulPos.above(2));
+            BlockState magmaColumn = level.getBlockState(magmaPos.above());
+            if (!soulColumn.is(Blocks.BUBBLE_COLUMN)
+                    || soulColumn.getValue(BubbleColumnBlock.DRAG_DOWN)
+                    || !soulTop.is(Blocks.BUBBLE_COLUMN)
+                    || soulTop.getValue(BubbleColumnBlock.DRAG_DOWN)
+                    || !magmaColumn.is(Blocks.BUBBLE_COLUMN)
+                    || !magmaColumn.getValue(BubbleColumnBlock.DRAG_DOWN)) {
+                helper.fail("bubble column projection mismatch soul=" + soulColumn
+                        + " soulTop=" + soulTop + " magma=" + magmaColumn);
                 return;
             }
             helper.succeed();
