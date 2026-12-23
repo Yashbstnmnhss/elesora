@@ -66,7 +66,7 @@ public final class FluidV1SceneProbe {
     private static final int BUCKET_PREPARE_TICK = 336;
     private static final int BUCKET_CAMERA_START = 338;
     private static final int EXIT_TICK = 386;
-    private static final int EXIT_DEADLINE = EXIT_TICK + 200;
+    private static final int EXIT_DEADLINE = EXIT_TICK + 500;
     private static final AtomicInteger PENDING = new AtomicInteger();
     private static int ticks;
     private static boolean setupStarted;
@@ -103,6 +103,13 @@ public final class FluidV1SceneProbe {
     private static boolean bucketPickupInput;
     private static boolean bucketPicked;
     private static boolean bucketClientRestored;
+    private static boolean riverPrepared;
+    private static boolean riverReady;
+    private static boolean riverSynced;
+    private static boolean riverCaptured;
+    private static volatile long riverTime;
+    private static volatile BlockPos riverOrigin;
+    private static volatile double riverVolumeBefore;
     private static long lastBucketTickLogged;
     private static volatile int oceanChunkX;
     private static volatile int oceanChunkZ;
@@ -271,9 +278,29 @@ public final class FluidV1SceneProbe {
                     minecraft.gameMode.setLocalMode(bucketOriginalClientMode);
                 }
             }
+            if (bucketPicked && !riverPrepared && gameTime >= bucketPickupTime + 4) {
+                riverPrepared = true;
+                riverTime = gameTime;
+                server.execute(() -> prepareRiver(server.overworld(), server));
+            }
+            if (riverReady && !riverSynced && gameTime >= riverTime + 8) {
+                riverSynced = true;
+                server.execute(() -> syncRiver(server.overworld(), server));
+            }
+            if (riverReady && !riverCaptured && gameTime >= riverTime + 40) {
+                riverCaptured = true;
+                server.execute(() -> logRiver(server.overworld(), "river capture"));
+                logClientState(minecraft, "river");
+                capture(minecraft, "fluid_v1_river.png");
+            }
+        }
+        if (setupDone && riverReady && riverOrigin != null && !exited) {
+            setCamera(minecraft, riverOrigin.getX() + 8.5, riverOrigin.getY() + 12.0,
+                    riverOrigin.getZ() - 10.0, 42.0F, 0.0F);
         }
         if (System.getenv("ELESORA_SCENE_EXIT") != null && ticks >= EXIT_TICK
                 && (bucketPicked || ticks >= EXIT_DEADLINE)
+                && (riverCaptured || ticks >= EXIT_DEADLINE)
                 && (PENDING.get() == 0 || ticks >= EXIT_DEADLINE) && !exited) {
             exited = true;
             Elesora.LOGGER.info("fluid v1 scene: exit requested pending={}", PENDING.get());
@@ -884,6 +911,170 @@ public final class FluidV1SceneProbe {
             }
         }
         return total;
+    }
+
+    private static int riverBed(int index, int baseY) {
+        if (index < 4) {
+            return baseY + 3;
+        }
+        return index < 8 ? baseY + 2 : baseY + 1;
+    }
+
+    private static void prepareRiver(ServerLevel level, MinecraftServer server) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        BlockPos origin = new BlockPos(center.getX() - 22, center.getY() + 6, center.getZ() + 10);
+        riverOrigin = origin;
+        if (table == null || water.empty()) {
+            Elesora.LOGGER.error("fluid v1 scene: river missing table or species");
+            riverReady = true;
+            return;
+        }
+        int x0 = origin.getX();
+        int y0 = origin.getY();
+        int z0 = origin.getZ();
+        for (int cx = (x0 - 4) >> 4; cx <= (x0 + 20) >> 4; cx++) {
+            for (int cz = (z0 - 10) >> 4; cz <= (z0 + 4) >> 4; cz++) {
+                level.getChunk(cx, cz);
+            }
+        }
+        for (int ix = -2; ix <= 19; ix++) {
+            for (int iz = -3; iz <= 3; iz++) {
+                int bed = ix >= 0 && ix <= 11 ? riverBed(ix, y0)
+                        : ix >= 12 && ix <= 17 ? y0 : y0 + 1;
+                int top;
+                if (ix < 0) {
+                    top = y0 + 4;
+                } else if (ix <= 11) {
+                    top = iz == 0 ? bed : bed + 1;
+                } else if (ix <= 17) {
+                    top = iz >= -2 && iz <= 2 ? y0 : y0 + 1;
+                } else {
+                    top = y0 + 1;
+                }
+                for (int iy = y0 - 8; iy <= top; iy++) {
+                    BlockState block;
+                    if (iy == top) {
+                        boolean channel = (ix >= 0 && ix <= 11 && iz == 0)
+                                || (ix >= 12 && ix <= 17 && iz >= -2 && iz <= 2);
+                        block = channel ? Blocks.GRAVEL.defaultBlockState()
+                                : Blocks.GRASS_BLOCK.defaultBlockState();
+                    } else if (iy >= top - 2) {
+                        block = Blocks.DIRT.defaultBlockState();
+                    } else {
+                        block = Blocks.STONE.defaultBlockState();
+                    }
+                    level.setBlock(new BlockPos(x0 + ix, iy, z0 + iz), block, 2);
+                }
+                for (int iy = top + 1; iy <= y0 + 8; iy++) {
+                    level.setBlock(new BlockPos(x0 + ix, iy, z0 + iz),
+                            Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        for (int ix = -3; ix <= 19; ix++) {
+            for (int iz = -11; iz <= -4; iz++) {
+                for (int iy = y0 + 4; iy <= y0 + 14; iy++) {
+                    level.setBlock(new BlockPos(x0 + ix, iy, z0 + iz),
+                            Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        int camX = x0 + 8;
+        int camY = y0 + 12;
+        int camZ = z0 - 10;
+        for (int cx = camX - 3; cx <= camX + 3; cx++) {
+            for (int cz = camZ - 2; cz <= camZ + 2; cz++) {
+                for (int cy = camY - 2; cy <= camY + 4; cy++) {
+                    level.setBlock(new BlockPos(cx, cy, cz), Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        double temperature = FluidRules.get().anchor("neutral").temperature();
+        double full = LiquidGeometry.fullVolume();
+        FluidContent source = WorldgenWaterBaseline.sourceCell(table, water, temperature, full);
+        Map<BlockPos, FluidContent> cells = new TreeMap<>();
+        for (int ix = 0; ix <= 3; ix++) {
+            cells.put(new BlockPos(x0 + ix, riverBed(ix, y0) + 1, z0), source);
+        }
+        FluidServerRuntime.commit(level, cells);
+        riverVolumeBefore = riverVolume(level, table);
+        var players = server.getPlayerList().getPlayers();
+        if (!players.isEmpty()) {
+            ServerPlayer player = players.getFirst();
+            player.teleportTo(level, x0 + 8.5, y0 + 12.0, z0 - 10.0, 0.0F, 42.0F);
+            FluidServerRuntime.syncViews(level, player);
+        }
+        riverReady = true;
+        Elesora.LOGGER.info("fluid v1 scene: river setup origin={} sourceCells={} totalVol={} "
+                        + "sourceState={}",
+                origin, cells.size(), riverVolumeBefore,
+                level.getBlockState(new BlockPos(x0, y0 + 4, z0)));
+    }
+
+    private static void syncRiver(ServerLevel level, MinecraftServer server) {
+        var players = server.getPlayerList().getPlayers();
+        if (!players.isEmpty()) {
+            FluidServerRuntime.syncViews(level, players.getFirst());
+        }
+        logRiver(level, "river sync");
+    }
+
+    private static double riverVolume(ServerLevel level, ElementTable table) {
+        BlockPos origin = riverOrigin;
+        if (origin == null) {
+            return 0.0;
+        }
+        double total = 0.0;
+        for (Map.Entry<BlockPos, FluidContent> entry : FluidServerRuntime.snapshot(level).entrySet()) {
+            BlockPos pos = entry.getKey();
+            if (pos.getX() >= origin.getX() - 2 && pos.getX() <= origin.getX() + 19
+                    && pos.getZ() >= origin.getZ() - 3 && pos.getZ() <= origin.getZ() + 3
+                    && pos.getY() >= origin.getY() - 2 && pos.getY() <= origin.getY() + 8) {
+                total += VolumeModel.volume(table, entry.getValue());
+            }
+        }
+        return total;
+    }
+
+    private static void logRiver(ServerLevel level, String label) {
+        ElementTable table = ElementTableHolder.get();
+        BlockPos origin = riverOrigin;
+        if (table == null || origin == null) {
+            return;
+        }
+        double[] segments = new double[4];
+        int[] counts = new int[4];
+        double total = 0.0;
+        int minX = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        for (Map.Entry<BlockPos, FluidContent> entry : FluidServerRuntime.snapshot(level).entrySet()) {
+            BlockPos pos = entry.getKey();
+            if (pos.getX() < origin.getX() - 2 || pos.getX() > origin.getX() + 19
+                    || pos.getZ() < origin.getZ() - 3 || pos.getZ() > origin.getZ() + 3
+                    || pos.getY() < origin.getY() - 2 || pos.getY() > origin.getY() + 8) {
+                continue;
+            }
+            double volume = VolumeModel.volume(table, entry.getValue());
+            if (!(volume > 0.0)) {
+                continue;
+            }
+            total += volume;
+            minX = Math.min(minX, pos.getX());
+            maxX = Math.max(maxX, pos.getX());
+            int ix = pos.getX() - origin.getX();
+            int segment = ix < 0 ? 0 : Math.min(3, ix / 4);
+            segments[segment] += volume;
+            counts[segment]++;
+        }
+        Elesora.LOGGER.info("fluid v1 scene: {} before={} cells={} totalVol={} "
+                        + "extentX={}..{} seg0={}/{} seg1={}/{} seg2={}/{} basin={}/{} "
+                        + "segmentBase={}",
+                label, riverVolumeBefore, counts[0] + counts[1] + counts[2] + counts[3],
+                total, minX == Integer.MAX_VALUE ? 0 : minX,
+                maxX == Integer.MIN_VALUE ? 0 : maxX,
+                segments[0], counts[0], segments[1], counts[1], segments[2], counts[2],
+                segments[3], counts[3], origin);
     }
 
     private static void logClientState(Minecraft minecraft, String label) {
