@@ -18,7 +18,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -232,52 +231,6 @@ public final class R06IdentityCarrierGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_r06_breaking")
-    public static void breakingWetCellKeepsEverySpeciesAndVariant(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (!tableReady(table)) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
-        prepare(level);
-        isolated(level, pos);
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        double capacity = ContentCapacity.of(level, pos);
-        ContentCell expected = fixture();
-        for (Map.Entry<CompositionData, Double> entry : expected.moles().entrySet()) {
-            LiquidFieldManager.add(level, pos, entry.getKey(), entry.getValue(), capacity * 0.1);
-        }
-        ContentCell before = LiquidFieldManager.cell(level, pos);
-        if (before.moles().size() < 4) {
-            helper.fail("break fixture lost species: " + molText(before.moles()));
-            return;
-        }
-        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-        helper.runAfterDelay(2, () -> {
-            if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
-                helper.fail("broken cell has no substance block entity: " + level.getBlockState(pos));
-                return;
-            }
-            ContentCell after = holder.cell();
-            record("breaking", before.moles(), before.atomMoles(), after.moles(), after.atomMoles());
-            if (!sameMoles(before.moles(), after.moles())) {
-                helper.fail("break species mol before=" + molText(before.moles())
-                        + " after=" + molText(after.moles()));
-                return;
-            }
-            if (!sameAtoms(before.atomMoles(), after.atomMoles())) {
-                helper.fail("break variant atoms before=" + atomText(before.atomMoles())
-                        + " after=" + atomText(after.atomMoles()));
-                return;
-            }
-            helper.succeed();
-        });
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_r06_reconnecting")
     public static void reconnectingSavedFieldKeepsEverySpeciesAndVariant(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

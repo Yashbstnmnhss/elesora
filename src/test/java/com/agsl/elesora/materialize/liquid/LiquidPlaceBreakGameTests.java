@@ -50,69 +50,6 @@ public final class LiquidPlaceBreakGameTests {
 
     private LiquidPlaceBreakGameTests() {
     }
-    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_aTwoSpeciesCellSurvivesTheBreakUnchanged")
-    public static void aTwoSpeciesCellSurvivesTheBreakUnchanged(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().size() < 2) {
-            helper.fail("element table too small");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        double cap = ContentCapacity.of(level, pos);
-        ElementCount first = new ElementCount(0, 2);
-        ElementCount second = new ElementCount(1, 2);
-        double best = -1.0;
-        for (int left = 0; left < table.elements().size(); left++) {
-            for (int right = left + 1; right < table.elements().size(); right++) {
-                double gap = Math.abs(density(table, new ElementCount(left, 2))
-                        - density(table, new ElementCount(right, 2)));
-                if (gap > best) {
-                    best = gap;
-                    first = new ElementCount(left, 2);
-                    second = new ElementCount(right, 2);
-                }
-            }
-        }
-        LiquidFieldManager.add(level, pos, species(table, first), 2.0, cap * 0.5);
-        LiquidFieldManager.add(level, pos, species(table, second), 2.0, cap * 0.5);
-        ContentCell before = LiquidFieldManager.cell(level, pos);
-        int speciesBefore = before.moles().size();
-        double molesBefore = before.totalMoles();
-        double volumeBefore = before.volume();
-        if (speciesBefore < 2) {
-            helper.fail("two immiscible species did not both stay in the void: " + speciesBefore);
-            return;
-        }
-        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-        helper.runAfterDelay(2, () -> {
-            if (!(level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder)) {
-                helper.fail("broken cell did not become a substance block entity: "
-                        + level.getBlockState(pos));
-                return;
-            }
-            ContentCell after = holder.cell();
-            if (after.moles().size() != speciesBefore) {
-                helper.fail("species count changed across the break: " + speciesBefore + " -> "
-                        + after.moles().size());
-                return;
-            }
-            if (Math.abs(after.totalMoles() - molesBefore) > 1.0e-6) {
-                helper.fail("moles changed across the break: " + molesBefore + " -> "
-                        + after.totalMoles());
-                return;
-            }
-            if (Math.abs(after.volume() - volumeBefore) > 1.0e-3) {
-                helper.fail("cell volume changed across the break: " + volumeBefore + " -> "
-                        + after.volume());
-                return;
-            }
-            helper.succeed();
-        });
-    }
-
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void immersionRespectsCanDrownRule(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

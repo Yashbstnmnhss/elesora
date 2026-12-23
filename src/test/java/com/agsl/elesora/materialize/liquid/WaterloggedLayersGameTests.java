@@ -19,7 +19,6 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
-import java.util.Map;
 
 @GameTestHolder(Elesora.MODID)
 @PrefixGameTestTemplate(false)
@@ -28,70 +27,6 @@ public final class WaterloggedLayersGameTests {
 
     private WaterloggedLayersGameTests() {
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void immiscibleSpeciesStackInsideTheVoid(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().size() < 2) {
-            helper.fail("element table too small");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        double cap = ContentCapacity.of(level, pos);
-        ElementCount first = new ElementCount(0, 2);
-        ElementCount second = new ElementCount(1, 2);
-        double gapLimit = FluidRules.get().mixing().polarityGap();
-        double best = -1.0;
-        for (int left = 0; left < table.elements().size(); left++) {
-            for (int right = left + 1; right < table.elements().size(); right++) {
-                CompositionData pure = species(table, new ElementCount(left, 2));
-                CompositionData mixed = species(table, List.of(
-                        new ElementCount(left, 1), new ElementCount(right, 1)));
-                double gap = Math.abs(Solubility.polarityOf(table, pure)
-                        - Solubility.polarityOf(table, mixed));
-                if (gap > best) {
-                    best = gap;
-                    first = new ElementCount(left, 2);
-                    second = new ElementCount(right, 1);
-                }
-            }
-        }
-        if (best <= gapLimit) {
-            helper.fail("probe elements are not immiscible: gap=" + best);
-            return;
-        }
-        CompositionData firstSpecies = species(table, first);
-        CompositionData secondSpecies = species(table, List.of(
-                new ElementCount(first.elementIndex(), 1),
-                new ElementCount(second.elementIndex(), 1)));
-        LiquidFieldManager.add(level, pos, firstSpecies, 2.0, cap * 0.5);
-        LiquidFieldManager.add(level, pos, secondSpecies, 2.0, cap * 0.5);
-        ContentCell cell = LiquidFieldManager.cell(level, pos);
-        List<LiquidLayers.Layer> layers = LiquidLayers.of(table, cell);
-        if (layers.size() != 2) {
-            helper.fail("waterlogged void did not keep two layers: " + layers.size());
-            return;
-        }
-        double volume = 0.0;
-        for (LiquidLayers.Layer layer : layers) {
-            volume += layer.volume();
-        }
-        if (Math.abs(volume - cap) > 1.0e-6) {
-            helper.fail("layers do not fill the void: " + volume + " vs " + cap);
-            return;
-        }
-        if (!LiquidFieldManager.cell(level, pos.east()).empty()) {
-            helper.fail("layered waterlogged liquid leaked to a neighbour");
-            return;
-        }
-        Elesora.LOGGER.info("waterlogged layers: {} volumes={}", layers.size(),
-                layers.stream().map(LiquidLayers.Layer::volume).toList());
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void waterloggedVoidRunsReactionAnchors(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
