@@ -252,6 +252,20 @@ public final class FluidServerRuntime {
         return state == null ? Map.of() : state.data.world().snapshot();
     }
 
+    public static void reproject(ServerLevel level, BlockPos pos) {
+        State state = level == null ? null : ACTIVE.get(level);
+        if (state == null || pos == null || state.data.world().cell(pos).empty()) {
+            return;
+        }
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        LiquidLevelProjection.project(level, table, state.data.world(), state.managed,
+                Set.of(pos), state.primaryWater, state.waterLikeSpecies);
+        state.viewDirty = true;
+    }
+
     public static boolean tick(ServerLevel level) {
         State state = ACTIVE.get(level);
         if (state == null) {

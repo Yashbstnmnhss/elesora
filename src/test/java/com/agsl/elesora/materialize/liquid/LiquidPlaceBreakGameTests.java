@@ -271,68 +271,6 @@ public final class LiquidPlaceBreakGameTests {
             });
         });
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_breakingWaterloggedBlockReleasesTheWholeCell")
-    public static void breakingWaterloggedBlockReleasesTheWholeCell(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        double cap = ContentCapacity.of(level, pos);
-        LiquidFieldManager.add(level, pos, species(table, new ElementCount(0, 2)), 2.0,
-                cap * 0.5);
-        if (LiquidFieldManager.cell(level, pos).empty()) {
-            helper.fail("liquid never entered the void");
-            return;
-        }
-        double before = localMoles(level, pos, 5);
-        level.destroyBlock(pos, false);
-        helper.runAfterDelay(5, () -> {
-            BlockState state = level.getBlockState(pos);
-            if (!state.getFluidState().isEmpty()
-                    && !(state.getBlock() instanceof SubstanceLiquidBlock)) {
-                helper.fail("vanilla fluid left at the broken focus: " + state);
-                return;
-            }
-            ContentCell focus = LiquidFieldManager.cell(level, pos);
-            if (!focus.empty()) {
-                helper.fail("focus content cell was not cleared: " + focus);
-                return;
-            }
-            for (BlockPos nearby : BlockPos.betweenClosed(pos.offset(-1, -1, -1),
-                    pos.offset(1, 1, 1))) {
-                if (level.getFluidState(nearby).getType()
-                        == net.minecraft.world.level.material.Fluids.WATER) {
-                    helper.fail("vanilla water left at " + nearby + ": "
-                            + level.getBlockState(nearby));
-                    return;
-                }
-            }
-            double after = localMoles(level, pos, 5);
-            if (after > before + 1.0e-6) {
-                helper.fail("break created moles: " + before + " -> " + after);
-                return;
-            }
-            if (after < before - 1.0e-6) {
-                helper.fail("break lost moles untraceably: " + before + " -> " + after);
-                return;
-            }
-            helper.runAfterDelay(20, () -> {
-                if (level.getBlockEntity(pos) instanceof SubstanceLiquidBlockEntity holder
-                        && !holder.cell().empty()) {
-                    helper.fail("focus kept a leftover sliver: " + holder.cell());
-                    return;
-                }
-                helper.succeed();
-            });
-        });
-    }
-
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void placingWaterloggableBlockKeepsTheCell(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

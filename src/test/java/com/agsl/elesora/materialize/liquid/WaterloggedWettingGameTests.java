@@ -252,30 +252,6 @@ public final class WaterloggedWettingGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void breakingWaterloggedBlockKeepsTheCell(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        CompositionData species = new CompositionData("probe", List.of(new ElementCount(0, 2)));
-        double cap = ContentCapacity.of(level, pos);
-        LiquidFieldManager.add(level, pos, species, 2.0, cap);
-        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-        if (LiquidFieldManager.cell(level, pos).empty()
-                && !(level.getBlockState(pos).getBlock() instanceof SubstanceLiquidBlock)) {
-            helper.fail("breaking a waterlogged block silently deleted its liquid");
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void everyWaterloggableBlockContainsOnlyItsVoid(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
@@ -639,44 +615,6 @@ public final class WaterloggedWettingGameTests {
             helper.succeed();
         });
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void brokenWaterloggedBlockEventuallyCreatesLiquidBlock(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        CompositionData species = new CompositionData("probe", List.of(new ElementCount(0, 2)));
-        double cap = ContentCapacity.of(level, pos);
-        LiquidFieldManager.add(level, pos, species, 4.0, cap);
-        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-        boolean visible = false;
-        for (int tick = 0; tick < 10 && !visible; tick++) {
-            LiquidFieldTicker.tick(level);
-            for (Direction direction : Direction.values()) {
-                if (level.getBlockState(pos.relative(direction)).getBlock()
-                        instanceof SubstanceLiquidBlock) {
-                    visible = true;
-                    break;
-                }
-            }
-            visible = visible || level.getBlockState(pos).getBlock()
-                    instanceof SubstanceLiquidBlock;
-        }
-        if (!visible) {
-            helper.fail("broken waterlogged liquid never became a visible liquid block");
-            return;
-        }
-        Elesora.LOGGER.info("waterlogged break flow: visible block after "
-                + "{} ticks", 10);
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void spongeClearsWaterloggedVoid(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

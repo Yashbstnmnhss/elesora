@@ -262,8 +262,15 @@ public class Elesora {
             FluidServerRuntime.onServerStopped(event.getServer());
         });
         NeoForge.EVENT_BUS.addListener(
-                (net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) ->
-                        ReservoirBody.clear());
+                (net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) -> {
+                    ReservoirBody.clear();
+                    if (event.getLevel() instanceof ServerLevel server
+                            && FluidServerRuntime.deferOldChain(server)) {
+                        BlockPos broken = event.getPos().immutable();
+                        server.getServer().execute(() ->
+                                FluidServerRuntime.reproject(server, broken));
+                    }
+                });
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent event) -> {
                     if (event.getLevel() instanceof ServerLevel notified) {
