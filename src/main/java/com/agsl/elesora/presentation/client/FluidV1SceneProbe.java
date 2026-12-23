@@ -5,7 +5,6 @@ import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.FluidRules;
-import com.agsl.elesora.materialize.liquid.compat.FluidBucketCompat;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
@@ -28,6 +27,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -85,11 +86,18 @@ public final class FluidV1SceneProbe {
     private static volatile boolean bucketReady;
     private static volatile double bucketPlatformBefore;
     private static volatile GameType bucketOriginalMode;
+    private static volatile GameType bucketOriginalClientMode;
     private static volatile long bucketPourTime;
+    private static volatile long bucketInputTime;
     private static volatile long bucketCaptureTime;
     private static volatile long bucketPickupTime;
+    private static boolean bucketPoured;
+    private static boolean bucketServerPositioned;
+    private static boolean bucketInputChecked;
     private static boolean bucketCaptured;
+    private static boolean bucketPickupInput;
     private static boolean bucketPicked;
+    private static boolean bucketClientRestored;
     private static long lastBucketTickLogged;
     private static volatile int oceanChunkX;
     private static volatile int oceanChunkZ;
@@ -165,10 +173,9 @@ public final class FluidV1SceneProbe {
             setCamera(minecraft, oceanPos.getX() + 0.5, oceanPos.getY() + 15.0,
                     oceanPos.getZ() + 0.5, 90.0F, 0.0F);
         }
-        if (setupDone && bucketReady && bucketPos != null
-                && ticks >= BUCKET_CAMERA_START && ticks < EXIT_TICK) {
-            setCamera(minecraft, center.getX() + 5.5, center.getY() + 4.0,
-                    center.getZ() - 5.0, 20.0F, 0.0F);
+        if (setupDone && bucketReady && bucketPos != null && ticks < EXIT_TICK) {
+            setCamera(minecraft, center.getX() + 5.5, center.getY(),
+                    center.getZ(), -5.0F, 0.0F);
         }
         if (setupDone && ticks == FIRST_CAPTURE_TICK) {
             if (!flowLogged) {
@@ -215,15 +222,37 @@ public final class FluidV1SceneProbe {
                 int elapsed = (int) (gameTime - bucketPourTime);
                 server.execute(() -> logBucketTick(server.overworld(), elapsed));
             }
-            if (!bucketCaptured && gameTime >= bucketCaptureTime) {
+            if (bucketReady && !bucketServerPositioned && gameTime >= bucketInputTime - 2) {
+                bucketServerPositioned = true;
+                server.execute(() -> positionBucketPlayer(server.overworld(), server));
+            }
+            if (!bucketPoured && gameTime >= bucketInputTime) {
+                bucketPoured = true;
+                clientBucketInput(minecraft, true);
+            }
+            if (bucketPoured && !bucketInputChecked && gameTime >= bucketInputTime + 2) {
+                bucketInputChecked = true;
+                server.execute(() -> logBucketInputState(server.overworld(), server));
+            }
+            if (bucketPoured && !bucketCaptured && gameTime >= bucketCaptureTime) {
                 bucketCaptured = true;
                 server.execute(() -> logBucket(server.overworld(), "bucket pour"));
                 logClientState(minecraft, "bucket");
                 capture(minecraft, "fluid_v1_bucket.png");
             }
-            if (bucketCaptured && !bucketPicked && gameTime >= bucketPickupTime) {
+            if (bucketCaptured && !bucketPickupInput && gameTime >= bucketPickupTime) {
+                bucketPickupInput = true;
+                clientBucketInput(minecraft, false);
+            }
+            if (bucketPickupInput && !bucketPicked && gameTime >= bucketPickupTime + 2) {
                 bucketPicked = true;
-                server.execute(() -> pickupBucket(server.overworld(), server));
+                server.execute(() -> inspectBucketPickup(server.overworld(), server));
+            }
+            if (bucketPicked && !bucketClientRestored && bucketOriginalClientMode != null) {
+                bucketClientRestored = true;
+                if (minecraft.gameMode != null) {
+                    minecraft.gameMode.setLocalMode(bucketOriginalClientMode);
+                }
             }
         }
         if (System.getenv("ELESORA_SCENE_EXIT") != null && ticks >= EXIT_TICK
@@ -627,20 +656,74 @@ public final class FluidV1SceneProbe {
         bucketOriginalMode = player.gameMode.getGameModeForPlayer();
         player.setGameMode(GameType.SURVIVAL);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
-        InteractionResult result = FluidBucketCompat.use(level, bucketPos, player,
-                InteractionHand.MAIN_HAND, Direction.UP);
-        FluidContent cell = FluidServerRuntime.cell(level, bucketPos);
-        Elesora.LOGGER.info("fluid v1 scene: bucket pour result={} hand={} cellVol={} state={} "
-                        + "platformBefore={}",
-                result, player.getItemInHand(InteractionHand.MAIN_HAND).getItem(),
-                VolumeModel.volume(table, cell), level.getBlockState(bucketPos),
-                bucketPlatformBefore);
         bucketPourTime = level.getGameTime();
-        bucketCaptureTime = bucketPourTime + 12;
-        bucketPickupTime = bucketPourTime + 26;
+        bucketInputTime = bucketPourTime + 10;
+        bucketCaptureTime = bucketPourTime + 26;
+        bucketPickupTime = bucketPourTime + 42;
+        Elesora.LOGGER.info("fluid v1 scene: bucket input armed hand={} platformBefore={}",
+                player.getItemInHand(InteractionHand.MAIN_HAND).getItem(), bucketPlatformBefore);
+        ChunkPos platformChunk = new ChunkPos(center);
+        level.getChunk(platformChunk.x, platformChunk.z);
+        player.teleportTo(level, center.getX() + 5.5, center.getY(),
+                center.getZ(), -5.0F, 0.0F);
+        Elesora.LOGGER.info("fluid v1 scene: bucket teleport pos={} loaded={}",
+                player.blockPosition(), level.hasChunkAt(center));
         bucketReady = true;
-        player.teleportTo(level, center.getX() + 5.5, center.getY() + 4.0,
-                center.getZ() - 5.0, 0.0F, 20.0F);
+    }
+
+    private static void positionBucketPlayer(ServerLevel level, MinecraftServer server) {
+        var players = server.getPlayerList().getPlayers();
+        if (players.isEmpty()) {
+            return;
+        }
+        ServerPlayer player = players.getFirst();
+        ChunkPos platformChunk = new ChunkPos(center);
+        level.getChunk(platformChunk.x, platformChunk.z);
+        player.teleportTo(level, center.getX() + 5.5, center.getY(), center.getZ(),
+                -5.0F, 0.0F);
+        Elesora.LOGGER.info("fluid v1 scene: bucket reposition pos={}", player.blockPosition());
+    }
+
+    private static void logBucketInputState(ServerLevel level, MinecraftServer server) {
+        ElementTable table = ElementTableHolder.get();
+        var players = server.getPlayerList().getPlayers();
+        if (table == null || players.isEmpty()) {
+            return;
+        }
+        ServerPlayer player = players.getFirst();
+        Elesora.LOGGER.info("fluid v1 scene: bucket input server pos={} hand={} "
+                        + "sourceVol={} pickupVol={}",
+                player.blockPosition(), player.getItemInHand(InteractionHand.MAIN_HAND).getItem(),
+                VolumeModel.volume(table, FluidServerRuntime.cell(level, bucketPos)),
+                VolumeModel.volume(table, FluidServerRuntime.cell(level, bucketPickupPos)));
+    }
+
+    private static void clientBucketInput(Minecraft minecraft, boolean pour) {
+        if (minecraft.gameMode == null || minecraft.player == null) {
+            return;
+        }
+        if (bucketOriginalClientMode == null) {
+            bucketOriginalClientMode = minecraft.gameMode.getPlayerMode();
+        }
+        minecraft.gameMode.setLocalMode(GameType.SURVIVAL);
+        BlockHitResult hit;
+        if (pour) {
+            minecraft.player.setItemInHand(InteractionHand.MAIN_HAND,
+                    new ItemStack(Items.WATER_BUCKET));
+            BlockPos beam = center.offset(4, 2, 3);
+            hit = new BlockHitResult(new Vec3(beam.getX() + 0.5, beam.getY() + 1.0,
+                    beam.getZ() + 0.5), Direction.UP, beam, false);
+        } else {
+            minecraft.player.setItemInHand(InteractionHand.MAIN_HAND,
+                    new ItemStack(Items.BUCKET));
+            hit = new BlockHitResult(Vec3.atCenterOf(bucketPickupPos), Direction.UP,
+                    bucketPickupPos, false);
+        }
+        InteractionResult result = minecraft.gameMode.useItemOn(minecraft.player,
+                InteractionHand.MAIN_HAND, hit);
+        Elesora.LOGGER.info("fluid v1 scene: bucket client {} input result={} hand={}",
+                pour ? "pour" : "pickup", result,
+                minecraft.player.getItemInHand(InteractionHand.MAIN_HAND).getItem());
     }
 
     private static void logBucketTick(ServerLevel level, int tickLabel) {
@@ -697,26 +780,23 @@ public final class FluidV1SceneProbe {
                 fallen, below);
     }
 
-    private static void pickupBucket(ServerLevel level, MinecraftServer server) {
+    private static void inspectBucketPickup(ServerLevel level, MinecraftServer server) {
         ElementTable table = ElementTableHolder.get();
         var players = server.getPlayerList().getPlayers();
         if (table == null || players.isEmpty() || bucketPos == null) {
             return;
         }
         ServerPlayer player = players.getFirst();
-        FluidContent before = FluidServerRuntime.cell(level, bucketPickupPos);
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
-        InteractionResult result = FluidBucketCompat.use(level, bucketPickupPos, player,
-                InteractionHand.MAIN_HAND, Direction.UP);
         ItemStack hand = player.getItemInHand(InteractionHand.MAIN_HAND);
         ContentCell stored = hand.get(ElesoraComponents.CONTENT_CELL.get());
         double carried = stored == null || stored.empty() ? 0.0 : VolumeModel.volume(table,
                 new FluidContent(stored.moles(), stored.temperature()));
-        Elesora.LOGGER.info("fluid v1 scene: bucket pickup result={} hand={} storedVol={} "
-                        + "beforeVol={} cellEmpty={} state={} platformRemaining={}",
-                result, hand.getItem(), carried, VolumeModel.volume(table, before),
+        double remaining = platformVolume(level, table);
+        Elesora.LOGGER.info("fluid v1 scene: bucket pickup server hand={} storedVol={} "
+                        + "cellEmpty={} state={} platformRemaining={} totalWithBucket={}",
+                hand.getItem(), carried,
                 FluidServerRuntime.cell(level, bucketPickupPos).empty(),
-                level.getBlockState(bucketPickupPos), platformVolume(level, table));
+                level.getBlockState(bucketPickupPos), remaining, remaining + carried);
         if (bucketOriginalMode != null) {
             player.setGameMode(bucketOriginalMode);
         }
