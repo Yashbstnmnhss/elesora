@@ -185,6 +185,11 @@ public final class WorldgenWaterInitializer {
         if (fluidState.isEmpty() || !matchesFluid(fluidState, mainFluid)) {
             return FluidContent.EMPTY;
         }
+        boolean waterlogged = state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)
+                && state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED);
+        if (fluidState.isSource() && !waterlogged) {
+            return FluidContent.EMPTY;
+        }
         double capacity = LiquidGeometry.capacity(state, level, pos);
         if (!(capacity > 0.0)) {
             return FluidContent.EMPTY;
@@ -204,7 +209,12 @@ public final class WorldgenWaterInitializer {
             return false;
         }
         FluidState fluidState = state.getFluidState();
-        return !fluidState.isEmpty() && matchesFluid(fluidState, main);
+        if (fluidState.isEmpty() || !matchesFluid(fluidState, main)) {
+            return false;
+        }
+        return !fluidState.isSource() || state.hasProperty(
+                net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)
+                && state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED);
     }
 
     public static boolean isMainFluid(FluidState fluidState) {

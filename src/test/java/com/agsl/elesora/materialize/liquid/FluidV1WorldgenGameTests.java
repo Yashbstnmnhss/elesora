@@ -67,20 +67,13 @@ public final class FluidV1WorldgenGameTests {
             FluidContent sourceCell = cells.get(source);
             FluidContent flowCell = cells.get(flowing);
             FluidContent stairCell = cells.get(stairs);
-            if (sourceCell == null || flowCell == null || stairCell == null) {
-                helper.fail("worldgen scan missed water cells size=" + cells.size()
-                        + " hasChunk=" + level.hasChunkAt(source)
-                        + " state=" + level.getBlockState(source)
-                        + " fluid=" + WorldgenWaterInitializer.mainFluid()
-                        + " src=" + sourceCell + " flow=" + flowCell + " stair=" + stairCell);
+            if (sourceCell != null || flowCell == null || stairCell == null) {
+                helper.fail("worldgen scan should keep vanilla source water and convert flowing/waterlogged: size="
+                        + cells.size() + " src=" + sourceCell + " flow=" + flowCell
+                        + " stair=" + stairCell);
                 return;
             }
             double full = LiquidGeometry.fullVolume();
-            double sourceVolume = VolumeModel.volume(table, sourceCell);
-            if (Math.abs(sourceVolume - full) > 1.0e-9) {
-                helper.fail("source cell volume " + sourceVolume + " expected " + full);
-                return;
-            }
             double flowVolume = VolumeModel.volume(table, flowCell);
             if (Math.abs(flowVolume - full * 0.25) > 1.0e-9) {
                 helper.fail("flowing cell volume " + flowVolume + " expected " + full * 0.25);

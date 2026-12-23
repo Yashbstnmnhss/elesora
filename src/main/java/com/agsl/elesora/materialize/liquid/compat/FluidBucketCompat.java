@@ -252,11 +252,6 @@ public final class FluidBucketCompat {
         if (AbsorbentSpec.Holder.match(state.getBlock()) != null) {
             return false;
         }
-        if (state.hasProperty(BlockStateProperties.WATERLOGGED)
-                && !(state.getBlock() instanceof LiquidBlock)
-                && state.getValue(BlockStateProperties.WATERLOGGED)) {
-            return false;
-        }
         double capacity = LiquidGeometry.capacity(state, level, pos);
         if (!(capacity > 0.0)) {
             return false;
@@ -289,7 +284,13 @@ public final class FluidBucketCompat {
 
     private static void replaceHeld(Player player, InteractionHand hand, ItemStack held,
                                     ItemStack result) {
-        if (!player.hasInfiniteMaterials() && held.getCount() > 1) {
+        if (player.hasInfiniteMaterials()) {
+            ItemStack single = result.copy();
+            single.setCount(1);
+            player.setItemInHand(hand, single);
+            return;
+        }
+        if (held.getCount() > 1) {
             int slot = player.getInventory().getFreeSlot();
             if (slot >= 0) {
                 player.getInventory().setItem(slot, result);
