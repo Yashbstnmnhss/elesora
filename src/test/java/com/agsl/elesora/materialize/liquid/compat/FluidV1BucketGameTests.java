@@ -135,6 +135,73 @@ public final class FluidV1BucketGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1Bucket")
+    public static void bucketPourFlowsOffPillarAndConservesVolume(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos pour = base.above(2);
+        List<BlockPos> touched = List.of(base.below(), base, base.above(), pour);
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos pos : touched) {
+            originals.add(level.getBlockState(pos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(90L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            level.setBlock(base.below(), Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(base, Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(base.above(), Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(pour, Blocks.AIR.defaultBlockState(), 2);
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+            InteractionResult result = FluidBucketCompat.use(level, pour, player,
+                    InteractionHand.MAIN_HAND, Direction.UP);
+            if (result != InteractionResult.CONSUME) {
+                helper.fail("bucket pour on pillar did not consume: " + result);
+                return;
+            }
+            if (player.getItemInHand(InteractionHand.MAIN_HAND).getItem() != Items.BUCKET) {
+                helper.fail("bucket pour on pillar did not leave empty bucket");
+                return;
+            }
+            for (int tick = 0; tick < 4; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            double total = 0.0;
+            boolean fell = false;
+            for (var entry : FluidServerRuntime.snapshot(level).entrySet()) {
+                double volume = VolumeModel.volume(table, entry.getValue());
+                total += volume;
+                if (volume > 0.0 && entry.getKey().getY() < pour.getY()) {
+                    fell = true;
+                }
+            }
+            if (Math.abs(total - LiquidGeometry.fullVolume()) > 1.0e-9) {
+                helper.fail("bucket waterfall changed total volume: " + total);
+                return;
+            }
+            if (!fell) {
+                helper.fail("bucket water stayed at pour height without falling");
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1Bucket")
     public static void bucketFillsAndDrainsWaterloggedVoidWithoutOverflow(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         CompositionData water = WaterSpecies.fromRules();

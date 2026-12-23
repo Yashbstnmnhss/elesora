@@ -53,12 +53,21 @@ public final class LiquidFlowSystem {
                 capacities.put(below, belowCapacity);
                 FluidContent belowContent = base.getOrDefault(below, FluidContent.EMPTY);
                 if (VolumeModel.volume(table, belowContent) < belowCapacity - 1.0e-9) {
-                    edges.add(new LiquidFlow.Edge(pos, below, sourceVolume, true));
+                    double residual = 0.0;
+                    if (!base.getOrDefault(pos.above(), FluidContent.EMPTY).empty()) {
+                        residual = Math.min(sourceVolume,
+                                LiquidVolume.FULL / (LiquidVolume.LEVELS * 2.0));
+                    }
+                    double request = sourceVolume - residual;
+                    if (request > 1.0e-12) {
+                        edges.add(new LiquidFlow.Edge(pos, below, request, true));
+                    }
                     continue;
                 }
             }
             List<BlockPos> sides = new ArrayList<>();
             List<BlockPos> wet = new ArrayList<>();
+            double sourceHead = sourceVolume / Math.max(sourceVolume, sourceCapacity);
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     if (dx == 0 && dz == 0) {
@@ -69,6 +78,15 @@ public final class LiquidFlowSystem {
                         continue;
                     }
                     BlockPos next = pos.offset(dx, 0, dz);
+                    if (dx != 0 && dz != 0) {
+                        BlockPos support = next.below();
+                        double supportCapacity = geometry.capacity(support);
+                        if (supportCapacity > 1.0e-9
+                                && VolumeModel.volume(table, base.getOrDefault(support,
+                                FluidContent.EMPTY)) < supportCapacity - 1.0e-9) {
+                            continue;
+                        }
+                    }
                     double nextCapacity = geometry.capacity(next);
                     if (nextCapacity <= 1.0e-9) {
                         continue;
@@ -76,7 +94,8 @@ public final class LiquidFlowSystem {
                     capacities.put(next, nextCapacity);
                     FluidContent nextContent = base.getOrDefault(next, FluidContent.EMPTY);
                     double nextVolume = VolumeModel.volume(table, nextContent);
-                    if (sourceVolume > nextVolume + 1.0e-9) {
+                    double nextHead = nextVolume / nextCapacity;
+                    if (sourceHead > nextHead + 1.0e-9) {
                         sides.add(next);
                         if (nextVolume > 1.0e-12) {
                             wet.add(next);
@@ -94,10 +113,16 @@ public final class LiquidFlowSystem {
             if (sides.isEmpty()) {
                 continue;
             }
-            double difference = sourceVolume - sides.stream()
-                    .mapToDouble(side -> VolumeModel.volume(table, base.getOrDefault(side, FluidContent.EMPTY)))
-                    .min().orElse(sourceVolume);
-            double request = Math.max(0.0, difference) * 0.5 / sides.size();
+            double minSideHead = sides.stream()
+                    .mapToDouble(side -> {
+                        double capacity = geometry.capacity(side);
+                        double volume = VolumeModel.volume(table,
+                                base.getOrDefault(side, FluidContent.EMPTY));
+                        return volume / Math.max(1.0e-9, capacity);
+                    })
+                    .min().orElse(sourceHead);
+            double difference = sourceHead - minSideHead;
+            double request = Math.max(0.0, difference) * 0.5 * sourceCapacity / sides.size();
             if (request <= 1.0e-12) {
                 continue;
             }

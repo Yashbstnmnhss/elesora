@@ -45,6 +45,8 @@ public final class LiquidFieldRenderer {
             ResourceLocation.fromNamespaceAndPath(Elesora.MODID, "block/fluid_still_cool");
     private static final ResourceLocation WATER_STILL =
             ResourceLocation.withDefaultNamespace("block/water_still");
+    private static final ResourceLocation WATER_FLOW =
+            ResourceLocation.withDefaultNamespace("block/water_flow");
     private static final double FILM = 0.003;
     private static final double SURFACE_OFFSET = 0.006;
     private static final double RIM = 0.05;
@@ -55,8 +57,10 @@ public final class LiquidFieldRenderer {
     private static final Map<BlockState, List<AABB>> VOIDS = new ConcurrentHashMap<>();
     private static int light = LightTexture.FULL_BRIGHT;
     private static TextureAtlasSprite sprite;
+    private static TextureAtlasSprite sideSprite;
     private static TextureAtlasSprite stillSprite;
     private static TextureAtlasSprite waterSprite;
+    private static TextureAtlasSprite waterFlowSprite;
 
     private LiquidFieldRenderer() {
     }
@@ -71,12 +75,14 @@ public final class LiquidFieldRenderer {
         if (level == null) {
             return;
         }
-        if (stillSprite == null || waterSprite == null) {
+        if (stillSprite == null || waterSprite == null || waterFlowSprite == null) {
             var atlas = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS);
             stillSprite = atlas.apply(STILL);
             waterSprite = atlas.apply(WATER_STILL);
+            waterFlowSprite = atlas.apply(WATER_FLOW);
         }
         sprite = stillSprite;
+        sideSprite = null;
         RenderSystem.disableCull();
         Vec3 camera = event.getCamera().getPosition();
         PoseStack poseStack = event.getPoseStack();
@@ -220,6 +226,15 @@ public final class LiquidFieldRenderer {
                 neighborTop(level, pos.east(), totalTop)
         };
         boolean coveredAbove = coveredAbove(level, pos);
+        if (coveredAbove && cell.water()) {
+            int color = waterTint(level, pos, layers.getLast().tint(), true);
+            float red = ((color >> 16) & 0xFF) / 255.0F;
+            float green = ((color >> 8) & 0xFF) / 255.0F;
+            float blue = (color & 0xFF) / 255.0F;
+            freeBox(consumer, pose, pos, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0,
+                    red, green, blue, alpha, List.of(), neighborTops, false, true);
+            return;
+        }
         for (int index = 0; index < layers.size(); index++) {
             var layer = layers.get(index);
             double top = Math.min(ceiling, bottom + layer.height() * scale);
@@ -231,7 +246,7 @@ public final class LiquidFieldRenderer {
             List<Integer> rims = uppermost ? rims(layers, index, volume) : List.of();
             freeBox(consumer, pose, pos, 0.0, 0.0, 1.0, 1.0, bottom, top - bottom, ceiling,
                     red, green, blue, alpha, rims, uppermost ? neighborTops : null,
-                    !coveredAbove);
+                    !coveredAbove, cell.water());
             bottom = top;
         }
     }
@@ -251,6 +266,9 @@ public final class LiquidFieldRenderer {
         }
         LiquidFieldPayload.Cell neighbor = LiquidFieldState.cellAt(pos);
         if (neighbor != null) {
+            if (neighbor.water() && coveredAbove(level, pos)) {
+                return 1.0;
+            }
             double scale = neighbor.water() ? WATER_SURFACE : 1.0;
             return Math.max(0.0, Math.min(1.0, neighbor.volume() * scale));
         }
@@ -267,7 +285,7 @@ public final class LiquidFieldRenderer {
                                 double bottom, double height, double ceiling,
                                 float red, float green, float blue, float alpha,
                                 List<Integer> rims, double[] neighborTops,
-                                boolean drawTop) {
+                                boolean drawTop, boolean water) {
         if (height <= 1.0e-4) {
             return;
         }
@@ -280,9 +298,14 @@ public final class LiquidFieldRenderer {
             surface(consumer, pose, pos, minX, minZ, maxX, maxZ, top,
                     red, green, blue, alpha, rims);
         }
-        float sideRed = red * SIDE_SHADE;
-        float sideGreen = green * SIDE_SHADE;
-        float sideBlue = blue * SIDE_SHADE;
+        TextureAtlasSprite savedSide = sideSprite;
+        if (water) {
+            sideSprite = waterFlowSprite;
+        }
+        float shade = water ? 0.92F : SIDE_SHADE;
+        float sideRed = red * shade;
+        float sideGreen = green * shade;
+        float sideBlue = blue * shade;
         double north = neighborTops == null ? 0.0 : neighborTops[0];
         double south = neighborTops == null ? 0.0 : neighborTops[1];
         double west = neighborTops == null ? 0.0 : neighborTops[2];
@@ -331,6 +354,7 @@ public final class LiquidFieldRenderer {
                         1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
             }
         }
+        sideSprite = savedSide;
     }
 
     private static void drawNatural(VertexConsumer consumer, PoseStack.Pose pose,
@@ -730,10 +754,11 @@ public final class LiquidFieldRenderer {
                              double xc, double yc, double zc, double xd, double yd, double zd,
                              float nx, float ny, float nz, float red, float green, float blue,
                              float alpha) {
-        float u0 = sprite.getU0();
-        float u1 = sprite.getU1();
-        float v0 = sprite.getV0();
-        float v1 = sprite.getV1();
+        TextureAtlasSprite tex = sideSprite == null ? sprite : sideSprite;
+        float u0 = tex.getU0();
+        float u1 = tex.getU1();
+        float v0 = tex.getV0();
+        float v1 = tex.getV1();
         consumer.addVertex(pose, (float) xa, (float) ya, (float) za)
                 .setColor(red, green, blue, alpha).setUv(u0, v1)
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)

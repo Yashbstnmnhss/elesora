@@ -84,6 +84,32 @@ class LiquidFlowSystemTest {
     }
 
     @Test
+    void unsupportedWaterFallsCardinallyWithoutDiagonalUmbrella() {
+        ElementTable table = table();
+        BlockPos source = new BlockPos(0, 64, 0);
+        BlockPos pillar = new BlockPos(0, 63, 0);
+        Map<BlockPos, FluidContent> initial = Map.of(source, volumeContent(table, 1.0));
+        LiquidFlowSystem.Geometry geometry = pos -> {
+            if (pos.equals(pillar)) {
+                return 0.0;
+            }
+            return pos.getY() == 64 || pos.getY() == 63 ? 1.0 : 0.0;
+        };
+        Map<BlockPos, FluidContent> result = LiquidFlowSystem.step(table, initial, geometry);
+        assertEquals(0.5, VolumeModel.volume(table, result.get(source)), 1.0e-9);
+        assertEquals(0.125, VolumeModel.volume(table, result.get(source.east())), 1.0e-9);
+        assertEquals(0.125, VolumeModel.volume(table, result.get(source.north())), 1.0e-9);
+        assertEquals(0.0, VolumeModel.volume(table,
+                result.getOrDefault(source.offset(1, 0, 1), FluidContent.EMPTY)), 1.0e-9);
+        Map<BlockPos, FluidContent> next = LiquidFlowSystem.step(table, result, geometry);
+        assertEquals(0.0, VolumeModel.volume(table,
+                next.getOrDefault(source.offset(1, 0, 1), FluidContent.EMPTY)), 1.0e-9);
+        assertEquals(0.0, VolumeModel.volume(table,
+                next.getOrDefault(source.offset(1, -1, 1), FluidContent.EMPTY)), 1.0e-9);
+        assertEquals(0.125, VolumeModel.volume(table, next.get(source.east().below())), 1.0e-9);
+    }
+
+    @Test
     void containedWaterloggedCellHoldsLiquidAndAcceptsFreeWaterUpToCapacity() {
         ElementTable table = table();
         BlockPos source = new BlockPos(0, 64, 0);
@@ -127,6 +153,33 @@ class LiquidFlowSystemTest {
         assertEquals(0.25, VolumeModel.volume(table, after.get(stairs)), 1.0e-9);
         assertEquals(0.0, VolumeModel.volume(table,
                 after.getOrDefault(stairs.east(), FluidContent.EMPTY)), 1.0e-9);
+    }
+
+    @Test
+    void partialContainedCellAtHigherHeadDoesNotDrawFromLowerFreeFilm() {
+        ElementTable table = table();
+        BlockPos film = new BlockPos(0, 64, 0);
+        BlockPos stairs = new BlockPos(1, 64, 0);
+        LiquidFlowSystem.Geometry geometry = new LiquidFlowSystem.Geometry() {
+            @Override
+            public double capacity(BlockPos pos) {
+                if (pos.equals(film)) {
+                    return 1.0;
+                }
+                return pos.equals(stairs) ? 0.25 : 0.0;
+            }
+
+            @Override
+            public boolean contained(BlockPos pos) {
+                return pos.equals(stairs);
+            }
+        };
+        Map<BlockPos, FluidContent> initial = Map.of(
+                film, volumeContent(table, 0.2),
+                stairs, volumeContent(table, 0.15));
+        Map<BlockPos, FluidContent> result = LiquidFlowSystem.step(table, initial, geometry);
+        assertEquals(0.2, VolumeModel.volume(table, result.get(film)), 1.0e-9);
+        assertEquals(0.15, VolumeModel.volume(table, result.get(stairs)), 1.0e-9);
     }
 
     @Test
