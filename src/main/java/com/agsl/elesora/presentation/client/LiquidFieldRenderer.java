@@ -799,21 +799,26 @@ public final class LiquidFieldRenderer {
         double ox = pos.getX();
         double oy = pos.getY();
         double oz = pos.getZ();
+        double vScale = 1.0;
+        if (Math.abs(ny) < 0.5) {
+            double vertical = Math.max(Math.abs(yb - ya), Math.abs(yc - yd));
+            vScale = Math.max(0.05, Math.min(1.0, vertical));
+        }
         emit(consumer, pose, xa + ox, ya + oy, za + oz, xb + ox, yb + oy, zb + oz,
                 xc + ox, yc + oy, zc + oz, xd + ox, yd + oy, zd + oz,
-                nx, ny, nz, red, green, blue, alpha);
+                nx, ny, nz, red, green, blue, alpha, (float) vScale);
     }
 
     private static void emit(VertexConsumer consumer, PoseStack.Pose pose,
                              double xa, double ya, double za, double xb, double yb, double zb,
                              double xc, double yc, double zc, double xd, double yd, double zd,
                              float nx, float ny, float nz, float red, float green, float blue,
-                             float alpha) {
+                             float alpha, float vScale) {
         TextureAtlasSprite tex = sideSprite == null ? sprite : sideSprite;
         float u0 = tex.getU0();
         float u1 = tex.getU1();
         float v0 = tex.getV0();
-        float v1 = tex.getV1();
+        float v1 = v0 + (tex.getV1() - v0) * vScale;
         consumer.addVertex(pose, (float) xa, (float) ya, (float) za)
                 .setColor(red, green, blue, alpha).setUv(u0, v1)
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
