@@ -8,8 +8,8 @@ import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.LiquidVolume;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
+import com.agsl.elesora.materialize.liquid.core.FluidProperties;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
-import com.agsl.elesora.materialize.liquid.equilibrium.AqueousView;
 import com.agsl.elesora.materialize.liquid.world.CauldronWater;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.materialize.liquid.world.LiquidGeometry;
@@ -55,8 +55,8 @@ public final class FluidBucketCompat {
                               Item waterBucket, Item emptyBucket, Fluid fluid, double temperature) {
     }
 
-    private static BucketSpec spec() {
-        FluidRules.Anchor anchor = FluidRules.get().anchor("neutral");
+    private static BucketSpec specForAnchor(String role) {
+        FluidRules.Anchor anchor = FluidRules.get().anchor(role);
         if (anchor == null) {
             return null;
         }
@@ -79,6 +79,46 @@ public final class FluidBucketCompat {
         return new BucketSpec(waterId, shellId, waterItem, emptyItem, fluid, anchor.temperature());
     }
 
+    private static BucketSpec specFor(ItemStack held) {
+        if (held == null || held.isEmpty()) {
+            return null;
+        }
+        BucketSpec neutral = specForAnchor("neutral");
+        if (neutral != null && held.getItem() == neutral.waterBucket()) {
+            return neutral;
+        }
+        BucketSpec hot = specForAnchor("hot");
+        if (hot != null && held.getItem() == hot.waterBucket()) {
+            return hot;
+        }
+        if (neutral != null && held.getItem() == neutral.emptyBucket()) {
+            return neutral;
+        }
+        if (hot != null && held.getItem() == hot.emptyBucket()) {
+            return hot;
+        }
+        return null;
+    }
+
+    private static BucketSpec selectSpec(Level level, BlockPos pos, ItemStack held) {
+        BucketSpec direct = specFor(held);
+        if (direct == null) {
+            return null;
+        }
+        if (held.getItem() != direct.waterBucket()
+                && level instanceof ServerLevel server && pos != null) {
+            ElementTable table = ElementTableHolder.get();
+            FluidContent content = FluidServerRuntime.cell(server, pos);
+            if (table != null && !content.empty() && FluidProperties.of(table, content).hot()) {
+                BucketSpec hot = specForAnchor("hot");
+                if (hot != null) {
+                    return hot;
+                }
+            }
+        }
+        return direct;
+    }
+
     private static boolean supported(ItemStack stack, BucketSpec spec) {
         return spec != null && stack != null && !stack.isEmpty()
                 && (stack.getItem() == spec.waterBucket() || stack.getItem() == spec.emptyBucket());
@@ -99,7 +139,7 @@ public final class FluidBucketCompat {
                 || !(event.getItemStack().getItem() instanceof BucketItem)) {
             return;
         }
-        BucketSpec spec = spec();
+        BucketSpec spec = specFor(event.getItemStack());
         if (!supported(event.getItemStack(), spec)) {
             return;
         }
@@ -131,8 +171,8 @@ public final class FluidBucketCompat {
         if (level == null || pos == null || player == null || hand == null) {
             return InteractionResult.PASS;
         }
-        BucketSpec spec = spec();
         ItemStack held = player.getItemInHand(hand);
+        BucketSpec spec = selectSpec(level, pos, held);
         if (!supported(held, spec) || !(held.getItem() instanceof BucketItem bucket)) {
             return InteractionResult.PASS;
         }
@@ -223,15 +263,6 @@ public final class FluidBucketCompat {
         if (LiquidGeometry.capacity(level.getBlockState(pos), level, pos) <= 0.0) {
             return InteractionResult.PASS;
         }
-        CompositionData water = WaterSpecies.fromRules();
-        if (water.empty()) {
-            return InteractionResult.PASS;
-        }
-        AqueousView view = AqueousView.of(table, content, Set.of(water), water,
-                FluidRules.get().v1().aqueous());
-        if (!view.aqueous()) {
-            return InteractionResult.PASS;
-        }
         double bucketCapacity = LiquidGeometry.fullVolume();
         LiquidTransfer.Split split = LiquidTransfer.split(table, content, bucketCapacity);
         if (split.portion().empty()) {
@@ -267,11 +298,14 @@ public final class FluidBucketCompat {
         if (stored != null && !stored.empty()) {
             return new FluidContent(stored.moles(), stored.temperature());
         }
-        CompositionData water = WaterSpecies.fromRules();
-        if (water.empty()) {
+        CompositionData species = WaterSpecies.fromItem(spec.waterBucketId(), table);
+        if (species.empty()) {
+            species = WaterSpecies.fromRules();
+        }
+        if (species.empty()) {
             return FluidContent.EMPTY;
         }
-        return WorldgenWaterBaseline.sourceCell(table, water, spec.temperature(),
+        return WorldgenWaterBaseline.sourceCell(table, species, spec.temperature(),
                 LiquidGeometry.fullVolume());
     }
 

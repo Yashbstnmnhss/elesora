@@ -138,6 +138,84 @@ public final class FluidV1BucketGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1Bucket")
+    public static void lavaBucketPourAndPickupConservesHotContent(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos target = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> touched = new ArrayList<>();
+        touched.add(target);
+        touched.add(target.below());
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            touched.add(target.relative(direction));
+        }
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos pos : touched) {
+            originals.add(level.getBlockState(pos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(108L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            level.setBlock(target.below(), Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(target, Blocks.AIR.defaultBlockState(), 2);
+            for (Direction direction : Direction.Plane.HORIZONTAL) {
+                level.setBlock(target.relative(direction), Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.LAVA_BUCKET));
+            InteractionResult pour = FluidBucketCompat.use(level, target, player,
+                    InteractionHand.MAIN_HAND, Direction.UP);
+            if (pour != InteractionResult.CONSUME
+                    || player.getItemInHand(InteractionHand.MAIN_HAND).getItem() != Items.BUCKET) {
+                helper.fail("lava pour failed: result=" + pour + " hand="
+                        + player.getItemInHand(InteractionHand.MAIN_HAND) + " state="
+                        + level.getBlockState(target) + " cell="
+                        + FluidServerRuntime.cell(level, target));
+                return;
+            }
+            FluidContent placed = FluidServerRuntime.cell(level, target);
+            if (placed.empty() || !level.getBlockState(target).is(Blocks.LAVA)) {
+                helper.fail("lava cell not projected as lava: state=" + level.getBlockState(target)
+                        + " content=" + placed);
+                return;
+            }
+            double volume = VolumeModel.volume(table, placed);
+            double temperature = placed.temperature();
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
+            InteractionResult fill = FluidBucketCompat.use(level, target, player,
+                    InteractionHand.MAIN_HAND, Direction.UP);
+            ItemStack held = player.getItemInHand(InteractionHand.MAIN_HAND);
+            if (fill != InteractionResult.CONSUME || held.getItem() != Items.LAVA_BUCKET) {
+                helper.fail("lava pickup failed: result=" + fill + " hand=" + held
+                        + " cellEmpty=" + FluidServerRuntime.cell(level, target).empty());
+                return;
+            }
+            ContentCell stored = held.get(ElesoraComponents.CONTENT_CELL.get());
+            double carried = stored == null ? -1.0 : VolumeModel.volume(table,
+                    new FluidContent(stored.moles(), stored.temperature()));
+            if (Math.abs(carried - volume) > 1.0e-9
+                    || !FluidServerRuntime.cell(level, target).empty()) {
+                helper.fail("lava bucket roundtrip mismatch carried=" + carried
+                        + " placed=" + volume + " temperature=" + temperature);
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_fluidV1Bucket")
     public static void bucketPickupFromPartialCellStoresPartialContent(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         CompositionData water = WaterSpecies.fromRules();

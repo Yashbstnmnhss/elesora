@@ -29,7 +29,7 @@ public final class LiquidLevelProjection {
         if (view == null || view.volume() <= 0.0) {
             return null;
         }
-        FluidRules.Anchor anchor = FluidRules.get().anchor("neutral");
+        FluidRules.Anchor anchor = FluidRules.get().anchor(view.anchorRole());
         ResourceLocation id = anchor == null ? null : ResourceLocation.tryParse(anchor.fluid());
         if (id == null) {
             return null;
