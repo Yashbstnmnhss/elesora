@@ -9,9 +9,8 @@ import com.agsl.elesora.container.ReactionEnvironment;
 import com.agsl.elesora.materialize.gas.engine.GasFormula;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.materialize.liquid.ContentCell;
-import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.HeatLedger;
-import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
+import com.agsl.elesora.materialize.liquid.LiquidAccess;
 import com.agsl.elesora.materialize.liquid.LiquidLayers;
 import com.agsl.elesora.materialize.liquid.LiquidVolume;
 import com.agsl.elesora.content.ModBlocks;
@@ -249,9 +248,9 @@ public final class FormReaction {
                                      double moles, double temperature, int budget) {
         List<BlockPos> targets = new ArrayList<>();
         for (BlockPos target : diffusionTargets(pos, budget)) {
-            if (LiquidFieldManager.canHold(level, target)
-                    && LiquidFieldManager.capacity(level, target)
-                    - LiquidFieldManager.cell(level, target).volume() > 1.0e-6) {
+            if (LiquidAccess.canHold(level, target)
+                    && LiquidAccess.capacity(level, target)
+                    - LiquidAccess.cell(level, target).volume() > 1.0e-6) {
                 targets.add(target);
             }
         }
@@ -264,8 +263,8 @@ public final class FormReaction {
             if (remaining <= 1.0e-9) {
                 break;
             }
-            double free = Math.max(0.0, LiquidFieldManager.capacity(level, target)
-                    - LiquidFieldManager.cell(level, target).volume());
+            double free = Math.max(0.0, LiquidAccess.capacity(level, target)
+                    - LiquidAccess.cell(level, target).volume());
             if (free <= 1.0e-6) {
                 continue;
             }
@@ -274,7 +273,7 @@ public final class FormReaction {
             if (volume <= 1.0e-6) {
                 continue;
             }
-            LiquidFieldManager.add(level, target, partner, share, volume, temperature);
+            LiquidAccess.add(level, target, partner, share, volume, temperature);
             remaining -= share;
             used++;
         }
@@ -592,7 +591,6 @@ public final class FormReaction {
 
     private static boolean reactLiquidNeighbour(ServerLevel level, BlockPos pos, ElementTable table,
                                                 FormBlockEntity entity) {
-        ContentField field = ContentField.get(level);
         int budget = Math.max(0, FormKineticsRules.Holder.get().reactionBudget());
         int checked = 0;
         for (Direction direction : Direction.values()) {
@@ -603,7 +601,7 @@ public final class FormReaction {
             if (level.getBlockEntity(other) instanceof FormBlockEntity) {
                 continue;
             }
-            ContentCell cell = field.cell(other);
+            ContentCell cell = LiquidAccess.cell(level, other);
             if (cell.empty()) {
                 continue;
             }
@@ -646,7 +644,7 @@ public final class FormReaction {
                 return true;
             }
             double volume = cell.volume() * LiquidLayers.volumeShare(table, cell, partner);
-            field.put(other, cell.removeFraction(Map.of(partner, required),
+            LiquidAccess.put(level, other, cell.removeFraction(Map.of(partner, required),
                     volume * Math.min(1.0, required / amount)));
             HeatLedger.balanceSensible(level, before);
             applyComposition(level, table, entity, product, candidate.channel());

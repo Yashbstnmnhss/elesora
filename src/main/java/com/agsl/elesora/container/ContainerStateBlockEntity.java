@@ -4,7 +4,7 @@ import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.content.ModBlockEntities;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
-import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
+import com.agsl.elesora.materialize.liquid.LiquidAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -64,8 +64,7 @@ public class ContainerStateBlockEntity extends BlockEntity {
             ContentCell restored = ContainerStateSavedData.get(server).state(ensureSpace());
             if (!restored.empty()) {
                 cell = restored;
-                ContentField.get(server).put(worldPosition, restored);
-                LiquidFieldManager.sync(server, worldPosition);
+                LiquidAccess.put(server, worldPosition, restored);
             }
         }
     }
@@ -117,15 +116,13 @@ public class ContainerStateBlockEntity extends BlockEntity {
             spaceId = current;
             cell = ContentCell.EMPTY;
             data.publish();
-            ContentField.get(server).put(worldPosition, ContentCell.EMPTY);
-            LiquidFieldManager.sync(server, worldPosition);
+            LiquidAccess.put(server, worldPosition, ContentCell.EMPTY);
             return;
         }
         spaceId = current;
         cell = data.state(current);
         data.publish();
-        ContentField.get(server).put(worldPosition, cell);
-        LiquidFieldManager.sync(server, worldPosition);
+        LiquidAccess.put(server, worldPosition, cell);
         sync(server);
     }
 

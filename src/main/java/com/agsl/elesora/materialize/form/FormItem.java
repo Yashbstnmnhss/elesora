@@ -2,7 +2,7 @@ package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.content.ElesoraComponents;
-import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
+import com.agsl.elesora.materialize.liquid.LiquidAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -46,9 +46,9 @@ public class FormItem extends Item {
         BlockPos pos = context.getClickedPos();
         double moles = FormPhysical.volume(formId) * FormKineticsRules.Holder.get().reactionMoles();
         Double stored = FormHeat.temperatureOf(stack);
-        double temperature = stored == null ? LiquidFieldManager.ambient(level, pos) : stored;
-        if (!LiquidFieldManager.dissolve(level, pos, species, moles, temperature)
-                && !LiquidFieldManager.dissolve(level, pos.relative(context.getClickedFace()),
+        double temperature = stored == null ? LiquidAccess.ambient(level, pos) : stored;
+        if (!LiquidAccess.dissolve(level, pos, species, moles, temperature)
+                && !LiquidAccess.dissolve(level, pos.relative(context.getClickedFace()),
                 species, moles, temperature)) {
             return InteractionResult.PASS;
         }

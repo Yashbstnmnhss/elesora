@@ -2,7 +2,10 @@ package com.agsl.elesora.materialize.liquid.compat;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.materialize.liquid.ContentCell;
+import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.ContentLedger;
+import com.agsl.elesora.materialize.liquid.LiquidAccess;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.materialize.liquid.world.CauldronWater;
@@ -465,6 +468,76 @@ public final class FluidV1CompatFeaturesGameTests {
                 level.setBlock(touched.get(index), originals.get(index), 2);
             }
         }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void liquidAccessRoutesToV1Runtime(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        List<BlockPos> touched = box(pos);
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos blockPos : touched) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(132L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : touched) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            FluidContent half = WorldgenWaterBaseline.sourceCell(table, water, 300.0, 0.5);
+            FluidServerRuntime.commit(level, Map.of(pos, half));
+            ContentCell read = LiquidAccess.cell(level, pos);
+            if (read.empty() || Math.abs(read.volume() - 0.5) > 1.0e-9
+                    || !LiquidAccess.snapshot(level).containsKey(pos)
+                    || LiquidAccess.capacity(level, pos) <= 0.0
+                    || !LiquidAccess.canHold(level, pos)) {
+                helper.fail("v1 liquid access read mismatch: " + read);
+                return;
+            }
+            double moles = half.amounts().get(water);
+            double rejected = LiquidAccess.add(level, pos, water, moles * 0.5, 0.25, 300.0);
+            double afterAdd = VolumeModel.volume(table, FluidServerRuntime.cell(level, pos));
+            if (rejected > 1.0e-9 || Math.abs(afterAdd - 0.75) > 1.0e-9) {
+                helper.fail("v1 liquid access add mismatch: rejected=" + rejected
+                        + " volume=" + afterAdd);
+                return;
+            }
+            ContentCell extra = new ContentCell(0.25, Map.of(water, moles * 0.5), 300.0);
+            if (!LiquidAccess.insertExact(level, pos, extra, () -> true)
+                    || Math.abs(VolumeModel.volume(table, FluidServerRuntime.cell(level, pos)) - 1.0) > 1.0e-9
+                    || !ContentField.get(level).cell(pos).empty()) {
+                helper.fail("v1 liquid access insertExact mismatch: "
+                        + FluidServerRuntime.cell(level, pos));
+                return;
+            }
+            LiquidAccess.put(level, pos, ContentCell.EMPTY);
+            if (!FluidServerRuntime.cell(level, pos).empty()
+                    || !LiquidAccess.cell(level, pos).empty()) {
+                helper.fail("v1 liquid access put empty did not clear runtime cell");
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < uniqueSize(originals); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    private static int uniqueSize(List<BlockState> values) {
+        return values.size();
     }
 
     private static List<BlockPos> box(BlockPos center) {

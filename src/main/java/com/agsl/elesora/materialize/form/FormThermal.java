@@ -13,12 +13,13 @@ import com.agsl.elesora.materialize.gas.engine.GasGrid;
 import com.agsl.elesora.materialize.gas.engine.GasParcel;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.materialize.liquid.ContentCell;
-import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.HeatCapacity;
 import com.agsl.elesora.materialize.liquid.HeatLedger;
 import com.agsl.elesora.materialize.liquid.HeatRules;
 import com.agsl.elesora.materialize.liquid.LatentHeat;
-import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
+import com.agsl.elesora.materialize.liquid.LiquidAccess;
+import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
+import net.minecraft.world.level.block.LiquidBlock;
 import com.agsl.elesora.materialize.liquid.LiquidPhaseChange;
 import com.agsl.elesora.materialize.liquid.LiquidVapour;
 import com.agsl.elesora.materialize.liquid.LiquidVolume;
@@ -122,7 +123,7 @@ public final class FormThermal {
             if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3)) {
                 return false;
             }
-            LiquidFieldManager.add(level, pos, material, moleAmount, LiquidVolume.FULL, temperature);
+            LiquidAccess.add(level, pos, material, moleAmount, LiquidVolume.FULL, temperature);
         } else if (!FieldManager.state(level).gasGrid().tryDeposit(pos.getX(), pos.getY(), pos.getZ(),
                 Map.of(GasSubstance.of(table, material.identity()), moleAmount), temperature,
                 () -> level.getBlockEntity(pos) == entity && level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3))) {
@@ -159,7 +160,7 @@ public final class FormThermal {
         double moleAmount = FormKineticsRules.Holder.get().reactionMoles();
         if (state.phase() == Phase.LIQUID) {
             var content = ContentCell.of(material, moleAmount, LiquidVolume.FULL, temperature);
-            if (!LiquidFieldManager.insertExact(level, pos, content, () -> {
+            if (!LiquidAccess.insertExact(level, pos, content, () -> {
                 if (stack.isEmpty() || !material.equals(stack.get(ElesoraComponents.COMPOSITION.get()))) {
                     return false;
                 }
@@ -222,13 +223,15 @@ public final class FormThermal {
             return;
         }
         int budget = Math.max(0, rules.solidifyBudget());
-        for (Map.Entry<BlockPos, ContentCell> entry : ContentField.get(level).snapshot().entrySet()) {
+        for (Map.Entry<BlockPos, ContentCell> entry : LiquidAccess.snapshot(level).entrySet()) {
             if (budget-- <= 0) {
                 return;
             }
             BlockPos pos = entry.getKey();
             BlockState blockState = level.getBlockState(pos);
-            if (!blockState.isAir() && !(blockState.getBlock() instanceof SubstanceLiquidBlock)) {
+            if (!blockState.isAir() && !(blockState.getBlock() instanceof SubstanceLiquidBlock)
+                    && !(FluidServerRuntime.active(level)
+                    && blockState.getBlock() instanceof LiquidBlock)) {
                 continue;
             }
             if (solidifyLiquid(level, pos, table)) {
@@ -273,13 +276,13 @@ public final class FormThermal {
         if (level == null || pos == null || table == null) {
             return false;
         }
-        ContentField field = ContentField.get(level);
-        ContentCell cell = field.cell(pos);
+        ContentCell cell = LiquidAccess.cell(level, pos);
         if (cell.empty()) {
             return false;
         }
         BlockState current = level.getBlockState(pos);
-        if (!current.isAir() && !(current.getBlock() instanceof SubstanceLiquidBlock)) {
+        if (!current.isAir() && !(current.getBlock() instanceof SubstanceLiquidBlock)
+                && !(FluidServerRuntime.active(level) && current.getBlock() instanceof LiquidBlock)) {
             return false;
         }
         if (cell.moles().size() != 1) {
@@ -307,7 +310,7 @@ public final class FormThermal {
             return false;
         }
         HeatLedger.Report before = HeatLedger.report(level);
-        field.put(pos, ContentCell.EMPTY);
+        LiquidAccess.put(level, pos, ContentCell.EMPTY);
         placeSolid(level, pos, block, material, temperature);
         HeatLedger.balanceSensible(level, before);
         HeatLedger.addLatent(level, -state.latentEnergy());
