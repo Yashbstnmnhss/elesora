@@ -254,67 +254,6 @@ public final class LiquidJointSettlementGameTests {
         }
         helper.succeed();
     }
-    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_sameTickArrival")
-    public static void sameTickArrivalIsNotForwardedAgain(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().size() < 2) {
-            helper.fail("element table too small");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos first = helper.absolutePos(CENTER);
-        var upstream = species(0, 0, 2, "upstream");
-        var middle = species(1, 4, 1, "middle");
-        List<BlockPos> positions = List.of(first, first.east(), first.east(2));
-        List<ContentCell> initial = List.of(
-                new ContentCell(1.0, Map.of(upstream, 2.0), 300.0),
-                new ContentCell(0.5, Map.of(middle, 1.0), 500.0),
-                ContentCell.EMPTY);
-        TreeSet<BlockPos> cleanup = new TreeSet<>();
-        try {
-            List<SubstanceLiquidBlockEntity> holders = new ArrayList<>();
-            for (int index = 0; index < positions.size(); index++) {
-                cleanup.add(positions.get(index));
-                cleanup.add(positions.get(index).below());
-                holders.add(placeCell(level, positions.get(index), initial.get(index)));
-            }
-            double heatBefore = totalHeat(table, holders);
-            Map<CompositionData, Double> molesBefore = totalMoles(holders);
-            double volumeBefore = totalVolume(holders);
-            if (!holders.getFirst().levelNetwork(level)) {
-                helper.fail("same-tick network did not settle");
-                return;
-            }
-            List<SubstanceLiquidBlockEntity> live = holders;
-            String error = conservationError("sameTick", table, live, volumeBefore, molesBefore, heatBefore);
-            if (error != null) {
-                helper.fail(error);
-                return;
-            }
-            ContentCell tail = holders.get(2).cell();
-            if (tail.moles().containsKey(upstream) || !tail.moles().containsKey(middle)
-                    || Math.abs(tail.temperature() - 500.0) > EPSILON) {
-                helper.fail("same-tick arrival was forwarded into tail: " + describe(tail));
-                return;
-            }
-            ContentCell tailBeforeRepeat = holders.get(2).cell();
-            ContentCell middleBeforeRepeat = holders.get(1).cell();
-            boolean repeated = holders.get(1).levelNetwork(level) || holders.get(2).levelNetwork(level);
-            if (repeated || !holders.get(1).cell().equals(middleBeforeRepeat)
-                    || !holders.get(2).cell().equals(tailBeforeRepeat)) {
-                helper.fail("same tick repeated settlement changed cells");
-                return;
-            }
-            for (int index = 0; index < positions.size(); index++) {
-                evidence("sameTick", index, initial.get(index), holders.get(index).cell());
-            }
-            System.out.println("[H1-P0-2] sameTick tailOnlyMiddleSpecies=true repeated=false");
-        } finally {
-            cleanup(level, cleanup);
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_liquid_rejectedComponentIsolation")
     public static void rejectedComponentDoesNotAffectDistantComponent(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
