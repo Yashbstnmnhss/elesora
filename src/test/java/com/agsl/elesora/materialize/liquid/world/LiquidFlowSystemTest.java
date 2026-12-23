@@ -298,6 +298,26 @@ class LiquidFlowSystemTest {
     }
 
     @Test
+    void asymmetricSlopeSettlesHalfwayTowardNeighbourHeadsPerStep() {
+        ElementTable table = table();
+        BlockPos p0 = new BlockPos(0, 64, 0);
+        BlockPos p1 = new BlockPos(1, 64, 0);
+        BlockPos p2 = new BlockPos(2, 64, 0);
+        BlockPos p3 = new BlockPos(3, 64, 0);
+        Map<BlockPos, FluidContent> initial = Map.of(
+                p0, volumeContent(table, 1.0),
+                p1, volumeContent(table, 0.7),
+                p2, volumeContent(table, 0.3));
+        LiquidFlowSystem.Geometry geometry = pos -> pos.getY() == 64
+                && pos.getZ() == 0 && pos.getX() >= 0 && pos.getX() <= 3 ? 1.0 : 0.0;
+        Map<BlockPos, FluidContent> result = LiquidFlowSystem.step(table, initial, geometry);
+        assertEquals(0.85, VolumeModel.volume(table, result.getOrDefault(p0, FluidContent.EMPTY)), 1.0e-9);
+        assertEquals(0.65, VolumeModel.volume(table, result.getOrDefault(p1, FluidContent.EMPTY)), 1.0e-9);
+        assertEquals(0.35, VolumeModel.volume(table, result.getOrDefault(p2, FluidContent.EMPTY)), 1.0e-9);
+        assertEquals(0.15, VolumeModel.volume(table, result.getOrDefault(p3, FluidContent.EMPTY)), 1.0e-9);
+    }
+
+    @Test
     void projectionMapsFullCellsToSourceAndPartialCellsToFlowingLevels() {
         ElementTable table = table();
         CompositionData species = new CompositionData("W", List.of(new ElementCount(0, 1)));

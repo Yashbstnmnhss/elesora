@@ -1,15 +1,18 @@
 package com.agsl.elesora.materialize.liquid.world;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.materialize.liquid.ContentLedger;
 import com.agsl.elesora.materialize.liquid.compat.ConcreteCompat;
 import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
+import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidView;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidViewBuilder;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidViewPayload;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,6 +36,10 @@ import java.util.WeakHashMap;
 public final class FluidServerRuntime {
     private static final Logger LOGGER = LoggerFactory.getLogger("elesora-fluid-v1");
     private static final int WORLDGEN_BLOCK_BUDGET = 1024;
+    private static final Direction[] SPILL_ORDER = {
+            Direction.DOWN, Direction.NORTH, Direction.SOUTH,
+            Direction.WEST, Direction.EAST, Direction.UP
+    };
     private static final Map<ServerLevel, State> ACTIVE = new WeakHashMap<>();
     private static final Map<MinecraftServer, ServerMode> MODES = new WeakHashMap<>();
 
@@ -441,6 +448,61 @@ public final class FluidServerRuntime {
                 }
             }
         }
+    }
+
+    public static boolean spill(ServerLevel level, BlockPos pos, FluidContent content) {
+        State state = ACTIVE.get(level);
+        ElementTable table = ElementTableHolder.get();
+        if (state == null || pos == null || table == null || content == null || content.empty()) {
+            return false;
+        }
+        Map<BlockPos, FluidContent> changes = new TreeMap<>();
+        changes.put(pos.immutable(), FluidContent.EMPTY);
+        FluidContent remaining = content;
+        for (Direction direction : SPILL_ORDER) {
+            if (remaining.empty()) {
+                break;
+            }
+            BlockPos next = pos.relative(direction);
+            if (!level.hasChunkAt(next) || level.isOutsideBuildHeight(next)) {
+                continue;
+            }
+            double capacity = LiquidGeometry.capacity(level.getBlockState(next), level, next);
+            if (!(capacity > 0.0)) {
+                continue;
+            }
+            FluidContent current = state.data.world().cell(next);
+            double free = capacity - VolumeModel.volume(table, current);
+            if (!(free > 1.0e-12)) {
+                continue;
+            }
+            double movable = Math.min(VolumeModel.volume(table, remaining), free);
+            LiquidTransfer.Split split = LiquidTransfer.split(table, remaining, movable);
+            if (split.portion().empty()) {
+                continue;
+            }
+            FluidContent nextContent = LiquidTransfer.credit(table, current, split.portion(), capacity);
+            if (nextContent == null) {
+                continue;
+            }
+            changes.put(next.immutable(), nextContent);
+            remaining = split.remaining();
+        }
+        if (!remaining.empty()) {
+            for (Map.Entry<CompositionData, Double> entry : remaining.amounts().entrySet()) {
+                if (entry.getValue() > 0.0) {
+                    double speciesVolume = VolumeModel.volume(table,
+                            Map.of(entry.getKey(), entry.getValue()));
+                    ContentLedger.addEnvironment(level, entry.getKey(), entry.getValue(),
+                            speciesVolume);
+                }
+            }
+        }
+        state.data.commit(changes);
+        state.viewDirty = true;
+        LiquidLevelProjection.project(level, table, state.data.world(), state.managed,
+                changes.keySet(), state.primaryWater, state.waterLikeSpecies);
+        return true;
     }
 
     public static void clear(ServerLevel level) {
