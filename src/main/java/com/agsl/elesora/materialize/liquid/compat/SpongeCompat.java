@@ -1,7 +1,12 @@
 package com.agsl.elesora.materialize.liquid.compat;
 
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.materialize.liquid.AbsorbentSpec;
+import com.agsl.elesora.materialize.liquid.ContentCarrier;
+import com.agsl.elesora.materialize.liquid.ContentCell;
+import com.agsl.elesora.materialize.liquid.LiquidAccess;
+import com.agsl.elesora.materialize.liquid.LiquidCarrier;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.ThermalModel;
@@ -20,9 +25,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -134,6 +142,40 @@ public final class SpongeCompat {
             return false;
         }
         return AqueousView.of(table, content, Set.of(water), water, rules).aqueous();
+    }
+
+    public static InteractionResult squeeze(ServerLevel level, BlockPos pos, Player player,
+                                            InteractionHand hand, AbsorbentSpec spec) {
+        if (level == null || pos == null || player == null || hand == null || spec == null) {
+            return InteractionResult.PASS;
+        }
+        ContentCell cell = LiquidAccess.cell(level, pos);
+        if (cell.empty()) {
+            return InteractionResult.PASS;
+        }
+        ItemStack stack = player.getItemInHand(hand);
+        if (!(stack.getItem() instanceof ContentCarrier)
+                || stack.get(ElesoraComponents.COMPOSITION.get()) != null
+                || stack.get(ElesoraComponents.CONTENT_CELL.get()) != null
+                || stack.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
+            return InteractionResult.PASS;
+        }
+        stack.set(ElesoraComponents.COMPOSITION.get(), LiquidCarrier.sampleOf(cell));
+        stack.set(ElesoraComponents.CONTENT_CELL.get(), cell);
+        LiquidAccess.put(level, pos, ContentCell.EMPTY);
+        setBlock(level, pos, spec.dry());
+        level.playSound(null, pos, SoundEvents.SPONGE_ABSORB, SoundSource.BLOCKS, 1.0F, 1.0F);
+        return InteractionResult.SUCCESS;
+    }
+
+    private static void setBlock(ServerLevel level, BlockPos pos, ResourceLocation id) {
+        if (id == null) {
+            return;
+        }
+        Block block = BuiltInRegistries.BLOCK.getOptional(id).orElse(Blocks.AIR);
+        if (block != Blocks.AIR) {
+            level.setBlock(pos, block.defaultBlockState(), 3);
+        }
     }
 
     private static void setWet(ServerLevel level, BlockPos pos, AbsorbentSpec spec) {

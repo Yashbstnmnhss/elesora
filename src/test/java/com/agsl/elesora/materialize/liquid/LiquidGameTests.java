@@ -1284,49 +1284,6 @@ public final class LiquidGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_ambientRelaxConservesLedger")
-    public static void ambientRelaxConservesLedger(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        for (Direction direction : Direction.values()) {
-            level.setBlock(pos.relative(direction), Blocks.STONE.defaultBlockState(), 3);
-        }
-        ReservoirBody.clear();
-        ReservoirHeat.clear(level);
-        FieldManager.clearGas(level);
-        ContentField field = ContentField.get(level);
-        field.clear();
-        LiquidCellIndex.clear();
-        LiquidCellArchive.clear(level);
-        field.put(pos, ContentCell.of(species(table, 0), 2.0, LiquidVolume.FULL, 1200.0));
-        HeatLedger.clear(level);
-        HeatLedger.Report before = HeatLedger.report(level);
-        LiquidFieldTicker.tick(level);
-        HeatLedger.Report after = HeatLedger.report(level);
-        if (!ledgerConserved(before.total(), after.total())) {
-            helper.fail("ambient relax broke ledger: " + before.total() + " -> "
-                    + after.total());
-            return;
-        }
-        if (after.cells() >= before.cells()) {
-            helper.fail("hot cell did not cool: " + before.cells() + " -> " + after.cells());
-            return;
-        }
-        if (Math.abs(after.environment() - before.environment()) < 1.0e-9) {
-            helper.fail("environment did not take the exchanged heat: " + before.environment()
-                    + " -> " + after.environment() + " cells " + before.cells() + " -> "
-                    + after.cells() + " latent " + before.latent() + " -> " + after.latent());
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_heatLedgerConservesCellAndReservoir")
     public static void heatLedgerConservesCellAndReservoir(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

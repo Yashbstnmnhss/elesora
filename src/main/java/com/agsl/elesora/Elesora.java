@@ -37,18 +37,11 @@ import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.LiquidBucketInteraction;
 import com.agsl.elesora.materialize.liquid.compat.CauldronCompat;
 import com.agsl.elesora.materialize.liquid.LiquidCalibration;
-import com.agsl.elesora.materialize.liquid.LiquidCellIndex;
 import com.agsl.elesora.materialize.liquid.LiquidDemoSamples;
 import com.agsl.elesora.materialize.liquid.LiquidAccess;
-import com.agsl.elesora.materialize.liquid.LiquidFieldManager;
-import com.agsl.elesora.materialize.liquid.LiquidFieldTicker;
-import com.agsl.elesora.materialize.liquid.LiquidPlacement;
 import com.agsl.elesora.materialize.liquid.LiquidLayers;
 import com.agsl.elesora.materialize.liquid.LiquidProperties;
-import com.agsl.elesora.materialize.liquid.NativeLiquidBridge;
-import com.agsl.elesora.materialize.liquid.ReservoirBody;
-import com.agsl.elesora.materialize.liquid.SpongeContent;
-import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlockEntity;
+import com.agsl.elesora.materialize.liquid.compat.SpongeCompat;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.notation.NotationRulesReloadListener;
 import com.agsl.elesora.substance.compound.ElementCount;
@@ -106,7 +99,6 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -171,13 +163,8 @@ public class Elesora {
                 FluidServerRuntime.onChunkUnloaded(level, event.getChunk().getPos());
             }
         });
-        NeoForge.EVENT_BUS.addListener(NativeLiquidBridge::chunkLoaded);
         NeoForge.EVENT_BUS.addListener((ChunkWatchEvent.Sent event) -> {
-            if (!FluidServerRuntime.deferOldChain(event.getLevel())) {
-                LiquidFieldManager.requestPlayerSync(event.getPlayer());
-            } else {
-                FluidServerRuntime.syncViews(event.getLevel(), event.getPlayer());
-            }
+            FluidServerRuntime.syncViews(event.getLevel(), event.getPlayer());
             if (!PlayerFluidExchange.reconcileChunk(event.getLevel(), event.getChunk(), event.getPlayer(),
                     ElesoraComponents.EXCHANGES.get())) {
                 LOGGER.warn("Inventory mismatch for {} in {} at {}", event.getPlayer().getUUID(),
@@ -197,9 +184,7 @@ public class Elesora {
             FieldManager.tick(event.getServer());
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 FinishInteractions.flush(level);
-                if (!FluidServerRuntime.tick(level)) {
-                    LiquidFieldTicker.tick(level);
-                }
+                FluidServerRuntime.tick(level);
                 FormItemHeat.tick(level);
                 FormThermal.tickWorld(level);
                 if (level.getGameTime() % 200L == 0L) {
@@ -224,13 +209,13 @@ public class Elesora {
                 }
             }
             if (event.getLevel() instanceof ServerLevel server
-                    && !FluidServerRuntime.deferOldChain(server)) {
+                    && FluidServerRuntime.deferOldChain(server)) {
                 AbsorbentSpec absorbent =
                         AbsorbentSpec.Holder.match(
                                 server.getBlockState(event.getPos()).getBlock());
                 if (absorbent != null) {
                     InteractionResult squeezed =
-                            SpongeContent.squeeze(
+                            SpongeCompat.squeeze(
                                     server, event.getPos(), event.getEntity(), event.getHand(),
                                     absorbent);
                     if (squeezed != InteractionResult.PASS) {
@@ -258,7 +243,6 @@ public class Elesora {
         });
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) -> {
-                    ReservoirBody.clear();
                     if (event.getLevel() instanceof ServerLevel server
                             && FluidServerRuntime.deferOldChain(server)) {
                         BlockPos broken = event.getPos().immutable();
@@ -270,8 +254,6 @@ public class Elesora {
                 (net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent event) -> {
                     if (event.getLevel() instanceof ServerLevel notified) {
                         FieldManager.invalidateSeals(notified);
-                        ReservoirBody.invalidate(notified,
-                                event.getPos());
                         if (FluidServerRuntime.active(notified)) {
                             BlockPos changed = event.getPos().immutable();
                             if (!FluidServerRuntime.cell(notified, changed).empty()
@@ -285,24 +267,10 @@ public class Elesora {
                 });
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) -> {
-                    ReservoirBody.clear();
                     if (event.getLevel() instanceof ServerLevel placed) {
-                        boolean legacyPlacement = !FluidServerRuntime.deferOldChain(placed);
-                        if (!legacyPlacement && FluidServerRuntime.active(placed)) {
+                        if (FluidServerRuntime.active(placed)) {
                             placed.getServer().execute(() ->
                                     FluidServerRuntime.onBlockChanged(placed, event.getPos()));
-                        }
-                        if (legacyPlacement) {
-                            if (event instanceof net.neoforged.neoforge.event.level.BlockEvent.EntityMultiPlaceEvent multi) {
-                                if (!LiquidPlacement.fits(placed, multi.getReplacedBlockSnapshots().stream()
-                                        .map(snapshot -> snapshot.getPos()).toList())) {
-                                    event.setCanceled(true);
-                                    return;
-                                }
-                            } else if (!LiquidPlacement.fits(placed, List.of(event.getPos()))) {
-                                event.setCanceled(true);
-                                return;
-                            }
                         }
                         ResourceLocation dimension = placed.dimension().location();
                         SourceBlocks.setDimension(dimension);
@@ -314,12 +282,6 @@ public class Elesora {
                             LOGGER.debug("field source weight {}@{} = {}", itemId, dimension,
                                     SourceBlocks.yieldOf(itemId, placed));
                         } catch (RuntimeException ignored) {
-                        }
-                        AbsorbentSpec absorbent =
-                                AbsorbentSpec.Holder.match(
-                                        event.getPlacedBlock().getBlock());
-                        if (absorbent != null && legacyPlacement) {
-                            LiquidPlacement.absorb(placed, event.getPos(), event.getPlacedBlock().getBlock(), absorbent);
                         }
                     }
                 });
@@ -356,8 +318,6 @@ public class Elesora {
                 }
                 FormConversion.installWorldUnits(formUnits, worldMass.basis().fingerprint());
                 Porosity.clear();
-                ReservoirBody.clear();
-                LiquidCellIndex.clear();
                 FormBlockIndex.clear();
                 Predicates.setLevel(level);
                 LootSourceHolder.expandTags();
@@ -902,10 +862,6 @@ public class Elesora {
                         })));
         root.then(Commands.literal("liquid")
                 .executes(context -> placeLiquid(context.getSource(), ""))
-                .then(Commands.literal("evolve")
-                        .executes(context -> evolveLiquid(context.getSource())))
-                .then(Commands.literal("condense")
-                        .executes(context -> condenseLiquid(context.getSource())))
                 .then(Commands.argument("formula", StringArgumentType.word())
                         .executes(context -> placeLiquid(context.getSource(),
                                 StringArgumentType.getString(context, "formula"))))
@@ -1743,27 +1699,6 @@ public class Elesora {
         return 1;
     }
 
-    private static int condenseLiquid(CommandSourceStack source) {
-        ElementTable table = ElementTableHolder.get();
-        ServerLevel level = source.getLevel();
-        BlockPos pos = BlockPos.containing(source.getPosition());
-        if (table == null) {
-            source.sendFailure(Component.literal("no element table"));
-            return 0;
-        }
-        if (!(level.getBlockEntity(pos)
-                instanceof SubstanceLiquidBlockEntity holder)) {
-            source.sendFailure(Component.literal("no liquid at " + pos.toShortString()));
-            return 0;
-        }
-        boolean changed = holder.condense(level, table);
-        String formula = holder.composition().formula();
-        source.sendSuccess(() -> Component.literal("liquid condense: changed=" + changed
-                + " formula=" + (formula.isEmpty() ? "-" : formula)
-                + " viscosity=" + holder.properties().viscosity()), false);
-        return changed ? 1 : 0;
-    }
-
     private static int fluidV1Status(CommandSourceStack source) {
         FluidServerRuntime.Status status = FluidServerRuntime.status(source.getLevel());
         source.sendSuccess(() -> Component.literal("fluid v1 active=" + status.active()
@@ -1804,29 +1739,6 @@ public class Elesora {
         return 1;
     }
 
-    private static int evolveLiquid(CommandSourceStack source) {
-        ElementTable table = ElementTableHolder.get();
-        ServerLevel level = source.getLevel();
-        BlockPos pos = BlockPos.containing(source.getPosition());
-        if (table == null) {
-            source.sendFailure(Component.literal("no element table"));
-            return 0;
-        }
-        if (!(level.getBlockEntity(pos)
-                instanceof SubstanceLiquidBlockEntity holder)) {
-            source.sendFailure(Component.literal("no liquid at " + pos.toShortString()));
-            return 0;
-        }
-        boolean changed = holder.evolve(level, table);
-        String formula = holder.composition().formula();
-        source.sendSuccess(() -> Component.literal("liquid evolve: changed=" + changed
-                + " formula=" + (formula.isEmpty() ? "-" : formula)
-                + " viscosity=" + holder.properties().viscosity()
-                + " tint=#" + String.format(Locale.ROOT, "%06X",
-                holder.properties().tint())), false);
-        return changed ? 1 : 0;
-    }
-
     private static LiquidProperties placeLiquidAt(
             ServerLevel level, BlockPos pos, ElementTable table, String formula) {
         List<ElementCount> counts;
@@ -1838,26 +1750,12 @@ public class Elesora {
         String text = GasSubstance.of(table, counts).formula();
         LiquidProperties properties =
                 LiquidProperties.of(table, counts);
-        level.setBlock(pos, ModFluids.SUBSTANCE.get().defaultFluidState().createLegacyBlock(), 11);
-        boolean entity = false;
-        if (level.getBlockEntity(pos)
-                instanceof SubstanceLiquidBlockEntity holder) {
-            holder.setContent(new CompositionData(text, counts), properties);
-            entity = true;
-        } else if (level.getBlockState(pos).getBlock()
-                instanceof EntityBlock block) {
-            var created = block.newBlockEntity(pos, level.getBlockState(pos));
-            if (created instanceof SubstanceLiquidBlockEntity holder) {
-                level.setBlockEntity(created);
-                holder.setContent(new CompositionData(text, counts),
-                        properties);
-                entity = true;
-            }
-        }
-        boolean present = entity;
-        LOGGER.info("liquid placed: {} at {} density={} viscosity={} tint=#{} entity={}",
+        double ambient = LiquidAccess.ambient(level, pos);
+        LiquidAccess.put(level, pos, ContentCell.EMPTY);
+        LiquidAccess.add(level, pos, new CompositionData(text, counts), 1.0, 1.0, ambient);
+        LOGGER.info("liquid placed: {} at {} density={} viscosity={} tint=#{}",
                 text, pos.toShortString(), properties.density(), properties.viscosity(),
-                String.format(Locale.ROOT, "%06X", properties.tint()), present);
+                String.format(Locale.ROOT, "%06X", properties.tint()));
         return properties;
     }
 

@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid.compat;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.materialize.liquid.AbsorbentSpec;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.ContentLedger;
@@ -26,17 +27,20 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.block.BubbleColumnBlock;
 import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.PointedDripstoneBlock;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DripstoneThickness;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -607,6 +611,62 @@ public final class FluidV1CompatFeaturesGameTests {
             FluidServerRuntime.disable(level);
             for (int index = 0; index < unique.size(); index++) {
                 level.setBlock(unique.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void spongeSqueezeReleasesV1ContentToCarrier(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        AbsorbentSpec spec = AbsorbentSpec.Holder.match(Blocks.WET_SPONGE);
+        if (table == null || water.empty() || spec == null) {
+            helper.fail("water species, element table or sponge spec missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        List<BlockPos> touched = box(pos);
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos blockPos : touched) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(134L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : touched) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            level.setBlock(pos, Blocks.WET_SPONGE.defaultBlockState(), 2);
+            FluidContent stored = WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                    CauldronWater.unit());
+            FluidServerRuntime.commit(level, Map.of(pos, stored));
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.COMPOUND_SAMPLE.get()));
+            if (!SpongeCompat.squeeze(level, pos, player, InteractionHand.MAIN_HAND, spec)
+                    .consumesAction()) {
+                helper.fail("v1 sponge squeeze did not consume");
+                return;
+            }
+            ContentCell carried = player.getMainHandItem().get(ElesoraComponents.CONTENT_CELL.get());
+            if (!FluidServerRuntime.cell(level, pos).empty()
+                    || carried == null || carried.empty()
+                    || Math.abs(VolumeModel.volume(table, new FluidContent(carried.moles(),
+                    carried.temperature())) - CauldronWater.unit()) > 1.0e-9
+                    || !level.getBlockState(pos).is(Blocks.SPONGE)) {
+                helper.fail("v1 sponge squeeze mismatch carried=" + carried
+                        + " cell=" + FluidServerRuntime.cell(level, pos)
+                        + " state=" + level.getBlockState(pos));
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
             }
         }
     }
