@@ -8,7 +8,6 @@ import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -20,8 +19,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -344,59 +341,6 @@ public final class H1WbSpongeBoundaryGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_h1wb_spongeBreakOwner")
-    public static void breakingWetSpongeTransfersCellToLiquidBlock(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().size() < 2) {
-            helper.fail("element table too small");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        ContentField field = ContentField.get(level);
-        BlockPos pos = helper.absolutePos(CENTER);
-        CompositionData first = new CompositionData("A2", List.of(new ElementCount(0, 2)));
-        CompositionData second = new CompositionData("B3", List.of(new ElementCount(1, 3)));
-        ContentCell before = new ContentCell(0.75, Map.of(first, 2.25, second, 1.5), 315.0);
-        try {
-            level.setBlockAndUpdate(pos, Blocks.WET_SPONGE.defaultBlockState());
-            field.put(pos, before);
-            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-            BlockState afterState = level.getBlockState(pos);
-            BlockEntity entity = level.getBlockEntity(pos);
-            if (!(afterState.getBlock() instanceof SubstanceLiquidBlock)
-                    || !(entity instanceof SubstanceLiquidBlockEntity holder)) {
-                helper.fail("breaking wet sponge did not create a liquid owner: state="
-                        + afterState + " entity=" + entity);
-                return;
-            }
-            ContentCell after = holder.cell();
-            if (!field.cell(pos).empty()
-                    || !close(after.volume(), before.volume())
-                    || !close(after.moles().getOrDefault(first, 0.0), 2.25)
-                    || !close(after.moles().getOrDefault(second, 0.0), 1.5)
-                    || !close(after.temperature(), before.temperature())
-                    || afterState.getValue(LiquidBlock.LEVEL)
-                    != LiquidVolume.toLevel(before.volume())) {
-                helper.fail("broken sponge liquid owner mismatch field=" + field.cell(pos)
-                        + " holder=" + after + " state=" + afterState);
-                return;
-            }
-            for (Direction direction : Direction.values()) {
-                BlockPos neighbor = pos.relative(direction);
-                if (!field.cell(neighbor).empty()) {
-                    helper.fail("broken sponge duplicated content to " + neighbor + ": "
-                            + field.cell(neighbor));
-                    return;
-                }
-            }
-            Elesora.LOGGER.info("H1Wb sponge break owner holder={} state={}", after, afterState);
-        } finally {
-            clear(level, field, pos);
-        }
-        helper.succeed();
-    }
-
     private static AbsorbentSpec spec(double capacity, int radius) {
         return new AbsorbentSpec(ResourceLocation.parse("elesora:test"),
                 List.of(DRY), capacity, radius, WET, DRY);

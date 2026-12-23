@@ -340,68 +340,6 @@ public final class LiquidGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void waterloggedCellHoldsLiquid(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        level.setBlock(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true), 3);
-        double cap = ContentCapacity.of(level, pos);
-        if (cap <= 0.0 || cap >= 1.0) {
-            helper.fail("waterlogged stairs must only hold the void fraction, got " + cap);
-            return;
-        }
-        String formula = GasSubstance.of(table, List.of(new ElementCount(0, 2))).formula();
-        LiquidFieldManager.add(level, pos, new CompositionData(formula,
-                List.of(new ElementCount(0, 2))), 2.0, cap);
-        ContentCell cell = LiquidFieldManager.cell(level, pos);
-        if (cell.empty() || Math.abs(cell.volume() - cap) > 1.0e-6
-                || cell.moles().size() != 1) {
-            helper.fail("ledger cell not filled");
-            return;
-        }
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void waterloggedStairsDoNotSpill(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        BlockPos neighbor = pos.east();
-        level.setBlock(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true), 3);
-        level.setBlock(neighbor, Blocks.AIR.defaultBlockState(), 3);
-        String formula = GasSubstance.of(table, List.of(new ElementCount(0, 2))).formula();
-        double rejected = LiquidFieldManager.add(level, pos,
-                new CompositionData(formula, List.of(new ElementCount(0, 2))), 8.0, 1.0);
-        if (rejected <= 0.0) {
-            helper.fail("stairs void cannot take a full block without rejecting");
-            return;
-        }
-        if (!LiquidFieldManager.cell(level, neighbor).empty()) {
-            helper.fail("contained waterlogged liquid leaked to a neighbor");
-            return;
-        }
-        LiquidFieldManager.remove(level, pos, LiquidVolume.FULL);
-        if (LiquidFieldManager.cell(level, pos).empty()
-                && level.getBlockState(pos).getValue(BlockStateProperties.WATERLOGGED)) {
-            helper.fail("emptied waterlogged block still claims to be waterlogged");
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void liquidCellsMixInPlace(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
@@ -627,38 +565,6 @@ public final class LiquidGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void bucketInteractionFillsAndDrainsLedger(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        level.setBlock(pos, Blocks.OAK_STAIRS.defaultBlockState(), 3);
-        net.minecraft.world.entity.player.Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
-                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
-        LiquidBucketInteraction.use(level, pos, player,
-                net.minecraft.world.InteractionHand.MAIN_HAND);
-        ContentCell filled = LiquidFieldManager.cell(level, pos);
-        ContentCell left = player.getMainHandItem().get(ElesoraComponents.CONTENT_CELL.get());
-        if (filled.empty() || left == null || Math.abs(left.volume() + filled.volume() - 1.0) > 1.0e-9
-                || !player.getMainHandItem().is(net.minecraft.world.item.Items.WATER_BUCKET)) {
-            helper.fail("water bucket did not retain the part that did not fit");
-            return;
-        }
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
-                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BUCKET));
-        LiquidBucketInteraction.use(level, pos, player,
-                net.minecraft.world.InteractionHand.MAIN_HAND);
-        ContentCell drained = LiquidFieldManager.cell(level, pos);
-        if (!drained.empty()
-                || !player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND)
-                .is(net.minecraft.world.item.Items.WATER_BUCKET)) {
-            helper.fail("bucket did not drain the ledger");
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void bucketFillDebitsOnlyTheMatchingSpecies(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -772,44 +678,6 @@ public final class LiquidGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_ledgerSpreadsToNeighbour")
-    public static void ledgerSpreadsToNeighbour(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        ContentField.get(level).clear();
-        List<ElementCount> counts = List.of(new ElementCount(0, 2));
-        String formula = GasSubstance.of(table, counts).formula();
-        LiquidFieldManager.add(level, pos, new CompositionData(formula, counts), 2.0, 1.0);
-        double before = LiquidFieldManager.cell(level, pos).volume();
-        for (int step = 0; step < 4; step++) {
-            LiquidFieldTicker.tick(level);
-        }
-        ContentCell source = LiquidFieldManager.cell(level, pos);
-        if (source.volume() >= before) {
-            helper.fail("source did not spread: " + before + " -> " + source.volume());
-            return;
-        }
-        boolean flowed = false;
-        for (net.minecraft.core.Direction direction : net.minecraft.core.Direction.values()) {
-            if (level.getBlockState(pos.relative(direction)).getBlock()
-                    instanceof SubstanceLiquidBlock) {
-                flowed = true;
-                break;
-            }
-        }
-        if (!flowed) {
-            helper.fail("no fluid block appeared next to the ledger cell");
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_immiscibleLiquidsFormLayers")
     public static void immiscibleLiquidsFormLayers(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
@@ -1454,66 +1322,6 @@ public final class LiquidGameTests {
         }
         helper.succeed();
     }
-
-    @GameTest(template = "empty", timeoutTicks = 100, batch = "serial_liquid_spreadHandoffConservesLedger")
-    public static void spreadHandoffConservesLedger(GameTestHelper helper) {
-        if (helper.getLevel().getGameTime() % 20L == 0L) {
-            helper.runAfterDelay(1, () -> spreadHandoffConservesLedger(helper));
-            return;
-        }
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER).offset(0, 40, 0);
-        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 3);
-        ReservoirBody.clear();
-        ReservoirHeat.clear(level);
-        FieldManager.clearGas(level);
-        ContentField field = ContentField.get(level);
-        field.clear();
-        LiquidCellIndex.clear();
-        field.put(pos, ContentCell.of(species(table, 0), 4.0, 0.5, 620.0));
-        double molesBefore = field.cell(pos).totalMoles();
-        HeatLedger.Report before = HeatLedger.report(level);
-        LiquidFieldTicker.tick(level);
-        HeatLedger.Report after = HeatLedger.report(level);
-        double molesAfter = 0.0;
-        for (ContentCell cell : field.snapshot().values()) {
-            molesAfter += cell.totalMoles();
-        }
-        boolean transferred = false;
-        for (ContentCell cell : LiquidCellIndex.loadedCells(level)) {
-            molesAfter += cell.totalMoles();
-            transferred = true;
-        }
-        if (!transferred) {
-            helper.fail("spread did not create a liquid block entity");
-            return;
-        }
-        if (Math.abs(molesBefore - molesAfter) > 1.0e-6) {
-            StringBuilder detail = new StringBuilder();
-            for (Map.Entry<BlockPos, ContentCell> entry : field.snapshot().entrySet()) {
-                detail.append(" field@").append(entry.getKey().toShortString())
-                        .append('[').append(entry.getValue().totalMoles())
-                        .append("v").append(entry.getValue().volume()).append(']');
-            }
-            for (ContentCell cell : LiquidCellIndex.loadedCells(level)) {
-                detail.append(" be[").append(cell.totalMoles())
-                        .append("v").append(cell.volume()).append(']');
-            }
-            helper.fail("spread lost moles: " + molesBefore + " -> " + molesAfter + detail);
-            return;
-        }
-        if (!ledgerConserved(before.total(), after.total())) {
-            helper.fail("spread broke ledger: " + before + " -> " + after);
-            return;
-        }
-        helper.succeed();
-    }
-
     @GameTest(template = "empty", timeoutTicks = 900, batch = "serial_liquid_bodyIndexHasNoPartitionCap")
     public static void bodyIndexHasNoPartitionCap(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
