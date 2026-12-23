@@ -10,11 +10,16 @@ import com.agsl.elesora.thermo.FreeEnergy;
 import com.agsl.elesora.thermo.ThermoHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,7 +30,7 @@ public final class LiquidAnchorReaction {
     }
 
     private record AnchorSpecies(CompositionData volatileSpecies, CompositionData partnerSpecies,
-                                 FluidRules.ReactionAnchor anchor) {
+                                 FluidRules.ReactionAnchor anchor, ResourceLocation partnerFluid) {
     }
 
     public static Set<BlockPos> tick(ServerLevel level, ElementTable table, FluidWorldSavedData data) {
@@ -56,15 +61,27 @@ public final class LiquidAnchorReaction {
                 if (!(volatileAvailable > 0.0)) {
                     continue;
                 }
-                double partnerAvailable = current.amounts()
-                        .getOrDefault(resolved.partnerSpecies(), 0.0);
+                double partnerAvailable = resolved.anchor().reservoirOnly() ? 0.0
+                        : current.amounts().getOrDefault(resolved.partnerSpecies(), 0.0);
+                boolean boundary = false;
                 for (Direction direction : Direction.values()) {
                     BlockPos neighbor = pos.relative(direction);
-                    if (!level.hasChunkAt(neighbor)) {
+                    if (!level.hasChunkAt(neighbor) || level.isOutsideBuildHeight(neighbor)) {
                         continue;
                     }
-                    partnerAvailable += world.cell(neighbor).amounts()
-                            .getOrDefault(resolved.partnerSpecies(), 0.0);
+                    FluidContent neighborCell = world.cell(neighbor);
+                    if (!neighborCell.empty()) {
+                        if (!resolved.anchor().reservoirOnly()) {
+                            partnerAvailable += neighborCell.amounts()
+                                    .getOrDefault(resolved.partnerSpecies(), 0.0);
+                        }
+                    } else if (resolved.partnerFluid() != null
+                            && hasFluid(level, neighbor, resolved.partnerFluid())) {
+                        boundary = true;
+                    }
+                }
+                if (boundary) {
+                    partnerAvailable = Math.max(partnerAvailable, volatileAvailable);
                 }
                 if (!(partnerAvailable > 0.0)) {
                     continue;
@@ -77,7 +94,7 @@ public final class LiquidAnchorReaction {
                 if (!(extent > 0.0) || !Double.isFinite(extent)) {
                     continue;
                 }
-                if (!FieldManager.state(level).gasPassage(pos, pos.above())) {
+                if (!LiquidGasAccess.canVent(level, pos)) {
                     continue;
                 }
                 FluidContent next = current.withAmount(resolved.volatileSpecies(),
@@ -100,7 +117,15 @@ public final class LiquidAnchorReaction {
     }
 
     private static List<AnchorSpecies> resolve(ElementTable table) {
-        List<FluidRules.ReactionAnchor> sorted = new ArrayList<>(FluidRules.get().reactions());
+        FluidRules rules = FluidRules.get();
+        Map<String, ResourceLocation> fluidByItem = new LinkedHashMap<>();
+        for (FluidRules.Anchor anchor : rules.anchors().values()) {
+            ResourceLocation fluid = ResourceLocation.tryParse(anchor.fluid());
+            if (anchor.item() != null && fluid != null) {
+                fluidByItem.putIfAbsent(anchor.item(), fluid);
+            }
+        }
+        List<FluidRules.ReactionAnchor> sorted = new ArrayList<>(rules.reactions());
         sorted.sort(Comparator.comparing(FluidRules.ReactionAnchor::a)
                 .thenComparing(FluidRules.ReactionAnchor::b)
                 .thenComparing(FluidRules.ReactionAnchor::vapor)
@@ -109,7 +134,7 @@ public final class LiquidAnchorReaction {
                 .thenComparingDouble(FluidRules.ReactionAnchor::maxFraction));
         List<AnchorSpecies> resolved = new ArrayList<>();
         for (FluidRules.ReactionAnchor anchor : sorted) {
-            if (anchor.reservoirOnly() || anchor.retain() || anchor.vapor() == null) {
+            if (anchor.retain() || anchor.vapor() == null) {
                 continue;
             }
             boolean vaporB = "b".equalsIgnoreCase(anchor.vapor());
@@ -126,9 +151,28 @@ public final class LiquidAnchorReaction {
             if (first.empty() || second.empty()) {
                 continue;
             }
-            resolved.add(new AnchorSpecies(vaporB ? second : first, vaporB ? first : second, anchor));
+            String partnerItem = vaporB ? anchor.a() : anchor.b();
+            resolved.add(new AnchorSpecies(vaporB ? second : first, vaporB ? first : second,
+                    anchor, fluidByItem.get(partnerItem)));
         }
         return resolved;
+    }
+
+    private static boolean hasFluid(ServerLevel level, BlockPos pos, ResourceLocation fluidId) {
+        FluidState state = level.getBlockState(pos).getFluidState();
+        if (state.isEmpty()) {
+            return false;
+        }
+        Fluid expected = BuiltInRegistries.FLUID.getOptional(fluidId).orElse(null);
+        if (expected == null) {
+            return false;
+        }
+        Fluid type = state.getType();
+        if (type == expected) {
+            return true;
+        }
+        return expected instanceof FlowingFluid flowing
+                && (type == flowing.getSource() || type == flowing.getFlowing());
     }
 
     private static double fraction(FluidRules.ReactionAnchor anchor, double temperature) {

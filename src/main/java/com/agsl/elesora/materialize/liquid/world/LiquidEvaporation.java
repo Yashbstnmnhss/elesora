@@ -55,7 +55,7 @@ public final class LiquidEvaporation {
             if (content.empty() || VolumeModel.volume(table, content) <= 1.0e-3) {
                 continue;
             }
-            if (!FieldManager.state(level).gasPassage(pos, pos.above())) {
+            if (!LiquidGasAccess.canVent(level, pos)) {
                 continue;
             }
             double temperature = content.temperature();

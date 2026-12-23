@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid.world;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.liquid.compat.ConcreteCompat;
+import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidView;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidViewBuilder;
@@ -13,6 +14,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
@@ -334,7 +336,9 @@ public final class FluidServerRuntime {
                         return 0.0;
                     }
                     BlockState blockState = level.getBlockState(pos);
-                    if (WorldgenWaterInitializer.isMainFluid(blockState.getFluidState())
+                    if ((WorldgenWaterInitializer.isMainFluid(blockState.getFluidState())
+                            || blockState.getBlock() instanceof LiquidBlock
+                            && !(blockState.getBlock() instanceof SubstanceLiquidBlock))
                             && world.cell(pos).empty()) {
                         return 0.0;
                     }

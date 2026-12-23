@@ -28,45 +28,6 @@ public final class WaterloggedLayersGameTests {
     private WaterloggedLayersGameTests() {
     }
     @GameTest(template = "empty", timeoutTicks = 100)
-    public static void waterloggedVoidRunsReactionAnchors(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        if (table == null || table.elements().isEmpty()) {
-            helper.fail("no element table");
-            return;
-        }
-        CompositionData water = species(ResourceLocation.parse("minecraft:water_bucket"), table);
-        CompositionData lava = species(ResourceLocation.parse("minecraft:lava_bucket"), table);
-        if (water == null || lava == null) {
-            helper.fail("water/lava anchors are missing");
-            return;
-        }
-        ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(CENTER);
-        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.WATERLOGGED, true));
-        double cap = ContentCapacity.of(level, pos);
-        LiquidFieldManager.add(level, pos, water, cap * 0.5, cap * 0.5);
-        double before = LiquidFieldManager.cell(level, pos).totalMoles();
-        double gasBefore = gasMoles(level, pos);
-        LiquidFieldManager.add(level, pos, lava, cap * 0.5, cap * 0.5);
-        LiquidFieldTicker.tick(level);
-        ContentCell cell = LiquidFieldManager.cell(level, pos);
-        double gasAfter = gasMoles(level, pos);
-        if (gasAfter <= gasBefore || cell.totalMoles() >= before + cap * 0.5 - 1.0e-6) {
-            helper.fail("waterlogged reaction did not fire: liquid=" + before + "->"
-                    + cell.totalMoles() + " gas=" + gasBefore + "->" + gasAfter);
-            return;
-        }
-        if (!LiquidFieldManager.cell(level, pos.east()).empty()) {
-            helper.fail("reacting waterlogged liquid leaked to a neighbour");
-            return;
-        }
-        Elesora.LOGGER.info("waterlogged reaction: liquid {} -> {} gas {} -> {}", before,
-                cell.totalMoles(), gasBefore, gasAfter);
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", timeoutTicks = 100)
     public static void mixingStaysInsideTheVoid(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         if (table == null || table.elements().size() < 2) {

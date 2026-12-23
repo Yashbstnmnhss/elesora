@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.liquid.world;
 import com.agsl.elesora.materialize.liquid.AbsorbentSpec;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
@@ -61,9 +62,17 @@ public final class LiquidGeometry {
     }
 
     public static double openFraction(BlockState state, BlockGetter level, BlockPos pos,
-                                      net.minecraft.core.Direction direction) {
+                                      Direction direction) {
         if (state == null || direction == null || !(state.hasProperty(BlockStateProperties.WATERLOGGED)
                 && state.getValue(BlockStateProperties.WATERLOGGED))) {
+            return 1.0;
+        }
+        return faceOpen(state, level, pos, direction);
+    }
+
+    public static double faceOpen(BlockState state, BlockGetter level, BlockPos pos,
+                                  Direction direction) {
+        if (state == null || direction == null) {
             return 1.0;
         }
         BlockGetter getter = level == null ? EmptyBlockGetter.INSTANCE : level;

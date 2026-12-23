@@ -18,15 +18,26 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LiquidBlock.class)
 public abstract class V1LiquidBlockGuardMixin {
-    private static boolean v1Managed(Object level, BlockPos pos) {
-        return level instanceof ServerLevel server && FluidServerRuntime.active(server)
-                && !FluidServerRuntime.cell(server, pos).empty();
+    private static boolean v1Related(Object level, BlockPos pos) {
+        if (!(level instanceof ServerLevel server) || !FluidServerRuntime.active(server)
+                || pos == null) {
+            return false;
+        }
+        if (!FluidServerRuntime.cell(server, pos).empty()) {
+            return true;
+        }
+        for (Direction direction : Direction.values()) {
+            if (!FluidServerRuntime.cell(server, pos.relative(direction)).empty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Inject(method = "onPlace", at = @At("HEAD"), cancellable = true)
     private void elesora$skipOnPlace(BlockState state, Level level, BlockPos pos,
                                      BlockState oldState, boolean isMoving, CallbackInfo callback) {
-        if (v1Managed(level, pos)) {
+        if (v1Related(level, pos)) {
             callback.cancel();
         }
     }
@@ -35,7 +46,7 @@ public abstract class V1LiquidBlockGuardMixin {
     private void elesora$skipNeighborChanged(BlockState state, Level level, BlockPos pos,
                                              Block block, BlockPos fromPos, boolean isMoving,
                                              CallbackInfo callback) {
-        if (v1Managed(level, pos)) {
+        if (v1Related(level, pos)) {
             callback.cancel();
         }
     }
@@ -44,7 +55,7 @@ public abstract class V1LiquidBlockGuardMixin {
     private void elesora$keepManagedShape(BlockState state, Direction facing, BlockState facingState,
                                           LevelAccessor level, BlockPos currentPos, BlockPos facingPos,
                                           CallbackInfoReturnable<BlockState> callback) {
-        if (v1Managed(level, currentPos)) {
+        if (v1Related(level, currentPos)) {
             callback.setReturnValue(state);
         }
     }
@@ -52,7 +63,7 @@ public abstract class V1LiquidBlockGuardMixin {
     @Inject(method = "randomTick", at = @At("HEAD"), cancellable = true)
     private void elesora$skipRandomTick(BlockState state, ServerLevel level, BlockPos pos,
                                         RandomSource random, CallbackInfo callback) {
-        if (v1Managed(level, pos)) {
+        if (v1Related(level, pos)) {
             callback.cancel();
         }
     }
