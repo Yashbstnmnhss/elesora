@@ -50,7 +50,7 @@ public final class LiquidFieldRenderer {
     private static final double WATER_SURFACE =
             LiquidVolume.LEVELS / (double) (LiquidVolume.LEVELS + 1);
     private static final double RENDER_DISTANCE = 256.0;
-    private static final double CLIFF_EPSILON = 0.001;
+    private static final double CLIFF_EPSILON = 0.02;
     private static final Map<BlockState, List<AABB>> VOIDS = new ConcurrentHashMap<>();
     private static int light = LightTexture.FULL_BRIGHT;
     private static TextureAtlasSprite sprite;
@@ -138,26 +138,15 @@ public final class LiquidFieldRenderer {
                     double cellVolume = Math.max(1.0e-6, cell.volume());
                     double displayRatio = Math.max(0.0,
                             Math.min(1.0, displayVolume / cellVolume));
-                    double[] bounds = voidBounds(voids);
-                    double base = bounds[0];
-                    double topBound = bounds[1];
-                    double span = Math.max(0.0, topBound - base);
-                    boolean waterAbove = coveredAbove(level, pos);
-                    double scale = waterAbove && topBound >= 1.0 - 1.0e-4
-                            ? 1.0 : WATER_SURFACE;
                     double cursor = 0.0;
                     for (int index = 0; index < stacked.size(); index++) {
                         LiquidFieldPayload.Layer layer = stacked.get(index);
                         boolean uppermost = index == stacked.size() - 1;
                         List<Integer> rims = uppermost ? rims(stacked, index, cellVolume)
                                 : List.of();
-                        double fromVolume = cursor * displayRatio;
+                        double from = cursor / capacity * displayRatio;
                         cursor += layer.height();
-                        double toVolume = cursor * displayRatio;
-                        double from = Math.min(1.0,
-                                base + fromVolume / capacity * span) * scale;
-                        double to = Math.min(1.0,
-                                base + toVolume / capacity * span) * scale;
+                        double to = Math.min(1.0, cursor / capacity * displayRatio);
                         if (to - from <= 1.0e-6) {
                             continue;
                         }
@@ -166,14 +155,20 @@ public final class LiquidFieldRenderer {
                         float red = ((color >> 16) & 0xFF) / 255.0F;
                         float green = ((color >> 8) & 0xFF) / 255.0F;
                         float blue = (color & 0xFF) / 255.0F;
+                        boolean waterAbove = coveredAbove(level, pos);
                         for (AABB box : voids) {
-                            double low = Math.max(box.minY, from);
-                            double high = Math.min(box.maxY, to);
-                            if (high - low <= 1.0e-4) {
+                            double ceiling = waterAbove ? box.maxY : Math.min(box.maxY, WATER_SURFACE);
+                            double span = box.maxY - box.minY;
+                            if (ceiling - box.minY <= 1.0e-4 || span <= 1.0e-4) {
+                                continue;
+                            }
+                            double y0 = box.minY + Math.min(1.0, from) * span;
+                            double y1 = Math.min(ceiling, box.minY + to * span);
+                            if (y1 - y0 <= 1.0e-4) {
                                 continue;
                             }
                             waterBox(consumer, poseStack.last(), level, pos, shape, voids, box,
-                                    low, high, red, green, blue, cellAlpha, rims);
+                                    y0, y1, red, green, blue, cellAlpha, rims);
                         }
                     }
                 }
@@ -238,10 +233,10 @@ public final class LiquidFieldRenderer {
         double baseTop = coveredAbove ? 1.0 : totalTop;
         double[] sideBottoms = new double[4];
         int[] sideModes = {
-                sideModeFor(level, pos.north(), baseTop, sideBottoms, 0),
-                sideModeFor(level, pos.south(), baseTop, sideBottoms, 1),
-                sideModeFor(level, pos.west(), baseTop, sideBottoms, 2),
-                sideModeFor(level, pos.east(), baseTop, sideBottoms, 3)
+                sideModeFor(level, pos.north(), baseTop, sideBottoms, 0, cell.water(), hot),
+                sideModeFor(level, pos.south(), baseTop, sideBottoms, 1, cell.water(), hot),
+                sideModeFor(level, pos.west(), baseTop, sideBottoms, 2, cell.water(), hot),
+                sideModeFor(level, pos.east(), baseTop, sideBottoms, 3, cell.water(), hot)
         };
         if (coveredAbove) {
             int color = hot ? FluidTextureUv.HOT_COLOR
@@ -265,17 +260,24 @@ public final class LiquidFieldRenderer {
             boolean uppermost = index == layers.size() - 1;
             List<Integer> rims = uppermost ? rims(layers, index, volume) : List.of();
             boolean drawBottom = index == 0 && bottom <= 1.0e-9 && bottomOpen;
+            double layerOffset = Math.min(SURFACE_OFFSET, Math.max(0.0, top - bottom) * 0.25);
+            double cornerFallback = Math.min(ceiling, top + layerOffset);
+            double[] corners = uppermost && cell.water()
+                    ? corners(level, pos, cornerFallback, bottom, ceiling) : null;
             freeBox(consumer, pose, pos, 0.0, 0.0, 1.0, 1.0, bottom, top - bottom, ceiling,
-                    red, green, blue, alpha, rims, null, sideModes, sideBottoms,
+                    red, green, blue, alpha, rims, corners, sideModes, sideBottoms,
                     !coveredAbove, cell.water(), hot, drawBottom);
             bottom = top;
         }
     }
 
     private static int sideModeFor(ClientLevel level, BlockPos neighbor, double ownTop,
-                                   double[] bottoms, int index) {
+                                   double[] bottoms, int index, boolean water, boolean hot) {
         LiquidFieldPayload.Cell neighborCell = LiquidFieldState.cellAt(neighbor);
         if (neighborCell != null) {
+            if (neighborCell.water() == water && neighborCell.hot() == hot) {
+                return 1;
+            }
             double neighborTop = cellSurfaceHeight(level, neighbor, neighborCell);
             if (neighborTop >= ownTop - CLIFF_EPSILON) {
                 return 1;
@@ -306,46 +308,34 @@ public final class LiquidFieldRenderer {
 
     private static double cellSurfaceHeight(ClientLevel level, BlockPos pos,
                                             LiquidFieldPayload.Cell cell) {
-        BlockState state = level.getBlockState(pos);
-        double display = LiquidFieldState.displayVolume(pos, cell.volume());
-        if (state.hasProperty(BlockStateProperties.WATERLOGGED)
-                && !(state.getBlock() instanceof LiquidBlock)) {
-            double capacity = Math.max(1.0e-9, ContentCapacity.of(state, level, pos));
-            double ratio = Math.max(0.0, Math.min(1.0, display / capacity));
-            VoxelShape shape = state.getShape(level, pos);
-            double[] bounds = voidBounds(voidBoxes(state, shape));
-            double base = bounds[0];
-            double topBound = bounds[1];
-            double span = Math.max(0.0, topBound - base);
-            double scale = coveredAbove(level, pos) && topBound >= 1.0 - 1.0e-4
-                    ? 1.0 : WATER_SURFACE;
-            double elevation = Math.min(1.0, base + ratio * span) * scale;
-            return Math.max(base, elevation);
-        }
         if (coveredAbove(level, pos)) {
             return 1.0;
         }
+        BlockState state = level.getBlockState(pos);
         double capacity = state.getBlock() instanceof LiquidBlock
                 && !(state.getBlock() instanceof SubstanceLiquidBlock)
                 ? 1.0 : Math.max(1.0e-9, ContentCapacity.of(state, level, pos));
+        double display = LiquidFieldState.displayVolume(pos, cell.volume());
         double ratio = Math.max(0.0, Math.min(1.0, display / capacity));
-        return LiquidVolume.renderSurfaceHeight(ratio);
-    }
-
-    private static double[] voidBounds(List<AABB> voids) {
-        if (voids.isEmpty()) {
-            return new double[]{0.0, 1.0};
+        if (state.hasProperty(BlockStateProperties.WATERLOGGED)
+                && !(state.getBlock() instanceof LiquidBlock)) {
+            VoxelShape shape = state.getShape(level, pos);
+            if (!shape.isEmpty()) {
+                double best = 0.0;
+                for (AABB box : voidBoxes(state, shape)) {
+                    double span = box.maxY - box.minY;
+                    if (span <= 1.0e-4) {
+                        continue;
+                    }
+                    double ceiling = Math.min(box.maxY, WATER_SURFACE);
+                    best = Math.max(best, Math.min(ceiling, box.minY + ratio * span));
+                }
+                if (best > 0.0) {
+                    return best;
+                }
+            }
         }
-        double base = 1.0;
-        double top = 0.0;
-        for (AABB box : voids) {
-            base = Math.min(base, box.minY);
-            top = Math.max(top, box.maxY);
-        }
-        if (top - base <= 1.0e-4) {
-            return new double[]{0.0, 1.0};
-        }
-        return new double[]{base, top};
+        return ratio * WATER_SURFACE;
     }
 
     private static boolean fullCube(VoxelShape shape) {
@@ -375,12 +365,80 @@ public final class LiquidFieldRenderer {
         return state.isAir() || state.getShape(level, below).isEmpty();
     }
 
+    private static double waterTop(ClientLevel level, BlockPos pos) {
+        LiquidFieldPayload.Cell neighbor = LiquidFieldState.cellAt(pos);
+        if (neighbor != null) {
+            if (!neighbor.water()) {
+                return Double.NaN;
+            }
+            double height = cellSurfaceHeight(level, pos, neighbor);
+            return height + Math.min(SURFACE_OFFSET, height * 0.25);
+        }
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof LiquidBlock && !(state.getBlock() instanceof SubstanceLiquidBlock)) {
+            return Math.max(0.0, Math.min(1.0, state.getFluidState().getOwnHeight()));
+        }
+        return Double.NaN;
+    }
+
+    private static double corner(ClientLevel level, BlockPos a, BlockPos b, BlockPos c, BlockPos d,
+                                 double fallback, double bottom, double ceiling) {
+        double sum = 0.0;
+        int count = 0;
+        for (BlockPos pos : new BlockPos[]{a, b, c, d}) {
+            double height = waterTop(level, pos);
+            if (Double.isFinite(height)) {
+                sum += height;
+                count++;
+            }
+        }
+        if (count == 0) {
+            return fallback;
+        }
+        return Math.max(bottom, Math.min(ceiling, sum / count));
+    }
+
+    private static double[] corners(ClientLevel level, BlockPos pos, double fallback,
+                                    double bottom, double ceiling) {
+        return new double[]{
+                corner(level, pos, pos.north(), pos.west(), pos.offset(-1, 0, -1), fallback, bottom, ceiling),
+                corner(level, pos, pos.north(), pos.east(), pos.offset(1, 0, -1), fallback, bottom, ceiling),
+                corner(level, pos, pos.south(), pos.west(), pos.offset(-1, 0, 1), fallback, bottom, ceiling),
+                corner(level, pos, pos.south(), pos.east(), pos.offset(1, 0, 1), fallback, bottom, ceiling)
+        };
+    }
+
     private static boolean coveredAbove(ClientLevel level, BlockPos pos) {
         BlockPos above = pos.above();
         BlockState state = level.getBlockState(above);
         boolean open = state.isAir() || state.getBlock() instanceof LiquidBlock
                 && !(state.getBlock() instanceof SubstanceLiquidBlock);
         return open && LiquidFieldState.cellAt(above) != null;
+    }
+
+    private static double neighborTop(ClientLevel level, BlockPos pos, double ownTop) {
+        BlockState state = level.getBlockState(pos);
+        if (!state.isAir() && !(state.getBlock() instanceof LiquidBlock)) {
+            return 0.0;
+        }
+        LiquidFieldPayload.Cell neighbor = LiquidFieldState.cellAt(pos);
+        if (neighbor != null) {
+            if (neighbor.water() && coveredAbove(level, pos)) {
+                return 1.0;
+            }
+            double display = LiquidFieldState.displayVolume(pos, neighbor.volume());
+            double capacity = Math.max(1.0e-9, ContentCapacity.of(state, level, pos));
+            double ratio = Math.min(1.0, display / capacity);
+            return neighbor.water()
+                    ? LiquidVolume.renderSurfaceHeight(ratio)
+                    : ratio;
+        }
+        if (state.getBlock() instanceof LiquidBlock
+                && !(state.getBlock() instanceof SubstanceLiquidBlock)) {
+            return Math.max(0.0, Math.min(ownTop,
+                    state.getFluidState().getOwnHeight()));
+        }
+        return 0.0;
     }
 
     private static void freeBox(VertexConsumer consumer, PoseStack.Pose pose, BlockPos pos,
@@ -395,9 +453,6 @@ public final class LiquidFieldRenderer {
         }
         double offset = Math.min(SURFACE_OFFSET, height * 0.25);
         double top = Math.min(ceiling + FILM, bottom + height + offset);
-        if (!drawTop) {
-            top = Math.min(ceiling, bottom + height);
-        }
         if (top - bottom <= 1.0e-4) {
             return;
         }
