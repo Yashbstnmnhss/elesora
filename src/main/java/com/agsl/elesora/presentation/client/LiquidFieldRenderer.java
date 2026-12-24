@@ -154,8 +154,9 @@ public final class LiquidFieldRenderer {
                         float red = ((color >> 16) & 0xFF) / 255.0F;
                         float green = ((color >> 8) & 0xFF) / 255.0F;
                         float blue = (color & 0xFF) / 255.0F;
+                        boolean waterAbove = coveredAbove(level, pos);
                         for (AABB box : voids) {
-                            double ceiling = Math.min(box.maxY, WATER_SURFACE);
+                            double ceiling = waterAbove ? box.maxY : Math.min(box.maxY, WATER_SURFACE);
                             double span = box.maxY - box.minY;
                             if (ceiling - box.minY <= 1.0e-4 || span <= 1.0e-4) {
                                 continue;
@@ -227,21 +228,23 @@ public final class LiquidFieldRenderer {
                 LiquidVolume.renderSurfaceHeight(displayVolume));
         double scale = totalTop / volume;
         boolean bottomOpen = freeBottom(level, pos);
-        int[] sideModes = {
-                sideMode(level, pos.north()),
-                sideMode(level, pos.south()),
-                sideMode(level, pos.west()),
-                sideMode(level, pos.east())
-        };
         boolean coveredAbove = coveredAbove(level, pos);
+        double baseTop = coveredAbove && cell.water() ? 1.0 : totalTop;
+        double[] sideBottoms = new double[4];
+        int[] sideModes = {
+                sideModeFor(level, pos.north(), baseTop, sideBottoms, 0),
+                sideModeFor(level, pos.south(), baseTop, sideBottoms, 1),
+                sideModeFor(level, pos.west(), baseTop, sideBottoms, 2),
+                sideModeFor(level, pos.east(), baseTop, sideBottoms, 3)
+        };
         if (coveredAbove && cell.water()) {
             int color = waterTint(level, pos, layers.getLast().tint(), true);
             float red = ((color >> 16) & 0xFF) / 255.0F;
             float green = ((color >> 8) & 0xFF) / 255.0F;
             float blue = (color & 0xFF) / 255.0F;
-            double[] flat = {1.0, 1.0, 1.0, 1.0};
             freeBox(consumer, pose, pos, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0,
-                    red, green, blue, alpha, List.of(), flat, null, false, true, false, false);
+                    red, green, blue, alpha, List.of(), null, sideModes, sideBottoms,
+                    false, true, false, false);
             return;
         }
         for (int index = 0; index < layers.size(); index++) {
@@ -254,20 +257,26 @@ public final class LiquidFieldRenderer {
             float blue = (color & 0xFF) / 255.0F;
             boolean uppermost = index == layers.size() - 1;
             List<Integer> rims = uppermost ? rims(layers, index, volume) : List.of();
-            double[] corners = corners(level, pos, top, bottom, ceiling);
             boolean drawBottom = index == 0 && bottom <= 1.0e-9 && bottomOpen;
             freeBox(consumer, pose, pos, 0.0, 0.0, 1.0, 1.0, bottom, top - bottom, ceiling,
-                    red, green, blue, alpha, rims, corners, sideModes,
+                    red, green, blue, alpha, rims, null, sideModes, sideBottoms,
                     !coveredAbove, cell.water(), hot, drawBottom);
             bottom = top;
         }
     }
 
-    private static int sideMode(ClientLevel level, BlockPos pos) {
-        if (LiquidFieldState.cellAt(pos) != null) {
-            return 1;
+    private static int sideModeFor(ClientLevel level, BlockPos neighbor, double ownTop,
+                                   double[] bottoms, int index) {
+        LiquidFieldPayload.Cell neighborCell = LiquidFieldState.cellAt(neighbor);
+        if (neighborCell != null) {
+            double neighborTop = cellSurfaceHeight(level, neighbor, neighborCell);
+            if (neighborTop >= ownTop - 0.002) {
+                return 1;
+            }
+            bottoms[index] = Math.max(0.0, Math.min(ownTop, neighborTop));
+            return 4;
         }
-        BlockState state = level.getBlockState(pos);
+        BlockState state = level.getBlockState(neighbor);
         if (state.getBlock() instanceof LiquidBlock && !(state.getBlock() instanceof SubstanceLiquidBlock)) {
             return 1;
         }
@@ -278,14 +287,44 @@ public final class LiquidFieldRenderer {
         if (state.isAir()) {
             return 0;
         }
-        var shape = state.getShape(level, pos);
+        var shape = state.getShape(level, neighbor);
         if (shape.isEmpty()) {
             return 0;
         }
         if (!fullCube(shape)) {
             return 0;
         }
-        return state.isSolidRender(level, pos) ? 2 : 3;
+        return state.isSolidRender(level, neighbor) ? 2 : 3;
+    }
+
+    private static double cellSurfaceHeight(ClientLevel level, BlockPos pos,
+                                            LiquidFieldPayload.Cell cell) {
+        if (cell.water() && coveredAbove(level, pos)) {
+            return 1.0;
+        }
+        BlockState state = level.getBlockState(pos);
+        double capacity = Math.max(1.0e-9, ContentCapacity.of(state, level, pos));
+        double display = LiquidFieldState.displayVolume(pos, cell.volume());
+        double ratio = Math.max(0.0, Math.min(1.0, display / capacity));
+        if (state.hasProperty(BlockStateProperties.WATERLOGGED)
+                && !(state.getBlock() instanceof LiquidBlock)) {
+            VoxelShape shape = state.getShape(level, pos);
+            if (!shape.isEmpty()) {
+                double best = 0.0;
+                for (AABB box : voidBoxes(state, shape)) {
+                    double span = box.maxY - box.minY;
+                    if (span <= 1.0e-4) {
+                        continue;
+                    }
+                    double ceiling = Math.min(box.maxY, WATER_SURFACE);
+                    best = Math.max(best, Math.min(ceiling, box.minY + ratio * span));
+                }
+                if (best > 0.0) {
+                    return best;
+                }
+            }
+        }
+        return cell.water() ? ratio * WATER_SURFACE : ratio;
     }
 
     private static boolean fullCube(VoxelShape shape) {
@@ -401,7 +440,8 @@ public final class LiquidFieldRenderer {
                                 double bottom, double height, double ceiling,
                                 float red, float green, float blue, float alpha,
                                 List<Integer> rims, double[] corners, int[] sideModes,
-                                boolean drawTop, boolean water, boolean hot, boolean drawBottom) {
+                                double[] sideBottoms, boolean drawTop, boolean water,
+                                boolean hot, boolean drawBottom) {
         if (height <= 1.0e-4) {
             return;
         }
@@ -449,43 +489,47 @@ public final class LiquidFieldRenderer {
         double southZ = southMode == 3 ? maxZ - 0.001 : maxZ;
         double westX = westMode == 3 ? minX + 0.001 : minX;
         double eastX = eastMode == 3 ? maxX - 0.001 : maxX;
-        if (northMode == 0 || northMode == 3) {
-            if (Math.max(nw, ne) > bottom + 0.002) {
+        double northBottom = northMode == 4 && sideBottoms != null ? sideBottoms[0] : bottom;
+        double southBottom = southMode == 4 && sideBottoms != null ? sideBottoms[1] : bottom;
+        double westBottom = westMode == 4 && sideBottoms != null ? sideBottoms[2] : bottom;
+        double eastBottom = eastMode == 4 && sideBottoms != null ? sideBottoms[3] : bottom;
+        if (northMode == 0 || northMode == 3 || northMode == 4) {
+            if (Math.max(nw, ne) > northBottom + 0.002) {
                 quad(consumer, pose, pos,
-                        minX, bottom, northZ,
-                        maxX, bottom, northZ,
-                        maxX, ne, northZ,
-                        minX, nw, northZ,
+                        minX, northBottom, northZ,
+                        maxX, northBottom, northZ,
+                        maxX, Math.max(northBottom, ne), northZ,
+                        minX, Math.max(northBottom, nw), northZ,
                         0.0F, 0.0F, -1.0F, sideRed, sideGreen, sideBlue, alpha);
             }
         }
-        if (southMode == 0 || southMode == 3) {
-            if (Math.max(sw, se) > bottom + 0.002) {
+        if (southMode == 0 || southMode == 3 || southMode == 4) {
+            if (Math.max(sw, se) > southBottom + 0.002) {
                 quad(consumer, pose, pos,
-                        maxX, bottom, southZ,
-                        minX, bottom, southZ,
-                        minX, sw, southZ,
-                        maxX, se, southZ,
+                        maxX, southBottom, southZ,
+                        minX, southBottom, southZ,
+                        minX, Math.max(southBottom, sw), southZ,
+                        maxX, Math.max(southBottom, se), southZ,
                         0.0F, 0.0F, 1.0F, sideRed, sideGreen, sideBlue, alpha);
             }
         }
-        if (westMode == 0 || westMode == 3) {
-            if (Math.max(nw, sw) > bottom + 0.002) {
+        if (westMode == 0 || westMode == 3 || westMode == 4) {
+            if (Math.max(nw, sw) > westBottom + 0.002) {
                 quad(consumer, pose, pos,
-                        westX, bottom, maxZ,
-                        westX, bottom, minZ,
-                        westX, nw, minZ,
-                        westX, sw, maxZ,
+                        westX, westBottom, maxZ,
+                        westX, westBottom, minZ,
+                        westX, Math.max(westBottom, nw), minZ,
+                        westX, Math.max(westBottom, sw), maxZ,
                         -1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
             }
         }
-        if (eastMode == 0 || eastMode == 3) {
-            if (Math.max(ne, se) > bottom + 0.002) {
+        if (eastMode == 0 || eastMode == 3 || eastMode == 4) {
+            if (Math.max(ne, se) > eastBottom + 0.002) {
                 quad(consumer, pose, pos,
-                        eastX, bottom, minZ,
-                        eastX, bottom, maxZ,
-                        eastX, se, maxZ,
-                        eastX, ne, minZ,
+                        eastX, eastBottom, minZ,
+                        eastX, eastBottom, maxZ,
+                        eastX, Math.max(eastBottom, se), maxZ,
+                        eastX, Math.max(eastBottom, ne), minZ,
                         1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
             }
         }
@@ -612,8 +656,10 @@ public final class LiquidFieldRenderer {
         double centerX = (box.minX + box.maxX) / 2.0;
         double centerZ = (box.minZ + box.maxZ) / 2.0;
         double centerY = (low + high) / 2.0;
-        double top = Math.min(Math.min(box.maxY - 1.0e-4, WATER_SURFACE + FILM),
-                high + Math.min(SURFACE_OFFSET, (high - low) * 0.25));
+        double cap = high > WATER_SURFACE + 1.0e-6
+                ? box.maxY - 1.0e-4
+                : Math.min(box.maxY - 1.0e-4, WATER_SURFACE + FILM);
+        double top = Math.min(cap, high + Math.min(SURFACE_OFFSET, (high - low) * 0.25));
         if (!covered(shape, voids, box, centerX, high + 0.001, centerZ)
                 && !hiddenByNeighbor(level, pos, Direction.UP, box, centerX, high, centerZ)) {
             surface(consumer, pose, pos, box.minX, box.minZ, box.maxX, box.maxZ, top,
@@ -622,42 +668,71 @@ public final class LiquidFieldRenderer {
         float sideRed = red * SIDE_SHADE;
         float sideGreen = green * SIDE_SHADE;
         float sideBlue = blue * SIDE_SHADE;
-        if (!covered(shape, voids, box, centerX, centerY, box.maxZ + 0.001)
-                && !hiddenByNeighbor(level, pos, Direction.SOUTH, box, centerX, centerY, box.maxZ)) {
+        double southLow = sideBottom(level, pos, Direction.SOUTH, shape, voids, box,
+                low, high, centerX, centerY, box.maxZ + 0.001);
+        if (!Double.isNaN(southLow)) {
             quad(consumer, pose, pos,
-                    box.minX, low, box.maxZ,
-                    box.maxX, low, box.maxZ,
+                    box.minX, southLow, box.maxZ,
+                    box.maxX, southLow, box.maxZ,
                     box.maxX, top, box.maxZ,
                     box.minX, top, box.maxZ,
                     0.0F, 0.0F, 1.0F, sideRed, sideGreen, sideBlue, alpha);
         }
-        if (!covered(shape, voids, box, centerX, centerY, box.minZ - 0.001)
-                && !hiddenByNeighbor(level, pos, Direction.NORTH, box, centerX, centerY, box.minZ)) {
+        double northLow = sideBottom(level, pos, Direction.NORTH, shape, voids, box,
+                low, high, centerX, centerY, box.minZ - 0.001);
+        if (!Double.isNaN(northLow)) {
             quad(consumer, pose, pos,
-                    box.minX, low, box.minZ,
-                    box.maxX, low, box.minZ,
+                    box.minX, northLow, box.minZ,
+                    box.maxX, northLow, box.minZ,
                     box.maxX, top, box.minZ,
                     box.minX, top, box.minZ,
                     0.0F, 0.0F, -1.0F, sideRed, sideGreen, sideBlue, alpha);
         }
-        if (!covered(shape, voids, box, box.maxX + 0.001, centerY, centerZ)
-                && !hiddenByNeighbor(level, pos, Direction.EAST, box, box.maxX, centerY, centerZ)) {
+        double eastLow = sideBottom(level, pos, Direction.EAST, shape, voids, box,
+                low, high, box.maxX + 0.001, centerY, centerZ);
+        if (!Double.isNaN(eastLow)) {
             quad(consumer, pose, pos,
-                    box.maxX, low, box.minZ,
-                    box.maxX, low, box.maxZ,
+                    box.maxX, eastLow, box.minZ,
+                    box.maxX, eastLow, box.maxZ,
                     box.maxX, top, box.maxZ,
                     box.maxX, top, box.minZ,
                     1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
         }
-        if (!covered(shape, voids, box, box.minX - 0.001, centerY, centerZ)
-                && !hiddenByNeighbor(level, pos, Direction.WEST, box, box.minX, centerY, centerZ)) {
+        double westLow = sideBottom(level, pos, Direction.WEST, shape, voids, box,
+                low, high, box.minX - 0.001, centerY, centerZ);
+        if (!Double.isNaN(westLow)) {
             quad(consumer, pose, pos,
-                    box.minX, low, box.maxZ,
-                    box.minX, low, box.minZ,
+                    box.minX, westLow, box.maxZ,
+                    box.minX, westLow, box.minZ,
                     box.minX, top, box.minZ,
                     box.minX, top, box.maxZ,
                     -1.0F, 0.0F, 0.0F, sideRed, sideGreen, sideBlue, alpha);
         }
+    }
+
+    private static double sideBottom(ClientLevel level, BlockPos pos, Direction direction,
+                                     VoxelShape shape, List<AABB> voids, AABB box,
+                                     double low, double high, double sampleX, double sampleY,
+                                     double sampleZ) {
+        if (covered(shape, voids, box, sampleX, sampleY, sampleZ)) {
+            return Double.NaN;
+        }
+        BlockPos neighbor = pos.relative(direction);
+        if (!level.hasChunkAt(neighbor)) {
+            return low;
+        }
+        LiquidFieldPayload.Cell cell = LiquidFieldState.cellAt(neighbor);
+        if (cell != null) {
+            double neighborTop = cellSurfaceHeight(level, neighbor, cell);
+            if (neighborTop >= high - 0.002) {
+                return Double.NaN;
+            }
+            return Math.max(low, neighborTop - 0.0005);
+        }
+        if (hiddenByNeighbor(level, pos, direction, box, sampleX, sampleY, sampleZ)) {
+            return Double.NaN;
+        }
+        return low;
     }
 
     private static boolean hiddenByNeighbor(ClientLevel level, BlockPos pos, Direction direction,
