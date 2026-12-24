@@ -535,9 +535,11 @@ public final class FluidServerRuntime {
         java.util.List<BlockPos> candidates = new java.util.ArrayList<>();
         candidates.add(pos.immutable());
         BlockState targetState = level.getBlockState(pos);
-        boolean spill = !LiquidGeometry.sealed(targetState)
-                && LiquidGeometry.capacity(targetState, level, pos)
-                >= LiquidGeometry.fullVolume() - 1.0e-9;
+        double targetCapacity = LiquidGeometry.capacity(targetState, level, pos);
+        double targetVolume = VolumeModel.volume(table, state.data.world().cell(pos));
+        boolean spill = !LiquidGeometry.sealed(targetState) && targetCapacity > 1.0e-9
+                && (targetCapacity >= LiquidGeometry.fullVolume() - 1.0e-9
+                || targetCapacity - targetVolume <= 1.0e-9);
         if (spill) {
             for (Direction direction : SPILL_ORDER) {
                 candidates.add(pos.relative(direction).immutable());

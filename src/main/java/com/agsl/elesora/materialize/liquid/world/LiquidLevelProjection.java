@@ -131,6 +131,13 @@ public final class LiquidLevelProjection {
             if (projected == null) {
                 continue;
             }
+            if (!current.isAir() && current.canBeReplaced()
+                    && !(current.getBlock() instanceof LiquidBlock)
+                    && !(current.getBlock() instanceof BaseFireBlock)
+                    && !(current.getBlock() instanceof BubbleColumnBlock)) {
+                level.destroyBlock(pos, true);
+                current = level.getBlockState(pos);
+            }
             if (!current.equals(projected)) {
                 level.setBlock(pos, projected, 2);
                 managed.add(pos);
