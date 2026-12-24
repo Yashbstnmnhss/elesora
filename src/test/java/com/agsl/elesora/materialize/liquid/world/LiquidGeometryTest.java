@@ -24,22 +24,6 @@ class LiquidGeometryTest {
     }
 
     @Test
-    void containedVoidBoundsUseShapeVoidSpan() {
-        VoxelShape topSlab = Shapes.box(0.0, 0.5, 0.0, 1.0, 1.0, 1.0);
-        VoxelShape bottomSlab = Shapes.box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0);
-        VoxelShape splitTopStairs = Shapes.or(
-                Shapes.box(0.0, 0.5, 0.0, 0.5, 1.0, 1.0),
-                Shapes.box(0.5, 0.5, 0.0, 1.0, 1.0, 1.0),
-                Shapes.box(0.0, 0.0, 0.0, 0.5, 0.5, 1.0));
-        assertEquals(0.0, LiquidGeometry.containedVoidBounds(topSlab)[0], 1.0e-9);
-        assertEquals(0.5, LiquidGeometry.containedVoidBounds(topSlab)[1], 1.0e-9);
-        assertEquals(0.5, LiquidGeometry.containedVoidBounds(bottomSlab)[0], 1.0e-9);
-        assertEquals(1.0, LiquidGeometry.containedVoidBounds(bottomSlab)[1], 1.0e-9);
-        assertEquals(0.0, LiquidGeometry.containedVoidBounds(splitTopStairs)[0], 1.0e-9);
-        assertEquals(0.5, LiquidGeometry.containedVoidBounds(splitTopStairs)[1], 1.0e-9);
-    }
-
-    @Test
     void stairSolidBackFaceBlocksFlowBeforeWaterlogged() {
         VoxelShape stairsFacingEast = Shapes.or(
                 Shapes.box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0),

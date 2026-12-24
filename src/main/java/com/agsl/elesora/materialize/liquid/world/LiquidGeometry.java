@@ -18,8 +18,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 public final class LiquidGeometry {
     private LiquidGeometry() {
@@ -186,52 +184,26 @@ public final class LiquidGeometry {
                 && !(state.getBlock() instanceof LiquidBlock)) {
             BlockGetter getter = level == null ? EmptyBlockGetter.INSTANCE : level;
             BlockPos query = pos == null ? BlockPos.ZERO : pos;
-            double[] bounds = containedVoidBounds(state.getShape(getter, query));
-            double base = bounds[0];
-            double span = Math.max(0.0, bounds[1] - base);
-            double top = base + ratio * span;
+            double base = containedBaseHeight(state.getShape(getter, query));
+            double top = base + ratio * Math.max(0.0, 1.0 - base);
             return Math.min(top, Math.max(base, surfaceScale));
         }
         return ratio * surfaceScale;
     }
 
-    private static final int BOUND_GRID = 16;
-    private static final Map<VoxelShape, double[]> CONTAINED_BOUNDS = new ConcurrentHashMap<>();
-
-    static double[] containedVoidBounds(VoxelShape shape) {
+    private static double containedBaseHeight(VoxelShape shape) {
         if (shape == null || shape.isEmpty()) {
-            return new double[]{0.0, 1.0};
+            return 0.0;
         }
-        return CONTAINED_BOUNDS.computeIfAbsent(shape, LiquidGeometry::computeContainedVoidBounds);
-    }
-
-    private static double[] computeContainedVoidBounds(VoxelShape shape) {
-        double step = 1.0 / BOUND_GRID;
-        int low = -1;
-        int high = -1;
-        for (int y = 0; y < BOUND_GRID; y++) {
-            boolean voidLayer = false;
-            double sampleY = (y + 0.5) * step;
-            for (int x = 0; x < BOUND_GRID && !voidLayer; x++) {
-                double sampleX = (x + 0.5) * step;
-                for (int z = 0; z < BOUND_GRID; z++) {
-                    if (!inside(shape, sampleX, sampleY, (z + 0.5) * step)) {
-                        voidLayer = true;
-                        break;
-                    }
-                }
-            }
-            if (voidLayer) {
-                if (low < 0) {
-                    low = y;
-                }
-                high = y + 1;
+        double base = 0.0;
+        for (AABB box : shape.toAabbs()) {
+            double area = Math.max(0.0, box.maxX - box.minX)
+                    * Math.max(0.0, box.maxZ - box.minZ);
+            if (box.minY <= 1.0e-4 && area >= 0.75) {
+                base = Math.max(base, box.maxY);
             }
         }
-        if (low < 0) {
-            return new double[]{0.0, 1.0};
-        }
-        return new double[]{low * step, high * step};
+        return base;
     }
 
     public static double voidFraction(VoxelShape shape) {

@@ -150,8 +150,8 @@ public final class LiquidFieldRenderer {
                         if (to - from <= 1.0e-6) {
                             continue;
                         }
-                        int color = hot ? FluidTextureUv.HOT_COLOR
-                                : waterTint(level, pos, layer.tint(), cell.water());
+                        int color = layerColor(level, pos, hot, cell.water(), tint,
+                                layer.tint(), stacked.size());
                         float red = ((color >> 16) & 0xFF) / 255.0F;
                         float green = ((color >> 8) & 0xFF) / 255.0F;
                         float blue = (color & 0xFF) / 255.0F;
@@ -252,8 +252,8 @@ public final class LiquidFieldRenderer {
         for (int index = 0; index < layers.size(); index++) {
             var layer = layers.get(index);
             double top = Math.min(ceiling, bottom + layer.height() * scale);
-            int color = hot ? FluidTextureUv.HOT_COLOR
-                    : waterTint(level, pos, layer.tint(), cell.water());
+            int color = layerColor(level, pos, hot, cell.water(), cell.tint(),
+                    layer.tint(), layers.size());
             float red = ((color >> 16) & 0xFF) / 255.0F;
             float green = ((color >> 8) & 0xFF) / 255.0F;
             float blue = (color & 0xFF) / 255.0F;
@@ -453,6 +453,9 @@ public final class LiquidFieldRenderer {
         }
         double offset = Math.min(SURFACE_OFFSET, height * 0.25);
         double top = Math.min(ceiling + FILM, bottom + height + offset);
+        if (!drawTop) {
+            top = Math.min(ceiling, bottom + height);
+        }
         if (top - bottom <= 1.0e-4) {
             return;
         }
@@ -781,6 +784,17 @@ public final class LiquidFieldRenderer {
         }
         return direction.getAxis().isHorizontal()
                 && ContentCapacity.containedVoid(neighborState, level, neighborPos);
+    }
+
+    private static int layerColor(ClientLevel level, BlockPos pos, boolean hot, boolean water,
+                                  int cellTint, int layerTint, int layerCount) {
+        if (hot) {
+            return FluidTextureUv.HOT_COLOR;
+        }
+        if (water && (layerCount <= 1 || layerTint == cellTint)) {
+            return waterTint(level, pos, layerTint, true);
+        }
+        return layerTint;
     }
 
     private static int waterTint(ClientLevel level, BlockPos pos, int fallback, boolean water) {
