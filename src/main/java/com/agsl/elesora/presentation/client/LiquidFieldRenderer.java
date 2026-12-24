@@ -453,9 +453,6 @@ public final class LiquidFieldRenderer {
         }
         double offset = Math.min(SURFACE_OFFSET, height * 0.25);
         double top = Math.min(ceiling + FILM, bottom + height + offset);
-        if (!drawTop) {
-            top = Math.min(ceiling, bottom + height);
-        }
         if (top - bottom <= 1.0e-4) {
             return;
         }
