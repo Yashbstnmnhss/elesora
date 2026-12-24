@@ -44,7 +44,6 @@ public final class LiquidVolume {
         if (volume <= 1.0e-9) {
             return 0.0;
         }
-        double continuous = clamp(volume) * LEVELS / (double) (LEVELS + 1);
-        return Math.max(1.0 / (LEVELS + 1), continuous);
+        return clamp(volume) * LEVELS / (double) (LEVELS + 1);
     }
 }

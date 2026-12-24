@@ -305,7 +305,7 @@ class LiquidFlowSystemTest {
         assertEquals(2, LiquidVolume.shapeAmount(0.18));
         assertEquals(8.0 / 9.0, LiquidVolume.renderSurfaceHeight(1.0), 1.0e-9);
         assertEquals(0.18 * 8.0 / 9.0, LiquidVolume.renderSurfaceHeight(0.18), 1.0e-9);
-        assertEquals(1.0 / 9.0, LiquidVolume.renderSurfaceHeight(0.01), 1.0e-9);
+        assertEquals(0.01 * 8.0 / 9.0, LiquidVolume.renderSurfaceHeight(0.01), 1.0e-9);
         assertEquals(0.0, LiquidVolume.renderSurfaceHeight(0.0), 0.0);
         for (int step = 1; step <= 100; step++) {
             double volume = step / 100.0;
