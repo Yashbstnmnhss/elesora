@@ -35,6 +35,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
@@ -203,6 +204,11 @@ public final class FluidBucketCompat {
 
     public static InteractionResult use(ServerLevel level, BlockPos pos, Player player,
                                         InteractionHand hand, Direction face) {
+        return use(level, pos, player, hand, face, Double.NaN);
+    }
+
+    public static InteractionResult use(ServerLevel level, BlockPos pos, Player player,
+                                        InteractionHand hand, Direction face, double hitY) {
         if (level == null || pos == null || player == null || hand == null) {
             return InteractionResult.PASS;
         }
@@ -217,7 +223,7 @@ public final class FluidBucketCompat {
                 return InteractionResult.PASS;
             }
             return PlayerFluidExchange.execute(level, player, hand,
-                    () -> pour(level, pos, face, player, hand, held, spec));
+                    () -> pour(level, pos, face, hitY, player, hand, held, spec));
         }
         if (held.getItem() instanceof BucketItem bucket
                 && bucket.content != Fluids.EMPTY
@@ -229,8 +235,8 @@ public final class FluidBucketCompat {
     }
 
     private static InteractionResult pour(ServerLevel level, BlockPos pos, Direction face,
-                                          Player player, InteractionHand hand, ItemStack held,
-                                          BucketSpec spec) {
+                                          double hitY, Player player, InteractionHand hand,
+                                          ItemStack held, BucketSpec spec) {
         ElementTable table = ElementTableHolder.get();
         if (table == null) {
             return InteractionResult.PASS;
@@ -240,8 +246,15 @@ public final class FluidBucketCompat {
             return InteractionResult.PASS;
         }
         BlockPos target = null;
-        boolean cauldron = CauldronWater.isWaterCauldron(level.getBlockState(pos));
-        if (cauldron) {
+        BlockState clicked = level.getBlockState(pos);
+        boolean stairTop = face == Direction.UP && Double.isFinite(hitY)
+                && clicked.getBlock() instanceof StairBlock
+                && hitY - pos.getY() >= 0.9
+                && canPourInto(level, table, pos.above());
+        boolean cauldron = CauldronWater.isWaterCauldron(clicked);
+        if (stairTop) {
+            target = pos.above();
+        } else if (cauldron) {
             if (!canReceive(level, table, pos)) {
                 return InteractionResult.CONSUME;
             }

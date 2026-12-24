@@ -100,6 +100,11 @@ public final class LiquidBucketInteraction {
 
     public static InteractionResult use(Level level, BlockPos pos, Player player,
                                         InteractionHand hand, Direction face) {
+        return use(level, pos, player, hand, face, Double.NaN);
+    }
+
+    public static InteractionResult use(Level level, BlockPos pos, Player player,
+                                        InteractionHand hand, Direction face, double hitY) {
         if (!(level instanceof ServerLevel server)) {
             return InteractionResult.PASS;
         }
@@ -109,7 +114,7 @@ public final class LiquidBucketInteraction {
         }
         if (FluidServerRuntime.deferOldChain(server)) {
             return FluidBucketCompat.handles(held)
-                    ? FluidBucketCompat.use(server, pos, player, hand, face)
+                    ? FluidBucketCompat.use(server, pos, player, hand, face, hitY)
                     : InteractionResult.PASS;
         }
         ResourceLocation heldId = BuiltInRegistries.ITEM.getKey(held.getItem());

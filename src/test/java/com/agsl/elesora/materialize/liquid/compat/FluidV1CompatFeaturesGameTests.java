@@ -1468,6 +1468,214 @@ public final class FluidV1CompatFeaturesGameTests {
         }
     }
 
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_fluidV1Compat")
+    public static void lavaStaysOutOfQuartzStairsAndKeepsVolume(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        CompositionData lava = WaterSpecies.fromItem(
+                ResourceLocation.parse("minecraft:lava_bucket"), table);
+        if (table == null || water.empty() || lava.empty()) {
+            helper.fail("water or lava species missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> touched = new ArrayList<>();
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dy = -1; dy <= 2; dy++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    touched.add(center.offset(dx, dy, dz));
+                }
+            }
+        }
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos blockPos : touched) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(147L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : touched) {
+                level.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 2);
+            }
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    level.setBlock(center.offset(dx, -1, dz), Blocks.STONE.defaultBlockState(), 2);
+                }
+            }
+            List<BlockPos> ring = new ArrayList<>();
+            for (Direction direction : Direction.Plane.HORIZONTAL) {
+                BlockPos side = center.relative(direction);
+                ring.add(side);
+                level.setBlock(side, Blocks.QUARTZ_STAIRS.defaultBlockState()
+                        .setValue(BlockStateProperties.WATERLOGGED, false), 2);
+            }
+            FluidContent hot = WorldgenWaterBaseline.sourceCell(table, lava, 1300.0,
+                    LiquidGeometry.fullVolume());
+            FluidServerRuntime.commit(level, Map.of(center, hot));
+            for (int tick = 0; tick < 40; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            double total = snapshotVolume(table, level);
+            double centerVolume = VolumeModel.volume(table, FluidServerRuntime.cell(level, center));
+            double leaked = 0.0;
+            boolean waterlogged = false;
+            for (BlockPos side : ring) {
+                leaked += VolumeModel.volume(table, FluidServerRuntime.cell(level, side));
+                BlockState state = level.getBlockState(side);
+                waterlogged |= state.hasProperty(BlockStateProperties.WATERLOGGED)
+                        && state.getValue(BlockStateProperties.WATERLOGGED);
+            }
+            if (Math.abs(total - 1.0) > 1.0e-4 || leaked > 1.0e-9 || waterlogged
+                    || Math.abs(centerVolume - 1.0) > 1.0e-4) {
+                helper.fail("lava leaked into quartz stairs total=" + total + " leaked=" + leaked
+                        + " waterlogged=" + waterlogged + " center=" + centerVolume);
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_fluidV1Compat")
+    public static void lavaBucketOnQuartzStairTopPlacesAboveNotInside(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        CompositionData lava = WaterSpecies.fromItem(
+                ResourceLocation.parse("minecraft:lava_bucket"), table);
+        if (table == null || water.empty() || lava.empty()) {
+            helper.fail("water or lava species missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> touched = new ArrayList<>();
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dy = -1; dy <= 2; dy++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    touched.add(center.offset(dx, dy, dz));
+                }
+            }
+        }
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos blockPos : touched) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(148L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : touched) {
+                level.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 2);
+            }
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    level.setBlock(center.offset(dx, -1, dz), Blocks.STONE.defaultBlockState(), 2);
+                }
+            }
+            level.setBlock(center, Blocks.QUARTZ_STAIRS.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, false), 2);
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.LAVA_BUCKET));
+            var result = FluidBucketCompat.use(level, center, player, InteractionHand.MAIN_HAND,
+                    Direction.UP, center.getY() + 1.0);
+            double aboveBefore = VolumeModel.volume(table,
+                    FluidServerRuntime.cell(level, center.above()));
+            double insideBefore = VolumeModel.volume(table, FluidServerRuntime.cell(level, center));
+            for (int tick = 0; tick < 30; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            BlockState stairState = level.getBlockState(center);
+            double insideAfter = VolumeModel.volume(table, FluidServerRuntime.cell(level, center));
+            double total = snapshotVolume(table, level);
+            if (result != InteractionResult.CONSUME || aboveBefore < 0.99 || insideBefore > 1.0e-9
+                    || insideAfter > 1.0e-9
+                    || stairState.getValue(BlockStateProperties.WATERLOGGED)
+                    || total > 1.0 + 1.0e-4 || total < 0.9
+                    || !player.getMainHandItem().is(Items.BUCKET)) {
+                helper.fail("lava stair-top pour mismatch result=" + result
+                        + " aboveBefore=" + aboveBefore + " insideBefore=" + insideBefore
+                        + " insideAfter=" + insideAfter + " total=" + total
+                        + " state=" + stairState + " hand=" + player.getMainHandItem());
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void tinyLavaFilmDoesNotForgeSolidBlocks(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        CompositionData lava = WaterSpecies.fromItem(
+                ResourceLocation.parse("minecraft:lava_bucket"), table);
+        if (table == null || water.empty() || lava.empty()) {
+            helper.fail("water or lava species missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos hotPos = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos waterPos = hotPos.east();
+        List<BlockPos> touched = box(hotPos);
+        touched.addAll(box(waterPos));
+        List<BlockPos> unique = touched.stream().distinct().toList();
+        List<BlockState> originals = new ArrayList<>(unique.size());
+        for (BlockPos blockPos : unique) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(149L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : unique) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            for (BlockPos open : List.of(hotPos, waterPos)) {
+                level.setBlock(open, Blocks.AIR.defaultBlockState(), 2);
+                level.setBlock(open.below(), Blocks.STONE.defaultBlockState(), 2);
+            }
+            FluidContent hot = WorldgenWaterBaseline.sourceCell(table, lava, 1300.0, 0.1);
+            FluidContent cool = WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                    LiquidGeometry.fullVolume());
+            FluidServerRuntime.commit(level, Map.of(hotPos, hot, waterPos, cool));
+            for (int tick = 0; tick < 10; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            BlockState cooled = level.getBlockState(hotPos);
+            FluidContent hotAfter = FluidServerRuntime.cell(level, hotPos);
+            if (hotAfter.empty() || !(cooled.getBlock() instanceof LiquidBlock
+                    || cooled.isAir()) || cooled.getBlock() == Blocks.STONE
+                    || cooled.getBlock() == Blocks.OBSIDIAN
+                    || cooled.getBlock() == Blocks.COBBLESTONE) {
+                helper.fail("tiny lava film was forged into solid: state=" + cooled
+                        + " hotAfter=" + hotAfter);
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < unique.size(); index++) {
+                level.setBlock(unique.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
     @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
     public static void fluidDemoSceneShowsThreeFluidsLayersAndLavaWaterCooling(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();

@@ -30,6 +30,10 @@ public final class LiquidFlowSystem {
         default double openFraction(BlockPos from, BlockPos to) {
             return 1.0;
         }
+
+        default double capacityFor(BlockPos pos, FluidContent content, ElementTable table) {
+            return capacity(pos);
+        }
     }
 
     public static Map<BlockPos, FluidContent> step(ElementTable table,
@@ -50,13 +54,14 @@ public final class LiquidFlowSystem {
             BlockPos pos = entry.getKey();
             FluidContent content = entry.getValue();
             double sourceVolume = VolumeModel.volume(table, content);
-            double sourceCapacity = geometry.capacity(pos);
+            double sourceCapacity = geometry.capacityFor(pos, content, table);
             capacities.put(pos, Math.max(sourceVolume, sourceCapacity));
             if (geometry.sealed(pos)) {
                 continue;
             }
             BlockPos below = pos.below();
-            double belowCapacity = geometry.sealed(below) ? 0.0 : geometry.capacity(below);
+            double belowCapacity = geometry.sealed(below) ? 0.0
+                    : geometry.capacityFor(below, content, table);
             if (belowCapacity > 1.0e-9 && geometry.openFraction(pos, below) > 1.0e-6) {
                 capacities.put(below, belowCapacity);
                 FluidContent belowContent = base.getOrDefault(below, FluidContent.EMPTY);
@@ -81,8 +86,8 @@ public final class LiquidFlowSystem {
                     if (dx == 0 && dz == 0) {
                         continue;
                     }
-                    if (dx != 0 && dz != 0 && (geometry.capacity(pos.offset(dx, 0, 0)) <= 1.0e-9
-                            || geometry.capacity(pos.offset(0, 0, dz)) <= 1.0e-9)) {
+                    if (dx != 0 && dz != 0 && (geometry.capacityFor(pos.offset(dx, 0, 0), content, table) <= 1.0e-9
+                            || geometry.capacityFor(pos.offset(0, 0, dz), content, table) <= 1.0e-9)) {
                         continue;
                     }
                     BlockPos next = pos.offset(dx, 0, dz);
@@ -94,14 +99,14 @@ public final class LiquidFlowSystem {
                             continue;
                         }
                         BlockPos support = next.below();
-                        double supportCapacity = geometry.capacity(support);
+                        double supportCapacity = geometry.capacityFor(support, content, table);
                         if (supportCapacity > 1.0e-9
                                 && VolumeModel.volume(table, base.getOrDefault(support,
                                 FluidContent.EMPTY)) < supportCapacity - 1.0e-9) {
                             continue;
                         }
                     }
-                    double nextCapacity = geometry.capacity(next);
+                    double nextCapacity = geometry.capacityFor(next, content, table);
                     if (nextCapacity <= 1.0e-9) {
                         continue;
                     }
@@ -132,7 +137,7 @@ public final class LiquidFlowSystem {
                         continue;
                     }
                     BlockPos down = side.below();
-                    if (geometry.capacity(down) > 1.0e-9
+                    if (geometry.capacityFor(down, content, table) > 1.0e-9
                             && geometry.openFraction(side, down) > 1.0e-6) {
                         outlets.add(side);
                     }
@@ -144,7 +149,7 @@ public final class LiquidFlowSystem {
             }
             double minSideHead = sides.stream()
                     .mapToDouble(side -> {
-                        double capacity = geometry.capacity(side);
+                        double capacity = geometry.capacityFor(side, content, table);
                         double volume = VolumeModel.volume(table,
                                 base.getOrDefault(side, FluidContent.EMPTY));
                         return volume / Math.max(1.0e-9, capacity);

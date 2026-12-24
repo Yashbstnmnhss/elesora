@@ -256,7 +256,8 @@ public class Elesora {
                 }
             }
             var result = LiquidBucketInteraction.use(
-                    event.getLevel(), event.getPos(), event.getEntity(), event.getHand(), event.getFace());
+                    event.getLevel(), event.getPos(), event.getEntity(), event.getHand(),
+                    event.getFace(), event.getHitVec().getLocation().y);
             if (result != InteractionResult.PASS) {
                 event.setCanceled(true);
                 event.setCancellationResult(result);

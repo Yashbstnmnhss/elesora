@@ -1,5 +1,6 @@
 package com.agsl.elesora.materialize.liquid.compat;
 
+import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.conversion.ConversionHolder;
 import com.agsl.elesora.binding.conversion.ConversionSpec;
 import com.agsl.elesora.materialize.liquid.FluidRules;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -69,13 +71,19 @@ public final class LavaCompat {
             return coolHot(level, table, pos, content);
         }
         if (view.aqueous()) {
-            return coolVanillaLava(level, pos);
+            return coolVanillaLava(level, table, pos);
         }
         return false;
     }
 
     private static boolean coolHot(ServerLevel level, ElementTable table, BlockPos pos,
                                    FluidContent content) {
+        double full = LiquidGeometry.fullVolume();
+        double hotVolume = hotSpeciesVolume(table, content);
+        double hotCapacity = Math.max(full, LiquidGeometry.capacity(level.getBlockState(pos), level, pos));
+        if (hotVolume < hotCapacity * 0.5 - 1.0e-9) {
+            return false;
+        }
         BlockPos waterBelow = null;
         boolean waterAround = false;
         for (Direction direction : Direction.values()) {
@@ -84,6 +92,10 @@ public final class LavaCompat {
                 continue;
             }
             if (!isWater(level, table, neighbor)) {
+                continue;
+            }
+            double waterVolume = isWaterAmountEnough(level, table, neighbor, full);
+            if (waterVolume < full * 0.25 - 1.0e-9) {
                 continue;
             }
             if (direction == Direction.DOWN) {
@@ -121,7 +133,8 @@ public final class LavaCompat {
         return true;
     }
 
-    private static boolean coolVanillaLava(ServerLevel level, BlockPos pos) {
+    private static boolean coolVanillaLava(ServerLevel level, ElementTable table, BlockPos pos) {
+        double full = LiquidGeometry.fullVolume();
         for (Direction direction : Direction.values()) {
             BlockPos neighbor = pos.relative(direction);
             if (!level.hasChunkAt(neighbor) || level.isOutsideBuildHeight(neighbor)) {
@@ -129,6 +142,11 @@ public final class LavaCompat {
             }
             BlockState state = level.getBlockState(neighbor);
             if (!state.getFluidState().is(FluidTags.LAVA)) {
+                continue;
+            }
+            FluidContent neighborCell = FluidServerRuntime.cell(level, neighbor);
+            if (!neighborCell.empty()
+                    && hotSpeciesVolume(table, neighborCell) < full * 0.5 - 1.0e-9) {
                 continue;
             }
             String method = state.getFluidState().isSource() ? "water" : "water_flow";
@@ -141,6 +159,28 @@ public final class LavaCompat {
             return true;
         }
         return false;
+    }
+
+    private static double hotSpeciesVolume(ElementTable table, FluidContent content) {
+        double total = 0.0;
+        for (Map.Entry<com.agsl.elesora.binding.CompositionData, Double> entry
+                : content.amounts().entrySet()) {
+            FluidContent single = new FluidContent(Map.of(entry.getKey(), entry.getValue()),
+                    content.temperature());
+            if (FluidProperties.of(table, single).hot()) {
+                total += VolumeModel.volume(table, single);
+            }
+        }
+        return total;
+    }
+
+    private static double isWaterAmountEnough(ServerLevel level, ElementTable table, BlockPos pos,
+                                               double full) {
+        FluidContent content = FluidServerRuntime.cell(level, pos);
+        if (!content.empty()) {
+            return VolumeModel.volume(table, content);
+        }
+        return isWater(level, table, pos) ? full : 0.0;
     }
 
     private static boolean isWater(ServerLevel level, ElementTable table, BlockPos pos) {

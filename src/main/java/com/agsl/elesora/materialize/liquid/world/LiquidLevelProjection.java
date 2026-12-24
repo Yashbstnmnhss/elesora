@@ -90,7 +90,7 @@ public final class LiquidLevelProjection {
                 }
                 continue;
             }
-            double capacity = LiquidGeometry.capacity(current, level, pos);
+            double capacity = LiquidGeometry.capacityFor(table, content, current, level, pos);
             if (capacity <= 0.0) {
                 continue;
             }

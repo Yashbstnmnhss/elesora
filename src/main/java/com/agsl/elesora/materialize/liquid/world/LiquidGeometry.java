@@ -1,6 +1,9 @@
 package com.agsl.elesora.materialize.liquid.world;
 
 import com.agsl.elesora.materialize.liquid.AbsorbentSpec;
+import com.agsl.elesora.materialize.liquid.core.FluidContent;
+import com.agsl.elesora.materialize.liquid.core.FluidProperties;
+import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -31,6 +34,20 @@ public final class LiquidGeometry {
     public static LiquidFlowSystem.Geometry forLevel(Level level) {
         return pos -> level != null && pos != null && level.hasChunkAt(pos)
                 && !level.isOutsideBuildHeight(pos) ? capacity(level, pos) : 0.0;
+    }
+
+    public static double capacityFor(ElementTable table, FluidContent content, BlockState state,
+                                     BlockGetter level, BlockPos pos) {
+        if (state == null) {
+            return 0.0;
+        }
+        if (table != null && content != null && !content.empty()
+                && state.hasProperty(BlockStateProperties.WATERLOGGED)
+                && !(state.getBlock() instanceof LiquidBlock)
+                && FluidProperties.of(table, content).hot()) {
+            return 0.0;
+        }
+        return capacity(state, level, pos);
     }
 
     public static double capacity(BlockState state, BlockGetter level, BlockPos pos) {

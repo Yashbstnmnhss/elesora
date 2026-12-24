@@ -397,6 +397,21 @@ public final class FluidServerRuntime {
                 }
 
                 @Override
+                public double capacityFor(BlockPos pos, FluidContent content, ElementTable contentTable) {
+                    if (pos == null || !level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos)) {
+                        return 0.0;
+                    }
+                    BlockState blockState = level.getBlockState(pos);
+                    if ((WorldgenWaterInitializer.isMainFluid(blockState.getFluidState())
+                            || blockState.getBlock() instanceof LiquidBlock
+                            && !(blockState.getBlock() instanceof SubstanceLiquidBlock))
+                            && world.cell(pos).empty()) {
+                        return 0.0;
+                    }
+                    return LiquidGeometry.capacityFor(contentTable, content, blockState, level, pos);
+                }
+
+                @Override
                 public boolean contained(BlockPos pos) {
                     if (pos == null || !level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos)) {
                         return false;
@@ -535,7 +550,7 @@ public final class FluidServerRuntime {
         java.util.List<BlockPos> candidates = new java.util.ArrayList<>();
         candidates.add(pos.immutable());
         BlockState targetState = level.getBlockState(pos);
-        double targetCapacity = LiquidGeometry.capacity(targetState, level, pos);
+        double targetCapacity = LiquidGeometry.capacityFor(table, content, targetState, level, pos);
         double targetVolume = VolumeModel.volume(table, state.data.world().cell(pos));
         boolean spill = !LiquidGeometry.sealed(targetState) && targetCapacity > 1.0e-9
                 && (targetCapacity >= LiquidGeometry.fullVolume() - 1.0e-9
@@ -556,7 +571,7 @@ public final class FluidServerRuntime {
             if (!candidate.equals(pos) && LiquidGeometry.sealed(stateAt)) {
                 continue;
             }
-            double capacity = LiquidGeometry.capacity(stateAt, level, candidate);
+            double capacity = LiquidGeometry.capacityFor(table, content, stateAt, level, candidate);
             if (!(capacity > 0.0)) {
                 continue;
             }
