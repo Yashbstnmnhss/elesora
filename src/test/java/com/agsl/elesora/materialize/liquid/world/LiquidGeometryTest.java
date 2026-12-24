@@ -1,5 +1,6 @@
 package com.agsl.elesora.materialize.liquid.world;
 
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.junit.jupiter.api.Test;
@@ -36,5 +37,14 @@ class LiquidGeometryTest {
         assertEquals(1.0, LiquidGeometry.containedVoidBounds(bottomSlab)[1], 1.0e-9);
         assertEquals(0.0, LiquidGeometry.containedVoidBounds(splitTopStairs)[0], 1.0e-9);
         assertEquals(0.5, LiquidGeometry.containedVoidBounds(splitTopStairs)[1], 1.0e-9);
+    }
+
+    @Test
+    void stairSolidBackFaceBlocksFlowBeforeWaterlogged() {
+        VoxelShape stairsFacingEast = Shapes.or(
+                Shapes.box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0),
+                Shapes.box(0.5, 0.5, 0.0, 1.0, 1.0, 1.0));
+        assertEquals(0.0, LiquidGeometry.faceOpen(stairsFacingEast, Direction.EAST), 1.0e-9);
+        assertEquals(0.5, LiquidGeometry.faceOpen(stairsFacingEast, Direction.WEST), 1.0e-9);
     }
 }

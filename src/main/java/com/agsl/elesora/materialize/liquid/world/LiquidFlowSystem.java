@@ -109,6 +109,15 @@ public final class LiquidFlowSystem {
                         if (geometry.contained(pos)) {
                             continue;
                         }
+                        BlockPos xMid = pos.offset(dx, 0, 0);
+                        BlockPos zMid = pos.offset(0, 0, dz);
+                        boolean viaX = geometry.openFraction(pos, xMid) > 1.0e-6
+                                && geometry.openFraction(xMid, next) > 1.0e-6;
+                        boolean viaZ = geometry.openFraction(pos, zMid) > 1.0e-6
+                                && geometry.openFraction(zMid, next) > 1.0e-6;
+                        if (!viaX && !viaZ) {
+                            continue;
+                        }
                         BlockPos support = next.below();
                         double supportCapacity = geometry.capacityFor(support, content, table);
                         if (supportCapacity > 1.0e-9

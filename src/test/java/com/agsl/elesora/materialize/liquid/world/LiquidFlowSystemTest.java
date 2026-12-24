@@ -406,4 +406,33 @@ class LiquidFlowSystemTest {
         assertEquals(1.0, VolumeModel.volume(table, slow.get(left))
                 + slowRight, 1.0e-9);
     }
+
+    @Test
+    void diagonalSpreadRequiresOpenCardinalFaces() {
+        ElementTable table = table();
+        BlockPos source = new BlockPos(0, 64, 0);
+        BlockPos diagonal = new BlockPos(1, 64, 1);
+        BlockPos east = new BlockPos(1, 64, 0);
+        BlockPos south = new BlockPos(0, 64, 1);
+        Map<BlockPos, FluidContent> initial = Map.of(source, volumeContent(table, 1.0));
+        LiquidFlowSystem.Geometry blocked = new LiquidFlowSystem.Geometry() {
+            @Override
+            public double capacity(BlockPos pos) {
+                return pos.equals(source) || pos.equals(diagonal)
+                        || pos.equals(east) || pos.equals(south) ? 1.0 : 0.0;
+            }
+
+            @Override
+            public double openFraction(BlockPos from, BlockPos to) {
+                if (from.equals(source) && (to.equals(east) || to.equals(south))) {
+                    return 0.0;
+                }
+                return 1.0;
+            }
+        };
+        Map<BlockPos, FluidContent> result = LiquidFlowSystem.step(table, initial, blocked);
+        assertEquals(1.0, VolumeModel.volume(table, result.get(source)), 1.0e-9);
+        assertEquals(0.0, VolumeModel.volume(table,
+                result.getOrDefault(diagonal, FluidContent.EMPTY)), 1.0e-9);
+    }
 }

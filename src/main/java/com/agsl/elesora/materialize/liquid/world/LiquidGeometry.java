@@ -86,8 +86,8 @@ public final class LiquidGeometry {
 
     public static double openFraction(BlockState state, BlockGetter level, BlockPos pos,
                                       Direction direction) {
-        if (state == null || direction == null || !(state.hasProperty(BlockStateProperties.WATERLOGGED)
-                && state.getValue(BlockStateProperties.WATERLOGGED))) {
+        if (state == null || direction == null || !state.hasProperty(BlockStateProperties.WATERLOGGED)
+                || state.getBlock() instanceof LiquidBlock) {
             return 1.0;
         }
         return faceOpen(state, level, pos, direction);
@@ -100,8 +100,11 @@ public final class LiquidGeometry {
         }
         BlockGetter getter = level == null ? EmptyBlockGetter.INSTANCE : level;
         BlockPos query = pos == null ? BlockPos.ZERO : pos;
-        VoxelShape shape = state.getShape(getter, query);
-        if (shape.isEmpty()) {
+        return faceOpen(state.getShape(getter, query), direction);
+    }
+
+    static double faceOpen(VoxelShape shape, Direction direction) {
+        if (shape == null || shape.isEmpty() || direction == null) {
             return 1.0;
         }
         int open = 0;
