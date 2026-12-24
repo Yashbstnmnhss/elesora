@@ -9,6 +9,7 @@ import com.agsl.elesora.materialize.liquid.compat.FireCompat;
 import com.agsl.elesora.materialize.liquid.compat.LavaCompat;
 import com.agsl.elesora.materialize.liquid.SubstanceLiquidBlock;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
+import com.agsl.elesora.materialize.liquid.core.FluidProperties;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.materialize.liquid.equilibrium.AqueousView;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidView;
@@ -421,6 +422,15 @@ public final class FluidServerRuntime {
                     BlockState blockState = level.getBlockState(pos);
                     return pos.getY() + LiquidGeometry.surfaceElevation(blockState, level, pos,
                             volume, capacity, 1.0);
+                }
+
+                @Override
+                public double flowScale(BlockPos pos, FluidContent content, ElementTable contentTable) {
+                    if (contentTable == null || content == null || content.empty()) {
+                        return 1.0;
+                    }
+                    double viscosity = Math.max(1.0, FluidProperties.of(contentTable, content).viscosity());
+                    return Math.max(0.05, Math.min(1.0, 1000.0 / viscosity));
                 }
 
                 @Override

@@ -376,4 +376,34 @@ class LiquidFlowSystemTest {
         assertEquals(0.0625, VolumeModel.volume(table, state.get(bottom)), 1.0e-9);
         assertEquals(0.9375, VolumeModel.volume(table, state.get(drop)), 1.0e-9);
     }
+
+    @Test
+    void viscousFluidTransfersSlowerThanInviscid() {
+        ElementTable table = table();
+        BlockPos left = new BlockPos(0, 64, 0);
+        BlockPos right = new BlockPos(1, 64, 0);
+        Map<BlockPos, FluidContent> initial = Map.of(left, volumeContent(table, 1.0));
+        LiquidFlowSystem.Geometry normal = pos -> pos.equals(left) || pos.equals(right) ? 1.0 : 0.0;
+        LiquidFlowSystem.Geometry viscous = new LiquidFlowSystem.Geometry() {
+            @Override
+            public double capacity(BlockPos pos) {
+                return pos.equals(left) || pos.equals(right) ? 1.0 : 0.0;
+            }
+
+            @Override
+            public double flowScale(BlockPos pos, FluidContent content, ElementTable contentTable) {
+                return 0.25;
+            }
+        };
+        Map<BlockPos, FluidContent> fast = LiquidFlowSystem.step(table, initial, normal);
+        Map<BlockPos, FluidContent> slow = LiquidFlowSystem.step(table, initial, viscous);
+        double fastRight = VolumeModel.volume(table, fast.getOrDefault(right, FluidContent.EMPTY));
+        double slowRight = VolumeModel.volume(table, slow.getOrDefault(right, FluidContent.EMPTY));
+        assertTrue(slowRight < fastRight);
+        assertEquals(0.25, slowRight / fastRight, 1.0e-9);
+        assertEquals(1.0, VolumeModel.volume(table, fast.get(left))
+                + fastRight, 1.0e-9);
+        assertEquals(1.0, VolumeModel.volume(table, slow.get(left))
+                + slowRight, 1.0e-9);
+    }
 }

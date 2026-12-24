@@ -39,6 +39,10 @@ public final class LiquidFlowSystem {
                                         FluidContent content, ElementTable table) {
             return pos.getY() + volume / Math.max(1.0e-9, capacity);
         }
+
+        default double flowScale(BlockPos pos, FluidContent content, ElementTable table) {
+            return 1.0;
+        }
     }
 
     public static Map<BlockPos, FluidContent> step(ElementTable table,
@@ -76,7 +80,8 @@ public final class LiquidFlowSystem {
                         residual = Math.min(sourceVolume,
                                 LiquidVolume.FULL / (LiquidVolume.LEVELS * 2.0));
                     }
-                    double request = sourceVolume - residual;
+                    double request = (sourceVolume - residual)
+                            * geometry.flowScale(pos, content, table);
                     if (request > 1.0e-12) {
                         edges.add(new LiquidFlow.Edge(pos, below, request, true));
                     }
@@ -163,7 +168,8 @@ public final class LiquidFlowSystem {
                     })
                     .min().orElse(sourceHead);
             double difference = Math.max(0.0, Math.min(1.0, sourceHead - minSideHead));
-            double request = difference * 0.5 * sourceCapacity / sides.size();
+            double request = difference * 0.5 * sourceCapacity / sides.size()
+                    * geometry.flowScale(pos, content, table);
             if (request <= 1.0e-12) {
                 continue;
             }
