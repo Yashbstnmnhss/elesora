@@ -27,11 +27,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
@@ -60,8 +62,9 @@ public final class FluidPlaytestSceneProbe {
     private static boolean setupStarted;
     private static volatile boolean setupDone;
     private static volatile boolean exited;
-    private static volatile boolean exitRequested;
-    private static volatile boolean disconnectStarted;
+    private static volatile boolean exitWaitingLogged;
+    private static volatile boolean chunkCheckPending;
+    private static volatile int chunkUnready = -1;
     private static volatile BlockPos center;
     private static volatile BlockPos layersPos;
     private static volatile BlockPos stairsPos;
@@ -105,18 +108,6 @@ public final class FluidPlaytestSceneProbe {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        if (exitRequested) {
-            if (!disconnectStarted) {
-                disconnectStarted = true;
-                minecraft.disconnect();
-                return;
-            }
-            if (minecraft.level == null) {
-                Elesora.LOGGER.info("fluid playtest scene: disconnected, exiting");
-                System.exit(0);
-            }
-            return;
-        }
         if (minecraft.level == null || minecraft.player == null) {
             return;
         }
@@ -393,11 +384,49 @@ public final class FluidPlaytestSceneProbe {
             capture(minecraft, "fluid_playtest_lava_fall.png");
         }
         if (stage >= 468 && System.getenv("ELESORA_SCENE_EXIT") != null
-                && PENDING.get() == 0 && !exited) {
-            exited = true;
-            Elesora.LOGGER.info("fluid playtest scene: exit requested stage={}", stage);
-            Runtime.getRuntime().halt(0);
+                && PENDING.get() == 0 && !exited && !chunkCheckPending) {
+            int unready = chunkUnready;
+            if (unready == 0) {
+                exited = true;
+                Elesora.LOGGER.info("fluid playtest scene: exit requested stage={} chunksReady=true", stage);
+                minecraft.stop();
+            } else {
+                if (unready > 0 && !exitWaitingLogged) {
+                    exitWaitingLogged = true;
+                    Elesora.LOGGER.info("fluid playtest scene: exit waiting for chunks stage={} unready={}",
+                            stage, unready);
+                }
+                chunkUnready = -1;
+                chunkCheckPending = true;
+                server.execute(() -> {
+                    chunkUnready = unreadyChunks(server);
+                    chunkCheckPending = false;
+                });
+            }
         }
+    }
+
+    private static int unreadyChunks(MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        int radius = Math.max(2, server.getPlayerList().getViewDistance());
+        ChunkPos centerChunk = new ChunkPos(center);
+        int unready = 0;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                int chunkX = centerChunk.x + dx;
+                int chunkZ = centerChunk.z + dz;
+                if (level.getChunkSource().getChunkNow(chunkX, chunkZ) == null) {
+                    unready++;
+                    continue;
+                }
+                ChunkHolder holder = level.getChunkSource().chunkMap
+                        .getVisibleChunkIfPresent(ChunkPos.asLong(chunkX, chunkZ));
+                if (holder == null || !holder.isReadyForSaving()) {
+                    unready++;
+                }
+            }
+        }
+        return unready;
     }
 
     private static void setCamera(Minecraft minecraft, double x, double y, double z,
