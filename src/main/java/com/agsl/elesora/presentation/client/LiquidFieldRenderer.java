@@ -50,7 +50,7 @@ public final class LiquidFieldRenderer {
     private static final double WATER_SURFACE =
             LiquidVolume.LEVELS / (double) (LiquidVolume.LEVELS + 1);
     private static final double RENDER_DISTANCE = 256.0;
-    private static final double CLIFF_EPSILON = 0.12;
+    private static final double CLIFF_EPSILON = 0.02;
     private static final Map<BlockState, List<AABB>> VOIDS = new ConcurrentHashMap<>();
     private static int light = LightTexture.FULL_BRIGHT;
     private static TextureAtlasSprite sprite;
