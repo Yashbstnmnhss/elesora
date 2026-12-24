@@ -43,6 +43,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 public final class FluidBucketCompat {
@@ -77,23 +80,43 @@ public final class FluidBucketCompat {
         return new BucketSpec(waterId, shellId, waterItem, emptyItem, fluid, anchor.temperature());
     }
 
+    public static boolean handles(ItemStack stack) {
+        return specFor(stack) != null;
+    }
+
+    private static List<String> anchorRoles() {
+        List<String> roles = new ArrayList<>();
+        if (FluidRules.get().anchor("neutral") != null) {
+            roles.add("neutral");
+        }
+        if (FluidRules.get().anchor("hot") != null) {
+            roles.add("hot");
+        }
+        List<String> rest = new ArrayList<>(FluidRules.get().anchors().keySet());
+        Collections.sort(rest);
+        for (String role : rest) {
+            if (!roles.contains(role)) {
+                roles.add(role);
+            }
+        }
+        return roles;
+    }
+
     private static BucketSpec specFor(ItemStack held) {
         if (held == null || held.isEmpty()) {
             return null;
         }
-        BucketSpec neutral = specForAnchor("neutral");
-        if (neutral != null && held.getItem() == neutral.waterBucket()) {
-            return neutral;
+        for (String role : anchorRoles()) {
+            BucketSpec spec = specForAnchor(role);
+            if (spec != null && held.getItem() == spec.waterBucket()) {
+                return spec;
+            }
         }
-        BucketSpec hot = specForAnchor("hot");
-        if (hot != null && held.getItem() == hot.waterBucket()) {
-            return hot;
-        }
-        if (neutral != null && held.getItem() == neutral.emptyBucket()) {
-            return neutral;
-        }
-        if (hot != null && held.getItem() == hot.emptyBucket()) {
-            return hot;
+        for (String role : anchorRoles()) {
+            BucketSpec spec = specForAnchor(role);
+            if (spec != null && held.getItem() == spec.emptyBucket()) {
+                return spec;
+            }
         }
         return null;
     }
@@ -103,14 +126,29 @@ public final class FluidBucketCompat {
         if (direct == null) {
             return null;
         }
-        if (held.getItem() != direct.waterBucket()
-                && level instanceof ServerLevel server && pos != null) {
+        if (held.getItem() == direct.emptyBucket() && level instanceof ServerLevel server
+                && pos != null) {
             ElementTable table = ElementTableHolder.get();
             FluidContent content = FluidServerRuntime.cell(server, pos);
-            if (table != null && !content.empty() && FluidProperties.of(table, content).hot()) {
-                BucketSpec hot = specForAnchor("hot");
-                if (hot != null) {
-                    return hot;
+            if (table != null && !content.empty()) {
+                if (FluidProperties.of(table, content).hot()) {
+                    BucketSpec hot = specForAnchor("hot");
+                    if (hot != null) {
+                        return hot;
+                    }
+                }
+                for (String role : anchorRoles()) {
+                    if ("hot".equals(role)) {
+                        continue;
+                    }
+                    BucketSpec candidate = specForAnchor(role);
+                    if (candidate == null) {
+                        continue;
+                    }
+                    var species = WaterSpecies.fromItem(candidate.waterBucketId(), table);
+                    if (!species.empty() && content.amounts().containsKey(species)) {
+                        return candidate;
+                    }
                 }
             }
         }
@@ -133,8 +171,7 @@ public final class FluidBucketCompat {
     }
 
     public static void useItem(PlayerInteractEvent.RightClickItem event) {
-        if (!(event.getLevel() instanceof ServerLevel level)
-                || !(event.getItemStack().getItem() instanceof BucketItem)) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
         BucketSpec spec = specFor(event.getItemStack());
@@ -171,17 +208,19 @@ public final class FluidBucketCompat {
         }
         ItemStack held = player.getItemInHand(hand);
         BucketSpec spec = selectSpec(level, pos, held);
-        if (!supported(held, spec) || !(held.getItem() instanceof BucketItem bucket)) {
+        if (!supported(held, spec)) {
             return InteractionResult.PASS;
         }
         if (held.getItem() == spec.waterBucket()) {
-            if (!matchesFluid(bucket.content, spec.fluid())) {
+            if (held.getItem() instanceof BucketItem bucket
+                    && !matchesFluid(bucket.content, spec.fluid())) {
                 return InteractionResult.PASS;
             }
             return PlayerFluidExchange.execute(level, player, hand,
                     () -> pour(level, pos, face, player, hand, held, spec));
         }
-        if (bucket.content != Fluids.EMPTY
+        if (held.getItem() instanceof BucketItem bucket
+                && bucket.content != Fluids.EMPTY
                 && !matchesFluid(bucket.content, spec.fluid())) {
             return InteractionResult.PASS;
         }

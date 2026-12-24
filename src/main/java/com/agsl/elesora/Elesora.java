@@ -42,6 +42,8 @@ import com.agsl.elesora.materialize.liquid.LiquidAccess;
 import com.agsl.elesora.materialize.liquid.LiquidLayers;
 import com.agsl.elesora.materialize.liquid.LiquidProperties;
 import com.agsl.elesora.materialize.liquid.compat.SpongeCompat;
+import com.agsl.elesora.materialize.liquid.world.FluidDemoScene;
+import com.agsl.elesora.materialize.liquid.world.WaterSpecies;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.notation.NotationRulesReloadListener;
 import com.agsl.elesora.substance.compound.ElementCount;
@@ -88,12 +90,16 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemUtils;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -117,6 +123,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.ChunkWatchEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -151,6 +158,29 @@ public class Elesora {
         NeoForge.EVENT_BUS.addListener(CraftingComposition::onCrafted);
         NeoForge.EVENT_BUS.addListener(PlayerFluidExchange::login);
         NeoForge.EVENT_BUS.addListener(LiquidBucketInteraction::useItem);
+        NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.EntityInteract event) -> {
+            if (!(event.getLevel() instanceof ServerLevel level)
+                    || !(event.getTarget() instanceof Cow cow) || cow.isBaby()) {
+                return;
+            }
+            var player = event.getEntity();
+            if (player.isSecondaryUseActive()) {
+                return;
+            }
+            ItemStack held = player.getItemInHand(event.getHand());
+            if (!held.is(Items.BUCKET)) {
+                return;
+            }
+            ContentCell cell = held.get(ElesoraComponents.CONTENT_CELL.get());
+            if (cell != null && !cell.empty()) {
+                return;
+            }
+            player.playSound(SoundEvents.COW_MILK, 1.0F, 1.0F);
+            player.setItemInHand(event.getHand(), ItemUtils.createFilledResult(held, player,
+                    new ItemStack(ModItems.MILK_BUCKET.get())));
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+        });
         NeoForge.EVENT_BUS.addListener(InventoryTransactionService::start);
         NeoForge.EVENT_BUS.addListener(InventoryTransactionService::stop);
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Load event) -> {
@@ -888,6 +918,8 @@ public class Elesora {
                                 .executes(context -> fillLiquidLayersAt(context.getSource(),
                                         BlockPosArgument.getBlockPos(context, "pos"))))));
         root.then(Commands.literal("fluidv1")
+                .then(Commands.literal("demo")
+                        .executes(context -> fluidV1Demo(context.getSource())))
                 .then(Commands.literal("status")
                         .executes(context -> fluidV1Status(context.getSource())))
                 .then(Commands.literal("enable")
@@ -1696,6 +1728,21 @@ public class Elesora {
                 + " motion=" + properties.motionScale()
                 + " tint=#" + String.format(Locale.ROOT, "%06X", properties.tint())
                 + " at " + pos.toShortString()), false);
+        return 1;
+    }
+
+    private static int fluidV1Demo(CommandSourceStack source) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            source.sendFailure(Component.literal("no element table or water species"));
+            return 0;
+        }
+        BlockPos center = BlockPos.containing(source.getPosition()).above(1);
+        var scene = FluidDemoScene.build(source.getLevel(), center, table, water);
+        source.sendSuccess(() -> Component.literal("fluid v1 demo at " + scene.center()
+                + " layers=" + scene.layersPos() + " milk=" + scene.milkPos()
+                + " lava=" + scene.lavaPos() + " notes=[" + String.join(", ", scene.notes()) + "]"), false);
         return 1;
     }
 

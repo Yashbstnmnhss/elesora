@@ -5,6 +5,8 @@ import com.agsl.elesora.materialize.form.FormItem;
 import com.agsl.elesora.materialize.liquid.CompoundSampleItem;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MilkBucketItem;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -24,6 +26,10 @@ public final class ModItems {
     public static final DeferredItem<CompoundSampleItem> COMPOUND_SAMPLE =
             ITEMS.register("compound_sample",
                     () -> new CompoundSampleItem(new Item.Properties().stacksTo(16)));
+
+    public static final DeferredItem<MilkBucketItem> MILK_BUCKET =
+            ITEMS.register("milk_bucket", () -> new MilkBucketItem(
+                    new Item.Properties().stacksTo(1).craftRemainder(Items.BUCKET)));
 
     static {
         for (String form : List.of("raw", "nugget", "dust", "gem", "ingot", "plate", "rod", "brick", "shard")) {

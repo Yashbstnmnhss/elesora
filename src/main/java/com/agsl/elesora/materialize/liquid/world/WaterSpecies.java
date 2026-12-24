@@ -38,7 +38,12 @@ public final class WaterSpecies {
         }
         ElementTable current = table == null ? ElementTableHolder.get() : table;
         List<ElementCount> counts = CompositionStore.get(item);
-        ContainerView.Content container = ContainerView.of(item);
+        ContainerView.Content container;
+        try {
+            container = ContainerView.of(item);
+        } catch (LinkageError | RuntimeException error) {
+            container = ContainerView.NONE;
+        }
         if (counts.isEmpty()) {
             return contentSpecies(current, container);
         }

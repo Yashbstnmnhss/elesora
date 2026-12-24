@@ -45,6 +45,15 @@
       "light": 15,
       "temperature": 1300,
       "tint": 13917202
+    },
+    "milk": {
+      "fluid": "minecraft:water",
+      "item": "elesora:milk_bucket",
+      "density": 1030,
+      "viscosity": 1500,
+      "light": 0,
+      "temperature": 300,
+      "tint": 16777215
     }
   },
   "sounds": {

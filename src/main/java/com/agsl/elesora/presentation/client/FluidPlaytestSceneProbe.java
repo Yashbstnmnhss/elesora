@@ -2,6 +2,7 @@ package com.agsl.elesora.presentation.client;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.container.FieldManager;
 import com.agsl.elesora.materialize.gas.engine.GasSubstance;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.materialize.liquid.ContentCell;
@@ -24,6 +25,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -46,6 +48,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @EventBusSubscriber(modid = Elesora.MODID, value = Dist.CLIENT)
@@ -65,6 +68,13 @@ public final class FluidPlaytestSceneProbe {
     private static volatile BlockPos fencePos;
     private static volatile BlockPos fenceWaterPos;
     private static volatile BlockPos slabPos;
+    private static volatile BlockPos milkPos;
+    private static volatile BlockPos lavaPos;
+    private static volatile BlockPos lavaWaterPos;
+    private static volatile BlockPos lavaWaterHot;
+    private static volatile BlockPos gasPos;
+    private static volatile BlockPos farPos;
+    private static volatile BlockPos fencePoolPos;
     private static int lastLogged = -100;
     private static int readyAt = -1;
     private static boolean bucketPoured;
@@ -103,6 +113,13 @@ public final class FluidPlaytestSceneProbe {
             fencePos = center.offset(4, 0, 0);
             fenceWaterPos = fencePos.east();
             slabPos = center.offset(8, 0, 0);
+            milkPos = center.offset(-10, 0, 11);
+            lavaPos = center.offset(-6, 0, 11);
+            lavaWaterPos = center.offset(-2, 0, 11);
+            lavaWaterHot = lavaWaterPos.east();
+            gasPos = center.offset(3, 0, 11);
+            farPos = center.offset(60, 60, 0);
+            fencePoolPos = center.offset(7, 0, 8);
             server.execute(() -> setup(server.overworld(), minecraft));
         }
         if (!setupDone) {
@@ -146,6 +163,30 @@ public final class FluidPlaytestSceneProbe {
         } else if (stage < 200) {
             setCamera(minecraft, center.getX() + 0.5, center.getY() + 2.5,
                     center.getZ() + 11.5, 20.0F, 180.0F);
+        } else if (stage < 215) {
+            setCamera(minecraft, milkPos.getX() + 0.5, milkPos.getY() + 3.0,
+                    milkPos.getZ() + 4.5, 35.0F, 180.0F);
+        } else if (stage < 224) {
+            setCamera(minecraft, lavaPos.getX() + 0.5, lavaPos.getY() + 3.0,
+                    lavaPos.getZ() + 4.5, 35.0F, 180.0F);
+        } else if (stage < 236) {
+            setCamera(minecraft, lavaPos.getX() + 0.5, lavaPos.getY() + 0.8,
+                    lavaPos.getZ() + 4.0, 5.0F, 180.0F);
+        } else if (stage < 248) {
+            setCamera(minecraft, lavaWaterPos.getX() + 0.5, lavaWaterPos.getY() + 2.2,
+                    lavaWaterPos.getZ() + 4.5, 25.0F, 180.0F);
+        } else if (stage < 262) {
+            setCamera(minecraft, center.getX() - 10.0, center.getY() + 60.5,
+                    center.getZ() + 0.5, 0.0F, -90.0F);
+        } else if (stage < 282) {
+            setCamera(minecraft, gasPos.getX() + 0.5, gasPos.getY() + 1.5,
+                    gasPos.getZ() + 4.0, -6.0F, 180.0F);
+        } else if (stage < 294) {
+            setCamera(minecraft, fencePoolPos.getX() + 0.5, fencePoolPos.getY() + 3.2,
+                    fencePoolPos.getZ() + 0.5, 80.0F, 0.0F);
+        } else if (stage < 306) {
+            setCamera(minecraft, fencePoolPos.getX() + 0.5, fencePoolPos.getY() + 1.0,
+                    fencePoolPos.getZ() + 3.5, 8.0F, 180.0F);
         }
         if (stage >= 0 && stage <= 80) {
             int at = stage;
@@ -154,6 +195,20 @@ public final class FluidPlaytestSceneProbe {
         if (stage == 5 && !bucketPoured) {
             bucketPoured = true;
             server.execute(() -> pourSlabBucket(server.overworld(), server));
+        }
+        if (stage == 264) {
+            server.execute(() -> {
+                ElementTable table = ElementTableHolder.get();
+                if (table != null) {
+                    CompositionData water = WaterSpecies.fromRules();
+                    GasSubstance vapor = GasSubstance.of(table, water.counts());
+                    var grid = FieldManager.state(server.overworld()).gasGrid();
+                    for (int dy = 1; dy <= 3; dy++) {
+                        grid.tryDeposit(gasPos.getX(), gasPos.getY() + dy, gasPos.getZ(),
+                                Map.of(vapor, 1.5), 500.0);
+                    }
+                }
+            });
         }
         if (stage == 85 && !bucketPicked) {
             bucketPicked = true;
@@ -192,8 +247,32 @@ public final class FluidPlaytestSceneProbe {
             capture(minecraft, "fluid_playtest_matrix_row2_top.png");
         } else if (stage == 194) {
             capture(minecraft, "fluid_playtest_matrix_row2_low.png");
+        } else if (stage == 209) {
+            logClient(minecraft, "stage209");
+            capture(minecraft, "fluid_playtest_milk.png");
+        } else if (stage == 221) {
+            logClient(minecraft, "stage221");
+            capture(minecraft, "fluid_playtest_lava.png");
+        } else if (stage == 232) {
+            logClient(minecraft, "stage232");
+            capture(minecraft, "fluid_playtest_lava_side.png");
+        } else if (stage == 244) {
+            logClient(minecraft, "stage244");
+            capture(minecraft, "fluid_playtest_lava_water.png");
+        } else if (stage == 258) {
+            logClient(minecraft, "stage258");
+            capture(minecraft, "fluid_playtest_far.png");
+        } else if (stage == 278) {
+            logClient(minecraft, "stage278");
+            capture(minecraft, "fluid_playtest_gas.png");
+        } else if (stage == 290) {
+            logClient(minecraft, "stage290");
+            capture(minecraft, "fluid_playtest_fence_pool_top.png");
+        } else if (stage == 302) {
+            logClient(minecraft, "stage302");
+            capture(minecraft, "fluid_playtest_fence_pool_side.png");
         }
-        if (stage >= 210 && System.getenv("ELESORA_SCENE_EXIT") != null
+        if (stage >= 320 && System.getenv("ELESORA_SCENE_EXIT") != null
                 && PENDING.get() == 0 && !exited) {
             exited = true;
             Elesora.LOGGER.info("fluid playtest scene: exit requested stage={}", stage);
@@ -223,7 +302,7 @@ public final class FluidPlaytestSceneProbe {
         level.setDayTime(6000L);
         level.setWeatherParameters(20000000, 0, false, false);
         for (int dx = -14; dx <= 14; dx++) {
-            for (int dz = -5; dz <= 8; dz++) {
+            for (int dz = -5; dz <= 13; dz++) {
                 level.setBlock(center.offset(dx, -1, dz), Blocks.STONE.defaultBlockState(), 2);
                 for (int dy = 0; dy <= 4; dy++) {
                     level.setBlock(center.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2);
@@ -232,9 +311,9 @@ public final class FluidPlaytestSceneProbe {
         }
         for (int dx = -14; dx <= 14; dx++) {
             level.setBlock(center.offset(dx, 0, -5), Blocks.BARRIER.defaultBlockState(), 2);
-            level.setBlock(center.offset(dx, 0, 8), Blocks.BARRIER.defaultBlockState(), 2);
+            level.setBlock(center.offset(dx, 0, 13), Blocks.BARRIER.defaultBlockState(), 2);
         }
-        for (int dz = -5; dz <= 8; dz++) {
+        for (int dz = -5; dz <= 13; dz++) {
             level.setBlock(center.offset(-14, 0, dz), Blocks.BARRIER.defaultBlockState(), 2);
             level.setBlock(center.offset(14, 0, dz), Blocks.BARRIER.defaultBlockState(), 2);
         }
@@ -325,6 +404,95 @@ public final class FluidPlaytestSceneProbe {
         FluidServerRuntime.commit(level, Map.of(paneWater,
                 WorldgenWaterBaseline.sourceCell(table, water, 300.0, LiquidGeometry.fullVolume())));
         MATRIX.add(new MatrixFixture("glass_pane_water", panePos, paneWater));
+        CompositionData milk = WaterSpecies.fromItem(ResourceLocation.parse("elesora:milk_bucket"), table);
+        CompositionData lava = WaterSpecies.fromItem(ResourceLocation.parse("minecraft:lava_bucket"), table);
+        for (BlockPos slot : new BlockPos[]{milkPos, lavaPos}) {
+            level.setBlock(slot.below(), Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(slot, Blocks.AIR.defaultBlockState(), 2);
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx != 0 || dz != 0) {
+                        level.setBlock(slot.offset(dx, 0, dz), Blocks.GLASS.defaultBlockState(), 2);
+                    }
+                }
+            }
+        }
+        if (!milk.empty()) {
+            FluidServerRuntime.commit(level, Map.of(milkPos,
+                    WorldgenWaterBaseline.sourceCell(table, milk, 300.0, LiquidGeometry.fullVolume())));
+        }
+        if (!lava.empty()) {
+            FluidServerRuntime.commit(level, Map.of(lavaPos,
+                    WorldgenWaterBaseline.sourceCell(table, lava, 1300.0, LiquidGeometry.fullVolume())));
+        }
+        level.setBlock(lavaWaterPos.below(), Blocks.STONE.defaultBlockState(), 2);
+        level.setBlock(lavaWaterHot.below(), Blocks.STONE.defaultBlockState(), 2);
+        level.setBlock(lavaWaterPos, Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(lavaWaterHot, Blocks.AIR.defaultBlockState(), 2);
+        FluidServerRuntime.commit(level, Map.of(
+                lavaWaterPos, WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                        LiquidGeometry.fullVolume()),
+                lavaWaterHot, WorldgenWaterBaseline.sourceCell(table, lava, 1300.0,
+                        LiquidGeometry.fullVolume())));
+        level.setBlock(gasPos.below(), Blocks.STONE.defaultBlockState(), 2);
+        level.setBlock(gasPos, Blocks.AIR.defaultBlockState(), 2);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx != 0 || dz != 0) {
+                    level.setBlock(gasPos.offset(dx, 0, dz), Blocks.GLASS.defaultBlockState(), 2);
+                }
+            }
+        }
+        for (int dy = 1; dy <= 3; dy++) {
+            level.setBlock(gasPos.above(dy), Blocks.AIR.defaultBlockState(), 2);
+        }
+        FluidServerRuntime.commit(level, Map.of(gasPos,
+                WorldgenWaterBaseline.sourceCell(table, water, 300.0, LiquidGeometry.fullVolume())));
+        GasSubstance vapor = GasSubstance.of(table, water.counts());
+        FieldManager.state(level).gasGrid().tryDeposit(gasPos.getX(), gasPos.getY() + 2,
+                gasPos.getZ(), Map.of(vapor, 2.0), 500.0);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                level.setBlock(farPos.offset(dx, -1, dz), Blocks.STONE.defaultBlockState(), 2);
+                level.setBlock(farPos.offset(dx, 0, dz), Blocks.AIR.defaultBlockState(), 2);
+                if (dx != 0 || dz != 0) {
+                    level.setBlock(farPos.offset(dx, 0, dz), Blocks.GLASS.defaultBlockState(), 2);
+                }
+            }
+        }
+        FluidServerRuntime.commit(level, Map.of(farPos,
+                WorldgenWaterBaseline.sourceCell(table, water, 300.0, LiquidGeometry.fullVolume())));
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                BlockPos pos = fencePoolPos.offset(dx, 0, dz);
+                if (Math.abs(dx) == 2 || Math.abs(dz) == 2) {
+                    level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 2);
+                    level.setBlock(pos, Blocks.GLASS.defaultBlockState(), 2);
+                    level.setBlock(pos.above(), Blocks.GLASS.defaultBlockState(), 2);
+                } else {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        BlockState poolFence = Blocks.OAK_FENCE.defaultBlockState()
+                .setValue(BlockStateProperties.WATERLOGGED, true);
+        level.setBlock(fencePoolPos, poolFence, 2);
+        double fenceCapacity = LiquidGeometry.capacity(level.getBlockState(fencePoolPos), level,
+                fencePoolPos);
+        FluidServerRuntime.commit(level, Map.of(fencePoolPos,
+                WorldgenWaterBaseline.sourceCell(table, water, 300.0, fenceCapacity)));
+        Map<BlockPos, FluidContent> poolCells = new TreeMap<>();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) {
+                    continue;
+                }
+                poolCells.put(fencePoolPos.offset(dx, 0, dz),
+                        WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                                LiquidGeometry.fullVolume()));
+            }
+        }
+        FluidServerRuntime.commit(level, poolCells);
         setupDone = true;
         Elesora.LOGGER.info("fluid playtest scene: setup center={} layers={} stairs={} hole={} source={} "
                         + "fence={} fenceWater={} slab={}",
@@ -387,6 +555,9 @@ public final class FluidPlaytestSceneProbe {
         }
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         player.setGameMode(GameType.SURVIVAL);
+        player.setInvulnerable(true);
+        player.setHealth(player.getMaxHealth());
+        player.getFoodData().setFoodLevel(20);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
         double beforeRegion = slabRegionVolume(level);
         double beforeBucket = bucketVolume(level, player.getItemInHand(InteractionHand.MAIN_HAND));
@@ -498,17 +669,29 @@ public final class FluidPlaytestSceneProbe {
                     .append(VolumeModel.volume(table, FluidServerRuntime.cell(level, fixture.cellPos())))
                     .append('/').append(waterlogged).append(' ');
         }
+        FluidContent milkCell = FluidServerRuntime.cell(level, milkPos);
+        FluidContent lavaCell = FluidServerRuntime.cell(level, lavaPos);
+        FluidContent gasCell = FluidServerRuntime.cell(level, gasPos);
+        double gasAmount = FieldManager.state(level).gasGrid()
+                .pressureAt(gasPos.getX(), gasPos.getY() + 2, gasPos.getZ());
         Elesora.LOGGER.info("fluid playtest scene: {} totalVol={} layersVol={} layersSpecies={} "
                         + "layerCount={} layersCell={} stairsVol={} stairsWaterlogged={} stairsSpread={} "
                         + "holeVol={} holeBelowVol={} sourceVol={} fenceWaterVol={} fenceSpread={} "
-                        + "slabVol={} slabWaterlogged={} matrix=[{}]",
+                        + "slabVol={} slabWaterlogged={} milkVol={} milkState={} lavaVol={} lavaState={} "
+                        + "lavaWaterHotVol={} lavaWaterHotState={} gasPoolVol={} gasPressure={} "
+                        + "farVol={} matrix=[{}]",
                 stage, total, VolumeModel.volume(table, layers), layers.amounts().size(),
                 viewLayers, layers, VolumeModel.volume(table, stairs),
                 level.getBlockState(stairsPos).getValue(BlockStateProperties.WATERLOGGED),
                 stairSpread, VolumeModel.volume(table, hole), VolumeModel.volume(table, holeBelow),
                 VolumeModel.volume(table, source), VolumeModel.volume(table, fenceWater), fenceSpread,
                 VolumeModel.volume(table, slab),
-                level.getBlockState(slabPos).getValue(BlockStateProperties.WATERLOGGED), matrix);
+                level.getBlockState(slabPos).getValue(BlockStateProperties.WATERLOGGED),
+                VolumeModel.volume(table, milkCell), level.getBlockState(milkPos),
+                VolumeModel.volume(table, lavaCell), level.getBlockState(lavaPos),
+                VolumeModel.volume(table, FluidServerRuntime.cell(level, lavaWaterHot)),
+                level.getBlockState(lavaWaterHot), VolumeModel.volume(table, gasCell), gasAmount,
+                VolumeModel.volume(table, FluidServerRuntime.cell(level, farPos)), matrix);
     }
 
     private static void logClient(Minecraft minecraft, String stage) {
@@ -518,18 +701,39 @@ public final class FluidPlaytestSceneProbe {
         LiquidFieldPayload.Cell source = LiquidFieldState.cellAt(holeSource);
         LiquidFieldPayload.Cell fence = LiquidFieldState.cellAt(fenceWaterPos);
         LiquidFieldPayload.Cell slab = LiquidFieldState.cellAt(slabPos);
+        LiquidFieldPayload.Cell milk = LiquidFieldState.cellAt(milkPos);
+        LiquidFieldPayload.Cell lava = LiquidFieldState.cellAt(lavaPos);
+        LiquidFieldPayload.Cell lavaHot = LiquidFieldState.cellAt(lavaWaterHot);
+        LiquidFieldPayload.Cell gas = LiquidFieldState.cellAt(gasPos);
+        LiquidFieldPayload.Cell far = LiquidFieldState.cellAt(farPos);
+        LiquidFieldPayload.Cell fencePool = LiquidFieldState.cellAt(fencePoolPos);
+        LiquidFieldPayload.Cell fencePoolEast = LiquidFieldState.cellAt(fencePoolPos.east());
+        double gasAlpha = 0.0;
+        for (GasVolumeState.Cell gasCell : GasVolumeState.cells()) {
+            gasAlpha += gasCell.alpha();
+        }
         Elesora.LOGGER.info("fluid playtest scene: client {} cells={} layers={} stairs={} holeBelow={} "
-                        + "source={} fence={} slab={}",
+                        + "source={} fence={} slab={} milk={} lava={} lavaHot={} gasPool={} far={} "
+                        + "states={}/{}/{} gasNodes={} gasAlpha={} fencePool={} fencePoolEast={}",
                 stage, LiquidFieldState.cells().size(), describe(layers), describe(stairs), describe(hole),
-                describe(source), describe(fence), describe(slab));
+                describe(source), describe(fence), describe(slab), describe(milk), describe(lava),
+                describe(lavaHot), describe(gas), describe(far),
+                minecraft.level.getBlockState(milkPos), minecraft.level.getBlockState(lavaPos),
+                minecraft.level.getBlockState(lavaWaterHot), GasVolumeState.cells().size(), gasAlpha,
+                describe(fencePool), describe(fencePoolEast));
     }
 
     private static String describe(LiquidFieldPayload.Cell cell) {
         if (cell == null) {
             return "missing";
         }
+        StringBuilder layers = new StringBuilder();
+        for (LiquidFieldPayload.Layer layer : cell.layers()) {
+            layers.append(layer.height()).append(':').append(Integer.toHexString(layer.tint())).append(' ');
+        }
         return "vol=" + cell.volume() + ",layers=" + cell.layers().size()
-                + ",water=" + cell.water() + ",hot=" + cell.hot() + ",tint=" + cell.tint();
+                + "[" + layers.toString().trim() + "],water=" + cell.water()
+                + ",hot=" + cell.hot() + ",tint=" + cell.tint();
     }
 
     private static void capture(Minecraft minecraft, String name) {

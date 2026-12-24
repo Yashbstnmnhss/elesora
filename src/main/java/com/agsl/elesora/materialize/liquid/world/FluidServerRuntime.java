@@ -47,6 +47,7 @@ public final class FluidServerRuntime {
     };
     private static final Map<ServerLevel, State> ACTIVE = new WeakHashMap<>();
     private static final Map<MinecraftServer, ServerMode> MODES = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Long> LAST_SYNC_CHUNK = new WeakHashMap<>();
 
     private FluidServerRuntime() {
     }
@@ -173,6 +174,7 @@ public final class FluidServerRuntime {
         synchronized (MODES) {
             MODES.remove(server);
         }
+        LAST_SYNC_CHUNK.clear();
     }
 
     public static boolean hasSavedData(ServerLevel level) {
@@ -477,6 +479,13 @@ public final class FluidServerRuntime {
         if (state.viewDirty && level.getGameTime() % 2L == 0L) {
             syncAll(level, state);
         }
+        for (ServerPlayer player : level.players()) {
+            long chunk = new ChunkPos(player.blockPosition()).toLong();
+            Long previous = LAST_SYNC_CHUNK.put(player, chunk);
+            if (previous == null || previous != chunk) {
+                syncViews(level, player);
+            }
+        }
         return true;
     }
 
@@ -669,12 +678,15 @@ public final class FluidServerRuntime {
             return;
         }
         BlockPos center = player.blockPosition();
+        int viewDistance = Math.max(4, level.getServer().getPlayerList().getViewDistance());
+        int radius = Math.max(64, Math.min(256, viewDistance * 16));
+        int vertical = Math.max(32, Math.min(128, radius / 2));
         Map<BlockPos, FluidContent> near = new TreeMap<>();
         for (Map.Entry<BlockPos, FluidContent> entry : state.data.world().snapshot().entrySet()) {
             BlockPos pos = entry.getKey();
-            if (Math.abs(pos.getX() - center.getX()) <= 48
-                    && Math.abs(pos.getZ() - center.getZ()) <= 48
-                    && Math.abs(pos.getY() - center.getY()) <= 32) {
+            if (Math.abs(pos.getX() - center.getX()) <= radius
+                    && Math.abs(pos.getZ() - center.getZ()) <= radius
+                    && Math.abs(pos.getY() - center.getY()) <= vertical) {
                 near.put(pos, entry.getValue());
             }
         }

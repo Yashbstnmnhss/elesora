@@ -2,12 +2,10 @@ package com.agsl.elesora.container;
 
 import com.agsl.elesora.substance.compound.SpeciesIdentity;
 
-import com.agsl.elesora.Config;
 import net.minecraft.core.registries.BuiltInRegistries;
 import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.BindingRules;
 import com.agsl.elesora.binding.BindingRulesHolder;
-import com.agsl.elesora.content.GasParticleOptions;
 import com.agsl.elesora.materialize.gas.engine.*;
 import com.agsl.elesora.materialize.gas.presentation.GasHazePayload;
 import com.agsl.elesora.materialize.gas.presentation.GasRenderPayload;
@@ -145,7 +143,6 @@ public final class FieldState {
                 node.x() + 0.5, node.y() + 0.5, node.z() + 0.5), 0.0);
         HeatLedger.addEnvironment(level, -plasmaHeat);
         ventAndPush();
-        renderGas();
         sendHaze();
         sendGasRender();
         systemHeat.clear();
@@ -444,55 +441,6 @@ public final class FieldState {
         return null;
     }
 
-    private void renderGas() {
-        if (gas.size() == 0) {
-            return;
-        }
-        float alphaScale = Config.GAS_RENDER_ALPHA.get().floatValue();
-        for (GasGrid.Body body : gas.bodies()) {
-            if (body.amount() < 0.01 || body.nodes().isEmpty()) {
-                continue;
-            }
-            double concentration = body.amount() / Math.max(1, body.volume());
-            float alpha = (float) Math.min(0.50, alphaScale * (0.16 + concentration * 0.6));
-            int argb = (((int) (alpha * 255.0F)) << 24) | (body.color() & 0xFFFFFF);
-            float scale = (float) Math.min(0.72, 0.28 + concentration * 0.35);
-            int samples = Math.min(12, Math.max(3, (int) Math.round(body.amount() * 2)));
-            for (int i = 0; i < samples; i++) {
-                GasGrid.Node node = body.nodes().get(level.random.nextInt(body.nodes().size()));
-                if (GasGrid.ionizedFraction(node) > 0.02 || isPlasmaAnchor(node)) {
-                    continue;
-                }
-                double x = node.x() + 0.5 + (level.random.nextDouble() - 0.5) * 0.24;
-                double y = node.y() + 0.5 + (level.random.nextDouble() - 0.5) * 0.24;
-                double z = node.z() + 0.5 + (level.random.nextDouble() - 0.5) * 0.24;
-                if (pointBlocked(x, y, z)) {
-                    double[] free = freePoint(node);
-                    if (free == null) {
-                        continue;
-                    }
-                    x = free[0];
-                    y = free[1];
-                    z = free[2];
-                }
-                float driftY = (float) ((GasRulesHolder.get().atmosphereDensity()
-                        - node.density()) * 0.03);
-                double[] velocity = gas.velocityAt(node.x(), node.y(), node.z());
-                if (velocity != null) {
-                    driftY = (float) (velocity[1] * 0.35);
-                }
-                float driftX = (float) ((level.random.nextDouble() - 0.5) * 0.006);
-                float driftZ = (float) ((level.random.nextDouble() - 0.5) * 0.006);
-                GasParticleOptions particle = new GasParticleOptions(
-                        ((argb >> 16) & 0xFF) / 255.0F,
-                        ((argb >> 8) & 0xFF) / 255.0F,
-                        (argb & 0xFF) / 255.0F,
-                        alpha, scale, driftX, driftY, driftZ);
-                level.sendParticles(particle, x, y, z, 1, 0.0, 0.0, 0.0, 0.0);
-            }
-        }
-    }
-
     private void sendHaze() {
         if (level.getGameTime() % 5 != 0) {
             return;
@@ -520,7 +468,7 @@ public final class FieldState {
             }
             double local = gas.sampleAmount(player.getX(), player.getY() + 1.0,
                     player.getZ(), 3.0);
-            float alpha = (float) Math.min(0.45, 0.5 * local / (2.0 + local));
+            float alpha = (float) Math.min(0.12, 0.12 * local / (2.0 + local));
             int color = best.color();
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
                     new GasHazePayload(((color >> 16) & 0xFF) / 255.0F,
@@ -545,7 +493,7 @@ public final class FieldState {
                 double dx = node.x() + 0.5 - px;
                 double dy = node.y() + 0.5 - py;
                 double dz = node.z() + 0.5 - pz;
-                if (dx * dx + dy * dy + dz * dz <= 32.0 * 32.0) {
+                if (dx * dx + dy * dy + dz * dz <= 96.0 * 96.0) {
                     nearby.add(node);
                 }
             }
@@ -557,9 +505,9 @@ public final class FieldState {
                 if (isPlasmaAnchor(node)) {
                     continue;
                 }
-                float alpha = (float) Math.min(0.30, 0.05 + node.amount() * 0.12);
+                float alpha = (float) Math.min(0.28, 0.07 + node.amount() * 0.22);
                 cells.add(new GasRenderPayload.Cell(node.x(), node.y(), node.z(), node.color(),
-                        alpha, (float) Math.min(1.6, 0.9 + node.amount() * 0.3),
+                        alpha, (float) Math.min(1.0, 0.6 + node.amount() * 0.15),
                         (float) GasGrid.ionizedFraction(node)));
             }
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,

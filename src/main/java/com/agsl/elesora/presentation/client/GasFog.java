@@ -2,8 +2,6 @@ package com.agsl.elesora.presentation.client;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.materialize.gas.presentation.GasHazePayload;
-import net.minecraft.client.renderer.FogRenderer;
-import net.minecraft.world.level.material.FogType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -42,20 +40,6 @@ public final class GasFog {
         event.setRed(lerp(event.getRed(), red, strength));
         event.setGreen(lerp(event.getGreen(), green, strength));
         event.setBlue(lerp(event.getBlue(), blue, strength));
-    }
-
-    @SubscribeEvent
-    public static void fog(ViewportEvent.RenderFog event) {
-        float strength = alpha;
-        if (strength <= 0.01F || event.getType() != FogType.NONE
-                || event.getMode() != FogRenderer.FogMode.FOG_TERRAIN) {
-            return;
-        }
-        float near = Math.min(event.getNearPlaneDistance(), 1.5F);
-        float far = Math.min(event.getFarPlaneDistance(),
-                Math.max(8.0F, 42.0F * (1.0F - strength * 0.75F)));
-        event.setNearPlaneDistance(near);
-        event.setFarPlaneDistance(far);
     }
 
     private static float lerp(float from, float to, float amount) {

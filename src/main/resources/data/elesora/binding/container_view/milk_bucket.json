@@ -6,5 +6,5 @@
     "type": "literal",
     "name": "milk"
   },
-  "when": { "condition": "elesora:item_id", "id": "minecraft:milk_bucket" }
+  "when": { "condition": "elesora:item_id", "id": "elesora:milk_bucket" }
 }

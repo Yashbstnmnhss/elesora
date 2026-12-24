@@ -39,12 +39,14 @@ public final class LiquidBucketInteraction {
     }
 
     public static void useItem(PlayerInteractEvent.RightClickItem event) {
-        if (!(event.getLevel() instanceof ServerLevel level)
-                || !(event.getItemStack().getItem() instanceof BucketItem bucket)) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
         if (FluidServerRuntime.deferOldChain(level)) {
             FluidBucketCompat.useItem(event);
+            return;
+        }
+        if (!(event.getItemStack().getItem() instanceof BucketItem bucket)) {
             return;
         }
         Player player = event.getEntity();
@@ -106,7 +108,7 @@ public final class LiquidBucketInteraction {
             return InteractionResult.PASS;
         }
         if (FluidServerRuntime.deferOldChain(server)) {
-            return held.getItem() instanceof BucketItem
+            return FluidBucketCompat.handles(held)
                     ? FluidBucketCompat.use(server, pos, player, hand, face)
                     : InteractionResult.PASS;
         }

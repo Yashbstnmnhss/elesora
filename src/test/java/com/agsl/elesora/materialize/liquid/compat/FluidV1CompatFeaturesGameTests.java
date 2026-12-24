@@ -9,6 +9,7 @@ import com.agsl.elesora.materialize.liquid.LiquidProbe;
 import com.agsl.elesora.materialize.liquid.ContentCell;
 import com.agsl.elesora.materialize.liquid.ContentField;
 import com.agsl.elesora.materialize.liquid.ContentLedger;
+import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.LiquidAccess;
 import com.agsl.elesora.materialize.liquid.LiquidCarrier;
 import com.agsl.elesora.content.ElesoraComponents;
@@ -16,10 +17,12 @@ import com.agsl.elesora.content.ModItems;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.materialize.liquid.world.CauldronWater;
+import com.agsl.elesora.materialize.liquid.world.FluidDemoScene;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.materialize.liquid.world.FluidWorldMetadata;
 import com.agsl.elesora.materialize.liquid.world.FluidWorldSavedData;
 import com.agsl.elesora.materialize.liquid.world.LiquidGeometry;
+import com.agsl.elesora.materialize.liquid.world.LiquidProjection;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidView;
 import com.agsl.elesora.materialize.liquid.presentation.LiquidViewBuilder;
@@ -1117,6 +1120,208 @@ public final class FluidV1CompatFeaturesGameTests {
             total += VolumeModel.volume(table, content);
         }
         return total;
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void milkBucketPoursAndRefillsV1Ledger(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        CompositionData milk = WaterSpecies.fromItem(
+                ResourceLocation.parse("elesora:milk_bucket"), table);
+        if (table == null || water.empty() || milk.empty()) {
+            helper.fail("milk or water species missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        List<BlockPos> touched = box(pos);
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos blockPos : touched) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(141L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : touched) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 2);
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.MILK_BUCKET.get()));
+            var pour = FluidBucketCompat.use(level, pos, player, InteractionHand.MAIN_HAND,
+                    Direction.UP);
+            FluidContent placed = FluidServerRuntime.cell(level, pos);
+            if (pour != InteractionResult.CONSUME
+                    || player.getMainHandItem().getItem() != Items.BUCKET
+                    || placed.empty()
+                    || !placed.amounts().containsKey(milk)
+                    || !"milk".equals(LiquidProjection.of(table, placed,
+                    LiquidGeometry.fullVolume()).anchorRole())) {
+                helper.fail("milk pour mismatch result=" + pour + " hand="
+                        + player.getMainHandItem() + " cell=" + placed);
+                return;
+            }
+            var view = LiquidViewBuilder.build(table, Map.of(pos, placed), Set.of(water),
+                    water, LiquidGeometry.forLevel(level));
+            if (view.cells().size() != 1
+                    || view.cells().getFirst().layers().isEmpty()
+                    || view.cells().getFirst().layers().getFirst().tint() != 0xFFFFFF
+                    || view.cells().getFirst().tint() != 0xFFFFFF
+                    || FluidRules.get().anchor("milk").tint()
+                    != 0xFFFFFF) {
+                helper.fail("milk view tint mismatch: " + view.cells());
+                return;
+            }
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
+            var fill = FluidBucketCompat.use(level, pos, player, InteractionHand.MAIN_HAND,
+                    Direction.UP);
+            ContentCell carried = player.getMainHandItem()
+                    .get(com.agsl.elesora.content.ElesoraComponents.CONTENT_CELL.get());
+            if (fill != InteractionResult.CONSUME
+                    || player.getMainHandItem().getItem() != ModItems.MILK_BUCKET.get()
+                    || carried == null || carried.empty()
+                    || !carried.moles().containsKey(milk)
+                    || !FluidServerRuntime.cell(level, pos).empty()
+                    || Math.abs(carried.volume() - LiquidGeometry.fullVolume()) > 1.0e-6) {
+                helper.fail("milk fill mismatch result=" + fill + " hand="
+                        + player.getMainHandItem() + " cell=" + carried
+                        + " remaining=" + FluidServerRuntime.cell(level, pos));
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_fluidV1Compat")
+    public static void waterloggedFenceDrainsSidewaysToAirAndConserves(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> touched = new ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    touched.add(center.offset(dx, dy, dz));
+                }
+            }
+        }
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos blockPos : touched) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(143L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : touched) {
+                level.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 2);
+            }
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    level.setBlock(center.offset(dx, -1, dz), Blocks.STONE.defaultBlockState(), 2);
+                }
+            }
+            BlockState fence = Blocks.OAK_FENCE.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, true);
+            level.setBlock(center, fence, 2);
+            double capacity = LiquidGeometry.capacity(level.getBlockState(center), level, center);
+            FluidContent initial = WorldgenWaterBaseline.sourceCell(table, water, 300.0, capacity);
+            FluidServerRuntime.commit(level, Map.of(center, initial));
+            FluidServerRuntime.place(level, center.above(), initial);
+            for (int tick = 0; tick < 40; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            double centerAfter = VolumeModel.volume(table, FluidServerRuntime.cell(level, center));
+            double neighbors = 0.0;
+            for (Direction direction : Direction.Plane.HORIZONTAL) {
+                neighbors += VolumeModel.volume(table,
+                        FluidServerRuntime.cell(level, center.relative(direction)));
+            }
+            double total = snapshotVolume(table, level);
+            if (!(centerAfter < capacity * 0.75) || !(neighbors > 0.05)
+                    || Math.abs(total - capacity * 2.0) > 1.0e-4) {
+                helper.fail("waterlogged fence did not drain sideways: capacity=" + capacity
+                        + " centerAfter=" + centerAfter + " neighbors=" + neighbors
+                        + " total=" + total + " state=" + level.getBlockState(center));
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 40, batch = "serial_fluidV1Compat")
+    public static void vanillaFenceGateIsNotWaterloggableInLedger(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlock(pos, Blocks.OAK_FENCE_GATE.defaultBlockState(), 2);
+        BlockState state = level.getBlockState(pos);
+        double capacity = LiquidGeometry.capacity(state, level, pos);
+        if (state.hasProperty(BlockStateProperties.WATERLOGGED) || capacity > 1.0e-9) {
+            helper.fail("vanilla fence gate must stay dry: state=" + state + " capacity=" + capacity);
+            return;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void fluidDemoSceneShowsThreeFluidsLayersAndLavaWaterCooling(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(5, 1, 5));
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(142L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            FluidDemoScene.Scene scene = FluidDemoScene.build(level, center, table, water);
+            FluidContent layers = FluidServerRuntime.cell(level, scene.layersPos());
+            FluidContent milk = FluidServerRuntime.cell(level, scene.milkPos());
+            FluidContent lava = FluidServerRuntime.cell(level, scene.lavaPos());
+            LiquidView view = LiquidViewBuilder.build(table, Map.of(scene.layersPos(), layers),
+                    Set.of(water), water, LiquidGeometry.forLevel(level));
+            int layerCount = view.cells().isEmpty() ? 0 : view.cells().getFirst().layers().size();
+            BlockState cooled = level.getBlockState(scene.contactHot());
+            if (layers.amounts().size() < 2 || layerCount < 2
+                    || milk.empty() || lava.empty()
+                    || !FluidServerRuntime.cell(level, scene.contactHot()).empty()
+                    || cooled.isAir() || cooled.getBlock() instanceof LiquidBlock
+                    || scene.notes().isEmpty()) {
+                helper.fail("fluid demo scene mismatch layers=" + layers + " layerCount=" + layerCount
+                        + " milk=" + milk + " lava=" + lava + " cooled=" + cooled
+                        + " notes=" + scene.notes());
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+        }
     }
 
     private static List<BlockPos> box(BlockPos center) {

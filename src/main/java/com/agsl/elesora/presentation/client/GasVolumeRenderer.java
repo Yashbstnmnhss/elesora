@@ -6,11 +6,13 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -33,7 +35,7 @@ public final class GasVolumeRenderer {
 
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             return;
         }
         float deltaTicks = event.getPartialTick().getRealtimeDeltaTicks();
@@ -59,7 +61,7 @@ public final class GasVolumeRenderer {
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
-        VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(
+        VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucentEmissive(
                 TextureAtlas.LOCATION_PARTICLES));
         for (GasVolumeState.Cell cell : cells) {
             float alpha = cell.alpha();
@@ -73,7 +75,7 @@ public final class GasVolumeRenderer {
             poseStack.translate(cell.x() + 0.5 + jitterX, cell.y() + 0.5 + jitterY,
                     cell.z() + 0.5 + jitterZ);
             poseStack.mulPose(event.getCamera().rotation());
-            float size = cell.size() * 1.35F;
+            float size = cell.size() * 0.35F;
             int color = cell.color();
             float red = ((color >> 16) & 0xFF) / 255.0F;
             float green = ((color >> 8) & 0xFF) / 255.0F;
@@ -81,14 +83,17 @@ public final class GasVolumeRenderer {
             TextureAtlasSprite sprite = sprites[(int) (hash(cell, 0x1B873) * sprites.length)
                     % sprites.length];
             float ionized = Math.max(0.0F, Math.min(1.0F, cell.ionized()));
+            int light = minecraft.level == null ? LightTexture.FULL_BRIGHT
+                    : LevelRenderer.getLightColor(minecraft.level,
+                    new BlockPos(cell.x(), cell.y(), cell.z()));
             if (ionized > 0.02F) {
                 TextureAtlasSprite glow = blue > red * 1.15F ? soulFlame : flame;
                 float glowSize = size * (0.28F + ionized * 0.22F);
                 float glowAlpha = Math.min(0.7F, alpha * 1.4F + ionized * 0.35F);
                 quad(consumer, poseStack.last(), glow, glowSize, glowAlpha,
-                        0.7F + red * 0.3F, 0.7F + green * 0.3F, 0.7F + blue * 0.3F);
+                        0.7F + red * 0.3F, 0.7F + green * 0.3F, 0.7F + blue * 0.3F, light);
             } else {
-                quad(consumer, poseStack.last(), sprite, size, alpha, red, green, blue);
+                quad(consumer, poseStack.last(), sprite, size, alpha, red, green, blue, light);
             }
             poseStack.popPose();
         }
@@ -98,7 +103,7 @@ public final class GasVolumeRenderer {
 
     private static void quad(VertexConsumer consumer, PoseStack.Pose pose,
                              TextureAtlasSprite sprite, float size, float alpha,
-                             float red, float green, float blue) {
+                             float red, float green, float blue, int light) {
         float min = -size;
         float u0 = sprite.getU0();
         float u1 = sprite.getU1();
@@ -108,25 +113,25 @@ public final class GasVolumeRenderer {
                 .setColor(red, green, blue, alpha)
                 .setUv(u0, v1)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT)
+                .setLight(light)
                 .setNormal(0.0F, 0.0F, 1.0F);
         consumer.addVertex(pose, size, min, 0.0F)
                 .setColor(red, green, blue, alpha)
                 .setUv(u1, v1)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT)
+                .setLight(light)
                 .setNormal(0.0F, 0.0F, 1.0F);
         consumer.addVertex(pose, size, size, 0.0F)
                 .setColor(red, green, blue, alpha)
                 .setUv(u1, v0)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT)
+                .setLight(light)
                 .setNormal(0.0F, 0.0F, 1.0F);
         consumer.addVertex(pose, min, size, 0.0F)
                 .setColor(red, green, blue, alpha)
                 .setUv(u0, v0)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT)
+                .setLight(light)
                 .setNormal(0.0F, 0.0F, 1.0F);
     }
 

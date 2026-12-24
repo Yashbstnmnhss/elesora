@@ -155,7 +155,7 @@ class H1WbRemainderPartsTest {
         assertEquals("milk", view.name());
         JsonObject when = view.predicate().getAsJsonObject();
         assertEquals("elesora:item_id", when.get("condition").getAsString());
-        assertEquals("minecraft:milk_bucket", when.get("id").getAsString());
+        assertEquals("elesora:milk_bucket", when.get("id").getAsString());
 
         ContainerContentSpec content = ContainerContentSpec.decode(json(MILK_CONTENT)).getOrThrow();
         assertEquals(rl("elesora:content/milk"), content.id());

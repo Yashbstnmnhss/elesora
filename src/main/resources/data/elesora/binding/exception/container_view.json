@@ -10,6 +10,7 @@
       { "condition": "elesora:item_id", "id": "minecraft:tropical_fish_bucket" },
       { "condition": "elesora:item_id", "id": "minecraft:salmon_bucket" },
       { "condition": "elesora:item_id", "id": "minecraft:lava_bucket" },
+      { "condition": "elesora:item_id", "id": "elesora:milk_bucket" },
       { "condition": "elesora:item_id", "id": "minecraft:milk_bucket" },
       { "condition": "elesora:item_id", "id": "minecraft:potion" },
       { "condition": "elesora:item_id", "id": "minecraft:splash_potion" },

@@ -77,17 +77,26 @@ public final class LiquidViewBuilder {
                     AqueousView phaseView = AqueousView.of(table, phaseContent, waterLikeSpecies,
                             primaryWater, aqueousRules);
                     layers.add(new LiquidView.Layer(phase.volume(),
-                            phaseView.properties().tint()));
+                            anchorTint(projection.anchorRole(), phaseView.properties().tint())));
                 }
             } else if (projection.volume() > 0.0) {
-                layers.add(new LiquidView.Layer(projection.volume(), properties.tint()));
+                layers.add(new LiquidView.Layer(projection.volume(),
+                        anchorTint(projection.anchorRole(), properties.tint())));
             }
             cells.add(new LiquidView.Cell(pos.asLong(), projection.volume(), projection.fraction(),
                     projection.vanillaLevel(), projection.source(), aqueous.aqueous(),
                     properties.hot(), aqueous.waterLikeFraction(), aqueous.temperature(),
-                    phaseCount, properties.tint(), layers));
+                    phaseCount, anchorTint(projection.anchorRole(), properties.tint()), layers));
         }
         return new LiquidView(cells);
+    }
+
+    private static int anchorTint(String role, int fallback) {
+        if (role == null || "neutral".equals(role) || "hot".equals(role)) {
+            return fallback;
+        }
+        FluidRules.Anchor anchor = FluidRules.get().anchor(role);
+        return anchor == null ? fallback : anchor.tint();
     }
 
     private static final class LiquidEquilibriumCacheHolder {
