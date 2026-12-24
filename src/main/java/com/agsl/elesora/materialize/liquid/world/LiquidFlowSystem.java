@@ -57,11 +57,10 @@ public final class LiquidFlowSystem {
             }
             BlockPos below = pos.below();
             double belowCapacity = geometry.sealed(below) ? 0.0 : geometry.capacity(below);
-            if (belowCapacity > 1.0e-9) {
+            if (belowCapacity > 1.0e-9 && geometry.openFraction(pos, below) > 1.0e-6) {
                 capacities.put(below, belowCapacity);
                 FluidContent belowContent = base.getOrDefault(below, FluidContent.EMPTY);
-                if (geometry.openFraction(pos, below) > 1.0e-6
-                        && VolumeModel.volume(table, belowContent) < belowCapacity - 1.0e-9) {
+                if (VolumeModel.volume(table, belowContent) < belowCapacity - 1.0e-9) {
                     double residual = 0.0;
                     if (!base.getOrDefault(pos.above(), FluidContent.EMPTY).empty()) {
                         residual = Math.min(sourceVolume,
@@ -71,8 +70,8 @@ public final class LiquidFlowSystem {
                     if (request > 1.0e-12) {
                         edges.add(new LiquidFlow.Edge(pos, below, request, true));
                     }
-                    continue;
                 }
+                continue;
             }
             List<BlockPos> sides = new ArrayList<>();
             List<BlockPos> wet = new ArrayList<>();

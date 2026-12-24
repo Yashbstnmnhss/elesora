@@ -351,4 +351,29 @@ class LiquidFlowSystemTest {
         FluidContent baseline = WorldgenWaterBaseline.sourceCell(table, species, 300.0, 1.0);
         assertEquals(1.0, VolumeModel.volume(table, baseline), 1.0e-9);
     }
+
+    @Test
+    void stackedColumnFallsWithoutSplashingSideways() {
+        ElementTable table = table();
+        BlockPos top = new BlockPos(0, 65, 0);
+        BlockPos bottom = top.below();
+        BlockPos drop = bottom.below();
+        LiquidFlowSystem.Geometry geometry = pos -> {
+            if (pos.getY() >= 63 && pos.getY() <= 65 && pos.getX() == 0 && pos.getZ() == 0) {
+                return 1.0;
+            }
+            return pos.getY() < 65 ? 1.0 : 0.0;
+        };
+        Map<BlockPos, FluidContent> state = Map.of(
+                top, volumeContent(table, 1.0),
+                bottom, volumeContent(table, 1.0));
+        state = LiquidFlowSystem.step(table, state, geometry);
+        assertEquals(0.0, VolumeModel.volume(table,
+                state.getOrDefault(top.east(), FluidContent.EMPTY)), 1.0e-9);
+        assertEquals(0.0, VolumeModel.volume(table,
+                state.getOrDefault(top.north(), FluidContent.EMPTY)), 1.0e-9);
+        assertEquals(1.0, VolumeModel.volume(table, state.get(top)), 1.0e-9);
+        assertEquals(0.0625, VolumeModel.volume(table, state.get(bottom)), 1.0e-9);
+        assertEquals(0.9375, VolumeModel.volume(table, state.get(drop)), 1.0e-9);
+    }
 }
