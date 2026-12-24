@@ -50,6 +50,7 @@ public final class LiquidFieldRenderer {
     private static final double WATER_SURFACE =
             LiquidVolume.LEVELS / (double) (LiquidVolume.LEVELS + 1);
     private static final double RENDER_DISTANCE = 256.0;
+    private static final double CLIFF_EPSILON = 0.12;
     private static final Map<BlockState, List<AABB>> VOIDS = new ConcurrentHashMap<>();
     private static int light = LightTexture.FULL_BRIGHT;
     private static TextureAtlasSprite sprite;
@@ -271,7 +272,7 @@ public final class LiquidFieldRenderer {
         LiquidFieldPayload.Cell neighborCell = LiquidFieldState.cellAt(neighbor);
         if (neighborCell != null) {
             double neighborTop = cellSurfaceHeight(level, neighbor, neighborCell);
-            if (neighborTop >= ownTop - 0.002) {
+            if (neighborTop >= ownTop - CLIFF_EPSILON) {
                 return 1;
             }
             bottoms[index] = Math.max(0.0, Math.min(ownTop, neighborTop));
@@ -304,7 +305,9 @@ public final class LiquidFieldRenderer {
             return 1.0;
         }
         BlockState state = level.getBlockState(pos);
-        double capacity = Math.max(1.0e-9, ContentCapacity.of(state, level, pos));
+        double capacity = state.getBlock() instanceof LiquidBlock
+                && !(state.getBlock() instanceof SubstanceLiquidBlock)
+                ? 1.0 : Math.max(1.0e-9, ContentCapacity.of(state, level, pos));
         double display = LiquidFieldState.displayVolume(pos, cell.volume());
         double ratio = Math.max(0.0, Math.min(1.0, display / capacity));
         if (state.hasProperty(BlockStateProperties.WATERLOGGED)
@@ -725,7 +728,7 @@ public final class LiquidFieldRenderer {
         LiquidFieldPayload.Cell cell = LiquidFieldState.cellAt(neighbor);
         if (cell != null) {
             double neighborTop = cellSurfaceHeight(level, neighbor, cell);
-            if (neighborTop >= high - 0.002) {
+            if (neighborTop >= high - CLIFF_EPSILON) {
                 return Double.NaN;
             }
             return Math.max(low, neighborTop - 0.0005);

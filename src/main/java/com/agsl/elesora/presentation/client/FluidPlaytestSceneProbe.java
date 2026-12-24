@@ -60,6 +60,8 @@ public final class FluidPlaytestSceneProbe {
     private static boolean setupStarted;
     private static volatile boolean setupDone;
     private static volatile boolean exited;
+    private static volatile boolean exitRequested;
+    private static volatile boolean disconnectStarted;
     private static volatile BlockPos center;
     private static volatile BlockPos layersPos;
     private static volatile BlockPos stairsPos;
@@ -83,6 +85,8 @@ public final class FluidPlaytestSceneProbe {
     private static volatile BlockPos lavaRingPos;
     private static volatile BlockPos lavaStairTopPos;
     private static volatile BlockPos lavaCoolPos;
+    private static volatile BlockPos lavaSidePos;
+    private static volatile BlockPos lavaFallPos;
     private static int lastLogged = -100;
     private static int readyAt = -1;
     private static boolean bucketPoured;
@@ -101,6 +105,18 @@ public final class FluidPlaytestSceneProbe {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
+        if (exitRequested) {
+            if (!disconnectStarted) {
+                disconnectStarted = true;
+                minecraft.disconnect();
+                return;
+            }
+            if (minecraft.level == null) {
+                Elesora.LOGGER.info("fluid playtest scene: disconnected, exiting");
+                System.exit(0);
+            }
+            return;
+        }
         if (minecraft.level == null || minecraft.player == null) {
             return;
         }
@@ -136,6 +152,8 @@ public final class FluidPlaytestSceneProbe {
             lavaRingPos = center.offset(-8, 8, 8);
             lavaStairTopPos = center.offset(-2, 8, 8);
             lavaCoolPos = center.offset(4, 8, 8);
+            lavaSidePos = center.offset(-8, 8, 12);
+            lavaFallPos = center.offset(4, 16, 12);
             server.execute(() -> setup(server.overworld(), minecraft));
         }
         if (!setupDone) {
@@ -223,6 +241,12 @@ public final class FluidPlaytestSceneProbe {
         } else if (stage < 430) {
             setCamera(minecraft, center.getX() - 2.0, center.getY() + 12.5,
                     center.getZ() + 14.5, 32.0F, 180.0F);
+        } else if (stage < 446) {
+            setCamera(minecraft, lavaSidePos.getX() + 0.5, lavaSidePos.getY() + 2.0,
+                    lavaSidePos.getZ() + 4.5, 18.0F, 180.0F);
+        } else if (stage < 460) {
+            setCamera(minecraft, lavaFallPos.getX() + 5.5, lavaFallPos.getY() - 1.0,
+                    lavaFallPos.getZ() + 0.5, 12.0F, 90.0F);
         }
         if (stage >= 0 && stage <= 80) {
             int at = stage;
@@ -248,6 +272,12 @@ public final class FluidPlaytestSceneProbe {
         }
         if (stage == 405) {
             server.execute(() -> setupLavaFixtures(server.overworld()));
+        }
+        if (stage == 440) {
+            server.execute(() -> setupLavaSidePair(server.overworld()));
+        }
+        if (stage == 446) {
+            server.execute(() -> setupLavaFall(server.overworld()));
         }
         if (stage == 360) {
             server.execute(() -> setupPaneTank(server.overworld()));
@@ -355,20 +385,18 @@ public final class FluidPlaytestSceneProbe {
         } else if (stage == 416) {
             server.execute(() -> logLavaFixtures(server.overworld(), "stage416"));
             capture(minecraft, "fluid_playtest_lava_stairs.png");
+        } else if (stage == 442) {
+            server.execute(() -> logLavaSide(server.overworld(), "stage442"));
+            capture(minecraft, "fluid_playtest_lava_side_pair.png");
+        } else if (stage == 449) {
+            server.execute(() -> logLavaSide(server.overworld(), "stage449"));
+            capture(minecraft, "fluid_playtest_lava_fall.png");
         }
-        if (stage >= 435 && System.getenv("ELESORA_SCENE_EXIT") != null
+        if (stage >= 468 && System.getenv("ELESORA_SCENE_EXIT") != null
                 && PENDING.get() == 0 && !exited) {
             exited = true;
             Elesora.LOGGER.info("fluid playtest scene: exit requested stage={}", stage);
-            Thread exitThread = new Thread(() -> {
-                try {
-                    Thread.sleep(300);
-                } catch (InterruptedException ignored) {
-                }
-                Runtime.getRuntime().halt(0);
-            }, "elesora-probe-exit");
-            exitThread.setDaemon(true);
-            exitThread.start();
+            Runtime.getRuntime().halt(0);
         }
     }
 
@@ -780,6 +808,74 @@ public final class FluidPlaytestSceneProbe {
         Elesora.LOGGER.info("fluid playtest scene: lava fixtures ring={} stairTop={} cool={}",
                 lavaRingPos, lavaStairTopPos, lavaCoolPos);
         logLavaFixtures(level, "setup");
+    }
+
+    private static void setupLavaSidePair(ServerLevel level) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        CompositionData lava = WaterSpecies.fromItem(
+                ResourceLocation.parse("minecraft:lava_bucket"), table);
+        if (lava.empty()) {
+            return;
+        }
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                BlockPos floor = lavaSidePos.offset(dx, -1, dz);
+                BlockPos cell = lavaSidePos.offset(dx, 0, dz);
+                level.setBlock(floor, Blocks.STONE.defaultBlockState(), 2);
+                boolean edge = Math.abs(dx) == 2 || Math.abs(dz) == 2;
+                level.setBlock(cell, edge ? Blocks.BARRIER.defaultBlockState()
+                        : Blocks.AIR.defaultBlockState(), 2);
+                level.setBlock(cell.above(), Blocks.AIR.defaultBlockState(), 2);
+            }
+        }
+        FluidServerRuntime.commit(level, Map.of(
+                lavaSidePos, WorldgenWaterBaseline.sourceCell(table, lava, 1300.0, 0.95),
+                lavaSidePos.east(), WorldgenWaterBaseline.sourceCell(table, lava, 1300.0, 0.75)));
+    }
+
+    private static void setupLavaFall(ServerLevel level) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        CompositionData lava = WaterSpecies.fromItem(
+                ResourceLocation.parse("minecraft:lava_bucket"), table);
+        if (lava.empty()) {
+            return;
+        }
+        Map<BlockPos, FluidContent> cells = new TreeMap<>();
+        for (int dy = 0; dy <= 2; dy++) {
+            BlockPos pos = lavaFallPos.below(dy);
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            cells.put(pos, WorldgenWaterBaseline.sourceCell(table, lava, 1300.0,
+                    LiquidGeometry.fullVolume()));
+        }
+        for (int dy = 3; dy <= 8; dy++) {
+            level.setBlock(lavaFallPos.below(dy), Blocks.AIR.defaultBlockState(), 2);
+        }
+        FluidServerRuntime.commit(level, cells);
+    }
+
+    private static void logLavaSide(ServerLevel level, String stage) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        double pairA = VolumeModel.volume(table, FluidServerRuntime.cell(level, lavaSidePos));
+        double pairB = VolumeModel.volume(table, FluidServerRuntime.cell(level, lavaSidePos.east()));
+        StringBuilder fall = new StringBuilder();
+        for (int dy = 0; dy <= 6; dy++) {
+            if (dy > 0) {
+                fall.append(',');
+            }
+            fall.append(String.format("%.3f", VolumeModel.volume(table,
+                    FluidServerRuntime.cell(level, lavaFallPos.below(dy)))));
+        }
+        Elesora.LOGGER.info("fluid playtest scene: lavaSide stage={} pairA={} pairB={} fall=[{}]",
+                stage, pairA, pairB, fall);
     }
 
     private static void logLavaFixtures(ServerLevel level, String stage) {
