@@ -41,11 +41,14 @@ class LiquidFieldRendererSourceTest {
                 "the upper layer of a free stack must derive interface rims");
         assertTrue(text.contains("List<Integer> rims = uppermost ? rims(stacked, index, cellVolume)"),
                 "the upper layer of a contained stack must derive interface rims");
-        assertTrue(text.contains("block/water_still"),
+        String uv = Files.readString(Path.of(
+                "src/main/java/com/agsl/elesora/presentation/client/FluidTextureUv.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(uv.contains("block/water_still"),
                 "water cells must use the vanilla water sprite");
         assertTrue(text.contains("LiquidVolume.renderSurfaceHeight(displayVolume)"),
                 "water height must use the smoothed continuous surface contract");
-        assertTrue(text.contains("LiquidVolume.renderSurfaceHeight(display)"),
+        assertTrue(text.contains("LiquidVolume.renderSurfaceHeight(ratio)"),
                 "neighbor clipping must use the same smoothed continuous surface height");
         assertTrue(text.contains("LiquidFieldState.displayVolume(pos, cell.volume())"),
                 "render heights must interpolate payload volumes smoothly");

@@ -40,6 +40,7 @@ import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -90,6 +91,10 @@ public final class FluidPlaytestSceneProbe {
     private static volatile BlockPos lavaCoolPos;
     private static volatile BlockPos lavaSidePos;
     private static volatile BlockPos lavaFallPos;
+    private static volatile BlockPos seamPos;
+    private static volatile BlockPos lavaSlowPos;
+    private static volatile BlockPos trenchPos;
+    private static volatile BlockPos stairClickPos;
     private static int lastLogged = -100;
     private static int readyAt = -1;
     private static boolean bucketPoured;
@@ -145,6 +150,10 @@ public final class FluidPlaytestSceneProbe {
             lavaCoolPos = center.offset(4, 8, 8);
             lavaSidePos = center.offset(-8, 8, 12);
             lavaFallPos = center.offset(4, 16, 12);
+            seamPos = center.offset(-8, 12, -2);
+            lavaSlowPos = center.offset(0, 12, -3);
+            trenchPos = center.offset(-4, 12, 4);
+            stairClickPos = center.offset(5, 12, 4);
             server.execute(() -> setup(server.overworld(), minecraft));
         }
         if (!setupDone) {
@@ -238,6 +247,102 @@ public final class FluidPlaytestSceneProbe {
         } else if (stage < 460) {
             setCamera(minecraft, lavaFallPos.getX() + 5.5, lavaFallPos.getY() - 1.0,
                     lavaFallPos.getZ() + 0.5, 12.0F, 90.0F);
+        } else if (stage < 467) {
+            setCamera(minecraft, seamPos.getX() + 1.5, seamPos.getY() + 2.2,
+                    seamPos.getZ() + 5.5, 22.0F, 180.0F);
+        } else if (stage < 475) {
+            setCamera(minecraft, seamPos.getX() + 1.5, seamPos.getY() + 4.5,
+                    seamPos.getZ() + 4.5, 58.0F, 180.0F);
+        } else if (stage < 496) {
+            setCamera(minecraft, lavaSlowPos.getX() + 3.0, lavaSlowPos.getY() + 4.0,
+                    lavaSlowPos.getZ() + 4.5, 32.0F, 180.0F);
+        } else if (stage < 543) {
+            setCamera(minecraft, trenchPos.getX() + 0.5, trenchPos.getY() + 5.0,
+                    trenchPos.getZ() + 6.5, 38.0F, 180.0F);
+        } else if (stage < 594) {
+            setCamera(minecraft, stairClickPos.getX() + 0.5, stairClickPos.getY() + 4.5,
+                    stairClickPos.getZ() + 5.5, 35.0F, 180.0F);
+        }
+        if (stage == 460) {
+            server.execute(() -> setupSeam(server.overworld()));
+        }
+        if (stage == 465) {
+            server.execute(() -> logSeam(server.overworld(), "stage465"));
+            capture(minecraft, "fluid_playtest_seam_front.png");
+        }
+        if (stage == 468) {
+            server.execute(() -> setupLavaSlow(server.overworld()));
+        }
+        if (stage == 471) {
+            server.execute(() -> logSeam(server.overworld(), "stage471"));
+            capture(minecraft, "fluid_playtest_seam_top.png");
+        }
+        if (stage == 472 || stage == 480 || stage == 488 || stage == 494) {
+            int at = stage - 468;
+            server.execute(() -> logLavaSlow(server.overworld(), at));
+        }
+        if (stage == 478) {
+            capture(minecraft, "fluid_playtest_lava_slow_early.png");
+        }
+        if (stage == 488) {
+            capture(minecraft, "fluid_playtest_lava_slow_late.png");
+        }
+        if (stage == 494) {
+            capture(minecraft, "fluid_playtest_lava_slow_end.png");
+        }
+        if (stage == 496) {
+            server.execute(() -> setupTrench(server.overworld()));
+        }
+        if (stage == 499) {
+            server.execute(() -> pourTrench(server.overworld(), server));
+        }
+        if (stage == 499 || stage == 503 || stage == 507 || stage == 513
+                || stage == 521 || stage == 531 || stage == 541) {
+            int at = stage - 499;
+            server.execute(() -> logTrench(server.overworld(), at));
+        }
+        if (stage == 500) {
+            capture(minecraft, "fluid_playtest_trench_01.png");
+        } else if (stage == 502) {
+            capture(minecraft, "fluid_playtest_trench_03.png");
+        } else if (stage == 504) {
+            capture(minecraft, "fluid_playtest_trench_05.png");
+        } else if (stage == 506) {
+            capture(minecraft, "fluid_playtest_trench_07.png");
+        } else if (stage == 510) {
+            capture(minecraft, "fluid_playtest_trench_11.png");
+        } else if (stage == 516) {
+            capture(minecraft, "fluid_playtest_trench_17.png");
+        } else if (stage == 526) {
+            capture(minecraft, "fluid_playtest_trench_27.png");
+        } else if (stage == 540) {
+            capture(minecraft, "fluid_playtest_trench_41.png");
+        }
+        if (stage == 543) {
+            server.execute(() -> setupStairClick(server.overworld()));
+        }
+        if (stage == 546) {
+            capture(minecraft, "fluid_playtest_stair_click_before.png");
+        }
+        if (stage == 547) {
+            server.execute(() -> pourStairClick(server.overworld(), server));
+        }
+        if (stage >= 548 && stage <= 590 && (stage - 548) % 3 == 0) {
+            int at = stage - 548;
+            server.execute(() -> logStairClick(server.overworld(), at));
+        }
+        if (stage == 549) {
+            capture(minecraft, "fluid_playtest_stair_click_02.png");
+        } else if (stage == 551) {
+            capture(minecraft, "fluid_playtest_stair_click_04.png");
+        } else if (stage == 555) {
+            capture(minecraft, "fluid_playtest_stair_click_08.png");
+        } else if (stage == 561) {
+            capture(minecraft, "fluid_playtest_stair_click_14.png");
+        } else if (stage == 573) {
+            capture(minecraft, "fluid_playtest_stair_click_26.png");
+        } else if (stage == 590) {
+            capture(minecraft, "fluid_playtest_stair_click_43.png");
         }
         if (stage >= 0 && stage <= 80) {
             int at = stage;
@@ -383,7 +488,7 @@ public final class FluidPlaytestSceneProbe {
             server.execute(() -> logLavaSide(server.overworld(), "stage449"));
             capture(minecraft, "fluid_playtest_lava_fall.png");
         }
-        if (stage >= 468 && System.getenv("ELESORA_SCENE_EXIT") != null
+        if (stage >= 594 && System.getenv("ELESORA_SCENE_EXIT") != null
                 && PENDING.get() == 0 && !exited && !chunkCheckPending) {
             int unready = chunkUnready;
             if (unready == 0) {
@@ -1134,6 +1239,324 @@ public final class FluidPlaytestSceneProbe {
             return stack.getItem() == Items.WATER_BUCKET ? LiquidGeometry.fullVolume() : 0.0;
         }
         return VolumeModel.volume(table, new FluidContent(cell.moles(), cell.temperature()));
+    }
+
+    private static FluidContent waterSource(ElementTable table, CompositionData water, double volume) {
+        return WorldgenWaterBaseline.sourceCell(table, water, 300.0, volume);
+    }
+
+    private static void setupSeam(ServerLevel level) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        CompositionData water = WaterSpecies.fromRules();
+        if (water.empty()) {
+            return;
+        }
+        BlockPos origin = seamPos;
+        for (int x = -1; x <= 4; x++) {
+            for (int z = -1; z <= 3; z++) {
+                level.setBlock(origin.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2);
+                for (int dy = 0; dy <= 2; dy++) {
+                    level.setBlock(origin.offset(x, dy, z), Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        for (int x = -1; x <= 4; x++) {
+            level.setBlock(origin.offset(x, 0, -1), Blocks.BARRIER.defaultBlockState(), 2);
+            level.setBlock(origin.offset(x, 0, 3), Blocks.BARRIER.defaultBlockState(), 2);
+        }
+        for (int z = -1; z <= 3; z++) {
+            level.setBlock(origin.offset(-1, 0, z), Blocks.BARRIER.defaultBlockState(), 2);
+            level.setBlock(origin.offset(4, 0, z), Blocks.BARRIER.defaultBlockState(), 2);
+        }
+        for (int x = 0; x <= 3; x++) {
+            level.setBlock(origin.offset(x, 0, 1), Blocks.BARRIER.defaultBlockState(), 2);
+        }
+        BlockPos a0 = origin;
+        BlockPos a1 = origin.east();
+        BlockPos a2 = origin.east(2);
+        BlockPos a3 = origin.east(3);
+        BlockPos b0 = origin.south(2);
+        BlockPos b1 = b0.east();
+        BlockPos b2 = b0.east(2);
+        BlockPos b3 = b0.east(3);
+        level.setBlock(a1, Blocks.OAK_SLAB.defaultBlockState()
+                .setValue(SlabBlock.TYPE, SlabType.BOTTOM)
+                .setValue(BlockStateProperties.WATERLOGGED, true), 2);
+        level.setBlock(a2, Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, Direction.EAST)
+                .setValue(BlockStateProperties.WATERLOGGED, true), 2);
+        level.setBlock(a3, Blocks.OAK_FENCE.defaultBlockState()
+                .setValue(BlockStateProperties.WATERLOGGED, true), 2);
+        level.setBlock(b1, Blocks.OAK_SLAB.defaultBlockState()
+                .setValue(SlabBlock.TYPE, SlabType.TOP)
+                .setValue(BlockStateProperties.WATERLOGGED, true), 2);
+        level.setBlock(b2, Blocks.OAK_FENCE.defaultBlockState()
+                .setValue(BlockStateProperties.WATERLOGGED, true), 2);
+        level.setBlock(b3, Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, Direction.WEST)
+                .setValue(BlockStateProperties.HALF, Half.TOP)
+                .setValue(BlockStateProperties.WATERLOGGED, true), 2);
+        Map<BlockPos, FluidContent> cells = new TreeMap<>();
+        cells.put(a0, waterSource(table, water, 0.70));
+        double capA1 = LiquidGeometry.capacity(level.getBlockState(a1), level, a1);
+        cells.put(a1, waterSource(table, water, capA1 * 0.40));
+        double capA2 = LiquidGeometry.capacity(level.getBlockState(a2), level, a2);
+        cells.put(a2, waterSource(table, water, capA2 * 0.40));
+        double capA3 = LiquidGeometry.capacity(level.getBlockState(a3), level, a3);
+        cells.put(a3, waterSource(table, water, capA3 * 0.70));
+        cells.put(b0, waterSource(table, water, 0.35));
+        double capB1 = LiquidGeometry.capacity(level.getBlockState(b1), level, b1);
+        cells.put(b1, waterSource(table, water, capB1 * 0.70));
+        double capB2 = LiquidGeometry.capacity(level.getBlockState(b2), level, b2);
+        cells.put(b2, waterSource(table, water, capB2 * 0.35));
+        double capB3 = LiquidGeometry.capacity(level.getBlockState(b3), level, b3);
+        cells.put(b3, waterSource(table, water, capB3 * 0.70));
+        FluidServerRuntime.commit(level, cells);
+        Elesora.LOGGER.info("fluid playtest scene: seam setup origin={} caps=[1.000, {}, {}, {}, 1.000, {}, {}, {}]",
+                origin, capA1, capA2, capA3, capB1, capB2, capB3);
+        logSeam(level, "setup");
+    }
+
+    private static void logSeam(ServerLevel level, String stage) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        BlockPos origin = seamPos;
+        BlockPos[] positions = {
+                origin, origin.east(), origin.east(2), origin.east(3),
+                origin.south(2), origin.south(2).east(), origin.south(2).east(2),
+                origin.south(2).east(3)
+        };
+        StringBuilder line = new StringBuilder();
+        for (int index = 0; index < positions.length; index++) {
+            BlockPos pos = positions[index];
+            BlockState state = level.getBlockState(pos);
+            double volume = VolumeModel.volume(table, FluidServerRuntime.cell(level, pos));
+            double capacity = LiquidGeometry.capacity(state, level, pos);
+            double head = LiquidGeometry.surfaceElevation(state, level, pos, volume,
+                    Math.max(1.0e-9, capacity), 1.0);
+            LiquidFieldPayload.Cell client = LiquidFieldState.cellAt(pos);
+            if (index > 0) {
+                line.append(" | ");
+            }
+            line.append(index).append(":vol=").append(String.format("%.3f", volume))
+                    .append(",cap=").append(String.format("%.3f", capacity))
+                    .append(",head=").append(String.format("%.3f", head))
+                    .append(",client=").append(client == null ? "none"
+                            : String.format("%.3f", client.volume()))
+                    .append(",state=").append(state.getBlock());
+        }
+        Elesora.LOGGER.info("fluid playtest scene: seam {} cells=[{}]", stage, line);
+    }
+
+    private static void setupLavaSlow(ServerLevel level) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        CompositionData lava = WaterSpecies.fromItem(
+                ResourceLocation.parse("minecraft:lava_bucket"), table);
+        if (lava.empty()) {
+            return;
+        }
+        BlockPos origin = lavaSlowPos;
+        for (int x = -1; x <= 7; x++) {
+            for (int z = -1; z <= 1; z++) {
+                level.setBlock(origin.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2);
+                for (int dy = 0; dy <= 2; dy++) {
+                    level.setBlock(origin.offset(x, dy, z), Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        for (int x = -1; x <= 7; x++) {
+            for (int dy = 0; dy <= 2; dy++) {
+                level.setBlock(origin.offset(x, dy, -1), Blocks.BARRIER.defaultBlockState(), 2);
+                level.setBlock(origin.offset(x, dy, 1), Blocks.BARRIER.defaultBlockState(), 2);
+            }
+        }
+        for (int z = -1; z <= 1; z++) {
+            for (int dy = 0; dy <= 2; dy++) {
+                level.setBlock(origin.offset(-1, dy, z), Blocks.BARRIER.defaultBlockState(), 2);
+                level.setBlock(origin.offset(7, dy, z), Blocks.BARRIER.defaultBlockState(), 2);
+            }
+        }
+        FluidServerRuntime.commit(level, Map.of(origin,
+                WorldgenWaterBaseline.sourceCell(table, lava, 1300.0,
+                        LiquidGeometry.fullVolume())));
+        logLavaSlow(level, 0);
+    }
+
+    private static void logLavaSlow(ServerLevel level, int tick) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        StringBuilder line = new StringBuilder();
+        double total = 0.0;
+        int front = -1;
+        for (int x = 0; x <= 6; x++) {
+            double volume = VolumeModel.volume(table,
+                    FluidServerRuntime.cell(level, lavaSlowPos.east(x)));
+            total += volume;
+            if (volume > 1.0e-6) {
+                front = x;
+            }
+            if (x > 0) {
+                line.append(',');
+            }
+            line.append(String.format("%.3f", volume));
+        }
+        Elesora.LOGGER.info("fluid playtest scene: lavaSlow tick={} front={} total={} cells=[{}]",
+                tick, front, total, line);
+    }
+
+    private static void setupTrench(ServerLevel level) {
+        BlockPos origin = trenchPos;
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) {
+                level.setBlock(origin.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2);
+                for (int dy = 0; dy <= 3; dy++) {
+                    level.setBlock(origin.offset(x, dy, z), Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        for (int dy = 0; dy <= 2; dy++) {
+            for (int x = -4; x <= 4; x++) {
+                level.setBlock(origin.offset(x, dy, -4), Blocks.BARRIER.defaultBlockState(), 2);
+                level.setBlock(origin.offset(x, dy, 4), Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            for (int z = -4; z <= 4; z++) {
+                level.setBlock(origin.offset(-4, dy, z), Blocks.BARRIER.defaultBlockState(), 2);
+                level.setBlock(origin.offset(4, dy, z), Blocks.BARRIER.defaultBlockState(), 2);
+            }
+        }
+        for (int dy = 0; dy <= 1; dy++) {
+            level.setBlock(origin.offset(-1, dy, -1), Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            level.setBlock(origin.offset(0, dy, -1), Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            level.setBlock(origin.offset(1, dy, -1), Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            for (int z = 0; z <= 1; z++) {
+                level.setBlock(origin.offset(-1, dy, z), Blocks.OAK_PLANKS.defaultBlockState(), 2);
+                level.setBlock(origin.offset(1, dy, z), Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            }
+        }
+        Elesora.LOGGER.info("fluid playtest scene: trench setup origin={}", origin);
+    }
+
+    private static void pourTrench(ServerLevel level, MinecraftServer server) {
+        if (server.getPlayerList().getPlayers().isEmpty()) {
+            return;
+        }
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        player.setGameMode(GameType.SURVIVAL);
+        player.setInvulnerable(true);
+        player.setHealth(player.getMaxHealth());
+        player.getFoodData().setFoodLevel(20);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+        var result = FluidBucketCompat.use(level, trenchPos, player, InteractionHand.MAIN_HAND,
+                Direction.UP);
+        Elesora.LOGGER.info("fluid playtest scene: trench pour result={} held={}",
+                result, player.getItemInHand(InteractionHand.MAIN_HAND).getItem());
+        logTrench(level, 0);
+    }
+
+    private static void logTrench(ServerLevel level, int tick) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        BlockPos origin = trenchPos;
+        double center = VolumeModel.volume(table, FluidServerRuntime.cell(level, origin));
+        double gap = VolumeModel.volume(table, FluidServerRuntime.cell(level, origin.south()));
+        double front = VolumeModel.volume(table,
+                FluidServerRuntime.cell(level, origin.south(2)));
+        double total = 0.0;
+        int cells = 0;
+        for (int x = -3; x <= 3; x++) {
+            for (int z = -3; z <= 3; z++) {
+                double volume = VolumeModel.volume(table,
+                        FluidServerRuntime.cell(level, origin.offset(x, 0, z)));
+                total += volume;
+                if (volume > 1.0e-9) {
+                    cells++;
+                }
+            }
+        }
+        Elesora.LOGGER.info("fluid playtest scene: trench tick={} center={} gap={} front={} total={} cells={}",
+                tick, center, gap, front, total, cells);
+    }
+
+    private static void setupStairClick(ServerLevel level) {
+        BlockPos origin = stairClickPos;
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) {
+                level.setBlock(origin.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2);
+                for (int dy = 0; dy <= 3; dy++) {
+                    level.setBlock(origin.offset(x, dy, z), Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        for (int dy = 0; dy <= 2; dy++) {
+            for (int x = -4; x <= 4; x++) {
+                level.setBlock(origin.offset(x, dy, -4), Blocks.BARRIER.defaultBlockState(), 2);
+                level.setBlock(origin.offset(x, dy, 4), Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            for (int z = -4; z <= 4; z++) {
+                level.setBlock(origin.offset(-4, dy, z), Blocks.BARRIER.defaultBlockState(), 2);
+                level.setBlock(origin.offset(4, dy, z), Blocks.BARRIER.defaultBlockState(), 2);
+            }
+        }
+        level.setBlock(origin, Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, Direction.EAST), 2);
+        Elesora.LOGGER.info("fluid playtest scene: stairClick setup origin={}", origin);
+    }
+
+    private static void pourStairClick(ServerLevel level, MinecraftServer server) {
+        if (server.getPlayerList().getPlayers().isEmpty()) {
+            return;
+        }
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        player.setGameMode(GameType.SURVIVAL);
+        player.setInvulnerable(true);
+        player.setHealth(player.getMaxHealth());
+        player.getFoodData().setFoodLevel(20);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+        var result = FluidBucketCompat.use(level, stairClickPos, player,
+                InteractionHand.MAIN_HAND, Direction.UP, stairClickPos.getY() + 0.95);
+        Elesora.LOGGER.info("fluid playtest scene: stairClick pour result={} held={}",
+                result, player.getItemInHand(InteractionHand.MAIN_HAND).getItem());
+        logStairClick(level, 0);
+    }
+
+    private static void logStairClick(ServerLevel level, int tick) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        BlockPos origin = stairClickPos;
+        double inside = VolumeModel.volume(table, FluidServerRuntime.cell(level, origin));
+        double above = VolumeModel.volume(table, FluidServerRuntime.cell(level, origin.above()));
+        double total = 0.0;
+        int cells = 0;
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                for (int dy = 0; dy <= 2; dy++) {
+                    double volume = VolumeModel.volume(table,
+                            FluidServerRuntime.cell(level, origin.offset(x, dy, z)));
+                    total += volume;
+                    if (volume > 1.0e-9) {
+                        cells++;
+                    }
+                }
+            }
+        }
+        LiquidFieldPayload.Cell clientAbove = LiquidFieldState.cellAt(origin.above());
+        Elesora.LOGGER.info("fluid playtest scene: stairClick tick={} inside={} above={} total={} cells={} clientAbove={}",
+                tick, inside, above, total, cells,
+                clientAbove == null ? "none" : clientAbove.volume());
     }
 
     private static void logAll(ServerLevel level, String stage) {
