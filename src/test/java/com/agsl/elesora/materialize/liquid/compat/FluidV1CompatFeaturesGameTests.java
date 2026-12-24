@@ -48,6 +48,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -1112,6 +1113,119 @@ public final class FluidV1CompatFeaturesGameTests {
             return 0.0;
         }
         return VolumeModel.volume(table, new FluidContent(cell.moles(), cell.temperature()));
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 140, batch = "serial_fluidV1Compat")
+    public static void oakStairTroughDrainsOnlyThroughFrontGap(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> touched = new ArrayList<>();
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dy = -1; dy <= 2; dy++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    touched.add(origin.offset(dx, dy, dz));
+                }
+            }
+        }
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos blockPos : touched) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(152L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : touched) {
+                level.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 2);
+            }
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    level.setBlock(origin.offset(dx, -1, dz), Blocks.STONE.defaultBlockState(), 2);
+                }
+            }
+            for (int dy = 0; dy <= 1; dy++) {
+                for (int dx = -3; dx <= 3; dx++) {
+                    level.setBlock(origin.offset(dx, dy, -3), Blocks.BARRIER.defaultBlockState(), 2);
+                    level.setBlock(origin.offset(dx, dy, 3), Blocks.BARRIER.defaultBlockState(), 2);
+                }
+                for (int dz = -3; dz <= 3; dz++) {
+                    level.setBlock(origin.offset(-3, dy, dz), Blocks.BARRIER.defaultBlockState(), 2);
+                    level.setBlock(origin.offset(3, dy, dz), Blocks.BARRIER.defaultBlockState(), 2);
+                }
+            }
+            for (int dx = -1; dx <= 1; dx++) {
+                level.setBlock(origin.offset(dx, 0, -1), Blocks.OAK_STAIRS.defaultBlockState()
+                        .setValue(StairBlock.FACING, Direction.SOUTH), 2);
+            }
+            for (int dz = 0; dz <= 1; dz++) {
+                level.setBlock(origin.offset(-1, 0, dz), Blocks.OAK_STAIRS.defaultBlockState()
+                        .setValue(StairBlock.FACING, Direction.EAST), 2);
+                level.setBlock(origin.offset(1, 0, dz), Blocks.OAK_STAIRS.defaultBlockState()
+                        .setValue(StairBlock.FACING, Direction.WEST), 2);
+            }
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+            var result = FluidBucketCompat.use(level, origin, player, InteractionHand.MAIN_HAND,
+                    Direction.UP);
+            for (int tick = 0; tick < 60; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            List<BlockPos> walls = List.of(
+                    origin.offset(-1, 0, -1), origin.offset(0, 0, -1),
+                    origin.offset(1, 0, -1), origin.offset(-1, 0, 0),
+                    origin.offset(1, 0, 0), origin.offset(-1, 0, 1),
+                    origin.offset(1, 0, 1));
+            for (BlockPos wall : walls) {
+                BlockState state = level.getBlockState(wall);
+                double volume = VolumeModel.volume(table, FluidServerRuntime.cell(level, wall));
+                if (!(state.getBlock() instanceof StairBlock)
+                        || state.getValue(BlockStateProperties.WATERLOGGED)
+                        || volume > 1.0e-6) {
+                    helper.fail("trough wall leaked or waterlogged at " + wall + " state=" + state
+                            + " volume=" + volume);
+                    return;
+                }
+            }
+            List<BlockPos> dryOuter = List.of(
+                    origin.offset(-2, 0, -2), origin.offset(0, 0, -2),
+                    origin.offset(2, 0, -2), origin.offset(-2, 0, 0),
+                    origin.offset(2, 0, 0), origin.offset(-2, 0, 1),
+                    origin.offset(2, 0, 1));
+            for (BlockPos pos : dryOuter) {
+                double volume = VolumeModel.volume(table, FluidServerRuntime.cell(level, pos));
+                if (volume > 1.0e-6) {
+                    helper.fail("water leaked outside stair wall at " + pos + " volume=" + volume);
+                    return;
+                }
+            }
+            double center = VolumeModel.volume(table, FluidServerRuntime.cell(level, origin));
+            double gap = VolumeModel.volume(table,
+                    FluidServerRuntime.cell(level, origin.south()));
+            double front = VolumeModel.volume(table,
+                    FluidServerRuntime.cell(level, origin.south(2)));
+            double total = snapshotVolume(table, level);
+            if (result != InteractionResult.CONSUME || center < 0.05 || gap < 0.05
+                    || front < 0.05 || Math.abs(total - 1.0) > 0.02) {
+                helper.fail("trough front overflow mismatch result=" + result
+                        + " center=" + center + " gap=" + gap + " front=" + front
+                        + " total=" + total);
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
     }
 
     private static double snapshotVolume(ElementTable table, ServerLevel level) {

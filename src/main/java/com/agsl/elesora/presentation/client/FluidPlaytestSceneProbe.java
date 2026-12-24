@@ -249,9 +249,12 @@ public final class FluidPlaytestSceneProbe {
         } else if (stage < 460) {
             setCamera(minecraft, lavaFallPos.getX() + 5.5, lavaFallPos.getY() - 1.0,
                     lavaFallPos.getZ() + 0.5, 12.0F, 90.0F);
-        } else if (stage < 467) {
+        } else if (stage < 464) {
             setCamera(minecraft, seamPos.getX() + 1.5, seamPos.getY() + 2.2,
                     seamPos.getZ() + 5.5, 22.0F, 180.0F);
+        } else if (stage < 468) {
+            setCamera(minecraft, seamPos.getX() + 6.0, seamPos.getY() + 3.0,
+                    seamPos.getZ() + 1.0, 24.0F, 90.0F);
         } else if (stage < 475) {
             setCamera(minecraft, seamPos.getX() + 1.5, seamPos.getY() + 4.5,
                     seamPos.getZ() + 4.5, 58.0F, 180.0F);
@@ -271,9 +274,13 @@ public final class FluidPlaytestSceneProbe {
         if (stage == 460) {
             server.execute(() -> setupSeam(server.overworld()));
         }
-        if (stage == 465) {
-            server.execute(() -> logSeam(server.overworld(), "stage465"));
+        if (stage == 463) {
+            server.execute(() -> logSeam(server.overworld(), "stage463"));
             capture(minecraft, "fluid_playtest_seam_front.png");
+        }
+        if (stage == 467) {
+            server.execute(() -> logSeam(server.overworld(), "stage467"));
+            capture(minecraft, "fluid_playtest_seam_side.png");
         }
         if (stage == 468) {
             server.execute(() -> setupLavaSlow(server.overworld()));
