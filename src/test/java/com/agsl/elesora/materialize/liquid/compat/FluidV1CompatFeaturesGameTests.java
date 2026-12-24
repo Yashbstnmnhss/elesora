@@ -35,6 +35,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.item.BucketItem;
@@ -43,6 +44,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -50,6 +52,8 @@ import net.minecraft.world.level.block.BubbleColumnBlock;
 import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.PointedDripstoneBlock;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.properties.DripstoneThickness;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -783,7 +787,7 @@ public final class FluidV1CompatFeaturesGameTests {
                         FluidServerRuntime.cell(level, pos.relative(direction)));
             }
             double total = VolumeModel.volume(table, targetAfter) + spilled;
-            if (result != net.minecraft.world.InteractionResult.CONSUME
+            if (result != InteractionResult.CONSUME
                     || player.getMainHandItem().getItem() != Items.BUCKET
                     || Math.abs(total - 2.0) > 1.0e-6) {
                 helper.fail("pour on full surface did not spill conservatively result=" + result
@@ -879,6 +883,240 @@ public final class FluidV1CompatFeaturesGameTests {
             return;
         }
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_fluidV1Compat")
+    public static void waterloggedStairsDrainsToAirNeighboursConservatively(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> touched = new ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    touched.add(center.offset(dx, dy, dz));
+                }
+            }
+        }
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos blockPos : touched) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(138L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : touched) {
+                level.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 2);
+            }
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    level.setBlock(center.offset(dx, -1, dz), Blocks.STONE.defaultBlockState(), 2);
+                }
+            }
+            BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, true);
+            level.setBlock(center, stairs, 2);
+            double capacity = LiquidGeometry.capacity(level.getBlockState(center), level, center);
+            FluidContent initial = WorldgenWaterBaseline.sourceCell(table, water, 300.0, capacity);
+            FluidServerRuntime.commit(level, Map.of(center, initial));
+            for (int tick = 0; tick < 30; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            double centerAfter = VolumeModel.volume(table, FluidServerRuntime.cell(level, center));
+            double total = snapshotVolume(table, level);
+            if (!(centerAfter < capacity - 1.0e-3) || total < capacity - 1.0e-5) {
+                helper.fail("stairs did not drain: capacity=" + capacity
+                        + " centerAfter=" + centerAfter + " total=" + total
+                        + " state=" + level.getBlockState(center));
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_fluidV1Compat")
+    public static void basinDrainsSidewaysIntoLateralHole(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(2, 1, 2));
+        List<BlockPos> touched = new ArrayList<>();
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    touched.add(center.offset(dx, dy, dz));
+                }
+            }
+        }
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos blockPos : touched) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(139L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : touched) {
+                level.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 2);
+            }
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    BlockPos floor = center.offset(dx, -1, dz);
+                    if (dx == 0 && dz == 0) {
+                        continue;
+                    }
+                    level.setBlock(floor, Blocks.STONE.defaultBlockState(), 2);
+                }
+            }
+            FluidContent initial = WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                    LiquidGeometry.fullVolume());
+            BlockPos source = center.east(2);
+            FluidServerRuntime.commit(level, Map.of(source, initial));
+            for (int tick = 0; tick < 40; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            double below = VolumeModel.volume(table, FluidServerRuntime.cell(level, center.below()));
+            double sourceAfter = VolumeModel.volume(table, FluidServerRuntime.cell(level, source));
+            if (!(below > 1.0e-3) || !(sourceAfter < VolumeModel.volume(table, initial) - 1.0e-3)) {
+                StringBuilder cells = new StringBuilder();
+                for (var entry : FluidServerRuntime.snapshot(level).entrySet()) {
+                    if (Math.abs(entry.getKey().getX() - center.getX()) <= 3
+                            && Math.abs(entry.getKey().getZ() - center.getZ()) <= 3
+                            && Math.abs(entry.getKey().getY() - center.getY()) <= 2) {
+                        cells.append(entry.getKey().subtract(center)).append("=")
+                                .append(VolumeModel.volume(table, entry.getValue())).append(" ");
+                    }
+                }
+                helper.fail("water did not drain sideways into hole: below=" + below
+                        + " sourceAfter=" + sourceAfter
+                        + " stateBelow=" + level.getBlockState(center.below())
+                        + " stateSource=" + level.getBlockState(source)
+                        + " cells=" + cells);
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 120, batch = "serial_fluidV1Compat")
+    public static void bottomSlabPourAndPickupConservesWaterAndBucket(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> touched = new ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    touched.add(center.offset(dx, dy, dz));
+                }
+            }
+        }
+        List<BlockState> originals = new ArrayList<>(touched.size());
+        for (BlockPos blockPos : touched) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(140L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : touched) {
+                level.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 2);
+            }
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    level.setBlock(center.offset(dx, -1, dz), Blocks.STONE.defaultBlockState(), 2);
+                }
+            }
+            BlockState slab = Blocks.OAK_SLAB.defaultBlockState()
+                    .setValue(SlabBlock.TYPE, SlabType.BOTTOM);
+            level.setBlock(center, slab, 2);
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+            var pour = FluidBucketCompat.use(level, center, player, InteractionHand.MAIN_HAND,
+                    Direction.UP);
+            double capacity = LiquidGeometry.capacity(level.getBlockState(center), level, center);
+            double afterPour = VolumeModel.volume(table, FluidServerRuntime.cell(level, center))
+                    + bucketVolume(table, player.getMainHandItem());
+            if (pour != InteractionResult.CONSUME
+                    || Math.abs(afterPour - LiquidGeometry.fullVolume()) > 1.0e-6) {
+                helper.fail("slab pour did not conserve: result=" + pour + " total=" + afterPour
+                        + " capacity=" + capacity + " hand=" + player.getMainHandItem());
+                return;
+            }
+            for (int tick = 0; tick < 20; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            ItemStack carriedBefore = player.getMainHandItem().copy();
+            double carriedVolume = bucketVolume(table, carriedBefore);
+            double beforePickup = snapshotVolume(table, level) + carriedVolume;
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
+            var pickup = FluidBucketCompat.use(level, center, player, InteractionHand.MAIN_HAND,
+                    Direction.UP);
+            double afterPickup = snapshotVolume(table, level)
+                    + carriedVolume + bucketVolume(table, player.getMainHandItem());
+            boolean slabEmpty = FluidServerRuntime.cell(level, center).empty();
+            if (pickup != InteractionResult.CONSUME
+                    || !slabEmpty || Math.abs(beforePickup - afterPickup) > 1.0e-5) {
+                helper.fail("slab pickup did not conserve: pickup=" + pickup + " slabEmpty=" + slabEmpty
+                        + " before=" + beforePickup + " after=" + afterPickup
+                        + " hand=" + player.getMainHandItem()
+                        + " state=" + level.getBlockState(center));
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < touched.size(); index++) {
+                level.setBlock(touched.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    private static double bucketVolume(ElementTable table, ItemStack stack) {
+        ContentCell cell = stack.get(ElesoraComponents.CONTENT_CELL.get());
+        if (cell == null || cell.empty()) {
+            return 0.0;
+        }
+        return VolumeModel.volume(table, new FluidContent(cell.moles(), cell.temperature()));
+    }
+
+    private static double snapshotVolume(ElementTable table, ServerLevel level) {
+        double total = 0.0;
+        for (FluidContent content : FluidServerRuntime.snapshot(level).values()) {
+            total += VolumeModel.volume(table, content);
+        }
+        return total;
     }
 
     private static List<BlockPos> box(BlockPos center) {

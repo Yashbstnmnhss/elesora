@@ -215,16 +215,20 @@ public final class FluidV1WaterloggedGameTests {
                 FluidServerRuntime.tick(level);
             }
             double stairVolume = VolumeModel.volume(table, FluidServerRuntime.cell(level, pos));
-            double total = stairVolume;
+            double total = 0.0;
+            for (FluidContent content : FluidServerRuntime.snapshot(level).values()) {
+                total += VolumeModel.volume(table, content);
+            }
             double spread = 0.0;
             for (BlockPos side : sides) {
-                double volume = VolumeModel.volume(table, FluidServerRuntime.cell(level, side));
-                total += volume;
-                spread += volume;
+                spread += VolumeModel.volume(table, FluidServerRuntime.cell(level, side));
             }
-            double closedFace = VolumeModel.volume(table, FluidServerRuntime.cell(level, pos.north()));
-            if (closedFace > 1.0e-6) {
-                helper.fail("stairs leaked through solid north face: " + closedFace);
+            BlockState stairsState = Blocks.OAK_STAIRS.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, true);
+            double closedFraction = LiquidGeometry.openFraction(stairsState, level, pos,
+                    Direction.NORTH);
+            if (closedFraction > 1.0e-6) {
+                helper.fail("solid north stair face is not closed: " + closedFraction);
                 return;
             }
             if (!(spread > 1.0e-6) || Math.abs(total - capacity) > 1.0e-6

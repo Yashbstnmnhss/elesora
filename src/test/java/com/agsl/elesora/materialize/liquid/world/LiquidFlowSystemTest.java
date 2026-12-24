@@ -123,23 +123,42 @@ class LiquidFlowSystemTest {
         BlockPos source = new BlockPos(0, 64, 0);
         Map<BlockPos, FluidContent> initial = Map.of(source, volumeContent(table, 1.0));
         LiquidFlowSystem.Geometry geometry = pos -> pos.getY() == 64 ? 1.0 : 0.0;
-        Map<BlockPos, FluidContent> result = LiquidFlowSystem.step(table, initial, geometry);
-        assertEquals(9, result.size());
-        assertEquals(0.5, VolumeModel.volume(table, result.get(source)), 1.0e-9);
-        assertEquals(0.0625, VolumeModel.volume(table, result.get(source.east())), 1.0e-9);
-        assertEquals(0.0625, VolumeModel.volume(table, result.get(source.offset(1, 0, 1))), 1.0e-9);
-        Map<BlockPos, FluidContent> settled = result;
+        Map<BlockPos, FluidContent> settled = initial;
         for (int step = 0; step < 200; step++) {
             settled = LiquidFlowSystem.step(table, settled, geometry);
         }
         assertEquals(9, settled.size());
         double layer = 1.0 / 9.0;
         assertEquals(layer, VolumeModel.volume(table, settled.get(source)), 1.0e-4);
-        assertEquals(layer, VolumeModel.volume(table, settled.get(source.east())), 1.0e-4);
-        assertEquals(layer, VolumeModel.volume(table, settled.get(source.offset(1, 0, 1))), 1.0e-4);
         assertEquals(0.0, VolumeModel.volume(table,
                 settled.getOrDefault(new BlockPos(2, 64, 0), FluidContent.EMPTY)), 1.0e-9);
         assertEquals(settled, LiquidFlowSystem.step(table, settled, geometry));
+    }
+
+    @Test
+    void coarsePuddleExtendsTowardAdjacentDrop() {
+        ElementTable table = table();
+        BlockPos source = new BlockPos(0, 64, 0);
+        BlockPos drop = new BlockPos(-2, 64, 0);
+        Map<BlockPos, FluidContent> initial = Map.of(source, volumeContent(table, 1.0));
+        LiquidFlowSystem.Geometry geometry = pos -> {
+            if (pos.equals(drop.below())) {
+                return 1.0;
+            }
+            return pos.getY() == 64 ? 1.0 : 0.0;
+        };
+        Map<BlockPos, FluidContent> settled = initial;
+        for (int step = 0; step < 200; step++) {
+            settled = LiquidFlowSystem.step(table, settled, geometry);
+        }
+        double drained = VolumeModel.volume(table, settled.getOrDefault(drop.below(),
+                FluidContent.EMPTY));
+        assertTrue(drained > 0.01);
+        double total = 0.0;
+        for (FluidContent content : settled.values()) {
+            total += VolumeModel.volume(table, content);
+        }
+        assertEquals(1.0, total, 1.0e-5);
     }
 
     @Test

@@ -127,7 +127,18 @@ public final class LiquidFlowSystem {
             double minimumFilm = LiquidVolume.FULL / (LiquidVolume.LEVELS * 2.0);
             if (!geometry.contained(pos) && wet.size() < sides.size()
                     && sourceVolume * 0.5 / sides.size() < minimumFilm) {
-                sides = wet;
+                List<BlockPos> outlets = new ArrayList<>(wet);
+                for (BlockPos side : sides) {
+                    if (wet.contains(side)) {
+                        continue;
+                    }
+                    BlockPos down = side.below();
+                    if (geometry.capacity(down) > 1.0e-9
+                            && geometry.openFraction(side, down) > 1.0e-6) {
+                        outlets.add(side);
+                    }
+                }
+                sides = outlets;
             }
             if (sides.isEmpty()) {
                 continue;
