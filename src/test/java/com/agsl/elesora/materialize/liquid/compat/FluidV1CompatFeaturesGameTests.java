@@ -1677,6 +1677,126 @@ public final class FluidV1CompatFeaturesGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
+    public static void coolingConversionRecordsConsumedSpeciesInLedger(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        CompositionData lava = WaterSpecies.fromItem(
+                ResourceLocation.parse("minecraft:lava_bucket"), table);
+        if (table == null || water.empty() || lava.empty()) {
+            helper.fail("water or lava species missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos hotPos = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos waterPos = hotPos.east();
+        List<BlockPos> touched = box(hotPos);
+        touched.addAll(box(waterPos));
+        List<BlockPos> unique = touched.stream().distinct().toList();
+        List<BlockState> originals = new ArrayList<>(unique.size());
+        for (BlockPos blockPos : unique) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(150L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : unique) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            for (BlockPos open : List.of(hotPos, waterPos)) {
+                level.setBlock(open, Blocks.AIR.defaultBlockState(), 2);
+                level.setBlock(open.below(), Blocks.STONE.defaultBlockState(), 2);
+            }
+            FluidContent hot = WorldgenWaterBaseline.sourceCell(table, lava, 1300.0,
+                    LiquidGeometry.fullVolume());
+            FluidContent cool = WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                    LiquidGeometry.fullVolume());
+            double before = ContentLedger.environmentMoles(level);
+            FluidServerRuntime.commit(level, Map.of(hotPos, hot, waterPos, cool));
+            for (int tick = 0; tick < 3; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            double after = ContentLedger.environmentMoles(level);
+            double expected = hot.amounts().values().stream().mapToDouble(Double::doubleValue).sum();
+            if (!(Math.abs(after - before - expected) < 1.0e-5)
+                    || ContentLedger.environmentSpecies(level).keySet().stream()
+                    .noneMatch(species -> species.equals(lava))
+                    || !FluidServerRuntime.cell(level, hotPos).empty()
+                    || level.getBlockState(hotPos).getBlock() instanceof LiquidBlock) {
+                helper.fail("cooling ledger mismatch delta=" + (after - before)
+                        + " expected=" + expected + " state=" + level.getBlockState(hotPos)
+                        + " hotCell=" + FluidServerRuntime.cell(level, hotPos));
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < unique.size(); index++) {
+                level.setBlock(unique.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 160, batch = "serial_fluidV1Compat")
+    public static void bottomSlabWaterDrainsIntoLowerFreeCellByElevation(GameTestHelper helper) {
+        ElementTable table = ElementTableHolder.get();
+        CompositionData water = WaterSpecies.fromRules();
+        if (table == null || water.empty()) {
+            helper.fail("water species or element table missing");
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos slabPos = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos freePos = slabPos.east();
+        List<BlockPos> touched = box(slabPos);
+        touched.addAll(box(freePos));
+        List<BlockPos> unique = touched.stream().distinct().toList();
+        List<BlockState> originals = new ArrayList<>(unique.size());
+        for (BlockPos blockPos : unique) {
+            originals.add(level.getBlockState(blockPos));
+        }
+        FluidWorldSavedData data = new FluidWorldSavedData(new LiquidWorld(),
+                FluidWorldMetadata.initial(151L), null);
+        FluidServerRuntime.activate(level, data, water, Set.of(water));
+        try {
+            FluidServerRuntime.clear(level);
+            for (BlockPos blockPos : unique) {
+                level.setBlock(blockPos, Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            for (BlockPos open : List.of(slabPos, freePos)) {
+                level.setBlock(open, Blocks.AIR.defaultBlockState(), 2);
+                level.setBlock(open.below(), Blocks.STONE.defaultBlockState(), 2);
+            }
+            level.setBlock(slabPos, Blocks.OAK_SLAB.defaultBlockState()
+                    .setValue(BlockStateProperties.WATERLOGGED, true), 2);
+            double cap = LiquidGeometry.capacity(level.getBlockState(slabPos), level, slabPos);
+            FluidServerRuntime.commit(level, Map.of(
+                    slabPos, WorldgenWaterBaseline.sourceCell(table, water, 300.0, cap * 0.5),
+                    freePos, WorldgenWaterBaseline.sourceCell(table, water, 300.0, 0.2)));
+            for (int tick = 0; tick < 120; tick++) {
+                FluidServerRuntime.tick(level);
+            }
+            double slabAfter = VolumeModel.volume(table, FluidServerRuntime.cell(level, slabPos));
+            double freeAfter = VolumeModel.volume(table, FluidServerRuntime.cell(level, freePos));
+            if (!(slabAfter < 0.05) || !(freeAfter > 0.40)
+                    || Math.abs(slabAfter + freeAfter - 0.45) > 1.0e-4) {
+                helper.fail("slab elevation balance mismatch slab=" + slabAfter
+                        + " free=" + freeAfter + " total=" + (slabAfter + freeAfter));
+                return;
+            }
+            helper.succeed();
+        } finally {
+            FluidServerRuntime.clear(level);
+            FluidServerRuntime.disable(level);
+            for (int index = 0; index < unique.size(); index++) {
+                level.setBlock(unique.get(index), originals.get(index), 2);
+            }
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80, batch = "serial_fluidV1Compat")
     public static void fluidDemoSceneShowsThreeFluidsLayersAndLavaWaterCooling(GameTestHelper helper) {
         ElementTable table = ElementTableHolder.get();
         CompositionData water = WaterSpecies.fromRules();

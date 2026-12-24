@@ -229,7 +229,7 @@ public final class LiquidFieldRenderer {
         double scale = totalTop / volume;
         boolean bottomOpen = freeBottom(level, pos);
         boolean coveredAbove = coveredAbove(level, pos);
-        double baseTop = coveredAbove && cell.water() ? 1.0 : totalTop;
+        double baseTop = coveredAbove ? 1.0 : totalTop;
         double[] sideBottoms = new double[4];
         int[] sideModes = {
                 sideModeFor(level, pos.north(), baseTop, sideBottoms, 0),
@@ -237,14 +237,15 @@ public final class LiquidFieldRenderer {
                 sideModeFor(level, pos.west(), baseTop, sideBottoms, 2),
                 sideModeFor(level, pos.east(), baseTop, sideBottoms, 3)
         };
-        if (coveredAbove && cell.water()) {
-            int color = waterTint(level, pos, layers.getLast().tint(), true);
+        if (coveredAbove) {
+            int color = hot ? FluidTextureUv.HOT_COLOR
+                    : waterTint(level, pos, layers.getLast().tint(), cell.water());
             float red = ((color >> 16) & 0xFF) / 255.0F;
             float green = ((color >> 8) & 0xFF) / 255.0F;
             float blue = (color & 0xFF) / 255.0F;
             freeBox(consumer, pose, pos, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0,
                     red, green, blue, alpha, List.of(), null, sideModes, sideBottoms,
-                    false, true, false, false);
+                    false, cell.water(), hot, false);
             return;
         }
         for (int index = 0; index < layers.size(); index++) {
@@ -324,7 +325,7 @@ public final class LiquidFieldRenderer {
                 }
             }
         }
-        return cell.water() ? ratio * WATER_SURFACE : ratio;
+        return ratio * WATER_SURFACE;
     }
 
     private static boolean fullCube(VoxelShape shape) {

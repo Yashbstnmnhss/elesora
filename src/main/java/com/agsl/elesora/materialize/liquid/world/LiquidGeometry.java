@@ -173,6 +173,35 @@ public final class LiquidGeometry {
         return 0.0;
     }
 
+    public static double surfaceElevation(BlockState state, BlockGetter level, BlockPos pos,
+                                           double volume, double capacity, double surfaceScale) {
+        double ratio = capacity <= 1.0e-9 ? 0.0 : Math.max(0.0, Math.min(1.0, volume / capacity));
+        if (state != null && state.hasProperty(BlockStateProperties.WATERLOGGED)
+                && !(state.getBlock() instanceof LiquidBlock)) {
+            BlockGetter getter = level == null ? EmptyBlockGetter.INSTANCE : level;
+            BlockPos query = pos == null ? BlockPos.ZERO : pos;
+            double base = containedBaseHeight(state.getShape(getter, query));
+            double top = base + ratio * Math.max(0.0, 1.0 - base);
+            return Math.min(top, Math.max(base, surfaceScale));
+        }
+        return ratio * surfaceScale;
+    }
+
+    private static double containedBaseHeight(VoxelShape shape) {
+        if (shape == null || shape.isEmpty()) {
+            return 0.0;
+        }
+        double base = 0.0;
+        for (AABB box : shape.toAabbs()) {
+            double area = Math.max(0.0, box.maxX - box.minX)
+                    * Math.max(0.0, box.maxZ - box.minZ);
+            if (box.minY <= 1.0e-4 && area >= 0.75) {
+                base = Math.max(base, box.maxY);
+            }
+        }
+        return base;
+    }
+
     public static double voidFraction(VoxelShape shape) {
         if (shape == null || shape.isEmpty()) {
             return 1.0;

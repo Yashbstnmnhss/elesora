@@ -2,6 +2,7 @@ package com.agsl.elesora.materialize.liquid.world;
 
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.materialize.liquid.ContentLedger;
+import com.agsl.elesora.materialize.liquid.LiquidVolume;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.compat.ConcreteCompat;
 import com.agsl.elesora.materialize.liquid.compat.FireCompat;
@@ -409,6 +410,17 @@ public final class FluidServerRuntime {
                         return 0.0;
                     }
                     return LiquidGeometry.capacityFor(contentTable, content, blockState, level, pos);
+                }
+
+                @Override
+                public double surfaceElevation(BlockPos pos, double volume, double capacity,
+                                               FluidContent content, ElementTable contentTable) {
+                    if (pos == null || !level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos)) {
+                        return pos == null ? 0.0 : pos.getY();
+                    }
+                    BlockState blockState = level.getBlockState(pos);
+                    return pos.getY() + LiquidGeometry.surfaceElevation(blockState, level, pos,
+                            volume, capacity, 1.0);
                 }
 
                 @Override

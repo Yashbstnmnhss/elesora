@@ -47,7 +47,15 @@ public final class TooltipSceneProbe {
         if (ticks == 120 && System.getenv("ELESORA_SCENE_EXIT") != null) {
             BindingTooltip.forceDetails(false);
             Elesora.LOGGER.info("tooltip scene: exit requested");
-            minecraft.stop();
+            Thread exitThread = new Thread(() -> {
+                try {
+                    Thread.sleep(300);
+                } catch (InterruptedException ignored) {
+                }
+                Runtime.getRuntime().halt(0);
+            }, "elesora-probe-exit");
+            exitThread.setDaemon(true);
+            exitThread.start();
         }
     }
 

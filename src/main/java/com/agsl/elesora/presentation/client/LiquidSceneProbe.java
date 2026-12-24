@@ -172,7 +172,15 @@ public final class LiquidSceneProbe {
         if (System.getenv("ELESORA_SCENE_EXIT") != null && ticks >= EXIT
                 && (pending == 0 || ticks >= EXIT_DEADLINE)) {
             Elesora.LOGGER.info("liquid scene: exit requested pending={}", pending);
-            minecraft.stop();
+            Thread exitThread = new Thread(() -> {
+                try {
+                    Thread.sleep(300);
+                } catch (InterruptedException ignored) {
+                }
+                Runtime.getRuntime().halt(0);
+            }, "elesora-probe-exit");
+            exitThread.setDaemon(true);
+            exitThread.start();
         }
     }
 

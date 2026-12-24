@@ -575,7 +575,15 @@ final class LiquidVisualMatrixProbe {
                 finished = true;
                 if (System.getenv("ELESORA_SCENE_EXIT") != null) {
                     Elesora.LOGGER.info("liquid matrix: exit requested");
-                    minecraft.stop();
+                    Thread exitThread = new Thread(() -> {
+                try {
+                    Thread.sleep(300);
+                } catch (InterruptedException ignored) {
+                }
+                Runtime.getRuntime().halt(0);
+            }, "elesora-probe-exit");
+            exitThread.setDaemon(true);
+            exitThread.start();
                 } else {
                     Elesora.LOGGER.info("liquid matrix: complete, staying in world");
                 }

@@ -189,14 +189,15 @@ public final class FluidV1IntegrationGameTests {
             double capacity = LiquidGeometry.capacity(level.getBlockState(stairs), level, stairs);
             double sourceVolume = VolumeModel.volume(table, FluidServerRuntime.cell(level, source));
             double stairsVolume = VolumeModel.volume(table, FluidServerRuntime.cell(level, stairs));
-            double expectedHead = full / (LiquidGeometry.fullVolume() + capacity);
-            double expectedSource = expectedHead * LiquidGeometry.fullVolume();
-            double expectedStairs = expectedHead * capacity;
-            if (Math.abs(sourceVolume - expectedSource) > 1.0e-6
-                    || Math.abs(stairsVolume - expectedStairs) > 1.0e-6
+            double sourceElevation = sourceVolume / full;
+            double stairsElevation = LiquidGeometry.surfaceElevation(level.getBlockState(stairs),
+                    level, stairs, stairsVolume, capacity, 1.0);
+            if (Math.abs(sourceVolume + stairsVolume - full) > 1.0e-6
+                    || Math.abs(sourceElevation - stairsElevation) > 1.0e-6
                     || stairsVolume > capacity + 1.0e-9) {
-                helper.fail("contained head equalization mismatch source=" + sourceVolume
-                        + " stairs=" + stairsVolume + " cap=" + capacity);
+                helper.fail("contained elevation equalization mismatch source=" + sourceVolume
+                        + " stairs=" + stairsVolume + " cap=" + capacity
+                        + " sourceElev=" + sourceElevation + " stairsElev=" + stairsElevation);
                 return;
             }
             if (!level.getBlockState(stairs).getValue(BlockStateProperties.WATERLOGGED)) {

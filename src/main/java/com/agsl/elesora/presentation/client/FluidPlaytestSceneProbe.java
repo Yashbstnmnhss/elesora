@@ -80,6 +80,9 @@ public final class FluidPlaytestSceneProbe {
     private static volatile BlockPos outflowSlabPos;
     private static volatile BlockPos columnTopPos;
     private static volatile BlockPos paneTankPos;
+    private static volatile BlockPos lavaRingPos;
+    private static volatile BlockPos lavaStairTopPos;
+    private static volatile BlockPos lavaCoolPos;
     private static int lastLogged = -100;
     private static int readyAt = -1;
     private static boolean bucketPoured;
@@ -130,6 +133,9 @@ public final class FluidPlaytestSceneProbe {
             outflowSlabPos = center.offset(4, 8, 0);
             columnTopPos = center.offset(8, 16, -8);
             paneTankPos = center.offset(-9, 8, -10);
+            lavaRingPos = center.offset(-8, 8, 8);
+            lavaStairTopPos = center.offset(-2, 8, 8);
+            lavaCoolPos = center.offset(4, 8, 8);
             server.execute(() -> setup(server.overworld(), minecraft));
         }
         if (!setupDone) {
@@ -214,6 +220,9 @@ public final class FluidPlaytestSceneProbe {
         } else if (stage < 390) {
             setCamera(minecraft, paneTankPos.getX() + 0.5, paneTankPos.getY() + 3.6,
                     paneTankPos.getZ() + 2.5, 45.0F, 180.0F);
+        } else if (stage < 430) {
+            setCamera(minecraft, center.getX() - 2.0, center.getY() + 12.5,
+                    center.getZ() + 14.5, 32.0F, 180.0F);
         }
         if (stage >= 0 && stage <= 80) {
             int at = stage;
@@ -236,6 +245,9 @@ public final class FluidPlaytestSceneProbe {
         if (stage >= 338 && stage <= 358) {
             int at = stage - 338;
             server.execute(() -> logColumn(server.overworld(), at));
+        }
+        if (stage == 405) {
+            server.execute(() -> setupLavaFixtures(server.overworld()));
         }
         if (stage == 360) {
             server.execute(() -> setupPaneTank(server.overworld()));
@@ -340,12 +352,23 @@ public final class FluidPlaytestSceneProbe {
         } else if (stage == 381) {
             logLateClient(server, minecraft, "stage381");
             capture(minecraft, "fluid_playtest_pane_top.png");
+        } else if (stage == 416) {
+            server.execute(() -> logLavaFixtures(server.overworld(), "stage416"));
+            capture(minecraft, "fluid_playtest_lava_stairs.png");
         }
-        if (stage >= 402 && System.getenv("ELESORA_SCENE_EXIT") != null
+        if (stage >= 435 && System.getenv("ELESORA_SCENE_EXIT") != null
                 && PENDING.get() == 0 && !exited) {
             exited = true;
             Elesora.LOGGER.info("fluid playtest scene: exit requested stage={}", stage);
-            minecraft.stop();
+            Thread exitThread = new Thread(() -> {
+                try {
+                    Thread.sleep(300);
+                } catch (InterruptedException ignored) {
+                }
+                Runtime.getRuntime().halt(0);
+            }, "elesora-probe-exit");
+            exitThread.setDaemon(true);
+            exitThread.start();
         }
     }
 
@@ -713,6 +736,80 @@ public final class FluidPlaytestSceneProbe {
         }
         Elesora.LOGGER.info("fluid playtest scene: column tick={} total={} lowestOffset={} levels=[{}]",
                 tick, total, lowest, levels);
+    }
+
+    private static void setupLavaFixtures(ServerLevel level) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        CompositionData water = WaterSpecies.fromRules();
+        CompositionData lava = WaterSpecies.fromItem(
+                ResourceLocation.parse("minecraft:lava_bucket"), table);
+        if (water.empty() || lava.empty()) {
+            return;
+        }
+        for (BlockPos center : new BlockPos[]{lavaRingPos, lavaStairTopPos, lavaCoolPos}) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockPos floor = center.offset(dx, -1, dz);
+                    BlockPos cell = center.offset(dx, 0, dz);
+                    level.setBlock(floor, Blocks.STONE.defaultBlockState(), 2);
+                    boolean edge = Math.abs(dx) == 2 || Math.abs(dz) == 2;
+                    level.setBlock(cell, edge ? Blocks.BARRIER.defaultBlockState()
+                            : Blocks.AIR.defaultBlockState(), 2);
+                    level.setBlock(cell.above(), Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            level.setBlock(lavaRingPos.relative(direction),
+                    Blocks.QUARTZ_STAIRS.defaultBlockState()
+                            .setValue(BlockStateProperties.WATERLOGGED, false), 2);
+        }
+        FluidContent hot = WorldgenWaterBaseline.sourceCell(table, lava, 1300.0,
+                LiquidGeometry.fullVolume());
+        FluidContent cool = WorldgenWaterBaseline.sourceCell(table, water, 300.0,
+                LiquidGeometry.fullVolume());
+        FluidServerRuntime.commit(level, Map.of(lavaRingPos, hot));
+        level.setBlock(lavaStairTopPos, Blocks.QUARTZ_STAIRS.defaultBlockState()
+                .setValue(BlockStateProperties.WATERLOGGED, false), 2);
+        FluidServerRuntime.commit(level, Map.of(lavaStairTopPos.above(), hot));
+        FluidServerRuntime.commit(level, Map.of(lavaCoolPos, hot,
+                lavaCoolPos.east(), cool));
+        Elesora.LOGGER.info("fluid playtest scene: lava fixtures ring={} stairTop={} cool={}",
+                lavaRingPos, lavaStairTopPos, lavaCoolPos);
+        logLavaFixtures(level, "setup");
+    }
+
+    private static void logLavaFixtures(ServerLevel level, String stage) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        double ringCenter = VolumeModel.volume(table, FluidServerRuntime.cell(level, lavaRingPos));
+        double ringLeak = 0.0;
+        boolean ringWaterlogged = false;
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            BlockPos side = lavaRingPos.relative(direction);
+            ringLeak += VolumeModel.volume(table, FluidServerRuntime.cell(level, side));
+            BlockState state = level.getBlockState(side);
+            ringWaterlogged |= state.hasProperty(BlockStateProperties.WATERLOGGED)
+                    && state.getValue(BlockStateProperties.WATERLOGGED);
+        }
+        double stairInside = VolumeModel.volume(table,
+                FluidServerRuntime.cell(level, lavaStairTopPos));
+        double stairAbove = VolumeModel.volume(table,
+                FluidServerRuntime.cell(level, lavaStairTopPos.above()));
+        double coolHot = VolumeModel.volume(table, FluidServerRuntime.cell(level, lavaCoolPos));
+        double coolWater = VolumeModel.volume(table,
+                FluidServerRuntime.cell(level, lavaCoolPos.east()));
+        Elesora.LOGGER.info("fluid playtest scene: lavaFixture stage={} ringCenter={} ringLeak={} "
+                        + "ringWaterlogged={} stairInside={} stairAbove={} coolHot={} coolWater={} "
+                        + "coolState={} stairState={}",
+                stage, ringCenter, ringLeak, ringWaterlogged, stairInside, stairAbove,
+                coolHot, coolWater, level.getBlockState(lavaCoolPos),
+                level.getBlockState(lavaStairTopPos));
     }
 
     private static void setupPaneTank(ServerLevel level) {

@@ -3,6 +3,7 @@ package com.agsl.elesora.materialize.liquid.compat;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.conversion.ConversionHolder;
 import com.agsl.elesora.binding.conversion.ConversionSpec;
+import com.agsl.elesora.materialize.liquid.ContentLedger;
 import com.agsl.elesora.materialize.liquid.FluidRules;
 import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.FluidProperties;
@@ -111,7 +112,9 @@ public final class LavaCompat {
                 return false;
             }
             FluidContent belowContent = FluidServerRuntime.cell(level, waterBelow);
+            recordConsumed(level, table, content);
             if (!belowContent.empty()) {
+                recordConsumed(level, table, belowContent);
                 FluidServerRuntime.clearCell(level, waterBelow);
             }
             FluidServerRuntime.clearCell(level, pos);
@@ -128,6 +131,7 @@ public final class LavaCompat {
         if (target == null) {
             return false;
         }
+        recordConsumed(level, table, content);
         FluidServerRuntime.clearCell(level, pos);
         level.setBlock(pos, target.defaultBlockState(), 3);
         return true;
@@ -155,10 +159,24 @@ public final class LavaCompat {
             if (target == null) {
                 continue;
             }
+            if (!neighborCell.empty()) {
+                recordConsumed(level, table, neighborCell);
+                FluidServerRuntime.clearCell(level, neighbor);
+            }
             level.setBlock(neighbor, target.defaultBlockState(), 3);
             return true;
         }
         return false;
+    }
+
+    private static void recordConsumed(ServerLevel level, ElementTable table, FluidContent content) {
+        if (content == null || content.empty()) {
+            return;
+        }
+        for (Map.Entry<CompositionData, Double> entry : content.amounts().entrySet()) {
+            double volume = VolumeModel.volume(table, Map.of(entry.getKey(), entry.getValue()));
+            ContentLedger.addEnvironment(level, entry.getKey(), entry.getValue(), volume);
+        }
     }
 
     private static double hotSpeciesVolume(ElementTable table, FluidContent content) {

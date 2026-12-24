@@ -34,6 +34,11 @@ public final class LiquidFlowSystem {
         default double capacityFor(BlockPos pos, FluidContent content, ElementTable table) {
             return capacity(pos);
         }
+
+        default double surfaceElevation(BlockPos pos, double volume, double capacity,
+                                        FluidContent content, ElementTable table) {
+            return pos.getY() + volume / Math.max(1.0e-9, capacity);
+        }
     }
 
     public static Map<BlockPos, FluidContent> step(ElementTable table,
@@ -80,7 +85,8 @@ public final class LiquidFlowSystem {
             }
             List<BlockPos> sides = new ArrayList<>();
             List<BlockPos> wet = new ArrayList<>();
-            double sourceHead = sourceVolume / Math.max(sourceVolume, sourceCapacity);
+            double sourceHead = geometry.surfaceElevation(pos, sourceVolume, sourceCapacity,
+                    content, table);
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     if (dx == 0 && dz == 0) {
@@ -116,7 +122,8 @@ public final class LiquidFlowSystem {
                     capacities.put(next, nextCapacity);
                     FluidContent nextContent = base.getOrDefault(next, FluidContent.EMPTY);
                     double nextVolume = VolumeModel.volume(table, nextContent);
-                    double nextHead = nextVolume / nextCapacity;
+                    double nextHead = geometry.surfaceElevation(next, nextVolume, nextCapacity,
+                            content, table);
                     if (sourceHead > nextHead + 1.0e-9) {
                         sides.add(next);
                         if (nextVolume > 1.0e-12) {
@@ -152,11 +159,11 @@ public final class LiquidFlowSystem {
                         double capacity = geometry.capacityFor(side, content, table);
                         double volume = VolumeModel.volume(table,
                                 base.getOrDefault(side, FluidContent.EMPTY));
-                        return volume / Math.max(1.0e-9, capacity);
+                        return geometry.surfaceElevation(side, volume, capacity, content, table);
                     })
                     .min().orElse(sourceHead);
-            double difference = sourceHead - minSideHead;
-            double request = Math.max(0.0, difference) * 0.5 * sourceCapacity / sides.size();
+            double difference = Math.max(0.0, Math.min(1.0, sourceHead - minSideHead));
+            double request = difference * 0.5 * sourceCapacity / sides.size();
             if (request <= 1.0e-12) {
                 continue;
             }
