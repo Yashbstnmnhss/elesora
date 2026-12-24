@@ -520,7 +520,7 @@ public final class FluidServerRuntime {
                         reacted, state.primaryWater, state.waterLikeSpecies);
             }
         }
-        if (state.viewDirty && level.getGameTime() % 2L == 0L) {
+        if (state.viewDirty) {
             syncAll(level, state);
         }
         for (ServerPlayer player : level.players()) {
