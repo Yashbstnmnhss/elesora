@@ -33,6 +33,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.neoforged.api.distmarker.Dist;
@@ -40,6 +42,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -66,6 +69,10 @@ public final class FluidPlaytestSceneProbe {
     private static int readyAt = -1;
     private static boolean bucketPoured;
     private static boolean bucketPicked;
+    private static final List<MatrixFixture> MATRIX = new ArrayList<>();
+
+    private record MatrixFixture(String name, BlockPos blockPos, BlockPos cellPos) {
+    }
 
     private FluidPlaytestSceneProbe() {
     }
@@ -127,6 +134,18 @@ public final class FluidPlaytestSceneProbe {
         } else if (stage < 120) {
             setCamera(minecraft, slabPos.getX() + 0.5, slabPos.getY() + 2.2,
                     slabPos.getZ() - 3.5, 25.0F, 0.0F);
+        } else if (stage < 140) {
+            setCamera(minecraft, center.getX() + 0.5, center.getY() + 8.0,
+                    center.getZ() + 4.5, 80.0F, 0.0F);
+        } else if (stage < 160) {
+            setCamera(minecraft, center.getX() + 0.5, center.getY() + 2.5,
+                    center.getZ() + 8.5, 20.0F, 180.0F);
+        } else if (stage < 180) {
+            setCamera(minecraft, center.getX() + 0.5, center.getY() + 8.0,
+                    center.getZ() + 7.5, 80.0F, 0.0F);
+        } else if (stage < 200) {
+            setCamera(minecraft, center.getX() + 0.5, center.getY() + 2.5,
+                    center.getZ() + 11.5, 20.0F, 180.0F);
         }
         if (stage >= 0 && stage <= 80) {
             int at = stage;
@@ -153,16 +172,28 @@ public final class FluidPlaytestSceneProbe {
             capture(minecraft, "fluid_playtest_layers_front.png");
         } else if (stage == 34) {
             capture(minecraft, "fluid_playtest_layers_top.png");
-        } else if (stage == 54) {
+        } else if (stage == 43) {
+            capture(minecraft, "fluid_playtest_stairs_early.png");
+        } else if (stage == 56) {
             capture(minecraft, "fluid_playtest_stairs.png");
         } else if (stage == 74) {
             capture(minecraft, "fluid_playtest_hole.png");
-        } else if (stage == 94) {
+        } else if (stage == 88) {
+            capture(minecraft, "fluid_playtest_fence_early.png");
+        } else if (stage == 98) {
             capture(minecraft, "fluid_playtest_fence.png");
         } else if (stage == 114) {
             capture(minecraft, "fluid_playtest_slab.png");
+        } else if (stage == 134) {
+            capture(minecraft, "fluid_playtest_matrix_row1_top.png");
+        } else if (stage == 154) {
+            capture(minecraft, "fluid_playtest_matrix_row1_low.png");
+        } else if (stage == 174) {
+            capture(minecraft, "fluid_playtest_matrix_row2_top.png");
+        } else if (stage == 194) {
+            capture(minecraft, "fluid_playtest_matrix_row2_low.png");
         }
-        if (stage >= 130 && System.getenv("ELESORA_SCENE_EXIT") != null
+        if (stage >= 210 && System.getenv("ELESORA_SCENE_EXIT") != null
                 && PENDING.get() == 0 && !exited) {
             exited = true;
             Elesora.LOGGER.info("fluid playtest scene: exit requested stage={}", stage);
@@ -192,7 +223,7 @@ public final class FluidPlaytestSceneProbe {
         level.setDayTime(6000L);
         level.setWeatherParameters(20000000, 0, false, false);
         for (int dx = -14; dx <= 14; dx++) {
-            for (int dz = -5; dz <= 5; dz++) {
+            for (int dz = -5; dz <= 8; dz++) {
                 level.setBlock(center.offset(dx, -1, dz), Blocks.STONE.defaultBlockState(), 2);
                 for (int dy = 0; dy <= 4; dy++) {
                     level.setBlock(center.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2);
@@ -201,9 +232,9 @@ public final class FluidPlaytestSceneProbe {
         }
         for (int dx = -14; dx <= 14; dx++) {
             level.setBlock(center.offset(dx, 0, -5), Blocks.BARRIER.defaultBlockState(), 2);
-            level.setBlock(center.offset(dx, 0, 5), Blocks.BARRIER.defaultBlockState(), 2);
+            level.setBlock(center.offset(dx, 0, 8), Blocks.BARRIER.defaultBlockState(), 2);
         }
-        for (int dz = -5; dz <= 5; dz++) {
+        for (int dz = -5; dz <= 8; dz++) {
             level.setBlock(center.offset(-14, 0, dz), Blocks.BARRIER.defaultBlockState(), 2);
             level.setBlock(center.offset(14, 0, dz), Blocks.BARRIER.defaultBlockState(), 2);
         }
@@ -250,11 +281,72 @@ public final class FluidPlaytestSceneProbe {
                 }
             }
         }
+        MATRIX.clear();
+        int row1 = 4;
+        placeMatrix(level, table, water, "slab_top", center.offset(-13, 0, row1),
+                Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
+        placeMatrix(level, table, water, "slab_double", center.offset(-10, 0, row1),
+                Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.DOUBLE));
+        placeMatrix(level, table, water, "stairs_east", center.offset(-7, 0, row1),
+                Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST));
+        placeMatrix(level, table, water, "stairs_south", center.offset(-4, 0, row1),
+                Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
+        placeMatrix(level, table, water, "stairs_west", center.offset(-1, 0, row1),
+                Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.WEST));
+        placeMatrix(level, table, water, "stairs_north", center.offset(2, 0, row1),
+                Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH));
+        placeMatrix(level, table, water, "fence", center.offset(5, 0, row1),
+                Blocks.OAK_FENCE.defaultBlockState());
+        placeMatrix(level, table, water, "wall", center.offset(8, 0, row1),
+                Blocks.COBBLESTONE_WALL.defaultBlockState());
+        placeMatrix(level, table, water, "chain", center.offset(11, 0, row1),
+                Blocks.CHAIN.defaultBlockState());
+        int row2 = 7;
+        placeMatrix(level, table, water, "trapdoor_closed", center.offset(-13, 0, row2),
+                Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(BlockStateProperties.OPEN, false));
+        placeMatrix(level, table, water, "trapdoor_open", center.offset(-10, 0, row2),
+                Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(BlockStateProperties.OPEN, true));
+        placeMatrix(level, table, water, "fence_gate", center.offset(-7, 0, row2),
+                Blocks.OAK_FENCE_GATE.defaultBlockState());
+        BlockPos panePos = center.offset(-4, 0, row2);
+        level.setBlock(panePos.below(), Blocks.STONE.defaultBlockState(), 2);
+        level.setBlock(panePos, Blocks.GLASS_PANE.defaultBlockState(), 2);
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            level.setBlock(panePos.relative(direction), Blocks.BARRIER.defaultBlockState(), 2);
+        }
+        BlockPos paneWater = panePos.east();
+        level.setBlock(paneWater.below(), Blocks.STONE.defaultBlockState(), 2);
+        level.setBlock(paneWater, Blocks.AIR.defaultBlockState(), 2);
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            if (direction != Direction.WEST) {
+                level.setBlock(paneWater.relative(direction), Blocks.BARRIER.defaultBlockState(), 2);
+            }
+        }
+        FluidServerRuntime.commit(level, Map.of(paneWater,
+                WorldgenWaterBaseline.sourceCell(table, water, 300.0, LiquidGeometry.fullVolume())));
+        MATRIX.add(new MatrixFixture("glass_pane_water", panePos, paneWater));
         setupDone = true;
         Elesora.LOGGER.info("fluid playtest scene: setup center={} layers={} stairs={} hole={} source={} "
                         + "fence={} fenceWater={} slab={}",
                 center, layersPos, stairsPos, holePos, holeSource, fencePos, fenceWaterPos, slabPos);
         logAll(level, "setup");
+    }
+
+    private static void placeMatrix(ServerLevel level, ElementTable table, CompositionData water,
+                                    String name, BlockPos pos, BlockState state) {
+        BlockState actual = state.hasProperty(BlockStateProperties.WATERLOGGED)
+                ? state.setValue(BlockStateProperties.WATERLOGGED, false) : state;
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 2);
+        level.setBlock(pos, actual, 2);
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            level.setBlock(pos.relative(direction), Blocks.BARRIER.defaultBlockState(), 2);
+        }
+        double capacity = LiquidGeometry.capacity(level.getBlockState(pos), level, pos);
+        if (capacity > 0.0) {
+            FluidServerRuntime.commit(level, Map.of(pos,
+                    WorldgenWaterBaseline.sourceCell(table, water, 300.0, capacity)));
+        }
+        MATRIX.add(new MatrixFixture(name, pos, pos));
     }
 
     private static void logFlow(ServerLevel level, int stage) {
@@ -397,17 +489,26 @@ public final class FluidPlaytestSceneProbe {
             fenceSpread += VolumeModel.volume(table,
                     FluidServerRuntime.cell(level, fenceWaterPos.relative(direction)));
         }
+        StringBuilder matrix = new StringBuilder();
+        for (MatrixFixture fixture : MATRIX) {
+            BlockState state = level.getBlockState(fixture.blockPos());
+            boolean waterlogged = state.hasProperty(BlockStateProperties.WATERLOGGED)
+                    && state.getValue(BlockStateProperties.WATERLOGGED);
+            matrix.append(fixture.name()).append('=')
+                    .append(VolumeModel.volume(table, FluidServerRuntime.cell(level, fixture.cellPos())))
+                    .append('/').append(waterlogged).append(' ');
+        }
         Elesora.LOGGER.info("fluid playtest scene: {} totalVol={} layersVol={} layersSpecies={} "
                         + "layerCount={} layersCell={} stairsVol={} stairsWaterlogged={} stairsSpread={} "
                         + "holeVol={} holeBelowVol={} sourceVol={} fenceWaterVol={} fenceSpread={} "
-                        + "slabVol={} slabWaterlogged={}",
+                        + "slabVol={} slabWaterlogged={} matrix=[{}]",
                 stage, total, VolumeModel.volume(table, layers), layers.amounts().size(),
                 viewLayers, layers, VolumeModel.volume(table, stairs),
                 level.getBlockState(stairsPos).getValue(BlockStateProperties.WATERLOGGED),
                 stairSpread, VolumeModel.volume(table, hole), VolumeModel.volume(table, holeBelow),
                 VolumeModel.volume(table, source), VolumeModel.volume(table, fenceWater), fenceSpread,
                 VolumeModel.volume(table, slab),
-                level.getBlockState(slabPos).getValue(BlockStateProperties.WATERLOGGED));
+                level.getBlockState(slabPos).getValue(BlockStateProperties.WATERLOGGED), matrix);
     }
 
     private static void logClient(Minecraft minecraft, String stage) {
