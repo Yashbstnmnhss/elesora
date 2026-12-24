@@ -429,7 +429,14 @@ public final class FluidServerRuntime {
                     if (contentTable == null || content == null || content.empty()) {
                         return 1.0;
                     }
-                    double viscosity = Math.max(1.0, FluidProperties.of(contentTable, content).viscosity());
+                    FluidProperties properties = FluidProperties.of(contentTable, content);
+                    if (!properties.hot()) {
+                        return 1.0;
+                    }
+                    double viscosity = Math.max(1.0, properties.viscosity());
+                    if (viscosity <= 1500.0) {
+                        return 1.0;
+                    }
                     return Math.max(0.05, Math.min(1.0, 1000.0 / viscosity));
                 }
 
