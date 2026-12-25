@@ -1,11 +1,13 @@
 package com.agsl.elesora.presentation.client;
 
+import com.agsl.elesora.materialize.liquid.presentation.LiquidFieldPayload;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,8 +50,8 @@ class LiquidFieldRendererSourceTest {
                 "water cells must use the vanilla water sprite");
         assertTrue(text.contains("LiquidVolume.renderSurfaceHeight(displayVolume)"),
                 "water height must use the smoothed continuous surface contract");
-        assertTrue(text.contains("LiquidVolume.renderSurfaceHeight(ratio)"),
-                "neighbor clipping must use the same smoothed continuous surface height");
+        assertTrue(text.contains("double display = LiquidFieldState.displayVolume(pos, cell.volume());"),
+                "neighbor clipping must use the smoothed display volume");
         assertTrue(text.contains("LiquidFieldState.displayVolume(pos, cell.volume())"),
                 "render heights must interpolate payload volumes smoothly");
         assertTrue(text.contains("double ceiling = cell.water() ? WATER_SURFACE : 1.0;"),
@@ -68,5 +70,27 @@ class LiquidFieldRendererSourceTest {
         Assumptions.assumeTrue(Files.isRegularFile(source),
                 "source tree not available from " + Path.of(".").toAbsolutePath());
         return Files.readString(source, StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void onlySameLiquidCellsShareAndSmoothSurfaces() {
+        LiquidFieldPayload.Cell waterA = cell(true, false, 0x336699);
+        LiquidFieldPayload.Cell waterB = cell(true, false, 0x996633);
+        LiquidFieldPayload.Cell lavaA = cell(false, true, 0x889b56);
+        LiquidFieldPayload.Cell lavaB = cell(false, true, 0x112233);
+        LiquidFieldPayload.Cell milkA = cell(false, false, 0xffffff);
+        LiquidFieldPayload.Cell milkB = cell(false, false, 0xffffff);
+        LiquidFieldPayload.Cell serum = cell(false, false, 0x8393ae);
+        assertTrue(LiquidFieldRenderer.sameLiquid(waterA, waterB));
+        assertTrue(LiquidFieldRenderer.sameLiquid(lavaA, lavaB));
+        assertTrue(LiquidFieldRenderer.sameLiquid(milkA, milkB));
+        assertFalse(LiquidFieldRenderer.sameLiquid(milkA, serum));
+        assertFalse(LiquidFieldRenderer.sameLiquid(waterA, lavaA));
+        assertFalse(LiquidFieldRenderer.sameLiquid(lavaA, milkA));
+    }
+
+    private static LiquidFieldPayload.Cell cell(boolean water, boolean hot, int tint) {
+        return new LiquidFieldPayload.Cell(0, 64, 0, 0.5F, tint,
+                List.of(new LiquidFieldPayload.Layer(0.5F, tint)), water, hot);
     }
 }
