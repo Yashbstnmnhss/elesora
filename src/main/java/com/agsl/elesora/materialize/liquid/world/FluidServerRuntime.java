@@ -551,6 +551,9 @@ public final class FluidServerRuntime {
                 state.viewDirty = true;
             }
         }
+        if (state.viewDirty) {
+            syncAll(level, state);
+        }
     }
 
     public static boolean clearCell(ServerLevel level, BlockPos pos) {
@@ -564,6 +567,7 @@ public final class FluidServerRuntime {
         if (table != null) {
             LiquidLevelProjection.project(level, table, state.data.world(), state.managed,
                     Set.of(pos.immutable()), state.primaryWater, state.waterLikeSpecies);
+            syncAll(level, state);
         }
         return true;
     }
@@ -642,6 +646,9 @@ public final class FluidServerRuntime {
             }
             if (LavaCompat.tick(level, table, changes.keySet()) > 0) {
                 state.viewDirty = true;
+            }
+            if (state.viewDirty) {
+                syncAll(level, state);
             }
         }
         return remaining;
