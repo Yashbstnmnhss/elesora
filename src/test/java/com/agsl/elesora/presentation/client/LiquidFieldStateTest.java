@@ -1,7 +1,9 @@
 package com.agsl.elesora.presentation.client;
 
+import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,5 +26,14 @@ class LiquidFieldStateTest {
                 "natural waterlogged voids must not fall back to a full vanilla water cube");
         assertFalse(LiquidFieldState.skipVanillaWater(false, true, true),
                 "the mod's own liquid block keeps its own renderer");
+    }
+
+    @Test
+    void thinHorizontalSpreadStartsFromZeroWhileSourcesAppearImmediately() {
+        LiquidFieldState.clear();
+        BlockPos thin = new BlockPos(10, 64, 10);
+        BlockPos source = new BlockPos(20, 64, 20);
+        assertEquals(0.0, LiquidFieldState.displayVolume(thin, 0.1), 1.0e-9);
+        assertEquals(0.8, LiquidFieldState.displayVolume(source, 0.8), 1.0e-9);
     }
 }

@@ -106,8 +106,10 @@ public final class LiquidFieldState {
         synchronized (SMOOTH) {
             Smoothed entry = SMOOTH.get(key);
             if (entry == null) {
-                SMOOTH.put(key, new Smoothed(target, now));
-                return target;
+                boolean verticalNeighbor = cellAt(pos.above()) != null || cellAt(pos.below()) != null;
+                double initial = target >= 0.5 || verticalNeighbor ? target : 0.0;
+                SMOOTH.put(key, new Smoothed(initial, now));
+                return initial;
             }
             double elapsed = Math.max(0.0, Math.min(0.25, (now - entry.updatedAt) / 1.0e9));
             entry.updatedAt = now;
