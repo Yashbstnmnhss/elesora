@@ -62,10 +62,13 @@ public final class LiquidFieldState {
         }
         indexed = Map.copyOf(byPosition);
         positions = Set.copyOf(next);
+        long now = System.nanoTime();
         synchronized (SMOOTH) {
             Iterator<Map.Entry<Long, Smoothed>> iterator = SMOOTH.entrySet().iterator();
             while (iterator.hasNext()) {
-                if (!next.contains(iterator.next().getKey())) {
+                Map.Entry<Long, Smoothed> entry = iterator.next();
+                if (!next.contains(entry.getKey())
+                        && now - entry.getValue().updatedAt > 2_000_000_000L) {
                     iterator.remove();
                 }
             }
@@ -81,9 +84,12 @@ public final class LiquidFieldState {
                 dirty.add(SectionPos.of(BlockPos.of(pos)));
             }
         }
-        var renderer = Minecraft.getInstance().levelRenderer;
-        for (SectionPos section : dirty) {
-            renderer.setSectionDirtyWithNeighbors(section.x(), section.y(), section.z());
+        Minecraft minecraft = Minecraft.getInstance();
+        var renderer = minecraft == null ? null : minecraft.levelRenderer;
+        if (renderer != null) {
+            for (SectionPos section : dirty) {
+                renderer.setSectionDirtyWithNeighbors(section.x(), section.y(), section.z());
+            }
         }
     }
 
