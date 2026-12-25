@@ -44,3 +44,14 @@
 ## 尚未完成
 
 逐项审查全部原版物品；用独立新世界验证编译和种子行为；区分旧快照问题与当前求解器问题；检查生物来源多义性、地质关联、食物、装备、烟花和药水的实际组件变体；修复并回归质量账及其他缺陷；完整构建和服务端 smoke。`mc-ai-coding` MCP 在本次会话不可用，不以其他版本 API 推测替代。
+
+## 2026-12-25 Stage 0 修复与隔离验证
+
+新建隔离服务端目录 build/binding-stage0-final-_v0pl3m3，seed=418292，直接使用当前 Gradle 编译产物启动，未使用原 run/world。服务端成功导出、执行 stop 并报告所有维度存盘，退出码 0。
+
+- dump 1362 行、review/audit 各 1244 行、sanity 105 行；四个 TSV 字段数均校验通过。review 中 ok=1231、unknown=12、long=1；opaque=118（含全部 80 个原版刷怪蛋），ledgerError=0、mismatch=0。
+- multiYield=89、convention=37 为诊断信息；massTagged=0；sanity 剩余 thin_composite=94 / content_parts=11，未出现 mass_invalid。unknown 的原因 acquisition-not-indexed 表示获取路径未被当前索引识别，不是不可获得的证明。
+- 根追踪样例：hay_block→wheat、slime_block→slime_ball、blue_ice→ice；移除 sugar 自根，但 sugar、honey bottle、部分木板等仍无唯一可信根。必须结合后续真实组成、容器返还及 trait/domain 规则修复，不能任意挑一个父节点。
+- 12 项 UNKNOWN 原因有据可查，其中 bundle、dragon_breath、elytra、enchanted_book、firework_star、written_book 等仍需补真实获取/组成证据；目前只修正审计状态，未改变运行时 Binding.opaque 的语义，也未实现惰性求解。
+- 精确范围回归 23 tests / 0 failures（BindingAuditPolicyTest、RootTraceTest、MassAuditThresholdTest、H1WbConservationDiagnosticsTest、RecipeGraphTest、BindingDumpTest）。全量 build 在测试阶段再次出现已有质量模型与数据契约漂移（H1WbVariantMassChainTest 4、VariantMassTest、H1WbMaterialIdentityTest、FieldRulesTest）；这些已在 2026-12-21/22 基线记录，停止该轮长时间全量测试，未报告全量通过。未修改液体或其他系统。
+- Stage 0 审计基础已验证；尚不能视为整个 Binding 修复验收完成。后续 Stage 1 trait、Stage 2 杂质池、Stage 3 推导及数据修复、Stage 4 全量回归仍待实施。

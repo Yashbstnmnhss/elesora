@@ -1,6 +1,7 @@
 package com.agsl.elesora.binding;
 
 import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.binding.compile.MassAudit;
 import com.agsl.elesora.binding.domain.ColorRules;
 import com.agsl.elesora.binding.domain.Domains;
 import com.agsl.elesora.binding.domain.ViewKeys;
@@ -10,6 +11,7 @@ import com.agsl.elesora.binding.query.BindingView;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.binding.view.ContainerView;
+import com.agsl.elesora.binding.view.OreView;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.compound.ElementVariantKey;
 import com.agsl.elesora.substance.element.ElementTableHolder;
@@ -30,20 +32,30 @@ public final class BindingDump {
     }
 
     public static Report write(MinecraftServer server, Path directory) {
+        var ores = OreView.oreIds(server);
         Map<ResourceLocation, String> tabs = creativeTabs(server);
         List<String> rows = new ArrayList<>();
-        rows.add("tab\tid\tformula\telements\tmass\tphase\tprimitive\troot\tedge\tslots\tparts\tflags\tcolor\tpattern\tsound\tresistance\tvolume\tstructure\tform");
+        rows.add(
+                "tab\tid\tformula\telements\tmass\tphase\tprimitive\troot\tedge\tslots\tparts\tflags\tcolor\tpattern\tsound\tresistance\tvolume\tstructure\tform\treason");
         int opaque = 0;
+        int unknown = 0;
         int mismatch = 0;
         for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
             Binding binding = BindingSolver.resolve(id);
             String tab = tabs.getOrDefault(id, "(none)");
-            if (binding.opaque()) {
-                opaque++;
-                rows.add(tab + "\t" + id + "\t" + binding.formula() + "\t0\t0\t-"
-                        + "\tOPAQUE\t\t\t0\t\topaque\t-\t\t\t0.00\t0.0\t-\t-");
+            var status = BindingAudit.statusOf(id, binding);
+            if (status != BindingAudit.Status.RESOLVED) {
+                boolean ignored = status == BindingAudit.Status.OPAQUE;
+                if (ignored) {
+                    opaque++;
+                } else {
+                    unknown++;
+                }
+                rows.add(unresolvedRow(tab, id, status,
+                        ignored ? "tag" : BindingAudit.unknownReason(id)));
                 continue;
             }
+            var check = BindingAudit.elementAudit(id, ores);
             List<ElementCount> counts = CompositionStore.get(id);
             Set<Integer> formulaElements = new HashSet<>();
             for (var count : counts) {
@@ -54,7 +66,7 @@ public final class BindingDump {
             if (bad) {
                 mismatch++;
             }
-            String primitive = Primitive.of(id, 12).kind().name();
+            String primitive = check.kind().name();
             ResourceLocation root = RootHolder.rootOf(id);
             String edge = RecipeGraph.edgesOf(id).isEmpty() ? "-"
                     : RecipeGraph.edgesOf(id).getFirst().type();
@@ -64,23 +76,28 @@ public final class BindingDump {
                     .max().orElse(0);
             String parts = String.join(" | ", BindingView.partsOf(id, BindingDump::formulaOf));
             boolean contentBad = contentPartsMismatch(id);
+            var yields = MassAudit.yields(id, binding);
+            double band = MassAudit.conservedBand(id);
             String flags = (bad ? "mismatch " : "") + (contentBad ? "content_parts " : "")
-                    + (counts.size() > 8 ? "long" : "").trim();
-            rows.add(tab + "\t" + id + "\t" + binding.formula() + "\t" + counts.size() + "\t"
-                    + Math.round(binding.mass() * 100.0) / 100.0 + "\t"
+                    + (check.tooLong() ? "long " : "")
+                    + (yields.stream().anyMatch(y -> y.gain(band)) ? "gain " : "")
+                    + (MassAudit.eligibleEdges(id) > yields.size() ? "mass_unverified " : "");
+            rows.add(tab + "\t" + id + "\t" + binding.formula() + "\t" + check.elements() + "\t"
+                    + Double.toString(binding.mass()) + "\t"
                     + (binding.phase() == null ? "-" : binding.phase().name()) + "\t"
                     + primitive + "\t"
                     + (root == null ? "-" : root.toString()) + "\t" + edge + "\t" + slots + "\t"
                     + parts + "\t" + flags.trim() + "\t"
                     + (ColorRules.colorOf(id) < 0 ? "-"
-                    : String.format("#%06X", ColorRules.colorOf(id)))
+                            : String.format("#%06X", ColorRules.colorOf(id)))
                     + "\t" + ViewKeys.patternOf(id, BuiltInRegistries.ITEM.get(id).getDefaultInstance())
                     + "\t" + ViewKeys.soundOf(id, BuiltInRegistries.ITEM.get(id).getDefaultInstance())
                     + "\t" + Domains.resistanceOf(id)
-                    + "\t" + Math.round(VolumeModel.volumeOf(id) * 1000.0) / 1000.0
+                    + "\t" + Double.toString(VolumeModel.volumeOf(id))
                     + "\t" + (StructureSpec.Holder.match(id) == null
-                    ? "-" : StructureSpec.Holder.match(id).name())
-                    + "\t" + formOf(id));
+                            ? "-"
+                            : StructureSpec.Holder.match(id).name())
+                    + "\t" + formOf(id) + "\t");
         }
         Path file = directory.resolve("elesora").resolve("bind_dump.tsv");
         try {
@@ -90,7 +107,13 @@ public final class BindingDump {
             throw new RuntimeException(error);
         }
         return new Report(rows.size() - 1, new LinkedHashSet<>(tabs.values()).size(),
-                opaque, mismatch, file);
+                opaque, mismatch, unknown, file);
+    }
+
+    static String unresolvedRow(String tab, ResourceLocation id, BindingAudit.Status status, String reason) {
+        return String.join("\t", tab, id.toString(), "", "0", "0", "-", status.name(),
+                "-", "-", "0", "", status.name().toLowerCase(Locale.ROOT), "-", "", "",
+                "0.00", "0.0", "-", "-", reason);
     }
 
     private static String formulaOf(ResourceLocation part) {
@@ -103,8 +126,7 @@ public final class BindingDump {
     }
 
     private static boolean contentPartsMismatch(ResourceLocation id) {
-        ContainerView.Content content =
-                ContainerView.of(id);
+        ContainerView.Content content = ContainerView.of(id);
         if (!content.present() || content.shellId() == null) {
             return false;
         }
@@ -159,6 +181,6 @@ public final class BindingDump {
         return tabs;
     }
 
-    public record Report(int items, int tabs, int opaque, int mismatch, Path file) {
+    public record Report(int items, int tabs, int opaque, int mismatch, int unknown, Path file) {
     }
 }

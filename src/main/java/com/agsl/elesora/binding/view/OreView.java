@@ -41,9 +41,11 @@ public final class OreView {
         return List.copyOf(REJECTIONS);
     }
 
-    public static Map<ResourceLocation, OreSpec> collect(MinecraftServer server) {
-        Map<ResourceLocation, OreSpec> specs = new LinkedHashMap<>();
-        REJECTIONS.clear();
+    private record OreCand(ResourceLocation ore, ResourceLocation mineral) {
+    }
+
+    private static List<OreCand> candidates(MinecraftServer server, List<String> rejections) {
+        List<OreCand> results = new ArrayList<>();
         Set<ResourceLocation> smeltsToMineral = smeltsToMineral(server);
         for (var holder : server.getRecipeManager().getRecipes()) {
             if (!(holder.value() instanceof AbstractCookingRecipe recipe)) {
@@ -66,11 +68,32 @@ public final class OreView {
             ResourceLocation outputId = BuiltInRegistries.ITEM.getKey(result.getItem());
             String reason = rejection(input, outputId, smeltsToMineral);
             if (reason != null) {
-                if (REJECTIONS.size() < 40) {
-                    REJECTIONS.add(inputId.getPath() + "->" + outputId.getPath() + " " + reason);
+                if (rejections.size() < 40) {
+                    rejections.add(inputId.getPath() + "->" + outputId.getPath() + " " + reason);
                 }
                 continue;
             }
+
+            results.add(new OreCand(inputId, outputId));
+        }
+        return results;
+    }
+
+    public static Set<ResourceLocation> oreIds(MinecraftServer server) {
+        var result = new TreeSet<ResourceLocation>();
+        for (var cand : candidates(server, new ArrayList<>())) {
+            result.add(cand.ore());
+        }
+        return Collections.unmodifiableSet(result);
+    }
+
+    public static Map<ResourceLocation, OreSpec> collect(MinecraftServer server) {
+        Map<ResourceLocation, OreSpec> specs = new LinkedHashMap<>();
+        REJECTIONS.clear();
+        for (var cand : candidates(server, REJECTIONS)) {
+            var inputId = cand.ore();
+            var outputId = cand.mineral();
+
             double oreMass = BindingSolver.resolve(inputId).mass();
             if (oreMass <= 0.0) {
                 continue;
@@ -138,7 +161,7 @@ public final class OreView {
     }
 
     public static double mineralFraction(ElementTable table, ResourceLocation oreId,
-                                         ResourceLocation mineralId) {
+            ResourceLocation mineralId) {
         List<ElementCount> composition = CompositionStore.get(oreId);
         List<ElementCount> mineral = CompositionStore.get(mineralId);
         if (table == null || composition.isEmpty()) {
@@ -183,13 +206,13 @@ public final class OreView {
     }
 
     private static double[] axisSpan(ElementTable table) {
-        double[] low = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE,
-                Double.MAX_VALUE, Double.MAX_VALUE};
-        double[] high = {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE,
-                -Double.MAX_VALUE, -Double.MAX_VALUE};
+        double[] low = { Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE,
+                Double.MAX_VALUE, Double.MAX_VALUE };
+        double[] high = { -Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE,
+                -Double.MAX_VALUE, -Double.MAX_VALUE };
         for (Element element : table.elements()) {
-            double[] values = {element.cohesion(), element.reactivity(), element.energy(),
-                    element.affinity(), element.valence()};
+            double[] values = { element.cohesion(), element.reactivity(), element.energy(),
+                    element.affinity(), element.valence() };
             for (int i = 0; i < values.length; i++) {
                 low[i] = Math.min(low[i], values[i]);
                 high[i] = Math.max(high[i], values[i]);
@@ -203,10 +226,10 @@ public final class OreView {
     }
 
     private static double similarity(ElementTable table, int index, double[] centroid,
-                                     double[] span) {
+            double[] span) {
         Element element = table.at(index);
-        double[] values = {element.cohesion(), element.reactivity(), element.energy(),
-                element.affinity(), element.valence()};
+        double[] values = { element.cohesion(), element.reactivity(), element.energy(),
+                element.affinity(), element.valence() };
         double distance = 0.0;
         for (int i = 0; i < values.length; i++) {
             double diff = (values[i] - centroid[i]) / span[i];
@@ -251,7 +274,7 @@ public final class OreView {
     }
 
     private static String rejection(Item input, ResourceLocation outputId,
-                                    Set<ResourceLocation> smeltsToMineral) {
+            Set<ResourceLocation> smeltsToMineral) {
         Block block = Block.byItem(input);
         if (block == Blocks.AIR) {
             return "not-block";
@@ -301,7 +324,7 @@ public final class OreView {
     }
 
     public record OreSpec(ResourceLocation ore, ResourceLocation mineral, double grade,
-                          double dropCount) {
+            double dropCount) {
     }
 
     private record Drop(double mass, double count) {

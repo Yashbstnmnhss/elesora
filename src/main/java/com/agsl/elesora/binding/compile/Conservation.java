@@ -3,14 +3,18 @@ package com.agsl.elesora.binding.compile;
 import com.agsl.elesora.binding.*;
 import com.agsl.elesora.binding.domain.Domains;
 import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.source.SourceHolder;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.compound.ElementVariantKey;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.thermo.Phase;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.*;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 public final class Conservation {
     private static final int MAX_ATOMS = 8;
@@ -80,7 +84,7 @@ public final class Conservation {
                     if (base == null) {
                         continue;
                     }
-                    List<ElementCount> result = derive(table, id, base, resolved, tally, roots);
+                    List<ElementCount> result = derive(table, id, base, resolved, tally);
                     if (result == null || result.isEmpty()) {
                         unresolved++;
                         if (unresolvedSamples.size() < 6) {
@@ -94,24 +98,40 @@ public final class Conservation {
                     continue;
                 }
                 List<ElementCount> assign = produced.size() == component.size() && unitCycle(component)
-                        ? pool(produced.values()) : null;
+                        ? pool(produced.values())
+                        : null;
                 if (assign != null) {
                     cyclic++;
                 }
                 for (Map.Entry<ResourceLocation, List<ElementCount>> entry : produced.entrySet()) {
                     List<ElementCount> value = assign != null
-                            ? assign : entry.getValue();
+                            ? assign
+                            : entry.getValue();
                     assign(entry.getKey(), value, table, before, samples);
                     resolved.put(entry.getKey(), value);
                 }
             }
-            pooled = poolFamilies(table, resolved, before, samples, roots);
+            pooled = poolFamilies(table, resolved, before, samples);
             propagateForms(resolved);
         }
         expandGroups(resolved);
         resyncParts(resolved);
         repairSupport(resolved);
+
+        // 打包类
+        var packing = RecipeGraph.reversiblePacking();
+        for (var id : BuiltInRegistries.ITEM.keySet().stream().sorted().toList()) {
+            if (sourceCandidate(id, packing) && !BindingSolver.ignored(id)) {
+                roots.put(id, id);
+            }
+        }
+        for (var id : resolved.keySet()) {
+            var root = traceRoot(id, resolved, packing);
+            if (root != null)
+                roots.put(id, root);
+        }
         RootHolder.set(roots);
+
         Set<String> distinct = new HashSet<>();
         for (List<ElementCount> composition : resolved.values()) {
             distinct.add(formula(table, composition));
@@ -122,7 +142,7 @@ public final class Conservation {
     }
 
     private static String unresolvedProbe(ResourceLocation id,
-                                          Map<ResourceLocation, List<ElementCount>> resolved) {
+            Map<ResourceLocation, List<ElementCount>> resolved) {
         List<RecipeGraph.Edge> edges = RecipeGraph.edgesOf(id);
         if (edges.isEmpty() || edges.getFirst().slots().isEmpty()) {
             return id.getPath() + " ?";
@@ -156,7 +176,7 @@ public final class Conservation {
     }
 
     private static void assign(ResourceLocation id, List<ElementCount> composition, ElementTable table,
-                               Map<ResourceLocation, String> before, List<String> samples) {
+            Map<ResourceLocation, String> before, List<String> samples) {
         CompositionSolver.force(id, composition);
         if (samples.size() < MAX_SAMPLES) {
             String from = before.getOrDefault(id, "");
@@ -358,6 +378,78 @@ public final class Conservation {
         return pruned;
     }
 
+    private static List<ResourceLocation> provenanceParents(ResourceLocation id,
+            Map<ResourceLocation, List<ElementCount>> resolved,
+            Map<ResourceLocation, ResourceLocation> packing) {
+        var unpacked = packing.get(id);
+        if (unpacked != null)
+            return List.of(unpacked);
+
+        var target = compositionOf(id, resolved);
+        if (target.isEmpty())
+            return List.of();
+        var identity = new SpeciesIdentity(target, Optional.empty());
+        Set<ResourceLocation> matches = new TreeSet<>();
+        Set<ResourceLocation> singleInputs = new TreeSet<>();
+
+        for (var edge : RecipeGraph.edgesOf(id)) {
+            if (edge.selfReferential())
+                continue;
+            Set<ResourceLocation> inputs = new TreeSet<>();
+            for (var slot : edge.slots()) {
+                for (var candidate : slot.candidates()) {
+                    if (candidate.equals(id))
+                        continue;
+                    inputs.add(candidate);
+                    var composition = compositionOf(candidate, resolved);
+                    if (!composition.isEmpty() && identity.equals(
+                            new SpeciesIdentity(composition, Optional.empty()))) {
+                        matches.add(candidate);
+                    }
+                }
+            }
+            if (inputs.size() == 1) {
+                singleInputs.add(inputs.iterator().next());
+            }
+        }
+        return List.copyOf(matches.isEmpty() ? singleInputs : matches);
+    }
+
+    private static ResourceLocation traceRoot(ResourceLocation id,
+            Map<ResourceLocation, List<ElementCount>> resolved,
+            Map<ResourceLocation, ResourceLocation> packing) {
+        return traceRoot(id, candidate -> sourceCandidate(candidate, packing),
+                candidate -> provenanceParents(candidate, resolved, packing));
+    }
+
+    static ResourceLocation traceRoot(ResourceLocation id, Predicate<ResourceLocation> isSource,
+            Function<ResourceLocation, List<ResourceLocation>> parentsOf) {
+        Set<ResourceLocation> visited = new HashSet<>();
+        Set<ResourceLocation> sources = new TreeSet<>();
+        Deque<ResourceLocation> pending = new ArrayDeque<>();
+        pending.add(id);
+        boolean unknown = false;
+
+        while (!pending.isEmpty()) {
+            var current = pending.removeFirst();
+            if (!visited.add(current))
+                continue;
+            if (isSource.test(current)) {
+                sources.add(current);
+                continue;
+            }
+            var parents = parentsOf.apply(current);
+            if (parents.isEmpty()) {
+                unknown = true;
+            } else {
+                pending.addAll(parents);
+            }
+        }
+        return !unknown && sources.size() == 1
+                ? sources.iterator().next()
+                : null;
+    }
+
     static Set<Integer> inputSupport(ResourceLocation id) {
         Set<Integer> support = new HashSet<>();
         List<RecipeGraph.Edge> edges = RecipeGraph.primaryEdges(id);
@@ -468,7 +560,7 @@ public final class Conservation {
     }
 
     private static List<ElementCount> keepParts(Map<ElementVariantKey, Integer> counts,
-                                                List<ElementCount> value) {
+            List<ElementCount> value) {
         Set<ElementVariantKey> present = new HashSet<>();
         for (ElementCount count : value) {
             present.add(ElementVariantKey.of(count));
@@ -510,9 +602,24 @@ public final class Conservation {
         }
     }
 
+    private static boolean sourceCandidate(ResourceLocation id,
+            Map<ResourceLocation, ResourceLocation> packing) {
+        if (packing.containsKey(id))
+            return false;
+        if ("world".equals(SourceHolder.originOf(id)))
+            return true;
+        if (!LootSourceHolder.isWorldObtainable(id) && !LootSourceHolder.isEntityDrop(id))
+            return false;
+
+        var edges = RecipeGraph.edgesOf(id);
+        return edges.isEmpty() || edges.stream().allMatch(edge -> edge.slots().size() == 1
+                && edge.slots().getFirst().candidates().size() == 1
+                && id.equals(packing.get(
+                        edge.slots().getFirst().candidates().getFirst())));
+    }
+
     private static int poolFamilies(ElementTable table, Map<ResourceLocation, List<ElementCount>> resolved,
-                                    Map<ResourceLocation, String> before, List<String> samples,
-                                    Map<ResourceLocation, ResourceLocation> roots) {
+            Map<ResourceLocation, String> before, List<String> samples) {
         Map<String, List<ResourceLocation>> families = new LinkedHashMap<>();
         for (ResourceLocation id : resolved.keySet()) {
             if (SubstanceGroups.declared(id)) {
@@ -554,23 +661,13 @@ public final class Conservation {
                 if (merged.isEmpty()) {
                     continue;
                 }
-                ResourceLocation root = null;
-                for (ResourceLocation id : clusterMembers) {
-                    ResourceLocation candidate = roots.get(id);
-                    if (candidate != null) {
-                        root = candidate;
-                        break;
-                    }
-                }
+
                 for (ResourceLocation id : clusterMembers) {
                     if (dropsParts(id, merged, resolved)) {
                         continue;
                     }
                     assign(id, merged, table, before, samples);
                     resolved.put(id, merged);
-                    if (root != null) {
-                        roots.put(id, root);
-                    }
                 }
                 pooled++;
             }
@@ -579,7 +676,7 @@ public final class Conservation {
     }
 
     private static boolean dropsParts(ResourceLocation id, List<ElementCount> candidate,
-                                      Map<ResourceLocation, List<ElementCount>> resolved) {
+            Map<ResourceLocation, List<ElementCount>> resolved) {
         List<ResourceLocation> parts = PartLedger.partsOf(id);
         if (parts.size() < 2) {
             return false;
@@ -599,8 +696,7 @@ public final class Conservation {
     }
 
     private static List<ElementCount> derive(ElementTable table, ResourceLocation id, List<ElementCount> base,
-                                             Map<ResourceLocation, List<ElementCount>> resolved, Tally tally,
-                                             Map<ResourceLocation, ResourceLocation> roots) {
+            Map<ResourceLocation, List<ElementCount>> resolved, Tally tally) {
         AlloySpec alloy = AlloyHolder.byResult(id);
         if (alloy != null) {
             Map<ElementVariantKey, Integer> counts = new TreeMap<>();
@@ -610,7 +706,8 @@ public final class Conservation {
                     return List.of();
                 }
                 for (ElementCount part : input) {
-                    counts.merge(ElementVariantKey.of(part), Math.multiplyExact(part.count(), component.count()), Math::addExact);
+                    counts.merge(ElementVariantKey.of(part), Math.multiplyExact(part.count(), component.count()),
+                            Math::addExact);
                 }
             }
             return reduceVariants(counts);
@@ -667,10 +764,7 @@ public final class Conservation {
         if (best.isEmpty()) {
             return List.of();
         }
-        ResourceLocation parent = parentOf(bestEdge, resolved);
-        if (parent != null) {
-            roots.put(id, roots.getOrDefault(parent, parent));
-        }
+
         Map<Integer, Double> kept = new TreeMap<>();
         double total = 0.0;
         List<ElementCount> preserved = uniformKind(bestEdge, resolved);
@@ -754,8 +848,8 @@ public final class Conservation {
     }
 
     private static List<ElementCount> partsAware(ResourceLocation id, RecipeGraph.Edge edge,
-                                                 Map<ResourceLocation, List<ElementCount>> resolved,
-                                                 List<ElementCount> shaped) {
+            Map<ResourceLocation, List<ElementCount>> resolved,
+            List<ElementCount> shaped) {
         Primitive.Kind kind = Primitive.of(id, maxAtoms()).kind();
         if (kind == Primitive.Kind.COMPOSITE || kind == Primitive.Kind.CONTENT
                 || kind == Primitive.Kind.STATE) {
@@ -765,8 +859,8 @@ public final class Conservation {
     }
 
     private static List<ElementCount> recordParts(ResourceLocation id, RecipeGraph.Edge edge,
-                                                  Map<ResourceLocation, List<ElementCount>> resolved,
-                                                  List<ElementCount> shaped) {
+            Map<ResourceLocation, List<ElementCount>> resolved,
+            List<ElementCount> shaped) {
         if (edge == null || shaped.isEmpty()) {
             return shaped;
         }
@@ -864,8 +958,8 @@ public final class Conservation {
     }
 
     private static Map<Integer, Double> mixture(ElementTable table, ResourceLocation output,
-                                                RecipeGraph.Edge edge,
-                                                Map<ResourceLocation, List<ElementCount>> resolved) {
+            RecipeGraph.Edge edge,
+            Map<ResourceLocation, List<ElementCount>> resolved) {
         List<Map<Integer, Double>> fractions = new ArrayList<>();
         List<Double> weights = new ArrayList<>();
         List<List<ResourceLocation>> candidateSets = new ArrayList<>();
@@ -947,7 +1041,7 @@ public final class Conservation {
     }
 
     private static List<ElementCount> uniformKind(RecipeGraph.Edge edge,
-                                                  Map<ResourceLocation, List<ElementCount>> resolved) {
+            Map<ResourceLocation, List<ElementCount>> resolved) {
         if (edge == null) {
             return List.of();
         }
@@ -982,8 +1076,8 @@ public final class Conservation {
     }
 
     private static List<ElementCount> modifiedForm(RecipeGraph.Edge edge,
-                                                   Map<ResourceLocation, List<ElementCount>> resolved,
-                                                   ResourceLocation output) {
+            Map<ResourceLocation, List<ElementCount>> resolved,
+            ResourceLocation output) {
         if (edge == null || edge.slots().size() < 2) {
             return List.of();
         }
@@ -1031,7 +1125,7 @@ public final class Conservation {
     }
 
     private static int distinctKinds(RecipeGraph.Edge edge,
-                                     Map<ResourceLocation, List<ElementCount>> resolved) {
+            Map<ResourceLocation, List<ElementCount>> resolved) {
         if (edge == null) {
             return 0;
         }
@@ -1050,7 +1144,7 @@ public final class Conservation {
     }
 
     private static double edgeMass(ElementTable table, RecipeGraph.Edge edge,
-                                   Map<ResourceLocation, List<ElementCount>> resolved) {
+            Map<ResourceLocation, List<ElementCount>> resolved) {
         double total = 0.0;
         for (RecipeGraph.Slot slot : edge.slots()) {
             double best = 0.0;
@@ -1076,7 +1170,7 @@ public final class Conservation {
     }
 
     private static boolean internalEdge(RecipeGraph.Edge edge,
-                                        List<ResourceLocation> component) {
+            List<ResourceLocation> component) {
         for (RecipeGraph.Slot slot : edge.slots()) {
             for (ResourceLocation candidate : slot.candidates()) {
                 if (component.contains(SubstanceGroups.canonical(candidate))) {
@@ -1085,29 +1179,6 @@ public final class Conservation {
             }
         }
         return false;
-    }
-
-    private static ResourceLocation parentOf(RecipeGraph.Edge edge,
-                                             Map<ResourceLocation, List<ElementCount>> resolved) {
-        if (edge == null) {
-            return null;
-        }
-        ResourceLocation best = null;
-        double bestMass = -1.0;
-        for (RecipeGraph.Slot slot : edge.slots()) {
-            for (ResourceLocation candidate : slot.candidates()) {
-                List<ElementCount> composition = compositionOf(candidate, resolved);
-                if (composition.isEmpty()) {
-                    continue;
-                }
-                double mass = BindingSolver.resolve(candidate).mass();
-                if (mass > bestMass) {
-                    bestMass = mass;
-                    best = candidate;
-                }
-            }
-        }
-        return best;
     }
 
     private static String kindOf(ResourceLocation id) {
@@ -1134,7 +1205,7 @@ public final class Conservation {
     }
 
     private static List<ElementCount> compositionOf(ResourceLocation id,
-                                                    Map<ResourceLocation, List<ElementCount>> resolved) {
+            Map<ResourceLocation, List<ElementCount>> resolved) {
         ResourceLocation canonical = SubstanceGroups.canonical(id);
         List<ElementCount> composition = resolved.get(canonical);
         if (composition == null) {
@@ -1221,7 +1292,7 @@ public final class Conservation {
         Deque<ResourceLocation> stack = new ArrayDeque<>();
         Set<ResourceLocation> onStack = new HashSet<>();
         List<List<ResourceLocation>> result = new ArrayList<>();
-        int[] counter = {0};
+        int[] counter = { 0 };
         for (ResourceLocation node : adjacency.keySet()) {
             if (!index.containsKey(node)) {
                 visit(node, adjacency, index, low, stack, onStack, result, counter);
@@ -1231,9 +1302,9 @@ public final class Conservation {
     }
 
     private static void visit(ResourceLocation node, Map<ResourceLocation, List<ResourceLocation>> adjacency,
-                              Map<ResourceLocation, Integer> index, Map<ResourceLocation, Integer> low,
-                              Deque<ResourceLocation> stack, Set<ResourceLocation> onStack,
-                              List<List<ResourceLocation>> result, int[] counter) {
+            Map<ResourceLocation, Integer> index, Map<ResourceLocation, Integer> low,
+            Deque<ResourceLocation> stack, Set<ResourceLocation> onStack,
+            List<List<ResourceLocation>> result, int[] counter) {
         index.put(node, counter[0]);
         low.put(node, counter[0]);
         counter[0]++;
@@ -1406,8 +1477,8 @@ public final class Conservation {
     }
 
     public record Report(int outputs, int derived, int repaired, int rebuilt, int droppedAtoms,
-                         int unresolved, int cyclic, int pooled, int distinct,
-                         List<String> samples, List<String> unresolvedSamples) {
+            int unresolved, int cyclic, int pooled, int distinct,
+            List<String> samples, List<String> unresolvedSamples) {
     }
 
     private static final class Tally {

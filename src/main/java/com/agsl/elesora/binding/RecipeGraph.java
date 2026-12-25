@@ -26,8 +26,7 @@ public final class RecipeGraph {
 
     public static void build(MinecraftServer server) {
         Map<ResourceLocation, List<Edge>> collected = new TreeMap<>();
-        List<RecipeHolder<?>> ordered =
-                new ArrayList<>(server.getRecipeManager().getRecipes());
+        List<RecipeHolder<?>> ordered = new ArrayList<>(server.getRecipeManager().getRecipes());
         ordered.sort(Comparator.comparing(holder -> holder.id().toString()));
         for (var holder : ordered) {
             Recipe<?> recipe = holder.value();
@@ -82,7 +81,7 @@ public final class RecipeGraph {
                     slots.add(new Slot(List.copyOf(ids)));
                 }
             }
-            if (slots.isEmpty()) {
+            if (slots.isEmpty() || selfReferential) {
                 continue;
             }
             ResourceLocation typeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
@@ -122,8 +121,8 @@ public final class RecipeGraph {
                     continue;
                 }
                 ResourceLocation input = first.candidates().getFirst();
-                if (!input.equals(output) && edgesOf(input).stream().anyMatch(reverse ->
-                        !reverse.selfReferential() && reverse.type().equals(edge.type())
+                if (!input.equals(output) && edgesOf(input).stream()
+                        .anyMatch(reverse -> !reverse.selfReferential() && reverse.type().equals(edge.type())
                                 && reverse.count() == units && reverse.slots().size() == 1
                                 && reverse.slots().getFirst().candidates().equals(List.of(output)))) {
                     inputs.add(input);
@@ -276,8 +275,8 @@ public final class RecipeGraph {
     }
 
     static String witnessOf(String outputKind, String outputClass, boolean pure,
-                            List<List<String>> slotKinds, List<List<String>> slotClasses,
-                            List<List<String>> slotPaths) {
+            List<List<String>> slotKinds, List<List<String>> slotClasses,
+            List<List<String>> slotPaths) {
         for (int slot = 0; slot < slotKinds.size(); slot++) {
             List<String> kinds = slotKinds.get(slot);
             List<String> classes = slotClasses.get(slot);
@@ -320,7 +319,7 @@ public final class RecipeGraph {
     }
 
     public record Edge(ResourceLocation output, String type, int count, List<Slot> slots,
-                       boolean selfReferential, String witness) {
+            boolean selfReferential, String witness) {
         public double weight() {
             return Math.max(1, count);
         }

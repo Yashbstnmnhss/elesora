@@ -1,6 +1,7 @@
 package com.agsl.elesora.binding;
 
 import com.agsl.elesora.Elesora;
+import com.agsl.elesora.binding.biology.Biomass;
 import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.compile.MassAudit;
 import com.agsl.elesora.binding.compile.MassLedger;
@@ -15,9 +16,11 @@ import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.source.SourceHolder;
 import com.agsl.elesora.binding.view.ArtifactView;
 import com.agsl.elesora.binding.view.ContainerView;
+import com.agsl.elesora.binding.view.OreView;
 import com.agsl.elesora.substance.compound.ElementCount;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -33,14 +36,87 @@ public final class BindingAudit {
     private BindingAudit() {
     }
 
+    enum Status {
+        RESOLVED,
+        OPAQUE,
+        UNKNOWN
+    }
+
+    static Status statusOf(ResourceLocation id, Binding binding) {
+        if (BindingSolver.ignoredByTag(id)) {
+            return Status.OPAQUE;
+        }
+        return statusOf(false, binding.opaque(), !binding.opaque() && hasSourceEvidence(id));
+    }
+
+    static Status statusOf(boolean explicitlyIgnored, boolean unresolved, boolean evidence) {
+        if (explicitlyIgnored) {
+            return Status.OPAQUE;
+        }
+        return unresolved || !evidence ? Status.UNKNOWN : Status.RESOLVED;
+    }
+
+    static boolean hasSourceEvidence(ResourceLocation id) {
+        var biomass = Biomass.generated(id);
+        return RecipeGraph.derived(id)
+                || ContainerView.of(id).present()
+                || BindingSolver.projectionFamilyOf(id) != null
+                || Composites.applied(id)
+                || Anchors.anchored(id)
+                || BindingRulesHolder.get().items().containsKey(id)
+                || SourceHolder.has(id)
+                || LootSourceHolder.isWorldObtainable(id)
+                || LootSourceHolder.isEntityDrop(id)
+                || SubstanceGroups.physicalSource(id) != null
+                || SubstanceGroups.chemicalBase(id) != null
+                || ReactionHolder.byProduct(id) != null
+                || (biomass != null && biomass.resolved());
+    }
+
+    static String unknownReason(ResourceLocation id) {
+        String ignored = BindingSolver.ignoredReason(id);
+        if ("unobtainable".equals(ignored)) {
+            return "acquisition-not-indexed";
+        }
+        if (!ignored.isEmpty()) {
+            return ignored;
+        }
+        return hasSourceEvidence(id) ? "unresolved-evidence" : unsourcedReason(id);
+    }
+
+    record ElementAudit(Primitive.Kind kind, int elements, int limit, boolean ore) {
+        boolean tooLong() {
+            return exceedsElementLimit(kind, elements, limit, ore);
+        }
+    }
+
+    static ElementAudit elementAudit(ResourceLocation id, Set<ResourceLocation> ores) {
+        var choice = Primitive.of(id, MAX_ELEMENTS);
+        var kind = ContainerView.of(id).present()
+                ? Primitive.Kind.CONTENT
+                : choice.kind();
+        return new ElementAudit(kind, elementKinds(CompositionStore.get(id)), Primitive.capOf(choice, id, MAX_ELEMENTS),
+                ores.contains(id));
+    }
+
     static boolean isLimitedKind(Primitive.Kind kind) {
-        return switch(kind) {
+        return switch (kind) {
             case FORM, EXTRACT, SUBSTANCE -> true;
             default -> false;
         };
     }
 
-    public static Report run(Path root) {
+    static boolean exceedsElementLimit(Primitive.Kind kind, int elements, int limit, boolean ore) {
+        return isLimitedKind(kind) && !ore && elements > limit;
+    }
+
+    static int elementKinds(List<ElementCount> counts) {
+        return ((int) counts.stream().filter(i -> i.count() > 0).map(ElementCount::elementIndex).distinct().count());
+    }
+
+    public static Report run(MinecraftServer server, Path root) {
+        Set<ResourceLocation> ores = OreView.oreIds(server);
+
         FoodAudit.Report food = FoodAudit.audit(FoodSystem.observables(),
                 FoodSystem.overrides(), GeneratedSources.edibleItems());
         Elesora.LOGGER.info(food.line());
@@ -95,7 +171,8 @@ public final class BindingAudit {
                 conversionRelations, ConversionHolder.size(), conversionKinds, conversionMissing,
                 conversionMissingSamples.stream().limit(6).toList());
         List<String> lines = new ArrayList<>();
-        lines.add("id\tformula\telements\tphase\tmass\tledger\tedge\tforced\tcounts\tforcedCounts\tprimitive\tcomponent\tedges\tartifact\tparts\tunstable\tflags\tform");
+        lines.add(
+                "id\tformula\telements\tphase\tmass\tledger\tedge\tforced\tcounts\tforcedCounts\tprimitive\tcomponent\tedges\tartifact\tparts\tunstable\tflags\tform");
         int items = 0;
         int opaque = 0;
         int longFormulas = 0;
@@ -118,18 +195,35 @@ public final class BindingAudit {
         List<String> review = new ArrayList<>();
         review.add("id\tverdict\tformula\tmass\treason");
         int untagged = 0;
+        int unknown = 0;
         Map<String, Integer> formulaCounts = new LinkedHashMap<>();
         List<String> worst = new ArrayList<>();
         for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
             Binding binding = BindingSolver.resolve(id);
-            if (BindingSolver.ignored(id) && binding.opaque()) {
-                continue;
-            }
-            items++;
-            if (binding.opaque()) {
+            var status = statusOf(id, binding);
+
+            if (status == Status.OPAQUE) {
                 opaque++;
                 continue;
             }
+            items++;
+
+            if (status == Status.UNKNOWN) {
+                unknown++;
+                String why = unknownReason(id);
+                if (!hasSourceEvidence(id)) {
+                    unsourcedCount++;
+                    if (unsourcedSamples.size() < 12) {
+                        unsourcedSamples.add(id.getPath());
+                    }
+                }
+                review.add(id + "\tunknown\t\t0\t" + why);
+                lines.add(String.join("\t", id.toString(), "", "0", "-",
+                        "0", "-", "-", "false", "", "", "UNKNOWN", "", "",
+                        "false", "", "false", "unknown", "-"));
+                continue;
+            }
+
             FormProjection.Result form = FormProjection.of(id);
             if (form.unknown()) {
                 formUnknown++;
@@ -143,13 +237,12 @@ public final class BindingAudit {
                     formViolationSamples.add(id.getPath() + "=" + form.form());
                 }
             }
-            int elements = 0;
-            for (var count : CompositionStore.get(id)) {
-                if (count.count() > 0) {
-                    elements++;
-                }
-            }
-            Primitive.Kind primitiveKind = Primitive.of(id, MAX_ELEMENTS).kind();
+
+            var check = elementAudit(id, ores);
+            int elements = check.elements();
+            var primitiveKind = check.kind();
+            var tooLong = check.tooLong();
+
             boolean composite = primitiveKind == Primitive.Kind.COMPOSITE
                     || primitiveKind == Primitive.Kind.CONTENT
                     || primitiveKind == Primitive.Kind.VARIANT
@@ -168,7 +261,7 @@ public final class BindingAudit {
                             + String.join(" | ", BindingView.partsOf(id, BindingAudit::formulaOf)));
                 }
             }
-            if (elements > MAX_ELEMENTS && !composite) {
+            if (tooLong) {
                 longFormulas++;
                 if (worst.size() < 10) {
                     worst.add(id.getPath() + "=" + binding.formula());
@@ -186,26 +279,44 @@ public final class BindingAudit {
                     worst.add("noParts:" + id.getPath());
                 }
             }
+
             boolean unstable = MassAudit.unstable(id);
+
+            var yields = MassAudit.yields(id, binding);
+            double band = MassAudit.conservedBand(id);
+            var gain = yields.stream().anyMatch(y -> y.gain(band));
+            var loss = yields.stream().anyMatch(y -> y.loss(band));
+            var possibleGain = yields.stream().anyMatch(y -> !y.gain(band) && y.maxRatio() > 1.0 + band);
+            var varied = yieldSpread(yields) > MassAudit.tolerance(id);
+            var residual = MassAudit.unallocated(id, binding);
+            var cycle = (loss || varied) && sameKindCycle(id);
+
+            if (unstable)
+                unstableMass++;
+            if (varied)
+                multiYield++;
+            if (residual.isPresent())
+                unallocated++;
+            if (cycle)
+                convention++;
+
             String edgeInfo = edgeInfo(id);
             String verdict = "ok";
             String reason = "";
-            if (elements > MAX_ELEMENTS) {
+            if (tooLong) {
                 verdict = "long";
                 reason = "elements=" + elements;
             } else if (needsParts) {
                 verdict = "noParts";
             }
-            boolean unsourced = !RecipeGraph.derived(id) && !ContainerView.of(id).present()
-                    && BindingSolver.projectionFamilyOf(id) == null
-                    && !Composites.applied(id)
-                    && !Anchors.anchored(id)
-                    && !SourceHolder.has(id)
-                    && !LootSourceHolder.isWorldObtainable(id)
-                    && !LootSourceHolder.isEntityDrop(id);
+            boolean massUnverified = MassAudit.eligibleEdges(id) > yields.size();
             String e = id.getPath() + " " + binding.formula()
                     + " m=" + String.format("%.2f", binding.mass());
-            if (!MassAudit.massPathsAgree(id, binding)) {
+            if (!Double.isFinite(binding.mass()) || binding.mass() <= 0.0) {
+                ledgerError++;
+                verdict = "mass_invalid";
+                reason = "mass=" + binding.mass();
+            } else if (!MassAudit.massPathsAgree(id, binding)) {
                 ledgerError++;
                 verdict = "ledgerError";
                 reason = "path-mismatch m=" + String.format("%.2f", binding.mass())
@@ -214,41 +325,33 @@ public final class BindingAudit {
                     ledgerSamples.add(
                             e);
                 }
-            } else if (unstable) {
-                unstableMass++;
-                var residual = MassAudit.unallocated(id, binding);
-                if (residual.isPresent()) {
-                    unallocated++;
-                    verdict = "unallocated";
-                    var proof = residual.get();
-                    reason = "base=" + proof.base() + " retained=" + proof.baseMass()
-                            + " unallocated=" + proof.extraMass();
-                } else if (yieldSpread(id, binding) > 0.25) {
-                    multiYield++;
-                    verdict = "multiYield";
-                    reason = "yields[" + yieldPlan(id, binding) + "]";
-                } else if (sameKindCycle(id)) {
-                    convention++;
-                    verdict = "convention";
-                    reason = "unit-cycle";
-                } else {
-                    ledgerError++;
-                    verdict = "ledgerError";
-                    reason = edgeInfo;
-                    if (ledgerSamples.size() < 10) {
-                        ledgerSamples.add(e);
-                    }
+            } else if (gain) {
+                ledgerError++;
+                verdict = "gain";
+                reason = "yields[" + yieldPlan(yields) + "]";
+                if (ledgerSamples.size() < 10) {
+                    ledgerSamples.add(e);
                 }
             }
-            if (unsourced && unsourcedSamples.size() < 12) {
-                unsourcedSamples.add(id.getPath());
+            List<String> notes = new ArrayList<>();
+            if (loss)
+                notes.add("loss");
+            if (varied)
+                notes.add("multiYield");
+            if (possibleGain)
+                notes.add("possible_gain");
+            if (massUnverified)
+                notes.add("mass_unverified");
+            if (cycle)
+                notes.add("convention");
+            if (residual.isPresent()) {
+                var proof = residual.get();
+                notes.add("unallocated=" + proof.extraMass());
             }
-            if (unsourced) {
-                unsourcedCount++;
-                if (verdict.equals("ok")) {
-                    verdict = "unsourced";
-                    reason = unsourcedReason(id);
-                }
+            if (!notes.isEmpty()) {
+                notes.add("yields[" + yieldPlan(yields) + "]");
+                reason += (reason.isEmpty() ? "" : "; ")
+                        + String.join("; ", notes);
             }
             review.add(id + "\t" + verdict + "\t" + binding.formula() + "\t"
                     + String.format("%.2f", binding.mass()) + "\t" + reason);
@@ -264,20 +367,25 @@ public final class BindingAudit {
                     Boolean.toString(CompositionSolver.forced(id) != null),
                     counts(CompositionStore.get(id)),
                     counts(CompositionSolver.forced(id)),
-                    Primitive.of(id, 3).kind().name(),
+                    primitiveKind.name(),
                     componentInfo(id),
                     edgeList(id),
                     Boolean.toString(artifact),
                     String.join(" | ", parts),
                     Boolean.toString(unstable),
-                    (elements > MAX_ELEMENTS && !composite ? "long " : "")
+                    (tooLong ? "long " : "")
                             + (needsParts ? "noParts " : "")
-                            + (unsourced ? "unsourced " : "")
                             + (mismatchNow ? "mismatch " : "")
                             + (form.unknown() ? "form_unknown " : "")
                             + (form.violation() ? "form_violation " : "")
-                            + (verdict.equals("unallocated") ? "unallocated " : "")
-                            + (unstable ? "mass" : ""),
+                            + (residual.isPresent() ? "unallocated " : "")
+                            + (unstable ? "mass " : "")
+                            + (loss ? "loss " : "")
+                            + (varied ? "multiYield " : "")
+                            + (possibleGain ? "possible_gain " : "")
+                            + (massUnverified ? "mass_unverified " : "")
+                            + (gain ? "gain " : "")
+                            + (cycle ? "convention " : ""),
                     form.form() == null ? "-" : form.form().toString()));
         }
         Elesora.LOGGER.info("binding unallocated auxiliary inputs: {} (bind_review.tsv)", unallocated);
@@ -298,7 +406,7 @@ public final class BindingAudit {
             }
         }
         return new Report(items, opaque, longFormulas, emptyParts, unstableMass,
-                multiYield, convention, ledgerError, unsourcedCount, mismatch,
+                multiYield, convention, ledgerError, unsourcedCount, unknown, mismatch,
                 formUnknown, formViolation,
                 List.copyOf(worst), List.copyOf(ledgerSamples), List.copyOf(unsourcedSamples),
                 List.copyOf(mismatchSamples), List.copyOf(formUnknownSamples),
@@ -327,7 +435,6 @@ public final class BindingAudit {
                     if (reaches(candidate, id, 3)) {
                         return true;
                     }
-                    break;
                 }
             }
         }
@@ -350,40 +457,16 @@ public final class BindingAudit {
         return false;
     }
 
-    private static double yieldSpread(ResourceLocation id, Binding binding) {
-        double low = Double.MAX_VALUE;
-        double high = -Double.MAX_VALUE;
-        for (RecipeGraph.Edge edge : RecipeGraph.edgesOf(id)) {
-            if (edge.selfReferential()) {
-                continue;
-            }
-            double input = 0.0;
-            boolean complete = true;
-            for (RecipeGraph.Slot slot : edge.slots()) {
-                double best = 0.0;
-                for (ResourceLocation candidate : slot.candidates()) {
-                    Binding in = BindingSolver.resolve(candidate);
-                    if (!in.opaque()) {
-                        best = Math.max(best, in.mass());
-                    }
-                }
-                if (best <= 0.0) {
-                    complete = false;
-                    break;
-                }
-                input += best;
-            }
-            if (!complete || input <= 0.0) {
-                continue;
-            }
-            double ratio = binding.mass() * Math.max(1, edge.count()) / input;
-            low = Math.min(low, ratio);
-            high = Math.max(high, ratio);
-        }
-        if (low > high) {
+    private static double yieldSpread(List<MassAudit.Yield> yields) {
+        if (yields.size() < 2)
             return 0.0;
-        }
-        return high - low;
+        double low = yields.stream()
+                .mapToDouble(MassAudit.Yield::maxRatio)
+                .min().orElse(0.0);
+        double high = yields.stream()
+                .mapToDouble(MassAudit.Yield::minRatio)
+                .max().orElse(0.0);
+        return Math.max(0.0, high - low);
     }
 
     private static String componentInfo(ResourceLocation id) {
@@ -472,36 +555,13 @@ public final class BindingAudit {
                 + "/" + best.slots().size() + "=" + String.format("%.2f", bestPerUnit);
     }
 
-    private static String yieldPlan(ResourceLocation id, Binding binding) {
+    private static String yieldPlan(List<MassAudit.Yield> yields) {
         List<String> parts = new ArrayList<>();
-        for (RecipeGraph.Edge edge : RecipeGraph.edgesOf(id)) {
-            if (edge.selfReferential()) {
-                continue;
-            }
-            double input = 0.0;
-            boolean complete = true;
-            for (RecipeGraph.Slot slot : edge.slots()) {
-                double sum = 0.0;
-                int seen = 0;
-                for (ResourceLocation candidate : slot.candidates()) {
-                    Binding in = BindingSolver.resolve(candidate);
-                    if (!in.opaque()) {
-                        sum += in.mass();
-                        seen++;
-                    }
-                }
-                if (seen == 0) {
-                    complete = false;
-                    break;
-                }
-                input += sum / seen;
-            }
-            if (!complete || input <= 0.0) {
-                continue;
-            }
-            double ratio = binding.mass() * Math.max(1, edge.count()) / input;
-            parts.add(edge.type().replace("minecraft:", "") + "x" + edge.count()
-                    + " r=" + String.format("%.2f", ratio));
+        for (var y : yields) {
+            parts.add(String.format(Locale.ROOT,
+                    "%sx%d r=%.2f~%.2f",
+                    y.edge().type(), y.edge().count(),
+                    y.minRatio(), y.maxRatio()));
         }
         return String.join(", ", parts);
     }
@@ -546,11 +606,11 @@ public final class BindingAudit {
     }
 
     public record Report(int items, int opaque, int longFormulas, int emptyParts, int unstableMass,
-                         int multiYield, int convention, int ledgerError, int unsourced,
-                         int mismatch, int formUnknown, int formViolation,
-                         List<String> worst, List<String> ledgerSamples,
-                         List<String> unsourcedSamples, List<String> mismatchSamples,
-                         List<String> formUnknownSamples, List<String> formViolationSamples,
-                         Path file) {
+            int multiYield, int convention, int ledgerError, int unsourced, int unknown,
+            int mismatch, int formUnknown, int formViolation,
+            List<String> worst, List<String> ledgerSamples,
+            List<String> unsourcedSamples, List<String> mismatchSamples,
+            List<String> formUnknownSamples, List<String> formViolationSamples,
+            Path file) {
     }
 }

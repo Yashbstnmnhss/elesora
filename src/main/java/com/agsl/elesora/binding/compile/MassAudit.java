@@ -32,6 +32,83 @@ public final class MassAudit {
     private MassAudit() {
     }
 
+    public record Yield(RecipeGraph.Edge edge, double minInput, double maxInput, double output) {
+        public double minRatio() {
+            return output / maxInput;
+        }
+
+        public double maxRatio() {
+            return output / minInput;
+        }
+
+        public boolean gain(double band) {
+            return minRatio() > 1.0 + band;
+        }
+
+        public boolean loss(double band) {
+            return maxRatio() < 1.0 - band;
+        }
+    }
+
+    public static long eligibleEdges(ResourceLocation id) {
+        return RecipeGraph.edgesOf(id).stream()
+                .filter(edge -> !edge.selfReferential() && edge.count() > 0 && !edge.slots().isEmpty())
+                .count();
+    }
+
+    public static List<Yield> yields(ResourceLocation id, Binding binding) {
+        if (binding.opaque() || !Double.isFinite(binding.mass())
+                || binding.mass() <= 0.0) {
+            return List.of();
+        }
+
+        List<Yield> result = new ArrayList<>();
+        for (var edge : RecipeGraph.edgesOf(id)) {
+            if (edge.selfReferential() || edge.count() <= 0
+                    || edge.slots().isEmpty()) {
+                continue;
+            }
+
+            double minInput = 0.0;
+            double maxInput = 0.0;
+            boolean complete = true;
+
+            for (var slot : edge.slots()) {
+                double min = Double.POSITIVE_INFINITY;
+                double max = Double.NEGATIVE_INFINITY;
+
+                for (var candidate : slot.candidates()) {
+                    Binding in = BindingSolver.resolve(candidate);
+                    double mass = in.mass();
+                    if (in.opaque() || !Double.isFinite(mass)
+                            || mass <= 0.0 || !massPathsAgree(candidate, in)) {
+                        complete = false;
+                        break;
+                    }
+                    min = Math.min(min, mass);
+                    max = Math.max(max, mass);
+                }
+
+                if (!complete || !Double.isFinite(min)
+                        || !Double.isFinite(max)) {
+                    complete = false;
+                    break;
+                }
+                minInput += min;
+                maxInput += max;
+            }
+
+            double output = binding.mass() * edge.count();
+            if (complete && minInput > 0.0
+                    && Double.isFinite(minInput)
+                    && Double.isFinite(maxInput)
+                    && Double.isFinite(output)) {
+                result.add(new Yield(edge, minInput, maxInput, output));
+            }
+        }
+        return List.copyOf(result);
+    }
+
     public static double resolveMass(ResourceLocation id, double volumeMass) {
         double rounded = round2(volumeMass);
         VOLUME_MASSES.put(id, rounded);
@@ -68,7 +145,7 @@ public final class MassAudit {
     }
 
     static Optional<Unallocated> unallocated(ResourceLocation base, double output,
-                                              List<RecipeGraph.Edge> edges, ToDoubleFunction<ResourceLocation> mass) {
+            List<RecipeGraph.Edge> edges, ToDoubleFunction<ResourceLocation> mass) {
         if (edges.size() != 1 || !Double.isFinite(output) || output <= 0.0) {
             return Optional.empty();
         }
@@ -97,7 +174,8 @@ public final class MassAudit {
         }
         return bases == edge.count() && Double.isFinite(extra) && extra > 0.0
                 && Math.abs(output - retained) <= 0.005
-                ? Optional.of(new Unallocated(base, retained, extra / edge.count())) : Optional.empty();
+                        ? Optional.of(new Unallocated(base, retained, extra / edge.count()))
+                        : Optional.empty();
     }
 
     public static boolean unstable(ResourceLocation id) {
@@ -124,42 +202,23 @@ public final class MassAudit {
             if (binding.opaque()) {
                 continue;
             }
+
             double worst = 0.0;
-            for (RecipeGraph.Edge edge : entry.getValue()) {
-                double input = 0.0;
-                boolean complete = true;
-                for (RecipeGraph.Slot slot : edge.slots()) {
-                    double sum = 0.0;
-                    int seen = 0;
-                    for (ResourceLocation candidate : slot.candidates()) {
-                        Binding in = BindingSolver.resolve(candidate);
-                        if (!in.opaque()) {
-                            sum += in.mass();
-                            seen++;
-                        }
-                    }
-                    if (seen == 0) {
-                        complete = false;
-                        break;
-                    }
-                    input += sum / seen;
-                }
-                if (!complete || input <= 0.0) {
-                    continue;
-                }
-                double ratio = binding.mass() * Math.max(1, edge.count()) / input;
-                if (Math.abs(ratio - 1.0) <= conservedBand(output)) {
-                    conserved++;
-                } else if (ratio < 1.0) {
-                    loss++;
-                } else {
+            double band = conservedBand(output);
+            for (Yield y : yields(output, binding)) {
+                if (y.gain(band)) {
                     gain++;
                     if (gains.size() < 8) {
-                        gains.add(output + " " + edge.type() + " input=" + round2(input)
-                                + " output=" + round2(binding.mass() * Math.max(1, edge.count())));
+                        gains.add(output + " " + y.edge().type()
+                                + " input=" + round2(y.maxInput())
+                                + " output=" + round2(y.output()));
                     }
+                    worst = Math.max(worst, y.minRatio() - 1.0);
+                } else if (y.loss(band)) {
+                    loss++;
+                } else if (y.minRatio() >= 1.0 - band && y.maxRatio() <= 1.0 + band) {
+                    conserved++;
                 }
-                worst = Math.max(worst, Math.abs(ratio - 1.0));
             }
             if (worst > tolerance(output)) {
                 flagged.add(output);
@@ -194,7 +253,7 @@ public final class MassAudit {
     }
 
     public record Conservation(int checked, int partViolations, int elementViolations,
-                               List<String> partSamples, List<String> elementSamples) {
+            List<String> partSamples, List<String> elementSamples) {
     }
 
     public static Conservation conservation() {
@@ -305,7 +364,8 @@ public final class MassAudit {
         return Math.round(value * 100.0) / 100.0;
     }
 
-    private static Set<Integer> elementsOf(List<ElementCount> composition) {        Set<Integer> elements = new HashSet<>();
+    private static Set<Integer> elementsOf(List<ElementCount> composition) {
+        Set<Integer> elements = new HashSet<>();
         for (ElementCount count : composition) {
             elements.add(count.elementIndex());
         }
@@ -366,6 +426,6 @@ public final class MassAudit {
     }
 
     public record Report(int conserved, int loss, int gain, int unstable,
-                         List<String> samples, List<String> gains) {
+            List<String> samples, List<String> gains) {
     }
 }

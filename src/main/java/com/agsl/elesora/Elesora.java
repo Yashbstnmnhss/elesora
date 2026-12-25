@@ -46,7 +46,6 @@ import com.agsl.elesora.materialize.liquid.world.FluidDemoScene;
 import com.agsl.elesora.materialize.liquid.world.WaterSpecies;
 import com.agsl.elesora.materialize.liquid.world.FluidServerRuntime;
 import com.agsl.elesora.notation.NotationRulesReloadListener;
-import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.platform.firework.FireworkServer;
 import com.agsl.elesora.platform.network.BindingSnapshotPayload;
 import com.agsl.elesora.platform.network.ElementTablePayload;
@@ -54,7 +53,6 @@ import com.agsl.elesora.platform.network.ModNetworking;
 import com.agsl.elesora.presentation.lang.NameOverrideSavedData;
 import com.agsl.elesora.presentation.lang.NamingRules;
 import com.agsl.elesora.presentation.text.FormulaText;
-import com.agsl.elesora.container.ReactionEnvironment;
 import com.agsl.elesora.reaction.ReactionContext;
 import com.agsl.elesora.reaction.ReactionEngine;
 import com.agsl.elesora.reaction.StoichEntry;
@@ -206,8 +204,10 @@ public class Elesora {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::place);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::notifyPlacement);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::drops);
-        NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RulesReloadListener.INSTANCE));
-        NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(NotationRulesReloadListener.INSTANCE));
+        NeoForge.EVENT_BUS
+                .addListener((AddReloadListenerEvent event) -> event.addListener(RulesReloadListener.INSTANCE));
+        NeoForge.EVENT_BUS
+                .addListener((AddReloadListenerEvent event) -> event.addListener(NotationRulesReloadListener.INSTANCE));
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> registerCommands(event.getDispatcher()));
         NeoForge.EVENT_BUS.addListener(Elesora::syncBindingSnapshot);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
@@ -227,44 +227,42 @@ public class Elesora {
                 rebuildBindings(event.getServer());
             }
         });
-        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) -> {
-            if (event.getLevel() instanceof ServerLevel server
-                    && FluidServerRuntime.deferOldChain(server)) {
-                InteractionResult cauldron = CauldronCompat.use(server, event.getPos(),
-                        event.getEntity(), event.getHand());
-                if (cauldron != InteractionResult.PASS) {
-                    event.setCanceled(true);
-                    event.setCancellationResult(cauldron);
-                    return;
-                }
-            }
-            if (event.getLevel() instanceof ServerLevel server
-                    && FluidServerRuntime.deferOldChain(server)) {
-                AbsorbentSpec absorbent =
-                        AbsorbentSpec.Holder.match(
+        NeoForge.EVENT_BUS
+                .addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) -> {
+                    if (event.getLevel() instanceof ServerLevel server
+                            && FluidServerRuntime.deferOldChain(server)) {
+                        InteractionResult cauldron = CauldronCompat.use(server, event.getPos(),
+                                event.getEntity(), event.getHand());
+                        if (cauldron != InteractionResult.PASS) {
+                            event.setCanceled(true);
+                            event.setCancellationResult(cauldron);
+                            return;
+                        }
+                    }
+                    if (event.getLevel() instanceof ServerLevel server
+                            && FluidServerRuntime.deferOldChain(server)) {
+                        AbsorbentSpec absorbent = AbsorbentSpec.Holder.match(
                                 server.getBlockState(event.getPos()).getBlock());
-                if (absorbent != null) {
-                    InteractionResult squeezed =
-                            SpongeCompat.squeeze(
+                        if (absorbent != null) {
+                            InteractionResult squeezed = SpongeCompat.squeeze(
                                     server, event.getPos(), event.getEntity(), event.getHand(),
                                     absorbent);
-                    if (squeezed != InteractionResult.PASS) {
-                        event.setCanceled(true);
-                        event.setCancellationResult(squeezed);
-                        return;
+                            if (squeezed != InteractionResult.PASS) {
+                                event.setCanceled(true);
+                                event.setCancellationResult(squeezed);
+                                return;
+                            }
+                        }
                     }
-                }
-            }
-            var result = LiquidBucketInteraction.use(
-                    event.getLevel(), event.getPos(), event.getEntity(), event.getHand(),
-                    event.getFace(), event.getHitVec().getLocation().y);
-            if (result != InteractionResult.PASS) {
-                event.setCanceled(true);
-                event.setCancellationResult(result);
-            }
-        });
-        NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) ->
-                FieldManager.saveAll(event.getServer()));
+                    var result = LiquidBucketInteraction.use(
+                            event.getLevel(), event.getPos(), event.getEntity(), event.getHand(),
+                            event.getFace(), event.getHitVec().getLocation().y);
+                    if (result != InteractionResult.PASS) {
+                        event.setCanceled(true);
+                        event.setCancellationResult(result);
+                    }
+                });
+        NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> FieldManager.saveAll(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
             FieldManager.saveAll(event.getServer());
             FieldManager.clear();
@@ -277,8 +275,7 @@ public class Elesora {
                     if (event.getLevel() instanceof ServerLevel server
                             && FluidServerRuntime.deferOldChain(server)) {
                         BlockPos broken = event.getPos().immutable();
-                        server.getServer().execute(() ->
-                                FluidServerRuntime.reproject(server, broken));
+                        server.getServer().execute(() -> FluidServerRuntime.reproject(server, broken));
                     }
                 });
         NeoForge.EVENT_BUS.addListener(
@@ -290,8 +287,8 @@ public class Elesora {
                             if (!FluidServerRuntime.cell(notified, changed).empty()
                                     || FluidServerRuntime.manages(notified, changed)
                                     || notified.getBlockState(changed).getBlock() instanceof BaseFireBlock) {
-                                notified.getServer().execute(() ->
-                                        FluidServerRuntime.onBlockChanged(notified, changed));
+                                notified.getServer()
+                                        .execute(() -> FluidServerRuntime.onBlockChanged(notified, changed));
                             }
                         }
                     }
@@ -300,16 +297,14 @@ public class Elesora {
                 (net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) -> {
                     if (event.getLevel() instanceof ServerLevel placed) {
                         if (FluidServerRuntime.active(placed)) {
-                            placed.getServer().execute(() ->
-                                    FluidServerRuntime.onBlockChanged(placed, event.getPos()));
+                            placed.getServer().execute(() -> FluidServerRuntime.onBlockChanged(placed, event.getPos()));
                         }
                         ResourceLocation dimension = placed.dimension().location();
                         SourceBlocks.setDimension(dimension);
                         try {
                             Item item = event.getPlacedBlock()
                                     .getBlock().asItem();
-                            ResourceLocation itemId =
-                                    BuiltInRegistries.ITEM.getKey(item);
+                            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
                             LOGGER.debug("field source weight {}@{} = {}", itemId, dimension,
                                     SourceBlocks.yieldOf(itemId, placed));
                         } catch (RuntimeException ignored) {
@@ -337,11 +332,13 @@ public class Elesora {
                     }
                 }
                 WorldMassBasis worldMass = massData.compatible(table)
-                        .orElseThrow(() -> new IllegalStateException("World mass basis is incompatible with element variants"));
+                        .orElseThrow(() -> new IllegalStateException(
+                                "World mass basis is incompatible with element variants"));
                 ElementMass.install(table.seed(), worldMass.numericMasses());
                 WorldFormUnits formUnits = WorldFormUnits.get(level);
                 if (!formUnits.present()
-                        && !formUnits.initialize(worldMass.basis().fingerprint(), FormConversionRules.Holder.get().units())) {
+                        && !formUnits.initialize(worldMass.basis().fingerprint(),
+                                FormConversionRules.Holder.get().units())) {
                     throw new IllegalStateException("Cannot initialize world form units");
                 }
                 if (!formUnits.compatible(worldMass.basis().fingerprint())) {
@@ -381,14 +378,16 @@ public class Elesora {
                                 saved, fingerprint);
                     } else {
                         bindings.apply();
-                        LOGGER.info("binding snapshot: loaded {} compositions, {} part ledgers (seed={}, fingerprint={})",
+                        LOGGER.info(
+                                "binding snapshot: loaded {} compositions, {} part ledgers (seed={}, fingerprint={})",
                                 bindings.compositions(), bindings.parts(), table.seed(), fingerprint);
                     }
                 } else if (bindings.hasSnapshot()) {
                     LOGGER.warn("binding snapshot: incompatible schema/seed; rebuilding from scratch");
                 }
                 Conservation.Report conservation = Conservation.solve(table);
-                LOGGER.info("binding conservation: outputs={} derived={} repaired={} rebuilt={} droppedAtoms={} unresolved={} cyclic={} pooled={} distinct={} phaseClash={}",
+                LOGGER.info(
+                        "binding conservation: outputs={} derived={} repaired={} rebuilt={} droppedAtoms={} unresolved={} cyclic={} pooled={} distinct={} phaseClash={}",
                         conservation.outputs(), conservation.derived(), conservation.repaired(),
                         conservation.rebuilt(), conservation.droppedAtoms(), conservation.unresolved(),
                         conservation.cyclic(), conservation.pooled(),
@@ -408,7 +407,8 @@ public class Elesora {
                 LOGGER.info("  prior deviations e.g. {}", operators.deviations());
                 CompositionSolver.ContinuityReport continuity = CompositionSolver.refine(table);
                 CompositionSolver.invalidate();
-                LOGGER.info("binding continuity: kNN {} -> {} (random {}), ratio {} -> {}, distinct {} -> {}, targets {} {}",
+                LOGGER.info(
+                        "binding continuity: kNN {} -> {} (random {}), ratio {} -> {}, distinct {} -> {}, targets {} {}",
                         round4(continuity.knnBefore()), round4(continuity.knnAfter()),
                         round4(continuity.randomMean()),
                         round4(continuity.ratioBefore()), round4(continuity.ratioAfter()),
@@ -526,7 +526,8 @@ public class Elesora {
                 scope.close();
                 MassLedger.solve();
                 MassAudit.Report audit = MassAudit.classify();
-                LOGGER.info("binding masses: {} ledgers, mass audit conserved={} loss={} nonSynthesis={} tagged={} e.g. {}",
+                LOGGER.info(
+                        "binding masses: {} ledgers, mass audit conserved={} loss={} nonSynthesis={} tagged={} e.g. {}",
                         MassLedger.size(), audit.conserved(), audit.loss(), audit.gain(),
                         audit.unstable(), audit.samples());
                 if (!audit.gains().isEmpty()) {
@@ -535,17 +536,20 @@ public class Elesora {
                 LOGGER.info("  non-synthesis file: {}",
                         MassAudit.write(event.getServer().getServerDirectory()));
                 MassAudit.Conservation conservationAudit = MassAudit.conservation();
-                LOGGER.info("binding conservation checks: checked={} partViolations={} elementViolations={} parts={} elements={}",
+                LOGGER.info(
+                        "binding conservation checks: checked={} partViolations={} elementViolations={} parts={} elements={}",
                         conservationAudit.checked(), conservationAudit.partViolations(),
                         conservationAudit.elementViolations(),
                         conservationAudit.partSamples(), conservationAudit.elementSamples());
                 LOGGER.info("  conservation file: {}", MassAudit.writeConservation(
                         event.getServer().getServerDirectory(), conservationAudit));
-                BindingAudit.Report bindAudit = BindingAudit.run(event.getServer().getServerDirectory());
-                LOGGER.info("binding audit: items={} long={} noParts={} massTagged={} multiYield={} convention={} ledgerError={} unsourced={} formUnknown={} formViolation={} file={}",
+                BindingAudit.Report bindAudit = BindingAudit.run(event.getServer(),
+                        event.getServer().getServerDirectory());
+                LOGGER.info(
+                        "binding audit: items={} long={} noParts={} massTagged={} multiYield={} convention={} ledgerError={} unsourced={} unknown={} formUnknown={} formViolation={} file={}",
                         bindAudit.items(), bindAudit.longFormulas(), bindAudit.emptyParts(),
                         bindAudit.unstableMass(), bindAudit.multiYield(), bindAudit.convention(),
-                        bindAudit.ledgerError(), bindAudit.unsourced(), bindAudit.formUnknown(),
+                        bindAudit.ledgerError(), bindAudit.unsourced(), bindAudit.unknown(), bindAudit.formUnknown(),
                         bindAudit.formViolation(), bindAudit.file());
                 LOGGER.info("  audit form unknown e.g. {}", bindAudit.formUnknownSamples());
                 LOGGER.info("  audit form violation e.g. {}", bindAudit.formViolationSamples());
@@ -554,8 +558,8 @@ public class Elesora {
                 LOGGER.info("  audit unsourced e.g. {}", bindAudit.unsourcedSamples());
                 BindingDump.Report dump = BindingDump.write(event.getServer(),
                         event.getServer().getServerDirectory());
-                LOGGER.info("binding dump: items={} tabs={} opaque={} mismatch={} file={}",
-                        dump.items(), dump.tabs(), dump.opaque(), dump.mismatch(), dump.file());
+                LOGGER.info("binding dump: items={} tabs={} opaque={} unknown={} mismatch={} file={}",
+                        dump.items(), dump.tabs(), dump.opaque(), dump.unknown(), dump.mismatch(), dump.file());
                 BindingSanity.Report sanity = BindingSanity.run(event.getServer().getServerDirectory());
                 LOGGER.info("binding sanity: {} findings {} file={}",
                         sanity.findings(), sanity.categories(), sanity.file());
@@ -567,10 +571,9 @@ public class Elesora {
                         ContainerContentSpec.Holder.size(),
                         ContainerContentSpec.Holder.missingNames());
                 LiquidCalibration.calibrate(table);
-                LiquidCalibration.Mapping mapping =
-                        LiquidCalibration.get();
+                LiquidCalibration.Mapping mapping = LiquidCalibration.get();
                 LOGGER.info("liquid calibration: cohesion {}..{} -> density {}..{} viscosity {}..{}"
-                                + " energy {}..{} -> light {}..{} hot={}",
+                        + " energy {}..{} -> light {}..{} hot={}",
                         mapping.cohesionLow(), mapping.cohesionHigh(), mapping.densityLow(),
                         mapping.densityHigh(), mapping.viscosityLow(), mapping.viscosityHigh(),
                         mapping.energyLow(), mapping.energyHigh(), mapping.lightLow(),
@@ -600,11 +603,11 @@ public class Elesora {
                                 + " f=" + familyFormulas.getOrDefault(entry.getKey(), Set.of()).size()
                                 + " " + familyFormulas.getOrDefault(entry.getKey(), Set.of())
                                 + (familyFormulas.getOrDefault(entry.getKey(), Set.of()).size() > 1
-                                ? " deviants " + familyExamples.getOrDefault(entry.getKey(), Map.of())
-                                .entrySet().stream().skip(1).limit(3)
-                                .map(example -> example.getKey() + "@" + example.getValue())
-                                .toList()
-                                : ""))
+                                        ? " deviants " + familyExamples.getOrDefault(entry.getKey(), Map.of())
+                                                .entrySet().stream().skip(1).limit(3)
+                                                .map(example -> example.getKey() + "@" + example.getValue())
+                                                .toList()
+                                        : ""))
                         .toList();
                 LOGGER.info("binding spread: {}", spread);
                 LOGGER.info("binding foods: {}", foodSpread());
@@ -746,7 +749,8 @@ public class Elesora {
         saved.capture(table.seed(), fingerprint);
         level.getDataStorage().save();
         SNAPSHOT_STALE = false;
-        LOGGER.info("binding rebuild: outputs={} derived={} repaired={} rebuilt={} droppedAtoms={} unresolved={} cyclic={} pooled={} distinct={} domains={} members={} stored={} fingerprint={}",
+        LOGGER.info(
+                "binding rebuild: outputs={} derived={} repaired={} rebuilt={} droppedAtoms={} unresolved={} cyclic={} pooled={} distinct={} domains={} members={} stored={} fingerprint={}",
                 conservation.outputs(), conservation.derived(), conservation.repaired(),
                 conservation.rebuilt(), conservation.droppedAtoms(), conservation.unresolved(),
                 conservation.cyclic(), conservation.pooled(), conservation.distinct(),
@@ -807,9 +811,11 @@ public class Elesora {
                             context.getSource().sendSuccess(() -> Component.literal(
                                     "binding coverage: " + finalBound + "/" + finalTotal
                                             + " items (" + (finalTotal == 0 ? 0
-                                            : finalBound * 100 / finalTotal) + "%) in "
+                                                    : finalBound * 100 / finalTotal)
+                                            + "%) in "
                                             + millis + "ms, ignored " + finalIgnored
-                                            + ", phaseRelaxed " + CompositionSolver.phaseRelaxed()), false);
+                                            + ", phaseRelaxed " + CompositionSolver.phaseRelaxed()),
+                                    false);
                             return 1;
                         }))
                 .then(Commands.literal("reset")
@@ -848,7 +854,7 @@ public class Elesora {
                                 }
                             }
                             context.getSource().sendSuccess(() -> Component.literal(
-                                            "ignored " + parts.size() + ": " + String.join(", ", parts)),
+                                    "ignored " + parts.size() + ": " + String.join(", ", parts)),
                                     false);
                             return 1;
                         }))
@@ -866,7 +872,8 @@ public class Elesora {
                                     "rules: projections=" + rules.projections().size()
                                             + " anchors=" + rules.anchors().size()
                                             + " observables=" + rules.observables().weights().size()
-                                            + " errors=" + rules.validate().size()), false);
+                                            + " errors=" + rules.validate().size()),
+                                    false);
                             return 1;
                         }))
                 .then(Commands.literal("audit")
@@ -877,16 +884,17 @@ public class Elesora {
                             } catch (RuntimeException error) {
                                 file = null;
                             }
-                            BindingAudit.Report report = BindingAudit.run(file);
+                            BindingAudit.Report report = BindingAudit.run(context.getSource().getServer(), file);
                             final Path written = report.file();
                             context.getSource().sendSuccess(() -> Component.literal(
-                                    "audit items=" + report.items() + " opaque=" + report.opaque()
+                                    "audit items=" + report.items() + " opaque=" + report.opaque() + " unknown=" + report.unknown()
                                             + " long=" + report.longFormulas()
                                             + " noParts=" + report.emptyParts()
                                             + " massTagged=" + report.unstableMass()
                                             + " formUnknown=" + report.formUnknown()
                                             + " formViolation=" + report.formViolation()
-                                            + " file=" + written), false);
+                                            + " file=" + written),
+                                    false);
                             context.getSource().sendSuccess(() -> Component.literal(
                                     "worst: " + String.join(", ", report.worst())), false);
                             return report.items();
@@ -902,20 +910,20 @@ public class Elesora {
                                 .executes(context -> fillContentCell(context.getSource(),
                                         StringArgumentType.getString(context, "formula"))))
                         .then(Commands.argument("pos",
-                                        BlockPosArgument.blockPos())
+                                BlockPosArgument.blockPos())
                                 .executes(context -> fillContentCellAt(context.getSource(),
                                         BlockPosArgument.getBlockPos(context, "pos"), ""))
                                 .then(Commands.argument("formula", StringArgumentType.word())
                                         .executes(context -> fillContentCellAt(context.getSource(),
                                                 BlockPosArgument.getBlockPos(context,
-                                                                "pos"),
+                                                        "pos"),
                                                 StringArgumentType.getString(context,
                                                         "formula"))))))
                 .then(Commands.literal("layers")
                         .executes(context -> fillLiquidLayersAt(context.getSource(),
                                 BlockPos.containing(context.getSource().getPosition())))
                         .then(Commands.argument("pos",
-                                        BlockPosArgument.blockPos())
+                                BlockPosArgument.blockPos())
                                 .executes(context -> fillLiquidLayersAt(context.getSource(),
                                         BlockPosArgument.getBlockPos(context, "pos"))))));
         root.then(Commands.literal("fluidv1")
@@ -937,26 +945,26 @@ public class Elesora {
                         .executes(context -> containerGet(context.getSource(),
                                 containerTarget(context.getSource())))
                         .then(Commands.argument("pos",
-                                        BlockPosArgument.blockPos())
+                                BlockPosArgument.blockPos())
                                 .executes(context -> containerGet(context.getSource(),
                                         BlockPosArgument.getBlockPos(context,
-                                                        "pos")))))
+                                                "pos")))))
                 .then(Commands.literal("set")
                         .executes(context -> containerSet(context.getSource(),
                                 containerTarget(context.getSource())))
                         .then(Commands.argument("pos",
-                                        BlockPosArgument.blockPos())
+                                BlockPosArgument.blockPos())
                                 .executes(context -> containerSet(context.getSource(),
                                         BlockPosArgument.getBlockPos(context,
-                                                        "pos")))))
+                                                "pos")))))
                 .then(Commands.literal("clear")
                         .executes(context -> containerClear(context.getSource(),
                                 containerTarget(context.getSource())))
                         .then(Commands.argument("pos",
-                                        BlockPosArgument.blockPos())
+                                BlockPosArgument.blockPos())
                                 .executes(context -> containerClear(context.getSource(),
                                         BlockPosArgument.getBlockPos(context,
-                                                        "pos"))))));
+                                                "pos"))))));
         root.then(Commands.literal("gas")
                 .then(Commands.literal("clear")
                         .executes(context -> {
@@ -1014,11 +1022,13 @@ public class Elesora {
                                     "ambient T=" + ambient.temperature() + "K P=" + ambient.pressure()
                                             + " humidity=" + ambient.humidity()
                                             + " atm=" + ambient.atmosphere()
-                                            + " light=" + ambient.light()), false);
+                                            + " light=" + ambient.light()),
+                                    false);
                             context.getSource().sendSuccess(() -> Component.literal(
                                     "solvent " + solvent.solvent().formula()
                                             + " melt=" + solvent.meltingPoint() + "K boil=" + solvent.boilingPoint()
-                                            + "K activity=" + solvent.activity(ambient.temperature())), false);
+                                            + "K activity=" + solvent.activity(ambient.temperature())),
+                                    false);
                             return 1;
                         }))
                 .then(Commands.literal("enclosure")
@@ -1032,8 +1042,10 @@ public class Elesora {
                             context.getSource().sendSuccess(() -> Component.literal(
                                     "enclosure sealed=" + enclosure.sealed()
                                             + " volume=" + enclosure.volume()
-                                            + " size=" + enclosure.width() + "x" + enclosure.height() + "x" + enclosure.depth()
-                                            + " reactorSuitable=" + enclosure.suitableAsReactor()), false);
+                                            + " size=" + enclosure.width() + "x" + enclosure.height() + "x"
+                                            + enclosure.depth()
+                                            + " reactorSuitable=" + enclosure.suitableAsReactor()),
+                                    false);
                             if (!enclosure.sealed()) {
                                 context.getSource().sendSuccess(() -> Component.literal(
                                         "leaks>0: not a closed system (open to ambient)"), false);
@@ -1056,7 +1068,8 @@ public class Elesora {
                                             + " P=" + Math.round(field.gasPressureAt(x, y, z) * 100) / 100.0
                                             + " bodies=" + field.bodyCount()
                                             + " " + field.bodySummary()
-                                            + " particles=" + field.particleCount()), false);
+                                            + " particles=" + field.particleCount()),
+                                    false);
                             return 1;
                         })));
         root.then(Commands.literal("science")
@@ -1065,7 +1078,8 @@ public class Elesora {
                         .then(Commands.argument("seed", LongArgumentType.longArg())
                                 .executes(context -> {
                                     long seed = LongArgumentType.getLong(context, "seed");
-                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
+                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(),
+                                            ElesoraRules.names());
                                     return printTable(context.getSource(), preview);
                                 })))
                 .then(Commands.literal("compounds")
@@ -1073,7 +1087,8 @@ public class Elesora {
                         .then(Commands.argument("seed", LongArgumentType.longArg())
                                 .executes(context -> {
                                     long seed = LongArgumentType.getLong(context, "seed");
-                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
+                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(),
+                                            ElesoraRules.names());
                                     return printCompounds(context.getSource(), preview);
                                 })))
                 .then(Commands.literal("thermo")
@@ -1081,7 +1096,8 @@ public class Elesora {
                         .then(Commands.argument("seed", LongArgumentType.longArg())
                                 .executes(context -> {
                                     long seed = LongArgumentType.getLong(context, "seed");
-                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
+                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(),
+                                            ElesoraRules.names());
                                     return printThermo(context.getSource(), preview);
                                 })))
                 .then(Commands.literal("react")
@@ -1089,7 +1105,8 @@ public class Elesora {
                         .then(Commands.argument("seed", LongArgumentType.longArg())
                                 .executes(context -> {
                                     long seed = LongArgumentType.getLong(context, "seed");
-                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(), ElesoraRules.names());
+                                    ElementTable preview = ElementTableGenerator.generate(seed, ElesoraRules.law(),
+                                            ElesoraRules.names());
                                     return printReactions(context.getSource(), preview);
                                 }))));
         root.then(Commands.literal("item")
@@ -1097,9 +1114,9 @@ public class Elesora {
                         .executes(context -> {
                             Map<ResourceLocation, PotionView.Variant> variants = PotionView.variants();
                             context.getSource().sendSuccess(() -> Component.literal(
-                                            "potions: " + variants.size() + " variants "
-                                                    + PotionView.effectBuckets(variants)
-                                                    + " avg=" + Math.round(
+                                    "potions: " + variants.size() + " variants "
+                                            + PotionView.effectBuckets(variants)
+                                            + " avg=" + Math.round(
                                                     PotionView.averageConcentration(variants) * 100) / 100.0),
                                     false);
                             context.getSource().sendSuccess(() -> Component.literal(
@@ -1118,13 +1135,12 @@ public class Elesora {
                                 context.getSource().sendFailure(Component.literal("empty hand"));
                                 return 0;
                             }
-                            DefectView.StackSpectrum spectrum =
-                                    DefectView.spectrumOf(ElementTableHolder.get(), stack);
+                            DefectView.StackSpectrum spectrum = DefectView.spectrumOf(ElementTableHolder.get(), stack);
                             context.getSource().sendSuccess(() -> Component.literal(
-                                            "defects enchant=" + spectrum.enchant()
-                                                    + " fatigue=" + spectrum.fatigue()
-                                                    + " order=" + Math.round(spectrum.order() * 100) / 100.0
-                                                    + " capacity=" + Math.round(spectrum.capacity() * 100) / 100.0),
+                                    "defects enchant=" + spectrum.enchant()
+                                            + " fatigue=" + spectrum.fatigue()
+                                            + " order=" + Math.round(spectrum.order() * 100) / 100.0
+                                            + " capacity=" + Math.round(spectrum.capacity() * 100) / 100.0),
                                     false);
                             return 1;
                         }))
@@ -1149,11 +1165,11 @@ public class Elesora {
                             EnchantView.Projection projection = EnchantView.of(stack, ElementTableHolder.get(),
                                     rules, StructureSpec.Holder.match(id));
                             context.getSource().sendSuccess(() -> Component.literal(
-                                            "enchant target=" + projection.bindingTarget()
-                                                    + " levels=" + projection.levels()
-                                                    + " fatigue=" + projection.fatigue()
-                                                    + " capacity=" + Math.round(projection.capacity() * 100) / 100.0
-                                                    + " attributes=" + projection.attributes()),
+                                    "enchant target=" + projection.bindingTarget()
+                                            + " levels=" + projection.levels()
+                                            + " fatigue=" + projection.fatigue()
+                                            + " capacity=" + Math.round(projection.capacity() * 100) / 100.0
+                                            + " attributes=" + projection.attributes()),
                                     false);
                             return 1;
                         }))
@@ -1193,7 +1209,8 @@ public class Elesora {
                                                     context.getSource().getLevel(),
                                                     RulesReloadListener.contentHash()).name(key);
                                             String shown = value == null
-                                                    ? (naming == null ? key : naming.unknown()) : value;
+                                                    ? (naming == null ? key : naming.unknown())
+                                                    : value;
                                             context.getSource().sendSuccess(() -> Component.literal(
                                                     "name " + key + "=" + shown), false);
                                             return 1;
@@ -1206,33 +1223,36 @@ public class Elesora {
                                 .executes(context -> debugScene(context.getSource(),
                                         BlockPos.containing(context.getSource().getPosition()), 6, true))
                                 .then(Commands.argument("pos",
-                                                BlockPosArgument.blockPos())
+                                        BlockPosArgument.blockPos())
                                         .executes(context -> debugScene(context.getSource(),
                                                 BlockPosArgument.getBlockPos(context, "pos"), 6, true))
                                         .then(Commands.argument("radius",
-                                                        IntegerArgumentType.integer(2, 16))
+                                                IntegerArgumentType.integer(2, 16))
                                                 .executes(context -> debugScene(context.getSource(),
                                                         BlockPosArgument.getBlockPos(context,
-                                                                        "pos"),
+                                                                "pos"),
                                                         IntegerArgumentType.getInteger(context,
-                                                                "radius"), true)))))
+                                                                "radius"),
+                                                        true)))))
                         .then(Commands.argument("pos",
-                                        BlockPosArgument.blockPos())
+                                BlockPosArgument.blockPos())
                                 .executes(context -> debugScene(context.getSource(),
                                         BlockPosArgument.getBlockPos(context, "pos"), 6, false))
                                 .then(Commands.argument("radius",
-                                                IntegerArgumentType.integer(2, 16))
+                                        IntegerArgumentType.integer(2, 16))
                                         .executes(context -> debugScene(context.getSource(),
                                                 BlockPosArgument.getBlockPos(context,
-                                                                "pos"),
+                                                        "pos"),
                                                 IntegerArgumentType.getInteger(context,
-                                                        "radius"), false))
+                                                        "radius"),
+                                                false))
                                         .then(Commands.literal("confirm")
                                                 .executes(context -> debugScene(context.getSource(),
                                                         BlockPosArgument.getBlockPos(context,
-                                                                        "pos"),
+                                                                "pos"),
                                                         IntegerArgumentType.getInteger(context,
-                                                                "radius"), true)))))));
+                                                                "radius"),
+                                                        true)))))));
         CommandMenu.register(dispatcher, root, Map.ofEntries(
                 Map.entry("mvp", "inspect"),
                 Map.entry("audit", "binding audit"),
@@ -1289,17 +1309,23 @@ public class Elesora {
                 if (ingredients.isEmpty()) {
                     continue;
                 }
+
                 ItemStack result = resultOf(recipe, server.registryAccess());
                 if (result.isEmpty()) {
                     continue;
                 }
                 ResourceLocation outId = BuiltInRegistries.ITEM.getKey(result.getItem());
+
+                var selfRef = ingredients.stream().anyMatch(ingredient -> Arrays.stream(ingredient.getItems())
+                        .anyMatch(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(outId)));
                 recipeOutputs.add(outId);
                 for (var ingredient : ingredients) {
                     for (var stack : ingredient.getItems()) {
                         recipeInputs.add(BuiltInRegistries.ITEM.getKey(stack.getItem()));
                     }
                 }
+                if (selfRef)
+                    continue;
                 ResourceLocation shared = null;
                 boolean singleFamily = true;
                 for (var ingredient : ingredients) {
@@ -1525,8 +1551,7 @@ public class Elesora {
             source.sendFailure(Component.literal("empty hand"));
             return 0;
         }
-        ContentCell cell =
-                stack.get(ElesoraComponents.CONTENT_CELL.get());
+        ContentCell cell = stack.get(ElesoraComponents.CONTENT_CELL.get());
         if (cell == null || cell.empty()) {
             source.sendFailure(Component.literal("held item has no content_cell component"));
             return 0;
@@ -1584,8 +1609,7 @@ public class Elesora {
                 .formula();
         double rejected = LiquidAccess.add(level, pos,
                 new CompositionData(text, counts), atoms, 1.0, LiquidAccess.ambient(level, pos));
-        ContentCell cell =
-                LiquidAccess.cell(level, pos);
+        ContentCell cell = LiquidAccess.cell(level, pos);
         source.sendSuccess(() -> Component.literal("liquid cell " + text
                 + " volume=" + Math.round(cell.volume() * 1000.0) / 1000.0
                 + " species=" + cell.moles().size()
@@ -1602,8 +1626,7 @@ public class Elesora {
             return 0;
         }
         ServerLevel level = source.getLevel();
-        DebugSceneRules rules =
-                DebugSceneRules.Holder.get();
+        DebugSceneRules rules = DebugSceneRules.Holder.get();
         Block floorBlock = resolveBlock(rules.floor());
         Block wallBlock = resolveBlock(rules.wall());
         Block airBlock = resolveBlock(rules.air());
@@ -1612,8 +1635,7 @@ public class Elesora {
             source.sendFailure(Component.literal("debug scene rules reference unknown blocks"));
             return 0;
         }
-        for (Map.Entry<BlockPos, ContentCell> entry
-                : LiquidAccess.snapshot(level).entrySet()) {
+        for (Map.Entry<BlockPos, ContentCell> entry : LiquidAccess.snapshot(level).entrySet()) {
             BlockPos candidate = entry.getKey();
             if (Math.abs(candidate.getX() - center.getX()) <= size
                     && Math.abs(candidate.getY() - center.getY()) <= size
@@ -1642,16 +1664,14 @@ public class Elesora {
                         center.getZ() + z), wallBlock.defaultBlockState(), 3);
             }
         }
-        BlockState containerState =
-                containerBlock.defaultBlockState();
+        BlockState containerState = containerBlock.defaultBlockState();
         if (rules.waterlogged() && containerState.hasProperty(
                 BlockStateProperties.WATERLOGGED)) {
             containerState = containerState.setValue(
                     BlockStateProperties.WATERLOGGED,
                     true);
         }
-        for (DebugSceneRules.Offset offset
-                : rules.containers()) {
+        for (DebugSceneRules.Offset offset : rules.containers()) {
             level.setBlock(center.offset(offset.x(), offset.y(), offset.z()), containerState, 3);
         }
         fillLiquidLayersAt(source, center);
@@ -1693,8 +1713,7 @@ public class Elesora {
                 species(table, firstCounts), 2.0, cap * 0.5, ambient);
         LiquidAccess.add(level, pos,
                 species(table, secondCounts), 2.0, cap * 0.5, ambient);
-        ContentCell cell =
-                LiquidAccess.cell(level, pos);
+        ContentCell cell = LiquidAccess.cell(level, pos);
         int layers = LiquidLayers
                 .of(table, cell).size();
         source.sendSuccess(() -> Component.literal("liquid layers species="
@@ -1704,7 +1723,7 @@ public class Elesora {
     }
 
     private static CompositionData species(ElementTable table,
-                                                                     List<ElementCount> counts) {
+            List<ElementCount> counts) {
         return new CompositionData(
                 GasSubstance.of(table, counts).formula(),
                 counts);
@@ -1716,9 +1735,8 @@ public class Elesora {
             source.sendFailure(Component.literal("no element table"));
             return 0;
         }
-        LiquidProperties properties =
-                placeLiquidAt(source.getLevel(), BlockPos.containing(source.getPosition()), table,
-                        formula);
+        LiquidProperties properties = placeLiquidAt(source.getLevel(), BlockPos.containing(source.getPosition()), table,
+                formula);
         if (properties == null) {
             source.sendFailure(Component.literal("bad formula: " + formula));
             return 0;
@@ -1796,8 +1814,7 @@ public class Elesora {
             return null;
         }
         String text = GasSubstance.of(table, counts).formula();
-        LiquidProperties properties =
-                LiquidProperties.of(table, counts);
+        LiquidProperties properties = LiquidProperties.of(table, counts);
         double ambient = LiquidAccess.ambient(level, pos);
         LiquidAccess.put(level, pos, ContentCell.EMPTY);
         LiquidAccess.add(level, pos, new CompositionData(text, counts), 1.0, 1.0, ambient);
@@ -2032,7 +2049,7 @@ public class Elesora {
                     for (RecipeGraph.Slot slot : edge.slots()) {
                         slots.add(slot.candidates().isEmpty() ? "-"
                                 : slot.candidates().getFirst().getPath() + "x" + slot.candidates().size()
-                                + "=" + BindingSolver.resolve(slot.candidates().getFirst()).formula());
+                                        + "=" + BindingSolver.resolve(slot.candidates().getFirst()).formula());
                     }
                     edges.add(edge.type().replace("minecraft:", "") + slots);
                 }
@@ -2140,8 +2157,8 @@ public class Elesora {
             double volume = VolumeModel.volumeOf(id);
             String band = volume >= 0.999 ? "1.0"
                     : volume >= 0.75 ? "0.75-1"
-                    : volume >= 0.5 ? "0.5-0.75"
-                    : volume >= 0.25 ? "0.25-0.5" : "<0.25";
+                            : volume >= 0.5 ? "0.5-0.75"
+                                    : volume >= 0.25 ? "0.25-0.5" : "<0.25";
             bands.merge(band, 1, Integer::sum);
             if (volume < 0.25 && low.size() < 5) {
                 low.add(id.getPath() + "=" + Math.round(volume * 1000) / 1000.0);
@@ -2292,7 +2309,7 @@ public class Elesora {
     }
 
     private static void merge(Map<String, double[]> ranges, String axis, double value) {
-        double[] pair = ranges.computeIfAbsent(axis, key -> new double[]{value, value});
+        double[] pair = ranges.computeIfAbsent(axis, key -> new double[] { value, value });
         pair[0] = Math.min(pair[0], value);
         pair[1] = Math.max(pair[1], value);
     }
@@ -2300,7 +2317,8 @@ public class Elesora {
     private static void seedDeclaredBundles(Map<ResourceLocation, Bundle> bundles) {
         for (var entry : BindingRulesHolder.get().items().entrySet()) {
             String family = entry.getValue().family().isBlank()
-                    ? entry.getKey().toString() : entry.getValue().family();
+                    ? entry.getKey().toString()
+                    : entry.getValue().family();
             bundles.put(entry.getKey(), Bundle.of(family, 1.0));
             seedSubstance(family, entry.getKey());
         }
@@ -2324,7 +2342,7 @@ public class Elesora {
     }
 
     private static void seedMaterialBundles(Map<ResourceLocation, Bundle> bundles,
-                                            Map<String, Map<String, Double>> profiles) {
+            Map<String, Map<String, Double>> profiles) {
         for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
             if (bundles.containsKey(id) || RecipeIndexHolder.isOutput(id)) {
                 continue;
@@ -2340,7 +2358,7 @@ public class Elesora {
     }
 
     private static void seedLootBundles(Map<ResourceLocation, Bundle> bundles,
-                                        Map<String, Map<String, Double>> profiles) {
+            Map<String, Map<String, Double>> profiles) {
         BiologyRules biology = BiologyRulesHolder.get();
         Map<String, Double> biologyProfile = Map.of(
                 "cohesion", biology.cohesion(),
@@ -2352,8 +2370,8 @@ public class Elesora {
     }
 
     private static boolean propagateItemRecipes(Collection<RecipeHolder<?>> recipes,
-                                                Map<ResourceLocation, Bundle> bundles,
-                                                RegistryAccess access) {
+            Map<ResourceLocation, Bundle> bundles,
+            RegistryAccess access) {
         boolean changed = false;
         for (var holder : recipes) {
             var recipe = holder.value();
@@ -2428,7 +2446,7 @@ public class Elesora {
     }
 
     private static int seedBlockBundles(Map<ResourceLocation, Bundle> bundles,
-                                        Map<String, Map<String, Double>> profiles) {
+            Map<String, Map<String, Double>> profiles) {
         int seeded = 0;
         for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
             if (bundles.containsKey(id)) {
@@ -2446,7 +2464,7 @@ public class Elesora {
     }
 
     private static int seedLootBundlesAsIs(Map<ResourceLocation, Bundle> bundles,
-                                           Map<String, Map<String, Double>> profiles) {
+            Map<String, Map<String, Double>> profiles) {
         int seeded = 0;
         for (ResourceLocation world : LootSourceHolder.worldItems()) {
             if (bundles.containsKey(world)) {
@@ -2461,7 +2479,7 @@ public class Elesora {
     }
 
     private static int seedInputBundlesAsIs(Map<ResourceLocation, Bundle> bundles,
-                                            Map<String, Map<String, Double>> profiles) {
+            Map<String, Map<String, Double>> profiles) {
         int seeded = 0;
         for (ResourceLocation ingredient : RecipeIndexHolder.inputs()) {
             if (bundles.containsKey(ingredient) || !BuiltInRegistries.ITEM.containsKey(ingredient)) {
@@ -2476,7 +2494,7 @@ public class Elesora {
     }
 
     private static void putProfile(Map<String, Map<String, Double>> profiles, String key,
-                                   ResourceLocation id) {
+            ResourceLocation id) {
         Map<String, Double> profile = BindingSolver.targetsOf(id);
         if (!profile.isEmpty()) {
             profiles.putIfAbsent(key, profile);
@@ -2485,7 +2503,7 @@ public class Elesora {
     }
 
     private static void logStrandedOutputs(Map<ResourceLocation, Bundle> bundles,
-                                           Collection<RecipeHolder<?>> recipes, RegistryAccess access) {
+            Collection<RecipeHolder<?>> recipes, RegistryAccess access) {
         List<String> stranded = new ArrayList<>();
         for (ResourceLocation output : RecipeJsonHolder.outputs()) {
             if (bundles.containsKey(output) || stranded.size() >= 6) {
@@ -2502,7 +2520,7 @@ public class Elesora {
                     var items = ingredient.getItems();
                     stacks.add(items.length == 0 ? "empty"
                             : BuiltInRegistries.ITEM.getKey(items[0].getItem()).getPath()
-                            + "x" + items.length);
+                                    + "x" + items.length);
                 }
                 itemRecipe = BuiltInRegistries.RECIPE_TYPE.getKey(holder.value().getType())
                         + String.valueOf(stacks);
@@ -2608,7 +2626,7 @@ public class Elesora {
         BindingDump.Report report = BindingDump.write(server, directory);
         Map<String, Integer> tabs = BindingDump.summary(report.file());
         source.sendSuccess(() -> Component.literal("bindings dump: items=" + report.items()
-                + " tabs=" + report.tabs() + " opaque=" + report.opaque()
+                + " tabs=" + report.tabs() + " opaque=" + report.opaque() + " unknown=" + report.unknown()
                 + " mismatch=" + report.mismatch() + " file=" + report.file()), false);
         for (Map.Entry<String, Integer> entry : tabs.entrySet()) {
             source.sendSuccess(() -> Component.literal("  " + entry.getKey() + ": " + entry.getValue()), false);
@@ -2634,12 +2652,15 @@ public class Elesora {
                         + " coating=" + coatingText
                         + " mass=" + binding.mass()
                         + " volume=" + Math.round(VolumeModel.volumeOf(id) * 1000) / 1000.0
-                        + " phase=" + (binding.phase() == null ? "-" : binding.phase())), false);
+                        + " phase=" + (binding.phase() == null ? "-" : binding.phase())),
+                false);
         source.sendSuccess(() -> Component.literal(
                 "  composition: " + compositionText(binding)), false);
         source.sendSuccess(() -> Component.literal(
                 "  evidence: " + (binding.projections().isEmpty()
-                        ? "none" : String.join(", ", binding.projections()))), false);
+                        ? "none"
+                        : String.join(", ", binding.projections()))),
+                false);
     }
 
     static String compositionText(Binding binding) {

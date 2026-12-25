@@ -23,7 +23,7 @@ public final class BindingSanity {
         List<String[]> rows = read(dump);
         Map<String, List<String[]>> byFormula = new LinkedHashMap<>();
         for (String[] row : rows) {
-            if (row.length < 12) {
+            if (!resolvedRow(row)) {
                 continue;
             }
             if (Domains.isExactMember(ResourceLocation.parse(row[1]))) {
@@ -31,14 +31,14 @@ public final class BindingSanity {
             }
         }
         for (String[] row : rows) {
-            if (row.length < 12) {
+            if (!resolvedRow(row)) {
                 continue;
             }
             String id = row[1];
             String primitive = row[6];
             int elements = parseInt(row[3]);
             int slots = parseInt(row[9]);
-            if (isSubstance(primitive) && elements > 3
+            if (hasFlag(row[11], "long")
                     && Domains.isExactMember(ResourceLocation.parse(id))) {
                 add(findings, categories, "soup", id, row[2] + " elements=" + elements);
             }
@@ -47,11 +47,11 @@ public final class BindingSanity {
                     ResourceLocation.parse(id))) {
                 add(findings, categories, "thin_composite", id, row[2] + " slots=" + slots);
             }
-            if (isBlockTab(row[0]) && !"SOLID".equals(row[5]) && !"OPAQUE".equals(primitive)) {
+            if (isBlockTab(row[0]) && !"SOLID".equals(row[5])) {
                 add(findings, categories, "phase", id, row[2] + " phase=" + row[5] + " tab=" + row[0]);
             }
             if (Domains.isFormMember(ResourceLocation.parse(id))
-                    && row.length > 16 && parseDouble(row[16]) <= 0.0) {
+                    && row.length > 16 && !positiveFinite(parseDouble(row[16]))) {
                 add(findings, categories, "form_volume", id, row[2]);
             }
             if (row.length > 11 && row[11].contains("content_parts")) {
@@ -78,14 +78,11 @@ public final class BindingSanity {
             add(findings, categories, "degeneracy", entry.getValue().getFirst()[1], detail);
         }
         for (String[] row : rows) {
-            if (row.length < 5) {
-                continue;
-            }
-            if (row.length > 11 && row[11].contains("opaque")) {
+            if (!resolvedRow(row)) {
                 continue;
             }
             double mass = parseDouble(row[4]);
-            if (mass <= 0.0 || mass > 10000.0) {
+            if (!positiveFinite(mass)) {
                 add(findings, categories, "mass_invalid", row[1], row[2] + " mass=" + mass);
             }
         }
@@ -129,8 +126,16 @@ public final class BindingSanity {
         categories.merge(category, 1, Integer::sum);
     }
 
-    private static boolean isSubstance(String primitive) {
-        return "SUBSTANCE".equals(primitive) || "EXTRACT".equals(primitive) || "FORM".equals(primitive);
+    static boolean resolvedRow(String[] row) {
+        return row.length >= 12 && !"OPAQUE".equals(row[6]) && !"UNKNOWN".equals(row[6]);
+    }
+
+    static boolean positiveFinite(double value) {
+        return Double.isFinite(value) && value > 0.0;
+    }
+
+    private static boolean hasFlag(String flags, String flag) {
+        return Arrays.asList(flags.split("\\s+")).contains(flag);
     }
 
     private static boolean isBlockTab(String tab) {

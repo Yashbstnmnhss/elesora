@@ -13,6 +13,8 @@ import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementMass;
+import com.agsl.elesora.substance.element.ElementMassModel;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.google.gson.JsonObject;
@@ -74,6 +76,7 @@ class H1WbConservationDiagnosticsTest {
     private Map<ResourceLocation, Bundle> previousBundles;
     private ElementTable previousTable;
     private VolumeRules previousVolume;
+    private ElementMassModel previousMassModel;
     private Set<ResourceLocation> previousUnstable;
     private Map<ResourceLocation, Double> previousVolumeMasses;
 
@@ -94,14 +97,16 @@ class H1WbConservationDiagnosticsTest {
         stagesField.setAccessible(true);
         stagesBase = unsafe.staticFieldBase(stagesField);
         stagesOffset = unsafe.staticFieldOffset(stagesField);
-        previousStages = (Map<String, Function<ResourceLocation, Optional<Binding>>>)
-                unsafe.getObject(stagesBase, stagesOffset);
+        previousStages = (Map<String, Function<ResourceLocation, Optional<Binding>>>) unsafe.getObject(stagesBase,
+                stagesOffset);
         previousOrder = SolverStages.order();
     }
 
     @BeforeEach
     @SuppressWarnings("unchecked")
     void snapshotState() throws Exception {
+        previousMassModel = ElementMass.model();
+        ElementMass.setModel(new ElementMassModel(10.0, 2.0, 0.0));
         previousEdges = new LinkedHashMap<>((Map<ResourceLocation, List<RecipeGraph.Edge>>) edgesField.get(null));
         previousCompositions = new LinkedHashMap<>(CompositionStore.all());
         previousPartSlots = new LinkedHashMap<>(PartLedger.slotsAll());
@@ -116,6 +121,7 @@ class H1WbConservationDiagnosticsTest {
     @AfterEach
     @SuppressWarnings("unchecked")
     void restoreState() throws Exception {
+        ElementMass.setModel(previousMassModel);
         edgesField.set(null, previousEdges);
         CompositionStore.clear();
         previousCompositions.forEach(CompositionStore::put);
@@ -372,9 +378,9 @@ class H1WbConservationDiagnosticsTest {
     }
 
     private static void install(ElementTable table,
-                                Map<ResourceLocation, List<ElementCount>> compositions,
-                                Map<ResourceLocation, List<RecipeGraph.Edge>> edges,
-                                boolean resolveBindings) throws Exception {
+            Map<ResourceLocation, List<ElementCount>> compositions,
+            Map<ResourceLocation, List<RecipeGraph.Edge>> edges,
+            boolean resolveBindings) throws Exception {
         ElementTableHolder.set(table);
         CompositionStore.clear();
         compositions.forEach(CompositionStore::put);

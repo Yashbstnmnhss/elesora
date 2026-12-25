@@ -493,6 +493,15 @@ data/elesora/
 - `bind_review.tsv`：逐条 verdict + reason（不是批量计数）。
 - 关键不变量：`long=0 noParts=0 ledgerError=0`、`parts ⊆ formula`、`support ⊆ inputs`、`质量不增`。
 
+### Stage 0 审计口径（2026-12-25）
+
+- audit/dump 共享 primitive、矿石豁免、元素种类计数与上限；COMPOSITE / CONTENT / STATE / VARIANT 不限长。
+- 显式忽略标签为 OPAQUE；无获取证据或求解不出为 UNKNOWN。unknown 单列 verdict 和原因，不计入 ok，sanity 不对其生成伪错误。运行时 Binding.opaque 标志暂不改变。
+- dump 保留原列并新增 reason；质量、体积保留数值精度。非有限或非正质量以及 form 无有效体积是真正错误，不设绝对质量上限。
+- 产率区间考虑非自引用配方的所有槽位候选。确定 gain 为错误；loss、multiYield、possible_gain、mass_unverified 为信息。
+- root 是沿来源和可逆换算找到的唯一自然来源，而非排序代表；多个或不明确来源保留空值。这里不改变编译前的 family 代表与错误材料组成的求解。
+
+
 ---
 
 ## 12. 当前问题清单（带证据）
