@@ -44,7 +44,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class LiquidFieldRenderer {
     private static final double FILM = 0.003;
     private static final double SURFACE_OFFSET = 0.006;
-    private static final double RIM = 0.05;
+    private static final double RIM = 0.12;
     private static final float SIDE_SHADE = 0.8F;
     private static final int GRID = 16;
     private static final double WATER_SURFACE =
