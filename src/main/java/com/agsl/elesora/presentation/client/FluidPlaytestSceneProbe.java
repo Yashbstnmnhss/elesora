@@ -97,6 +97,7 @@ public final class FluidPlaytestSceneProbe {
     private static volatile BlockPos stairClickPos;
     private static volatile BlockPos stairTrenchPos;
     private static volatile BlockPos groundPourPos;
+    private static volatile BlockPos highFallPos;
     private static int lastLogged = -100;
     private static int readyAt = -1;
     private static boolean bucketPoured;
@@ -158,6 +159,7 @@ public final class FluidPlaytestSceneProbe {
             stairClickPos = center.offset(5, 12, 4);
             stairTrenchPos = center.offset(0, 24, 0);
             groundPourPos = center.offset(10, 12, 10);
+            highFallPos = center.offset(-8, 24, 10);
             server.execute(() -> setup(server.overworld(), minecraft));
         }
         if (!setupDone) {
@@ -272,9 +274,12 @@ public final class FluidPlaytestSceneProbe {
         } else if (stage < 641) {
             setCamera(minecraft, stairTrenchPos.getX() + 0.5, stairTrenchPos.getY() + 5.0,
                     stairTrenchPos.getZ() + 6.5, 38.0F, 180.0F);
-        } else if (stage < 700) {
+        } else if (stage < 691) {
             setCamera(minecraft, groundPourPos.getX() + 0.5, groundPourPos.getY() + 4.5,
                     groundPourPos.getZ() + 6.5, 35.0F, 180.0F);
+        } else if (stage < 860) {
+            setCamera(minecraft, highFallPos.getX() + 5.5, highFallPos.getY() + 2.0,
+                    highFallPos.getZ() + 8.5, 22.0F, 145.0F);
         }
         if (stage == 460) {
             server.execute(() -> setupSeam(server.overworld()));
@@ -412,6 +417,41 @@ public final class FluidPlaytestSceneProbe {
             capture(minecraft, "fluid_playtest_ground_pour_29.png");
         } else if (stage == 690) {
             capture(minecraft, "fluid_playtest_ground_pour_48.png");
+            server.execute(() -> setupHighFall(server.overworld()));
+        }
+        if (stage == 692) {
+            server.execute(() -> pourHighFall(server.overworld(), server));
+        }
+        if (stage >= 692 && stage <= 840 && (stage - 692) % 2 == 0) {
+            int at = stage - 692;
+            server.execute(() -> logHighFall(server.overworld(), at));
+        }
+        if (stage == 693) {
+            capture(minecraft, "fluid_playtest_high_fall_01.png");
+        } else if (stage == 695) {
+            capture(minecraft, "fluid_playtest_high_fall_03.png");
+        } else if (stage == 697) {
+            capture(minecraft, "fluid_playtest_high_fall_05.png");
+        } else if (stage == 701) {
+            capture(minecraft, "fluid_playtest_high_fall_09.png");
+        } else if (stage == 705) {
+            capture(minecraft, "fluid_playtest_high_fall_13.png");
+        } else if (stage == 711) {
+            capture(minecraft, "fluid_playtest_high_fall_19.png");
+        } else if (stage == 721) {
+            capture(minecraft, "fluid_playtest_high_fall_29.png");
+        } else if (stage == 735) {
+            capture(minecraft, "fluid_playtest_high_fall_43.png");
+        } else if (stage == 750) {
+            capture(minecraft, "fluid_playtest_high_fall_58.png");
+        } else if (stage == 760) {
+            capture(minecraft, "fluid_playtest_high_fall_68.png");
+        } else if (stage == 780) {
+            capture(minecraft, "fluid_playtest_high_fall_88.png");
+        } else if (stage == 810) {
+            capture(minecraft, "fluid_playtest_high_fall_118.png");
+        } else if (stage == 840) {
+            capture(minecraft, "fluid_playtest_high_fall_148.png");
         }
         if (stage >= 0 && stage <= 80) {
             int at = stage;
@@ -557,7 +597,7 @@ public final class FluidPlaytestSceneProbe {
             server.execute(() -> logLavaSide(server.overworld(), "stage449"));
             capture(minecraft, "fluid_playtest_lava_fall.png");
         }
-        if (stage >= 692 && System.getenv("ELESORA_SCENE_EXIT") != null
+        if (stage >= 842 && System.getenv("ELESORA_SCENE_EXIT") != null
                 && PENDING.get() == 0 && !exited && !chunkCheckPending) {
             int unready = chunkUnready;
             if (unready == 0) {
@@ -1795,6 +1835,117 @@ public final class FluidPlaytestSceneProbe {
         }
         Elesora.LOGGER.info("fluid playtest scene: groundPour tick={} center={} cardinal={} diagonal={} total={} cells={}",
                 tick, center, cardinal, diagonal, total, cells);
+    }
+
+    private static void setupHighFall(ServerLevel level) {
+        BlockPos origin = highFallPos;
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 10; z++) {
+                for (int dy = -9; dy <= 3; dy++) {
+                    level.setBlock(origin.offset(x, dy, z), Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        for (int x = -3; x <= 3; x++) {
+            for (int z = -3; z <= 1; z++) {
+                level.setBlock(origin.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2);
+            }
+        }
+        for (int x = -2; x <= 2; x++) {
+            for (int z = 2; z <= 4; z++) {
+                level.setBlock(origin.offset(x, -5, z), Blocks.STONE.defaultBlockState(), 2);
+            }
+        }
+        level.setBlock(origin.offset(0, -5, 4), Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, Direction.NORTH), 2);
+        for (int x = -3; x <= 3; x++) {
+            for (int z = 5; z <= 9; z++) {
+                level.setBlock(origin.offset(x, -8, z), Blocks.STONE.defaultBlockState(), 2);
+            }
+        }
+        for (int dy = -8; dy <= 2; dy++) {
+            for (int x = -4; x <= 4; x++) {
+                level.setBlock(origin.offset(x, dy, -4), Blocks.BARRIER.defaultBlockState(), 2);
+                level.setBlock(origin.offset(x, dy, 10), Blocks.BARRIER.defaultBlockState(), 2);
+            }
+            for (int z = -4; z <= 10; z++) {
+                level.setBlock(origin.offset(-4, dy, z), Blocks.BARRIER.defaultBlockState(), 2);
+                level.setBlock(origin.offset(4, dy, z), Blocks.BARRIER.defaultBlockState(), 2);
+            }
+        }
+        for (int x = -3; x <= 3; x++) {
+            for (int dy = -2; dy <= 2; dy++) {
+                level.setBlock(origin.offset(x, dy, 2), Blocks.AIR.defaultBlockState(), 2);
+            }
+        }
+        Elesora.LOGGER.info("fluid playtest scene: highFall setup origin={}", origin);
+    }
+
+    private static void pourHighFall(ServerLevel level, MinecraftServer server) {
+        if (server.getPlayerList().getPlayers().isEmpty()) {
+            return;
+        }
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        player.setGameMode(GameType.SURVIVAL);
+        player.setInvulnerable(true);
+        player.setHealth(player.getMaxHealth());
+        player.getFoodData().setFoodLevel(20);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+        var result = FluidBucketCompat.use(level, highFallPos.below(), player,
+                InteractionHand.MAIN_HAND, Direction.UP);
+        Elesora.LOGGER.info("fluid playtest scene: highFall pour result={} held={}",
+                result, player.getItemInHand(InteractionHand.MAIN_HAND).getItem());
+        logHighFall(level, 0);
+    }
+
+    private static void logHighFall(ServerLevel level, int tick) {
+        ElementTable table = ElementTableHolder.get();
+        if (table == null) {
+            return;
+        }
+        BlockPos origin = highFallPos;
+        double top = 0.0;
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 1; z++) {
+                top += VolumeModel.volume(table, FluidServerRuntime.cell(level, origin.offset(x, 0, z)));
+            }
+        }
+        StringBuilder column = new StringBuilder();
+        for (int dy = 0; dy >= -4; dy--) {
+            if (column.length() > 0) {
+                column.append(',');
+            }
+            column.append(String.format("%.3f",
+                    VolumeModel.volume(table, FluidServerRuntime.cell(level, origin.offset(0, dy, 2)))));
+        }
+        double ledge = 0.0;
+        for (int x = -2; x <= 2; x++) {
+            for (int z = 2; z <= 4; z++) {
+                ledge += VolumeModel.volume(table, FluidServerRuntime.cell(level, origin.offset(x, -4, z)));
+            }
+        }
+        double lower = 0.0;
+        for (int x = -3; x <= 3; x++) {
+            for (int z = 5; z <= 9; z++) {
+                lower += VolumeModel.volume(table, FluidServerRuntime.cell(level, origin.offset(x, -7, z)));
+            }
+        }
+        double total = 0.0;
+        int cells = 0;
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 10; z++) {
+                for (int dy = -9; dy <= 3; dy++) {
+                    double volume = VolumeModel.volume(table,
+                            FluidServerRuntime.cell(level, origin.offset(x, dy, z)));
+                    total += volume;
+                    if (volume > 1.0e-9) {
+                        cells++;
+                    }
+                }
+            }
+        }
+        Elesora.LOGGER.info("fluid playtest scene: highFall tick={} top={} column=[{}] ledge={} lower={} total={} cells={}",
+                tick, top, column, ledge, lower, total, cells);
     }
 
     private static void logAll(ServerLevel level, String stage) {
