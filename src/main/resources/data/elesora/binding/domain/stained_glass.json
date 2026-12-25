@@ -4,5 +4,11 @@
   "base": "minecraft:glass",
   "members": [
     "minecraft:*_stained_glass"
+  ],
+  "trait_differences": [
+    "elesora:color"
+  ],
+  "required_traits": [
+    "elesora:color"
   ]
 }

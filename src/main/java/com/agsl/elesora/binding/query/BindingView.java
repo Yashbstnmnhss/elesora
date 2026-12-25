@@ -1,10 +1,13 @@
 package com.agsl.elesora.binding.query;
 
+import com.agsl.elesora.binding.BindingIdentity;
 import com.agsl.elesora.binding.PartLedger;
 import com.agsl.elesora.binding.RootHolder;
 import com.agsl.elesora.binding.view.ArtifactView;
 import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
+
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -21,36 +24,69 @@ public final class BindingView {
     public static final BindingView EMPTY = new BindingView(Long.MIN_VALUE, Map.of(), Map.of(), Map.of());
 
     private final long version;
-    private final Map<ResourceLocation, List<ElementCount>> identities;
+    private final Map<ResourceLocation, BindingIdentity> identities;
     private final Map<ResourceLocation, List<ResourceLocation>> parts;
     private final Map<ResourceLocation, ResourceLocation> sources;
 
     private BindingView(long version,
-                        Map<ResourceLocation, List<ElementCount>> identities,
-                        Map<ResourceLocation, List<ResourceLocation>> parts,
-                        Map<ResourceLocation, ResourceLocation> sources) {
+            Map<ResourceLocation, BindingIdentity> identities,
+            Map<ResourceLocation, List<ResourceLocation>> parts,
+            Map<ResourceLocation, ResourceLocation> sources) {
         this.version = version;
-        this.identities = immutableLists(identities);
+        this.identities = immutableValues(identities);
         this.parts = immutableLists(parts);
         this.sources = immutableValues(sources);
     }
 
     public static BindingView capture(long version) {
-        return of(version, CompositionStore.all(), PartLedger.slotsAll(), RootHolder.all());
+        return new BindingView(
+                version, CompositionStore.allIdentities(),
+                PartLedger.slotsAll(), RootHolder.all());
     }
 
     public static BindingView capture() {
         return capture(CompositionStore.revision());
     }
 
+    public Optional<BindingIdentity> bindingIdentity(ResourceLocation target) {
+        return target == null ? Optional.empty()
+                : Optional.ofNullable(identities.get(target));
+    }
+
+    public Optional<List<ElementCount>> identity(ResourceLocation target) {
+        return bindingIdentity(target)
+                .map(id -> id.species().counts());
+    }
+
+    public Map<ResourceLocation, BindingIdentity> allBindingIdentities() {
+        return identities;
+    }
+
+    public Map<ResourceLocation, List<ElementCount>> allIdentities() {
+        var result = new TreeMap<ResourceLocation, List<ElementCount>>();
+        identities.forEach((id, identity) -> result.put(id, identity.species().counts()));
+        return Collections.unmodifiableMap(result);
+    }
+
     public static BindingView of(long version,
-                                 Map<ResourceLocation, List<ElementCount>> identities,
-                                 Map<ResourceLocation, List<ResourceLocation>> parts,
-                                 Map<ResourceLocation, ResourceLocation> sources) {
+            Map<ResourceLocation, List<ElementCount>> identities,
+            Map<ResourceLocation, List<ResourceLocation>> parts,
+            Map<ResourceLocation, ResourceLocation> sources) {
         if (identities == null && parts == null && sources == null) {
             return EMPTY;
         }
-        return new BindingView(version, identities, parts, sources);
+        var full = new TreeMap<ResourceLocation, BindingIdentity>();
+
+        if (identities != null) {
+            identities.forEach((id, counts) -> {
+                if (id != null && counts != null && !counts.isEmpty()) {
+                    full.put(id, new BindingIdentity(
+                            new SpeciesIdentity(counts, Optional.empty())));
+                }
+            });
+        }
+
+        return new BindingView(version, full, parts, sources);
     }
 
     public static Set<Integer> partsElements(ResourceLocation id) {
@@ -65,7 +101,7 @@ public final class BindingView {
     }
 
     public static List<String> partsOf(ResourceLocation id,
-                                       Function<ResourceLocation, String> formulaOf) {
+            Function<ResourceLocation, String> formulaOf) {
         ContainerView.Content content = ContainerView.of(id);
         if (content.present()) {
             String formula = formulaOf.apply(content.shellId());
@@ -86,7 +122,8 @@ public final class BindingView {
             }
             String label = tool ? (i == 0 ? "head" : i == chosen.size() - 1 ? "handle" : "binding")
                     : candidate.toString().length() + formula.length() + 1 <= 96
-                    ? candidate.toString() : candidate.getPath();
+                            ? candidate.toString()
+                            : candidate.getPath();
             parts.add(label + " " + formula);
         }
         return List.copyOf(parts);
@@ -100,10 +137,6 @@ public final class BindingView {
         return version == candidate;
     }
 
-    public Optional<List<ElementCount>> identity(ResourceLocation target) {
-        return Optional.ofNullable(identities.get(target));
-    }
-
     public Optional<List<ResourceLocation>> parts(ResourceLocation target) {
         return Optional.ofNullable(parts.get(target));
     }
@@ -115,10 +148,6 @@ public final class BindingView {
     public boolean known(ResourceLocation target) {
         return target != null && (identities.containsKey(target)
                 || parts.containsKey(target) || sources.containsKey(target));
-    }
-
-    public Map<ResourceLocation, List<ElementCount>> allIdentities() {
-        return identities;
     }
 
     public Map<ResourceLocation, List<ResourceLocation>> allParts() {

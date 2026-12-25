@@ -5,5 +5,11 @@
   "members": [
     "#minecraft:wool",
     "#minecraft:wool_carpets"
+  ],
+  "trait_differences": [
+    "elesora:color"
+  ],
+  "required_traits": [
+    "elesora:color"
   ]
 }

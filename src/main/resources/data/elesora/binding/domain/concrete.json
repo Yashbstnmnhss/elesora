@@ -4,5 +4,11 @@
   "base": "minecraft:white_concrete",
   "members": [
     "minecraft:*_concrete"
+  ],
+  "trait_differences": [
+    "elesora:color"
+  ],
+  "required_traits": [
+    "elesora:color"
   ]
 }

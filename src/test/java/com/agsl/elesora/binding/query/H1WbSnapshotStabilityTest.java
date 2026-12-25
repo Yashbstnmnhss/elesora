@@ -38,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class H1WbSnapshotStabilityTest {
     private static final long[] SEEDS = {0L, 3854815890466530797L};
@@ -222,8 +223,8 @@ class H1WbSnapshotStabilityTest {
         assertEquals(first, second, "current snapshot must round-trip byte-for-byte");
         assertEquals(semanticText(first), semanticText(second));
         assertEquals(trackedPresent(first), trackedPresent(second));
-        assertEquals(30, first.getInt("schema"));
-        assertEquals(30, restored.schema());
+        assertEquals(31, first.getInt("schema"));
+        assertEquals(31, restored.schema());
         assertEquals(SEED, restored.seed());
         assertEquals(combined, restored.fingerprint());
         assertEquals(identity, restored.identityFingerprint());
@@ -262,7 +263,7 @@ class H1WbSnapshotStabilityTest {
         assertEquals(BindingSavedData.Decision.UNRECOVERABLE, seedMismatch.decision());
         assertTrue(seedMismatch.detail().contains("seed/schema"));
 
-        String evidence = "schema=30\nrecipes=" + recipes + "\n"
+        String evidence = "schema=31\nrecipes=" + recipes + "\n"
                 + "combinedFingerprint=" + combined + "\nidentityFingerprint=" + identity
                 + "\npresentationHash=" + BASE.presentationHash() + "\n"
                 + "decisionSame=" + same + "\ndecisionPresentation=" + display
@@ -319,7 +320,7 @@ class H1WbSnapshotStabilityTest {
     }
 
     @Test
-    void c09Schema30WithoutSplitFieldsShowsMatchesVersusDecisionGap() throws IOException {
+    void c09Schema30WithoutSplitFieldsPreservedButIncompatible() throws IOException {
         long combined = BindingSavedData.combinedFingerprint(TABLE, SALT, BASE);
         CompoundTag legacy = new CompoundTag();
         legacy.putLong("seed", SEED);
@@ -334,9 +335,9 @@ class H1WbSnapshotStabilityTest {
         CompoundTag resaved = restored.save(new CompoundTag(), null);
 
         assertEquals(legacy, resaved);
-        assertTrue(restored.seedMatches(SEED));
-        assertTrue(restored.matches(SEED, combined));
-        assertFalse(restored.stale(SEED, combined));
+        assertFalse(restored.seedMatches(SEED));
+        assertFalse(restored.matches(SEED, combined));
+        assertTrue(restored.stale(SEED, combined));
         assertFalse(restored.splitVersion());
         assertFalse(resaved.contains("identity_fingerprint"));
         assertFalse(resaved.contains("presentation_hash"));
@@ -347,9 +348,9 @@ class H1WbSnapshotStabilityTest {
         assertEquals(SEED, restored.seed());
         assertEquals(combined, restored.fingerprint());
 
-        String evidence = "legacySplit=false\nseedMatches=true\nmatches=true\nstale=false\n"
+        String evidence = "legacySplit=false\nseedMatches=false\nmatches=false\nstale=true\n"
                 + "decision=" + decision + "\nresaveGainedSplitFields=false\n"
-                + "gap=matches/seedMatches accept schema30 legacy snapshot while decide reports UNRECOVERABLE\n"
+                + "schema30 preserved but incompatible with schema31\n"
                 + semanticText(resaved);
         write("c09-legacy-no-split.txt", evidence);
     }
@@ -398,7 +399,7 @@ class H1WbSnapshotStabilityTest {
     }
 
     @Test
-    void c09MissingScalarCollectionsDefaultWithoutSchemaBump() throws IOException {
+    void c09LegacySparseSnapshotPreservedExactly() throws IOException {
         long combined = BindingSavedData.combinedFingerprint(TABLE, SALT, BASE);
         long identity = BindingSavedData.identityFingerprint(TABLE, SALT, BASE);
         CompoundTag sparse = new CompoundTag();
@@ -418,13 +419,14 @@ class H1WbSnapshotStabilityTest {
         assertEquals(30, restored.schema());
         assertEquals(30, resaved.getInt("schema"));
         assertEquals(0, resaved.getInt("recipes"));
-        assertTrue(resaved.contains("recipes", Tag.TAG_INT));
-        assertTrue(resaved.contains("parts", Tag.TAG_LIST));
-        assertTrue(resaved.contains("roots", Tag.TAG_LIST));
-        assertTrue(restored.matches(SEED, combined));
+        assertFalse(resaved.contains("recipes", Tag.TAG_INT));
+        assertFalse(resaved.contains("parts", Tag.TAG_LIST));
+        assertFalse(resaved.contains("roots", Tag.TAG_LIST));
+        assertEquals(sparse, resaved);
+        assertFalse(restored.matches(SEED, combined));
         BindingSavedData.VersionDecision decision = restored.decide(SEED, SALT, BASE);
-        assertEquals(BindingSavedData.Decision.KEEP, decision.decision());
-        assertTrue(decision.detail().contains("version unchanged"));
+        assertEquals(BindingSavedData.Decision.UNRECOVERABLE, decision.decision());
+        assertTrue(decision.detail().contains("seed/schema"));
 
         String evidence = "inputKeys=" + trackedPresent(sparse) + "\noutputKeys=" + trackedPresent(resaved)
                 + "\nrecipes=0\nparts=0\nroots=0\nschema=30\ndecision=" + decision + "\n"
@@ -433,7 +435,7 @@ class H1WbSnapshotStabilityTest {
     }
 
     @Test
-    void c09PartialSplitFieldsAreDroppedOnResaveAndDecisionUnrecoverable() throws IOException {
+    void c09PartialSplitFieldsPreservedButDecisionUnrecoverable() throws IOException {
         long combined = BindingSavedData.combinedFingerprint(TABLE, SALT, BASE);
         long identity = BindingSavedData.identityFingerprint(TABLE, SALT, BASE);
         CompoundTag partial = new CompoundTag();
@@ -450,10 +452,11 @@ class H1WbSnapshotStabilityTest {
         assertFalse(restored.splitVersion());
         assertEquals(0L, restored.identityFingerprint());
         assertEquals(0L, restored.presentationHash());
-        assertFalse(resaved.contains("identity_fingerprint"),
-                "partial split metadata must not survive resave");
+        assertTrue(resaved.contains("identity_fingerprint"),
+                "legacy metadata must be preserved exactly");
+        assertEquals(partial, resaved);
         assertFalse(resaved.contains("presentation_hash"));
-        assertTrue(restored.matches(SEED, combined));
+        assertFalse(restored.matches(SEED, combined));
         BindingSavedData.VersionDecision decision = restored.decide(SEED, SALT, BASE);
         assertEquals(BindingSavedData.Decision.UNRECOVERABLE, decision.decision());
         assertTrue(decision.detail().contains("no identity/presentation"));
@@ -463,14 +466,14 @@ class H1WbSnapshotStabilityTest {
                 + "resaveHasIdentityFingerprint=" + resaved.contains("identity_fingerprint")
                 + "\nmatches=" + restored.matches(SEED, combined)
                 + "\ndecision=" + decision + "\n"
-                + "gap=partial split metadata is dropped on load/resave and matches stays true\n"
+                + "partial legacy metadata retained but incompatible\n"
                 + "inputKeys=" + trackedPresent(partial) + "\noutputKeys=" + trackedPresent(resaved) + "\n"
                 + semanticText(resaved);
         write("c09-partial-split.txt", evidence);
     }
 
     @Test
-    void c09MissingCompositionsRejectsSnapshotAsFreshCandidate() throws IOException {
+    void c09MissingLegacyCompositionsStillRetainArchive() throws IOException {
         long combined = BindingSavedData.combinedFingerprint(TABLE, SALT, BASE);
         long identity = BindingSavedData.identityFingerprint(TABLE, SALT, BASE);
         CompoundTag noCompositions = new CompoundTag();
@@ -487,23 +490,26 @@ class H1WbSnapshotStabilityTest {
         CompoundTag resaved = restored.save(new CompoundTag(), null);
 
         assertFalse(restored.hasSnapshot());
+        assertTrue(restored.hasSavedArchive());
+        assertThrows(IllegalStateException.class, restored::apply);
         assertEquals(0, restored.compositions());
         assertEquals(1, restored.parts());
         assertEquals(1, restored.roots());
         assertEquals(30, restored.schema());
         assertEquals(30, resaved.getInt("schema"));
-        assertTrue(resaved.contains("compositions", Tag.TAG_LIST));
+        assertFalse(resaved.contains("compositions", Tag.TAG_LIST));
+        assertEquals(noCompositions, resaved);
         assertEquals(0, resaved.getList("compositions", Tag.TAG_COMPOUND).size());
         BindingSavedData.VersionDecision decision = restored.decide(SEED, SALT, BASE);
-        assertEquals(BindingSavedData.Decision.USE_NEW, decision.decision());
-        assertTrue(decision.detail().contains("no saved snapshot"));
+        assertEquals(BindingSavedData.Decision.UNRECOVERABLE, decision.decision());
+        assertFalse(decision.detail().contains("no saved snapshot"));
         assertFalse(restored.matches(SEED, combined));
         assertFalse(restored.stale(SEED, combined));
 
         String evidence = "compositions=missing\nhasSnapshot=false\npartsRetained=" + restored.parts()
                 + "\nrootsRetained=" + restored.roots() + "\nschema=30\n"
                 + "decision=" + decision + "\nmatches=false\nstale=false\n"
-                + "gap=missing compositions is treated like a fresh world candidate (USE_NEW) without migration report while parts/roots remain\n"
+                + "missing compositions do not make legacy archive a fresh world\n"
                 + "inputKeys=" + trackedPresent(noCompositions) + "\noutputKeys=" + trackedPresent(resaved) + "\n"
                 + semanticText(resaved);
         write("c09-missing-compositions.txt", evidence);

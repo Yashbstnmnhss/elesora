@@ -16,7 +16,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class RecipeGraph {
-    private static final int MAX_CANDIDATES = 64;
+    public static final int MAX_CANDIDATES = 64;
     private static final Map<ResourceLocation, Boolean> MULTI_KIND = new ConcurrentHashMap<>();
     private static volatile Map<ResourceLocation, List<Edge>> edges = Map.of();
     private static volatile Set<ResourceLocation> sources = Set.of();

@@ -7,6 +7,7 @@ import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.compile.Conservation;
 import com.agsl.elesora.binding.compile.MassAudit;
 import com.agsl.elesora.binding.compile.MassLedger;
+import com.agsl.elesora.binding.compile.TraitCompile;
 import com.agsl.elesora.binding.domain.AssetIndex;
 import com.agsl.elesora.binding.domain.ColorRules;
 import com.agsl.elesora.binding.domain.Domains;
@@ -224,7 +225,9 @@ public class Elesora {
             }
             if (BINDINGS_DIRTY) {
                 BINDINGS_DIRTY = false;
-                rebuildBindings(event.getServer());
+                SNAPSHOT_STALE = true;
+                // 改为手动进行
+                LOGGER.warn("Binding rules changed; explicit rebuild required");
             }
         });
         NeoForge.EVENT_BUS
@@ -365,26 +368,31 @@ public class Elesora {
                 warmBindings();
                 applyOreBundles(event.getServer());
                 BindingSavedData bindings = BindingSavedData.get(level);
+
                 long fingerprint = BindingSavedData.fingerprint(table, bindingConfigSalt());
-                boolean compatible = bindings.seedMatches(table.seed());
-                boolean snapshotStale = compatible && !bindings.matches(table.seed(), fingerprint);
-                boolean snapshotLoaded = compatible && !snapshotStale;
-                SNAPSHOT_STALE = snapshotStale;
-                if (compatible) {
-                    if (snapshotStale) {
-                        long saved = bindings.fingerprint();
-                        bindings.reset();
-                        LOGGER.warn("binding snapshot: stale (saved fingerprint={} current={}); reset and rebuilding",
-                                saved, fingerprint);
-                    } else {
-                        bindings.apply();
-                        LOGGER.info(
-                                "binding snapshot: loaded {} compositions, {} part ledgers (seed={}, fingerprint={})",
-                                bindings.compositions(), bindings.parts(), table.seed(), fingerprint);
-                    }
-                } else if (bindings.hasSnapshot()) {
-                    LOGGER.warn("binding snapshot: incompatible schema/seed; rebuilding from scratch");
+                if (bindings.hasSavedArchive() // 兼容性检查
+                        && !bindings.seedMatches(table.seed())) {
+                    throw new IllegalStateException(
+                            "Incompatible binding snapshot; explicit migration required");
                 }
+
+                boolean snapshotLoaded = bindings.hasSnapshot();
+                SNAPSHOT_STALE = snapshotLoaded
+                        && !bindings.matches(table.seed(), fingerprint);
+
+                if (SNAPSHOT_STALE) {
+                    throw new IllegalStateException(
+                            "Binding fingerprint changed; saved snapshot preserved");
+                    // 直接报错
+                }
+
+                if (snapshotLoaded) {
+                    bindings.apply();
+                }
+                if (!snapshotLoaded) {
+                    TraitCompile.seed();
+                }
+
                 Conservation.Report conservation = Conservation.solve(table);
                 LOGGER.info(
                         "binding conservation: outputs={} derived={} repaired={} rebuilt={} droppedAtoms={} unresolved={} cyclic={} pooled={} distinct={} phaseClash={}",
@@ -509,11 +517,18 @@ public class Elesora {
                         phaseViolations, CompositionSolver.phaseRelaxed());
                 Conservation.resyncVariants();
                 Conservation.resyncStoredParts();
+
+                if (!snapshotLoaded)
+                    TraitCompile.seed();
+
                 Domains.Report domains = Domains.apply();
                 Conservation.resyncVariants();
                 Conservation.resyncStoredParts(true);
                 LOGGER.info("binding support repair: clipped={} partsPruned={}",
                         Conservation.enforceSupport(), Conservation.pruneParts());
+                if (!snapshotLoaded) {
+                    LOGGER.info("binding trait propagation: {} updates", TraitCompile.propagate());
+                }
                 LOGGER.info("binding domains: applied {} domains, {} members", domains.domains(),
                         domains.members());
                 LOGGER.info("binding assets: {} indexed", AssetIndex.size());
@@ -715,6 +730,7 @@ public class Elesora {
         try {
             warmBindings();
             applyOreBundles(server);
+            TraitCompile.seed();
             conservation = Conservation.solve(table);
             Composites.solve(server, table);
             MassLedger.solve();
@@ -735,11 +751,13 @@ public class Elesora {
             }
             Conservation.resyncVariants();
             Conservation.resyncStoredParts();
+            TraitCompile.seed();
             domains = Domains.apply();
             Conservation.resyncVariants();
             Conservation.resyncStoredParts(true);
             Conservation.enforceSupport();
             Conservation.pruneParts();
+            LOGGER.info("binding trait propagation: {} updates", TraitCompile.propagate());
         } finally {
             BindingCompile.end();
         }
@@ -887,7 +905,8 @@ public class Elesora {
                             BindingAudit.Report report = BindingAudit.run(context.getSource().getServer(), file);
                             final Path written = report.file();
                             context.getSource().sendSuccess(() -> Component.literal(
-                                    "audit items=" + report.items() + " opaque=" + report.opaque() + " unknown=" + report.unknown()
+                                    "audit items=" + report.items() + " opaque=" + report.opaque() + " unknown="
+                                            + report.unknown()
                                             + " long=" + report.longFormulas()
                                             + " noParts=" + report.emptyParts()
                                             + " massTagged=" + report.unstableMass()
@@ -1469,15 +1488,6 @@ public class Elesora {
                 for (ServerPlayer player : event.getPlayerList().getPlayers()) {
                     PacketDistributor.sendToPlayer(player, elements);
                 }
-            }
-        }
-        ServerLevel level = server.getLevel(Level.OVERWORLD);
-        if (level != null && table != null) {
-            BindingSavedData saved = BindingSavedData.get(level);
-            long current = BindingSavedData.fingerprint(table, bindingConfigSalt());
-            if (!saved.hasSnapshot() || saved.matches(table.seed(), current)) {
-                saved.capture(table.seed(), current);
-                level.getDataStorage().save();
             }
         }
     }

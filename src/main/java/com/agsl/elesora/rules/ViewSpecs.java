@@ -19,6 +19,7 @@ import com.agsl.elesora.binding.isotope.IsotopeRules;
 import com.agsl.elesora.binding.medium.MediumSpec;
 import com.agsl.elesora.binding.medium.RoleSpec;
 import com.agsl.elesora.binding.source.SourceSpec;
+import com.agsl.elesora.binding.trait.TraitRuleSpec;
 import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.binding.view.ContainerViewSpec;
 import com.agsl.elesora.materialize.form.FormCapabilitiesRules;
@@ -38,6 +39,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * 
+ * ViewSpecs
+ * 
+ * 所有的数据包项目
+ */
 record ViewSpecs(
         Map<ResourceLocation, BlockProperties> blockProperties,
         List<ReactionSpec> reactions,
@@ -45,6 +52,7 @@ record ViewSpecs(
         List<MediumSpec> media,
         List<ConversionSpec> conversions,
         List<DomainSpec> domains,
+        List<TraitRuleSpec> traitRules,
         Map<String, String> palette,
         Map<String, String> assets,
         List<ContainerViewSpec> containerViews,
@@ -76,6 +84,5 @@ record ViewSpecs(
         FormConversionRules formConversions,
         FormCapabilitiesRules formCapabilities,
         FireworkRules fireworkRules,
-        long contentHash
-) {
+        long contentHash) {
 }

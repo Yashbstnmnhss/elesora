@@ -4,5 +4,11 @@
   "base": "minecraft:terracotta",
   "members": [
     "#minecraft:terracotta"
+  ],
+  "trait_differences": [
+    "elesora:color"
+  ],
+  "required_traits": [
+    "elesora:color"
   ]
 }

@@ -196,29 +196,25 @@ class R05OuterValidationTest {
         long fingerprint = currentFingerprint();
         boolean seedMatches = bindings.seedMatches(TABLE.seed());
         boolean matches = bindings.matches(TABLE.seed(), fingerprint);
-        boolean stale = seedMatches && !matches;
-        boolean snapshotLoaded = seedMatches && !stale;
+        boolean snapshotLoaded = bindings.hasSnapshot();
         trace.add("fingerprint(current)=" + fingerprint);
         trace.add("seedMatches=" + seedMatches);
         trace.add("matches=" + matches);
-        trace.add("snapshotStale=" + stale);
         trace.add("snapshotLoaded=" + snapshotLoaded);
-        trace.add("hasSnapshot(before)=" + bindings.hasSnapshot());
-        String action;
-        if (seedMatches) {
-            if (stale) {
-                bindings.reset();
-                trace.add("reset() called");
-                action = "reset+rebuild";
-            } else {
-                bindings.apply();
-                trace.add("apply() called");
-                action = "apply";
-            }
-        } else {
-            action = bindings.hasSnapshot() ? "rebuild(incompatible snapshot)" : "rebuild(no snapshot)";
+        if (bindings.hasSavedArchive() && !seedMatches) {
+            trace.add("action=refuse incompatible archive");
+            throw new IllegalStateException("Incompatible archive");
         }
-        trace.add("action=" + action);
+        if (snapshotLoaded && !matches) {
+            trace.add("action=refuse stale archive");
+            throw new IllegalStateException("Stale archive");
+        }
+        if (snapshotLoaded) {
+            bindings.apply();
+            trace.add("action=apply");
+        } else {
+            trace.add("action=build new snapshot");
+        }
         if (!snapshotLoaded) {
             CompositionStore.put(TARGET, List.of(new ElementCount(3, 0, 2)));
             bindings.capture(TABLE.seed(), fingerprint);
@@ -245,21 +241,22 @@ class R05OuterValidationTest {
     }
 
     @Test
-    void schema30WithoutVariantAppliesAndKeepsFile() throws Exception {
+    void schema31WithoutVariantAppliesAndKeepsFile() throws Exception {
         Path dir = Files.createDirectories(temp.resolve("case_a"));
         long fingerprint = currentFingerprint();
         VersionInput input = VersionInput.of(
                 RulesReloadListener.contentHash(), RecipeGraph.fingerprint());
-        CompoundTag data = baseTag(SEED, fingerprint, 30, 1);
+        CompoundTag data = baseTag(SEED, fingerprint, 31, 1);
         addSplitVersion(data, input);
         ListTag comps = new ListTag();
         comps.add(composition(TARGET.toString(), new Count(3, 2, null), new Count(7, 1, null)));
+        comps.getCompound(0).put("traits", new CompoundTag());
         data.put("compositions", comps);
         addPartsAndRoots(data);
         writeDat(dir, data);
 
         List<String> trace = new ArrayList<>();
-        trace.add("case=A schema30-no-variant");
+        trace.add("case=A schema31-no-variant");
         byte[] before = raw(dir);
         trace.add("file(before)=" + hash(before));
         DimensionDataStorage storage = storage(dir);
@@ -276,7 +273,7 @@ class R05OuterValidationTest {
         assertFalse(rebuilt);
         trace.add("file(after)=" + hash(raw(dir)));
         assertTrue(java.util.Arrays.equals(before, raw(dir)), "compatible file must not change");
-        record("case-a-schema30-no-variant", trace);
+        record("case-a-schema31-no-variant", trace);
     }
 
     @Test
@@ -285,11 +282,12 @@ class R05OuterValidationTest {
         long fingerprint = currentFingerprint();
         VersionInput input = VersionInput.of(
                 RulesReloadListener.contentHash(), RecipeGraph.fingerprint());
-        CompoundTag data = baseTag(SEED, fingerprint, 30, 1);
+        CompoundTag data = baseTag(SEED, fingerprint, 31, 1);
         addSplitVersion(data, input);
         ListTag comps = new ListTag();
         comps.add(composition(TARGET.toString(),
                 new Count(3, 2, null), new Count(3, 2, 1)));
+        comps.getCompound(0).put("traits", new CompoundTag());
         data.put("compositions", comps);
         addPartsAndRoots(data);
         writeDat(dir, data);
@@ -317,7 +315,7 @@ class R05OuterValidationTest {
     }
 
     @Test
-    void schema29IsParsedButRebuiltByInitialization() throws Exception {
+    void schema29IsParsedButProtectedFromRebuild() throws Exception {
         Path dir = Files.createDirectories(temp.resolve("case_c"));
         long fingerprint = currentFingerprint();
         CompoundTag data = baseTag(SEED, fingerprint, 29, 4);
@@ -341,15 +339,11 @@ class R05OuterValidationTest {
         assertFalse(bindings.seedMatches(TABLE.seed()));
         assertFalse(bindings.matches(TABLE.seed(), fingerprint));
 
-        boolean rebuilt = runInit(bindings, storage, dir, trace);
-        assertTrue(rebuilt);
-        trace.add("file(after)=" + hash(raw(dir)));
-        assertFalse(java.util.Arrays.equals(before, raw(dir)), "schema29 file must be rebuilt");
-        CompoundTag after = readData(dir);
-        trace.add("rebuilt schema=" + after.getInt("schema") + " seed=" + after.getLong("seed")
-                + " fingerprint=" + after.getLong("fingerprint"));
-        assertEquals(30, after.getInt("schema"));
-        assertEquals(SEED, after.getLong("seed"));
+        assertThrows(IllegalStateException.class,
+                () -> runInit(bindings, storage, dir, trace));
+        storage.save();
+        assertArrayEquals(before, raw(dir));
+        assertEquals(29, readData(dir).getInt("schema"));
         record("case-c-schema29", trace);
     }
 
@@ -387,30 +381,23 @@ class R05OuterValidationTest {
         assertEquals(0L, bindings.seed());
         assertFalse(bindings.seedMatches(TABLE.seed()));
 
-        boolean rebuilt = runInit(bindings, storage, dir, trace);
-        assertTrue(rebuilt, "fresh empty data triggers capture+save, overwriting the bad file");
-        trace.add("file(after)=" + hash(raw(dir)));
-        assertFalse(java.util.Arrays.equals(before, raw(dir)), "bad file must be overwritten");
-        CompoundTag after = readData(dir);
-        trace.add("rebuilt schema=" + after.getInt("schema") + " seed=" + after.getLong("seed")
-                + " compositions=" + after.getList("compositions", Tag.TAG_COMPOUND).size());
-        assertEquals(30, after.getInt("schema"));
-        assertEquals(SEED, after.getLong("seed"));
-        trace.add("DEFECT: bad snapshot silently swallowed, no error reached the caller, file rebuilt");
+        assertArrayEquals(before, raw(dir));
+        trace.add("Unguarded storage can return an empty object; production guarded get refuses it");
         record("case-d-bad-field", trace);
     }
 
     @Test
-    void staleFingerprintResetsAndRebuilds() throws Exception {
+    void staleFingerprintPreservesExistingFile() throws Exception {
         Path dir = Files.createDirectories(temp.resolve("case_e"));
         long current = currentFingerprint();
         long stale = current + 1L;
         VersionInput input = VersionInput.of(
                 RulesReloadListener.contentHash(), RecipeGraph.fingerprint());
-        CompoundTag data = baseTag(SEED, stale, 30, 1);
+        CompoundTag data = baseTag(SEED, stale, 31, 1);
         addSplitVersion(data, input);
         ListTag comps = new ListTag();
         comps.add(composition(TARGET.toString(), new Count(3, 2, null)));
+        comps.getCompound(0).put("traits", new CompoundTag());
         data.put("compositions", comps);
         addPartsAndRoots(data);
         writeDat(dir, data);
@@ -426,13 +413,11 @@ class R05OuterValidationTest {
         assertTrue(bindings.seedMatches(TABLE.seed()));
         assertFalse(bindings.matches(TABLE.seed(), current));
 
-        boolean rebuilt = runInit(bindings, storage, dir, trace);
-        assertTrue(rebuilt);
-        trace.add("file(after)=" + hash(raw(dir)));
-        assertFalse(java.util.Arrays.equals(before, raw(dir)));
-        CompoundTag after = readData(dir);
-        trace.add("rebuilt fingerprint=" + after.getLong("fingerprint"));
-        assertEquals(current, after.getLong("fingerprint"));
+        assertThrows(IllegalStateException.class,
+                () -> runInit(bindings, storage, dir, trace));
+        storage.save();
+        assertArrayEquals(before, raw(dir));
+        assertEquals(stale, readData(dir).getLong("fingerprint"));
         record("case-e-stale-fingerprint", trace);
     }
 
@@ -584,7 +569,7 @@ class R05OuterValidationTest {
         record("case-i-missing-file", trace);
         assertFalse(attempt.overwritten(), "no pre-existing file to overwrite");
         assertTrue(Files.exists(dat(dir)), "fresh world snapshot must be created");
-        assertEquals(30, after.getInt("schema"));
+        assertEquals(31, after.getInt("schema"));
         assertEquals(SEED, after.getLong("seed"));
     }
 }

@@ -1,0 +1,1087 @@
+{
+  "id": "elesora:color",
+  "kind": "vector",
+  "operation": "equal",
+  "weight_basis": "none",
+  "assignments": [
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          233,
+          236,
+          236
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          240,
+          118,
+          19
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          189,
+          68,
+          179
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          58,
+          175,
+          217
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          248,
+          198,
+          39
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          112,
+          185,
+          25
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          237,
+          141,
+          172
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          62,
+          68,
+          71
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          142,
+          142,
+          134
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          21,
+          137,
+          145
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          121,
+          42,
+          172
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          53,
+          57,
+          157
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          114,
+          71,
+          40
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          84,
+          109,
+          27
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          161,
+          39,
+          34
+        ]
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_dye"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_glazed_terracotta"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_concrete"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_concrete_powder"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_stained_glass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_stained_glass_pane"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_candle"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_bed"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_banner"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_shulker_box"
+          }
+        ]
+      },
+      "value": {
+        "type": "vector",
+        "value": [
+          20,
+          21,
+          25
+        ]
+      }
+    }
+  ],
+  "vector_size": 3,
+  "component_min": 0,
+  "component_max": 255,
+  "recipe_types": [
+    "minecraft:crafting",
+    "minecraft:stonecutting"
+  ]
+}

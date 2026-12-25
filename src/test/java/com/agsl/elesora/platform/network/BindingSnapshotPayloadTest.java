@@ -1,6 +1,10 @@
 package com.agsl.elesora.platform.network;
 
+import com.agsl.elesora.binding.BindingIdentity;
+import com.agsl.elesora.binding.trait.TraitSet;
+import com.agsl.elesora.binding.trait.TraitValue;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -8,6 +12,8 @@ import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,12 +21,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BindingSnapshotPayloadTest {
     @Test
     void snapshotRoundTrips() {
+        var expected = new BindingIdentity(
+                new SpeciesIdentity(List.of(new ElementCount(3, 0, 2),
+                        new ElementCount(7, 1, 1)), Optional.of(17L)),
+                new TraitSet(Map.of(
+                        ResourceLocation.parse("elesora:color"),
+                        new TraitValue.Vector(List.of(0.1, 0.5, 0.9)),
+                        ResourceLocation.parse("elesora:state"),
+                        new TraitValue.Scalar(0.25),
+                        ResourceLocation.parse("elesora:species"),
+                        new TraitValue.Symbol(ResourceLocation.parse("elesora:test")))));
         BindingSnapshotPayload payload = new BindingSnapshotPayload(List.of(
                 new BindingSnapshotPayload.Entry(ResourceLocation.parse("minecraft:iron_ingot"),
                         "Fe2", 0xA12722, "piglin", "music_disc_13", "elesora:ingot", 1, 12.5F, 0.111F,
                         1811.0F, 3134.0F, true, true,
                         List.of("head Fe2", "handle C6"),
-                        List.of(new ElementCount(3, 0, 2), new ElementCount(7, 1, 1)))));
+                        expected)));
 
         RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         BindingSnapshotPayload.CODEC.encode(buffer, payload);
@@ -41,6 +57,9 @@ class BindingSnapshotPayloadTest {
         assertEquals(3134.0F, entry.boiling(), 0.001F);
         assertEquals(List.of("head Fe2", "handle C6"), entry.parts());
         assertEquals(List.of(new ElementCount(3, 0, 2), new ElementCount(7, 1, 1)), entry.counts());
+        assertEquals(expected, entry.identity());
+        assertEquals(0, buffer.readableBytes());
+        buffer.release();
         assertTrue(entry.artifact());
         assertTrue(entry.massUnstable());
     }

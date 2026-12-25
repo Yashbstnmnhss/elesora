@@ -2,6 +2,7 @@ package com.agsl.elesora.binding.query;
 
 import net.minecraft.nbt.StringTag;
 import com.agsl.elesora.Elesora;
+import com.agsl.elesora.binding.BindingIdentity;
 import com.agsl.elesora.binding.CompositionSolver;
 import com.agsl.elesora.binding.PartLedger;
 import com.agsl.elesora.binding.RecipeGraph;
@@ -9,10 +10,12 @@ import com.agsl.elesora.binding.RootHolder;
 import com.agsl.elesora.rules.RulesReloadListener;
 import com.agsl.elesora.rules.VersionInput;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -29,11 +32,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 
 public final class BindingSavedData extends SavedData {
     private static final String NAME = "elesora_bindings";
-    private static final int SCHEMA = 30;
+    private static final int SCHEMA = 31;
 
     private long seed;
     private long fingerprint;
@@ -42,18 +46,23 @@ public final class BindingSavedData extends SavedData {
     private boolean splitVersion;
     private int schema;
     private int recipes;
-    private Map<ResourceLocation, List<ElementCount>> compositions = Map.of();
+    private CompoundTag legacySnapshot;
+    private Map<ResourceLocation, BindingIdentity> compositions = Map.of();
     private Map<ResourceLocation, List<ResourceLocation>> parts = Map.of();
     private Map<ResourceLocation, ResourceLocation> roots = Map.of();
 
     public BindingSavedData() {
     }
 
+    public boolean hasSavedArchive() {
+        return legacySnapshot != null || hasSnapshot();
+    }
+
     private BindingSavedData(long seed, long fingerprint, long identityFingerprint, long presentationHash,
-                             boolean splitVersion, int schema, int recipes,
-                             Map<ResourceLocation, List<ElementCount>> compositions,
-                             Map<ResourceLocation, List<ResourceLocation>> parts,
-                             Map<ResourceLocation, ResourceLocation> roots) {
+            boolean splitVersion, int schema, int recipes,
+            Map<ResourceLocation, BindingIdentity> compositions,
+            Map<ResourceLocation, List<ResourceLocation>> parts,
+            Map<ResourceLocation, ResourceLocation> roots) {
         this.seed = seed;
         this.fingerprint = fingerprint;
         this.identityFingerprint = identityFingerprint;
@@ -67,7 +76,8 @@ public final class BindingSavedData extends SavedData {
     }
 
     public static BindingSavedData get(ServerLevel level) {
-        var folder = DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT));
+        var folder = DimensionType.getStorageFolder(level.dimension(),
+                level.getServer().getWorldPath(LevelResource.ROOT));
         return get(level.getDataStorage(), folder.resolve("data"));
     }
 
@@ -126,12 +136,45 @@ public final class BindingSavedData extends SavedData {
         long identityFingerprint = splitVersion ? tag.getLong("identity_fingerprint") : 0L;
         long presentationHash = splitVersion ? tag.getLong("presentation_hash") : 0L;
         int schema = tag.getInt("schema");
+
+        if (schema > SCHEMA) {
+            throw new IllegalArgumentException(
+                    "Unsupported binding schema: " + schema);
+        }
+        if (schema == SCHEMA
+                && !tag.contains("compositions", Tag.TAG_LIST)) {
+            throw new IllegalArgumentException("Missing compositions");
+        }
+
         int recipes = tag.getInt("recipes");
-        Map<ResourceLocation, List<ElementCount>> compositions = new LinkedHashMap<>();
+        Map<ResourceLocation, BindingIdentity> compositions = new LinkedHashMap<>();
         ListTag compositionList = tag.getList("compositions", Tag.TAG_COMPOUND);
+
+        if (schema == SCHEMA && compositionList.isEmpty()) {
+            throw new IllegalArgumentException("Empty binding archive");
+        }
+
         for (int i = 0; i < compositionList.size(); i++) {
             CompoundTag item = compositionList.getCompound(i);
             ResourceLocation id = ResourceLocation.tryParse(item.getString("id"));
+
+            if (schema == SCHEMA) {
+                if (id == null) {
+                    throw new IllegalArgumentException("Invalid binding id");
+                }
+
+                var identity = BindingIdentity.CODEC
+                        .parse(NbtOps.INSTANCE, item)
+                        .getOrThrow();
+
+                if (identity.species().counts().isEmpty()
+                        || compositions.putIfAbsent(id, identity) != null) {
+                    throw new IllegalArgumentException(
+                            "Empty or duplicate binding: " + id);
+                }
+                continue;
+            }
+
             if (id == null) {
                 Elesora.LOGGER.warn("binding snapshot: skipping bad composition id '{}'",
                         item.getString("id"));
@@ -149,7 +192,8 @@ public final class BindingSavedData extends SavedData {
                 counts.add(new ElementCount(one.getInt("element"), variant, one.getInt("count")));
             }
             if (!counts.isEmpty()) {
-                compositions.put(id, List.copyOf(counts));
+                compositions.put(id, new BindingIdentity(
+                        new SpeciesIdentity(counts, Optional.empty())));
             } else {
                 Elesora.LOGGER.warn("binding snapshot: empty composition for {}", id);
             }
@@ -191,8 +235,17 @@ public final class BindingSavedData extends SavedData {
                 roots.put(id, root);
             }
         }
-        return new BindingSavedData(seed, fingerprint, identityFingerprint, presentationHash, splitVersion,
-                schema, recipes, new TreeMap<>(compositions), new TreeMap<>(parts), new TreeMap<>(roots));
+
+        var loaded = new BindingSavedData(seed, fingerprint,
+                identityFingerprint, presentationHash, splitVersion,
+                schema, recipes, new TreeMap<>(compositions),
+                new TreeMap<>(parts), new TreeMap<>(roots));
+
+        if (schema < SCHEMA) {
+            loaded.legacySnapshot = tag.copy();
+        }
+
+        return loaded;
     }
 
     public boolean seedMatches(long tableSeed) {
@@ -209,15 +262,23 @@ public final class BindingSavedData extends SavedData {
                 && (seed != tableSeed || fingerprint != tableFingerprint || schema != SCHEMA);
     }
 
-    public enum Decision { KEEP, KEEP_AND_REPORT, USE_NEW, UNRECOVERABLE }
+    public enum Decision {
+        KEEP, KEEP_AND_REPORT, USE_NEW, UNRECOVERABLE
+    }
 
     public record VersionDecision(Decision decision, String detail) {
     }
 
     public VersionDecision decide(long tableSeed, long configSalt, VersionInput input) {
-        if (!hasSnapshot()) {
-            return new VersionDecision(Decision.USE_NEW, "no saved snapshot; new world uses the new candidate");
+        if (!hasSavedArchive()) {
+            return new VersionDecision(Decision.USE_NEW,
+                    "no saved snapshot; new world uses the new candidate");
         }
+        if (!hasSnapshot()) {
+            return new VersionDecision(Decision.UNRECOVERABLE,
+                    "saved archive has no compositions");
+        }
+
         long currentIdentity = identityFingerprint(tableSeed, configSalt, input);
         if (!splitVersion) {
             return new VersionDecision(Decision.UNRECOVERABLE,
@@ -238,13 +299,21 @@ public final class BindingSavedData extends SavedData {
     }
 
     public void apply() {
+        if (schema != SCHEMA) {
+            throw new IllegalStateException(
+                    "Binding snapshot requires explicit migration");
+        }
+
         CompositionStore.clear();
         PartLedger.clear();
         RootHolder.clear();
         CompositionSolver.clear();
-        for (Map.Entry<ResourceLocation, List<ElementCount>> entry : compositions.entrySet()) {
-            CompositionStore.put(entry.getKey(), entry.getValue());
-            CompositionSolver.force(entry.getKey(), entry.getValue());
+        for (var entry : compositions.entrySet()) {
+            CompositionStore.putIdentity(
+                    entry.getKey(), entry.getValue());
+
+            CompositionSolver.force(entry.getKey(),
+                    entry.getValue().species().counts());
         }
         for (Map.Entry<ResourceLocation, List<ResourceLocation>> entry : parts.entrySet()) {
             PartLedger.put(entry.getKey(), entry.getValue());
@@ -268,7 +337,8 @@ public final class BindingSavedData extends SavedData {
         splitVersion = split;
         schema = SCHEMA;
         recipes = RecipeGraph.outputCount();
-        compositions = CompositionStore.all();
+        compositions = CompositionStore.allIdentities();
+        legacySnapshot = null;
         parts = PartLedger.slotsAll();
         roots = RootHolder.all();
         setDirty();
@@ -282,6 +352,8 @@ public final class BindingSavedData extends SavedData {
         splitVersion = false;
         recipes = 0;
         compositions = Map.of();
+        legacySnapshot = null;
+        schema = SCHEMA;
         parts = Map.of();
         roots = Map.of();
         CompositionStore.clear();
@@ -341,6 +413,10 @@ public final class BindingSavedData extends SavedData {
 
     @Override
     public @NotNull CompoundTag save(CompoundTag tag, HolderLookup.@NotNull Provider provider) {
+        if (legacySnapshot != null) {
+            return tag.merge(legacySnapshot.copy());
+        }
+
         tag.putLong("seed", seed);
         tag.putLong("fingerprint", fingerprint);
         if (splitVersion) {
@@ -350,25 +426,20 @@ public final class BindingSavedData extends SavedData {
         tag.putInt("schema", schema);
         tag.putInt("recipes", recipes);
         ListTag compositionList = new ListTag();
-        for (Map.Entry<ResourceLocation, List<ElementCount>> entry : compositions.entrySet()) {
-            CompoundTag item = new CompoundTag();
-            item.putString("id", entry.getKey().toString());
-            ListTag counts = new ListTag();
-            for (ElementCount count : entry.getValue()) {
-                CompoundTag one = new CompoundTag();
-                one.putInt("element", count.elementIndex());
-                if (count.variantId() < 0) {
-                    throw new IllegalArgumentException("Invalid binding variant for " + entry.getKey());
-                }
-                if (!count.mainVariant()) {
-                    one.putInt("variant", count.variantId());
-                }
-                one.putInt("count", count.count());
-                counts.add(one);
+
+        for (var entry : compositions.entrySet()) {
+            var encoded = BindingIdentity.CODEC
+                    .encodeStart(NbtOps.INSTANCE, entry.getValue())
+                    .getOrThrow();
+
+            if (!(encoded instanceof CompoundTag item)) {
+                throw new IllegalStateException("Invalid binding encoding");
             }
-            item.put("counts", counts);
+
+            item.putString("id", entry.getKey().toString());
             compositionList.add(item);
         }
+
         tag.put("compositions", compositionList);
         ListTag partList = new ListTag();
         for (Map.Entry<ResourceLocation, List<ResourceLocation>> entry : parts.entrySet()) {

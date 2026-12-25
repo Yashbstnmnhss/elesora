@@ -512,7 +512,7 @@ public final class BindingSolver {
             }
         }
         List<ElementCount> matrixComposition = CompositionStore.get(target);
-        if (BindingCompile.active() || matrixComposition.isEmpty() || derived != null && !derived.isEmpty()) {
+        if (BindingCompile.active() || matrixComposition.isEmpty()) {
             Optional<List<ElementCount>> matrix;
             List<ElementCount> forced = CompositionSolver.forced(target);
             Phase substancePhase = SubstancePhase.get(matrixName);

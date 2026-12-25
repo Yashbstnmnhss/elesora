@@ -259,6 +259,10 @@ Binding / Entry {
 - 运行时染色的外观由栈颜色组件提供；有证据的实际组成才可进入栈组成，tooltip 读取两者，不回写静态 binding；
 - 图案/声音同理：`patternKey` / `soundKey` 是视图，不改组成；纯图案物品（陶片、banner pattern）才允许用 pattern key 定义载体；画、床、纹饰有材料输入 → `COMPOSITE`，不挂 domain。
 
+阶段 1：`DomainSpec` 的 `trait_differences` 允许显式差异，`required_traits` 要求成员具备指定维度。其余维度必须与基体一致或由基体继承；任一缺失/冲突时拒绝该成员，保留其原身份和部件账本。允许差异的维度不凭空继承。颜色和木种规则均使用 typed trait，RGB 的区间由数据驱动；RGB 当前仅做身份相等/传播，实际染色和颜料混合运算尚待接入，不把数值平均冒充物理染色。 已冻结且非空的组成在 `BindingSolver.compose` 的查询路径优先于临时 derived，禁止在查询阶段重解该身份。
+
+配方传播：`binding/trait/<id>.json` 的可选 `recipe_types` 明确限定允许继承的配方类型，缺省不传播。`TraitPropagation.recipe` 对 EQUAL 维度要求所有非自引用配方、所有实际槽位及其所有候选一致；候选缺失、超过可完整证明的候选预算、冲突均不填值，不能以 witness 或排序第一项替代实际证据。`TraitCompile.propagate` 在各轮读取同一世界身份快照，只增加未声明且无冲突的维度，迭代到无变化，保存前执行；已有世界读取快照时不执行。当前仅开放 crafting/stonecutting，配方混合、反应及按权重的实际传播仍待接入。 已接受的 exact、具有可验证基体的 form/view、物理变体关系参与同一不动点：不允许差异的维度从一致基体继承；基体缺失时不以配方猜测替代，发生冲突保留原值并诊断。`bind_dump.tsv` 追加 `traits`（完整 typed JSON）与 `trait_issues`（逐维度原因）；原有列位置不变。配方缺失或多候选不可判断是信息，不意味着化学守恒失败。
+
 **已落地的 exact 域**（`data/elesora/binding/domain/*.json`）：
 
 | 域 | base | 成员 |
@@ -565,7 +569,7 @@ tests 204/0
 14. 复合物化学式 = `Σ` 配方槽位构件，gcd 约分，不设原子上限；显示为 `3Fe·2C6` 式配比，大分子由结构自然产生，不用预算压平。
 15. 元素表在建世界时生成并写入 `elesora_element_table`；binding 写入 `elesora_bindings`（`CompositionStore` + `PartLedger` + `RootHolder`，`SCHEMA=29` + 元素表 seed + datapack 内容哈希 + recipe graph 指纹）。指纹匹配才 `apply()` 并跳过派生；不匹配时保留旧快照、打 WARN 并给进服玩家聊天警告，**不自动 reset**。`/elesora bindings verify` 只报告差异，`/elesora bindings reset` 显式全量重算并立即落盘，`/elesora bindings dump` 按创造模式物品栏导出 `bind_dump.tsv`，`/elesora bindings sanity` 导出语义异常。
 16. 启动末尾先 `resyncVariants()`（物理变体强制等于基体）→ `Domains.apply()`（领域中间件）→ `resyncStoredParts()`（复合物 = Σ 最终构件，gcd 约分），然后才 capture/audit/dump；避免 refine/继承把式与构件分叉。
-17. 领域中间件不是子系统：它只处理 **身份/表现**（颜色、series、form、图案），关系只有 `view`（只写字段，如颜色/图案/声音/阻隔）、`exact`（同组成）、`form`（组成不变、体积变）、`finish`（同状态、表面处理）。氧化/烹饪走 reactions，合金/食物/药水走各自子系统。数据放 `data/elesora/binding/domain/<id>.json`；首个样板 `binding/domain/wool.json` 把 `#minecraft:wool` + `#minecraft:wool_carpets` 统一到 `minecraft:white_wool` 的组成。颜色视图由 `rules/palette.json`（token→RGB）驱动，写入 `BindingSnapshotPayload.Entry.color`，不参与化学式；运行时 `DyedItemColor` 组件（1.21.1 的 `DataComponents.DYED_COLOR`）优先覆盖，皮革盔甲按栈显示。`Entry` 同时携带 `pattern`/`sound` 视图键：banner 读 `BANNER_PATTERNS` 组件（图案+颜色），唱片读 `JUKEBOX_PLAYABLE` 的 song key；纯图案物品（banner pattern/陶片）优先用构建期资产 hash（`rules/assets.json`；已存在），最后 id。
+17. 领域中间件不是子系统：它只处理 **身份/表现**（颜色、series、form、图案），关系只有 `view`（只写字段，如颜色/图案/声音/阻隔）、`exact`（同组成）、`form`（组成不变、体积变）、`finish`（同状态、表面处理）。氧化/烹饪走 reactions，合金/食物/药水走各自子系统。数据放 `data/elesora/binding/domain/<id>.json`；首个样板 `binding/domain/wool.json` 把 `#minecraft:wool` + `#minecraft:wool_carpets` 统一到 `minecraft:white_wool` 的组成。原版固有颜色由 `binding/trait/color.json` 声明为 RGB 三分量向量（每分量 0–255，允许任意有限小数），作为冻结 BindingIdentity 的 trait 参与同一性比较；`ColorRules` 只从身份投影到 `BindingSnapshotPayload.Entry.color`，不参与化学式，`rules/palette.json` 保留符号显示颜色；运行时 `DyedItemColor` 组件（1.21.1 的 `DataComponents.DYED_COLOR`）优先覆盖，皮革盔甲按栈显示。`Entry` 同时携带 `pattern`/`sound` 视图键：banner 读 `BANNER_PATTERNS` 组件（图案+颜色），唱片读 `JUKEBOX_PLAYABLE` 的 song key；纯图案物品（banner pattern/陶片）优先用构建期资产 hash（`rules/assets.json`；已存在），最后 id。
 
 18. 求解优先级是数据：阶段顺序由 `rules/solver.json` 的 `order` 决定（`SolverStages`），容器为独立首阶段；容器视图由 `binding/container_view/*.json` 的 `when`（tag/component/item）+ `shell` + `content` 读取器决定。`BindingSavedData` `SCHEMA=29`。
 

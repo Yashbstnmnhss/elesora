@@ -8,15 +8,43 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 public record DomainSpec(ResourceLocation id, String relation, ResourceLocation base, List<String> members,
-                         List<String> parts, double resistance, JsonElement when) {
+        List<String> parts, double resistance, JsonElement when, Set<ResourceLocation> traitDifferences,
+        Set<ResourceLocation> requiredTraits) {
+
+    public DomainSpec(ResourceLocation id, String relation, ResourceLocation base, List<String> members,
+            List<String> parts, double resistance, JsonElement when) {
+        this(id, relation, base, members, parts, resistance, when, Set.of(), Set.of());
+    }
+
+    public DomainSpec {
+        members = List.copyOf(members);
+        parts = List.copyOf(parts);
+        traitDifferences = Set.copyOf(traitDifferences);
+        requiredTraits = Set.copyOf(requiredTraits);
+    }
+
+    private static Set<ResourceLocation> traitKeys(JsonElement value) {
+        if (value == null) {
+            return Set.of();
+        }
+        var keys = new TreeSet<ResourceLocation>();
+        for (var key : value.getAsJsonArray()) {
+            keys.add(ResourceLocation.parse(key.getAsString()));
+        }
+        return Set.copyOf(keys);
+    }
+
     public static DataResult<DomainSpec> decode(JsonElement element) {
         try {
             var object = element.getAsJsonObject();
             ResourceLocation id = ResourceLocation.parse(object.get("id").getAsString());
             String relation = object.has("relation") ? object.get("relation").getAsString() : "exact";
-            ResourceLocation base = object.has("base") ? ResourceLocation.parse(object.get("base").getAsString()) : null;
+            ResourceLocation base = object.has("base") ? ResourceLocation.parse(object.get("base").getAsString())
+                    : null;
             double resistance = object.has("resistance") ? object.get("resistance").getAsDouble() : 0.0;
             List<String> members = new ArrayList<>();
             JsonArray array = object.getAsJsonArray("members");
@@ -29,8 +57,11 @@ public record DomainSpec(ResourceLocation id, String relation, ResourceLocation 
                     parts.add(part.getAsString());
                 }
             }
+
+            var differences = traitKeys(object.get("trait_differences"));
+            var required = traitKeys(object.get("required_traits"));
             return DataResult.success(new DomainSpec(id, relation, base, List.copyOf(members),
-                    List.copyOf(parts), resistance, object.get("when")));
+                    List.copyOf(parts), resistance, object.get("when"), differences, required));
         } catch (RuntimeException error) {
             return DataResult.error(() -> "bad domain: " + error.getMessage());
         }

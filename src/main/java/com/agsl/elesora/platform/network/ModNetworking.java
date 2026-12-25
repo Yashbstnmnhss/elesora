@@ -12,7 +12,7 @@ public final class ModNetworking {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("4");
+        PayloadRegistrar registrar = event.registrar("5");
         registrar.playToClient(GasHazePayload.TYPE, GasHazePayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> ClientPayloadBridge.acceptHaze(payload)));

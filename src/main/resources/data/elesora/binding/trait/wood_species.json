@@ -1,0 +1,131 @@
+{
+  "id": "elesora:wood_species",
+  "kind": "symbol",
+  "operation": "equal",
+  "weight_basis": "none",
+  "assignments": [
+    {
+      "when": {
+        "condition": "elesora:target_tag",
+        "tag": "#minecraft:oak_logs"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:oak"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:target_tag",
+        "tag": "#minecraft:birch_logs"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:birch"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:target_tag",
+        "tag": "#minecraft:spruce_logs"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:spruce"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:target_tag",
+        "tag": "#minecraft:jungle_logs"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:jungle"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:target_tag",
+        "tag": "#minecraft:acacia_logs"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:acacia"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:target_tag",
+        "tag": "#minecraft:dark_oak_logs"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:dark_oak"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:target_tag",
+        "tag": "#minecraft:mangrove_logs"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:mangrove"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:target_tag",
+        "tag": "#minecraft:cherry_logs"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:cherry"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:target_tag",
+        "tag": "#minecraft:crimson_stems"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:crimson"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:target_tag",
+        "tag": "#minecraft:warped_stems"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:warped"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:target_tag",
+            "tag": "#minecraft:bamboo_blocks"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:bamboo"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:bamboo"
+      }
+    }
+  ],
+  "recipe_types": [
+    "minecraft:crafting",
+    "minecraft:stonecutting"
+  ]
+}

@@ -2,7 +2,6 @@ package com.agsl.elesora.rules;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.*;
-import com.agsl.elesora.substance.element.ElementMass;
 import com.agsl.elesora.binding.biology.Biomass;
 import com.agsl.elesora.binding.biology.EnvironmentHolder;
 import com.agsl.elesora.binding.biology.EnvironmentSpec;
@@ -33,6 +32,8 @@ import com.agsl.elesora.binding.medium.RoleSpec;
 import com.agsl.elesora.binding.query.Porosity;
 import com.agsl.elesora.binding.source.SourceHolder;
 import com.agsl.elesora.binding.source.SourceSpec;
+import com.agsl.elesora.binding.trait.TraitRuleSpec;
+import com.agsl.elesora.binding.trait.TraitRules;
 import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.binding.view.ContainerViewSpec;
 import com.agsl.elesora.container.*;
@@ -103,7 +104,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             List<ResourceLocation> ids = new ArrayList<>();
             for (var entry : manager.listResources("",
-                            id -> id.getNamespace().equals(Elesora.MODID) && id.getPath().endsWith(".json"))
+                    id -> id.getNamespace().equals(Elesora.MODID) && id.getPath().endsWith(".json"))
                     .entrySet()) {
                 ids.add(entry.getKey());
             }
@@ -146,8 +147,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
     }
 
     private static <T> List<T> decodeAll(Map<ResourceLocation, JsonElement> tree, String type,
-                                         Function<JsonElement, DataResult<T>> decoder,
-                                         Consumer<RuleValidation.Diagnostic> reporter) {
+            Function<JsonElement, DataResult<T>> decoder,
+            Consumer<RuleValidation.Diagnostic> reporter) {
         String prefix = "binding/" + type + "/";
         List<T> result = new ArrayList<>();
         for (Map.Entry<ResourceLocation, JsonElement> entry : tree.entrySet()) {
@@ -160,8 +161,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                 decoded.result().ifPresentOrElse(result::add,
                         () -> Elesora.LOGGER.warn("Failed to parse {}", entry.getKey()));
             } else {
-                RuleValidation.Diagnostic diagnostic =
-                        RuleValidation.decode(entry.getKey().toString(), decoded);
+                RuleValidation.Diagnostic diagnostic = RuleValidation.decode(entry.getKey().toString(), decoded);
                 Elesora.LOGGER.warn("Failed to parse {}", diagnostic.resource());
                 if (reporter != null) {
                     reporter.accept(diagnostic);
@@ -171,13 +171,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
         return List.copyOf(result);
     }
 
-    private static <T> List<T> decodeAll(Map<ResourceLocation, JsonElement> tree, String type,
-                                         Function<JsonElement, DataResult<T>> decoder) {
-        return decodeAll(tree, type, decoder, null);
-    }
-
     private static Map<ResourceLocation, NumberProvider> loadProviders(ResourceManager manager, String directory,
-                                                                       String idPrefix) {
+            String idPrefix) {
         Map<ResourceLocation, NumberProvider> result = new HashMap<>();
         for (RuleResources.Entry entry : RuleResources.collect(manager, directory,
                 id -> id.getPath().endsWith(".json"))) {
@@ -370,7 +365,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
 
     private static AxisMap loadAxes(ResourceManager manager) {
         Map<String, Map<String, Double>> axes = new LinkedHashMap<>();
-        double[] mdl = {0.1};
+        double[] mdl = { 0.1 };
         for (RuleResources.Entry entry : RuleResources.collect(manager, "binding/axis",
                 id -> id.getPath().endsWith(".json"))) {
             ResourceLocation file = entry.source();
@@ -400,7 +395,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
     }
 
     private static VolumeRules loadVolumes(ResourceManager manager) {
-        double[] fallback = {1.0};
+        double[] fallback = { 1.0 };
         Map<String, Double> tags = new LinkedHashMap<>();
         for (RuleResources.Entry entry : RuleResources.collect(manager, "binding/volume",
                 id -> id.getPath().endsWith(".json"))) {
@@ -470,8 +465,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
     }
 
     private static List<FoodOverrideSpec> loadFoodOverrides(ResourceManager manager) {
-        Map<ResourceLocation, FoodOverrideSpec> result =
-                new TreeMap<>(Comparator.comparing(ResourceLocation::toString));
+        Map<ResourceLocation, FoodOverrideSpec> result = new TreeMap<>(
+                Comparator.comparing(ResourceLocation::toString));
         for (RuleResources.Entry entry : RuleResources.collectByNamespace(manager, "binding/food/overrides",
                 id -> id.getPath().endsWith(".json"))) {
             ResourceLocation file = entry.source();
@@ -515,8 +510,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
     }
 
     private static void loadRecipeJson(ResourceManager manager, Set<ResourceLocation> outputs,
-                                       Set<ResourceLocation> inputs,
-                                       List<RecipeJsonHolder.JsonRecipe> recipes) {
+            Set<ResourceLocation> inputs,
+            List<RecipeJsonHolder.JsonRecipe> recipes) {
         for (RuleResources.Entry entry : RuleResources.collect(manager, "recipe",
                 id -> id.getPath().endsWith(".json"))) {
             ResourceLocation id = entry.source();
@@ -542,7 +537,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
     }
 
     private static void collectRecipe(JsonObject object, Set<ResourceLocation> outputs,
-                                      Set<ResourceLocation> inputs) {
+            Set<ResourceLocation> inputs) {
         for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
             String key = entry.getKey();
             if ("result".equals(key) || "output".equals(key)) {
@@ -568,7 +563,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
         }
         if (element.isJsonObject()) {
             JsonObject object = element.getAsJsonObject();
-            for (String idKey : new String[]{"id", "item"}) {
+            for (String idKey : new String[] { "id", "item" }) {
                 if (object.has(idKey) && object.get(idKey).isJsonPrimitive()) {
                     addItem(object.get(idKey).getAsString(), out);
                 }
@@ -596,9 +591,9 @@ public final class RulesReloadListener implements PreparableReloadListener {
     }
 
     private static Set<ResourceLocation> loadLootItems(ResourceManager manager, Set<ResourceLocation> entityDrops,
-                                                       Map<ResourceLocation, Set<ResourceLocation>> entitySources,
-                                                       Set<ResourceLocation> worldTags,
-                                                       Set<ResourceLocation> entityTags) {
+            Map<ResourceLocation, Set<ResourceLocation>> entitySources,
+            Set<ResourceLocation> worldTags,
+            Set<ResourceLocation> entityTags) {
         Set<ResourceLocation> result = new HashSet<>();
         for (RuleResources.Entry entry : RuleResources.collect(manager, "loot_table",
                 id -> id.getPath().endsWith(".json"))) {
@@ -640,7 +635,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
     }
 
     private static void collectNames(JsonElement element, Set<ResourceLocation> out, boolean entityTable,
-                                     Set<ResourceLocation> worldTags, Set<ResourceLocation> entityTags) {
+            Set<ResourceLocation> worldTags, Set<ResourceLocation> entityTags) {
         if (element == null) {
             return;
         }
@@ -755,8 +750,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
 
     @Override
     public @NotNull CompletableFuture<Void> reload(PreparationBarrier barrier, @NotNull ResourceManager manager,
-                                                   @NotNull ProfilerFiller prepareProfiler, @NotNull ProfilerFiller applyProfiler,
-                                                   @NotNull Executor prepareExecutor, @NotNull Executor applyExecutor) {
+            @NotNull ProfilerFiller prepareProfiler, @NotNull ProfilerFiller applyProfiler,
+            @NotNull Executor prepareExecutor, @NotNull Executor applyExecutor) {
         AtomicReference<RulePublication.Generation> candidate = new AtomicReference<>();
         CompletableFuture<RulesSnapshot> prepared = CompletableFuture.supplyAsync(() -> {
             long baseHash = PUBLICATION.contentHash();
@@ -809,6 +804,13 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<MediumSpec> media = decodeAll(tree, "medium", MediumSpec::decode, diagnostics::add);
             List<ConversionSpec> conversions = decodeAll(tree, "conversion", ConversionSpec::decode, diagnostics::add);
             List<DomainSpec> domains = decodeAll(tree, "domain", DomainSpec::decode, diagnostics::add);
+
+            var traits = decodeAll(tree, "trait", TraitRuleSpec::decode, diagnostics::add);
+            if (traits.stream().map(TraitRuleSpec::id)
+                    .distinct().count() != traits.size()) {
+                throw new IllegalArgumentException("Duplicate trait rule ids");
+            }
+
             Map<String, String> palette = load(manager, "rules/palette.json",
                     Codec.unboundedMap(Codec.STRING, Codec.STRING), Map.of());
             Map<String, String> assets = load(manager, "rules/assets.json",
@@ -822,7 +824,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<StructureSpec> structureSpecs = decodeAll(tree, "structure", StructureSpec::decode, diagnostics::add);
             List<ClassSpec> classSpecs = decodeAll(tree, "class", ClassSpec::decode, diagnostics::add);
             List<OrganSpec> organs = decodeAll(tree, "organ", OrganSpec::decode, diagnostics::add);
-            List<EnvironmentSpec> environments = decodeAll(tree, "environment", EnvironmentSpec::decode, diagnostics::add);
+            List<EnvironmentSpec> environments = decodeAll(tree, "environment", EnvironmentSpec::decode,
+                    diagnostics::add);
             List<AbsorbentSpec> absorbents = decodeAll(tree, "absorbent", AbsorbentSpec::decode, diagnostics::add);
             List<MotifSpec> motifs = decodeAll(tree, "motif", MotifSpec::decode, diagnostics::add);
             IsotopeRules isotopes = load(manager, "rules/isotopes.json",
@@ -843,17 +846,18 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     FormConversionRules.CODEC, FormConversionRules.DEFAULT);
             FormCapabilitiesRules formCapabilities = load(manager, "rules/form_capabilities.json",
                     FormCapabilitiesRules.CODEC, FormCapabilitiesRules.DEFAULT);
-            FireworkRules fireworkRules = FireworkRules.load(decodeAll(tree, "firework", FireworkSpec::decode, diagnostics::add),
+            FireworkRules fireworkRules = FireworkRules.load(
+                    decodeAll(tree, "firework", FireworkSpec::decode, diagnostics::add),
                     Elesora.LOGGER::warn);
             List<SourceSpec> sources = decodeAll(tree, "source", SourceSpec::decode, diagnostics::add);
             List<AlloySpec> alloys = decodeAll(tree, "alloy", AlloySpec::decode, diagnostics::add);
             List<StorageSpec> storage = decodeAll(tree, "storage", StorageSpec::decode, diagnostics::add);
-            for (RuleValidation.Diagnostic diagnostic :
-                    RuleValidation.storage("elesora:binding/storage", storage)) {
+            for (RuleValidation.Diagnostic diagnostic : RuleValidation.storage("elesora:binding/storage", storage)) {
                 Elesora.LOGGER.warn("storage rules: {}", diagnostic.message());
                 diagnostics.add(diagnostic);
             }
-            List<GeoEnvironmentSpec> geoEnvironments = decodeAll(tree, "geo_environment", GeoEnvironmentSpec::decode, diagnostics::add);
+            List<GeoEnvironmentSpec> geoEnvironments = decodeAll(tree, "geo_environment", GeoEnvironmentSpec::decode,
+                    diagnostics::add);
             EquipmentRules equipmentRules = load(manager, "rules/equipment.json",
                     EquipmentRules.CODEC, EquipmentRules.DEFAULT);
             Map<ResourceLocation, EquipmentSpec> equipment = new LinkedHashMap<>();
@@ -888,8 +892,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     PorosityRules.CODEC, PorosityRules.DEFAULT);
             ReservoirRules reservoir = load(manager, "rules/reservoir.json",
                     ReservoirRules.CODEC, ReservoirRules.DEFAULT);
-            for (RuleValidation.Diagnostic diagnostic :
-                    RuleValidation.reservoir("elesora:rules/reservoir.json", reservoir)) {
+            for (RuleValidation.Diagnostic diagnostic : RuleValidation.reservoir("elesora:rules/reservoir.json",
+                    reservoir)) {
                 Elesora.LOGGER.warn(diagnostic.message());
             }
             Elesora.LOGGER.info("gas rules: ambient={} diffusion={} turbulence={} vent={}",
@@ -927,7 +931,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
             List<RecipeJsonHolder.JsonRecipe> jsonRecipes = new ArrayList<>();
             loadRecipeJson(manager, recipeOutputsJson, recipeInputsJson, jsonRecipes);
             Map<ResourceLocation, JsonElement> predicates = loadPredicates(manager);
-            ViewSpecs views = new ViewSpecs(blockProperties, reactions, roles, media, conversions, domains,
+            ViewSpecs views = new ViewSpecs(blockProperties, reactions, roles, media, conversions, domains, traits,
                     palette, assets, containerViews, containerContents, primitiveSpecs, fieldSpecs,
                     structureSpecs, classSpecs, absorbents, motifs, sources, atmospheres, recipeOutputsJson,
                     recipeInputsJson, jsonRecipes, isotopes, potionContents, potions, solverStages, gas, liquid,
@@ -935,8 +939,10 @@ public final class RulesReloadListener implements PreparableReloadListener {
                     formConversions, formCapabilities, fireworkRules, contentHash);
             diagnostics.addAll(RuleValidation.stages("elesora:rules/solver.json",
                     views.solverStages(), SolverStages::known));
-            RulesSnapshot snapshot = new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics, binding,
-                    ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes, minerals,
+            RulesSnapshot snapshot = new RulesSnapshot(law, names, tags, Map.copyOf(localized), thermo, kinetics,
+                    binding,
+                    ambient, containers, mass, properties, biology, objects, continuity, axes, niches, volumes,
+                    minerals,
                     lootItems, lootEntityDrops, Map.copyOf(values), counts, predicates, materialClasses, forms,
                     alloys, storage, geoEnvironments, equipmentRules, Map.copyOf(equipment), views,
                     organs, environments, enchant, naming, GeneratedSources.biomassEnabled(generated),
@@ -1016,6 +1022,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                 MediumHolder.set(writtenViews.media());
                 ConversionHolder.set(writtenViews.conversions());
                 DomainHolder.set(writtenViews.domains());
+                TraitRules.set(writtenViews.traitRules());
                 ColorRules.set(writtenViews.palette());
                 AssetIndex.set(writtenViews.assets());
                 ContainerViewSpec.Holder.set(writtenViews.containerViews());
@@ -1028,7 +1035,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                 MotifSpec.Holder.set(writtenViews.motifs());
                 SourceHolder.set(writtenViews.sources());
                 AtmosphereHolder.set(writtenViews.atmospheres());
-                RecipeJsonHolder.set(writtenViews.recipeOutputs(), writtenViews.recipeInputs(), writtenViews.jsonRecipes());
+                RecipeJsonHolder.set(writtenViews.recipeOutputs(), writtenViews.recipeInputs(),
+                        writtenViews.jsonRecipes());
                 IsotopeRules.set(writtenViews.isotopes());
                 PotionContentRules.set(writtenViews.potionContents());
                 PotionBinding.Holder.set(writtenViews.potions());
@@ -1078,8 +1086,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                 views.formCapabilities().capabilities().size());
         Elesora.LOGGER.info("loot items: {} world, {} entity, {} predicates", snapshot.lootItems().size(),
                 snapshot.entityDrops().size(), PredicateSpecs.size());
-        for (RuleValidation.Diagnostic diagnostic :
-                RuleValidation.containers("elesora:binding/container", snapshot.containers())) {
+        for (RuleValidation.Diagnostic diagnostic : RuleValidation.containers("elesora:binding/container",
+                snapshot.containers())) {
             Elesora.LOGGER.warn("container rules: {}", diagnostic.message());
         }
         Elesora.LOGGER.info("number providers loaded: {} values, {} counts",
@@ -1088,8 +1096,7 @@ public final class RulesReloadListener implements PreparableReloadListener {
                 FoodSystem.observableCount(), FoodSystem.overrideCount());
         FoodAudit.Report foodAudit = FoodAudit.audit(FoodSystem.observables(),
                 FoodSystem.overrides(), GeneratedSources.edibleItems());
-        for (RuleValidation.Diagnostic diagnostic :
-                RuleValidation.food("elesora:binding/food", foodAudit)) {
+        for (RuleValidation.Diagnostic diagnostic : RuleValidation.food("elesora:binding/food", foodAudit)) {
             Elesora.LOGGER.warn("food coverage: {} has no generated or override", diagnostic.target());
         }
         Elesora.LOGGER.info("binding stages: {} | container views: {}",
@@ -1110,19 +1117,19 @@ public final class RulesReloadListener implements PreparableReloadListener {
         Elesora.LOGGER.info("motifs: {} entries", MotifSpec.Holder.size());
         Elesora.LOGGER.info("sources: {} items", SourceHolder.size());
         Elesora.LOGGER.info("atmospheres: {} dimensions", AtmosphereHolder.size());
-        Elesora.LOGGER.info("binding rules loaded: {} projections, {} anchors, {} contributions, {} observables, {} variants, {} containers",
+        Elesora.LOGGER.info(
+                "binding rules loaded: {} projections, {} anchors, {} contributions, {} observables, {} variants, {} containers",
                 snapshot.binding().projections().size(),
                 snapshot.binding().anchors().size(),
                 snapshot.binding().contributions().size(),
                 snapshot.binding().observables().weights().size(),
                 snapshot.binding().variants().size(),
                 snapshot.containers().containers().size());
-        for (RuleValidation.Diagnostic diagnostic :
-                RuleValidation.binding("elesora:binding", snapshot.binding())) {
+        for (RuleValidation.Diagnostic diagnostic : RuleValidation.binding("elesora:binding", snapshot.binding())) {
             Elesora.LOGGER.warn("binding rules: {}", diagnostic.message());
         }
-        for (RuleValidation.Diagnostic diagnostic :
-                RuleValidation.biology("elesora:binding/organ", snapshot.biology())) {
+        for (RuleValidation.Diagnostic diagnostic : RuleValidation.biology("elesora:binding/organ",
+                snapshot.biology())) {
             Elesora.LOGGER.warn("biology audit: {}", diagnostic.message());
         }
         Porosity.clear();

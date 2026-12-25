@@ -1,10 +1,13 @@
 package com.agsl.elesora.binding.domain;
 
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.trait.TraitValue;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.*;
 
 public final class ColorRules {
+    private static final ResourceLocation COLOR = ResourceLocation.parse("elesora:color");
     private static volatile List<Map.Entry<String, Integer>> colors = List.of();
 
     private ColorRules() {
@@ -26,6 +29,11 @@ public final class ColorRules {
     }
 
     public static int colorOf(ResourceLocation id) {
+        var trait = CompositionStore.identityOf(id)
+                .map(identity -> identity.traits().values().get(COLOR)).orElse(null);
+        if (trait != null) {
+            return rgb(trait);
+        }
         String path = id.getPath();
         for (Map.Entry<String, Integer> entry : colors) {
             String token = entry.getKey();
@@ -55,6 +63,17 @@ public final class ColorRules {
             result.put(entry.getKey(), entry.getValue());
         }
         return result;
+    }
+
+    private static int rgb(TraitValue value) {
+        if (!(value instanceof TraitValue.Vector vector) || vector.values().size() != 3
+                || vector.values().stream().anyMatch(component -> component < 0 || component > 255)) {
+            return -1;
+        }
+        var components = vector.values();
+        return ((int) Math.round(components.get(0)) << 16)
+                | ((int) Math.round(components.get(1)) << 8)
+                | (int) Math.round(components.get(2));
     }
 
     private static int parse(String value) {

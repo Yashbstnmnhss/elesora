@@ -4,5 +4,11 @@
   "base": "minecraft:white_glazed_terracotta",
   "members": [
     "minecraft:*_glazed_terracotta"
+  ],
+  "trait_differences": [
+    "elesora:color"
+  ],
+  "required_traits": [
+    "elesora:color"
   ]
 }

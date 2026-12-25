@@ -1,5 +1,7 @@
 package com.agsl.elesora.platform.network;
 
+import com.agsl.elesora.binding.BindingIdentity;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import com.agsl.elesora.binding.PartLedger;
 import com.agsl.elesora.binding.RecipeGraph;
 import com.agsl.elesora.binding.VolumeModel;
@@ -27,71 +29,65 @@ import java.util.*;
 public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacketPayload {
     public static final Type<BindingSnapshotPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath("elesora", "binding_snapshot"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, BindingSnapshotPayload> CODEC =
-            new StreamCodec<>() {
-                @Override
-                public @NotNull BindingSnapshotPayload decode(RegistryFriendlyByteBuf buf) {
-                    int size = buf.readVarInt();
-                    List<Entry> entries = new ArrayList<>(size);
-                    for (int i = 0; i < size; i++) {
-                        ResourceLocation id = buf.readResourceLocation();
-                        String formula = buf.readUtf(64);
-                        int color = buf.readVarInt();
-                        String pattern = buf.readUtf(96);
-                        String sound = buf.readUtf(96);
-                        String form = buf.readUtf(96);
-                        int phase = buf.readVarInt();
-                        float mass = buf.readFloat();
-                        float volume = buf.readFloat();
-                        float melting = buf.readFloat();
-                        float boiling = buf.readFloat();
-                        boolean artifact = buf.readBoolean();
-                        boolean massUnstable = buf.readBoolean();
-                        int partCount = buf.readVarInt();
-                        List<String> parts = new ArrayList<>(partCount);
-                        for (int part = 0; part < partCount; part++) {
-                            parts.add(buf.readUtf(96));
-                        }
-                        int countSize = buf.readVarInt();
-                        List<ElementCount> counts = new ArrayList<>(countSize);
-                        for (int atom = 0; atom < countSize; atom++) {
-                            counts.add(ElementCount.STREAM_CODEC.decode(buf));
-                        }
-                        entries.add(new Entry(id, formula, color, pattern, sound, form, phase, mass, volume,
-                                melting, boiling, artifact, massUnstable, List.copyOf(parts),
-                                List.copyOf(counts)));
-                    }
-                    return new BindingSnapshotPayload(List.copyOf(entries));
+    public static final StreamCodec<RegistryFriendlyByteBuf, BindingSnapshotPayload> CODEC = new StreamCodec<>() {
+        @Override
+        public @NotNull BindingSnapshotPayload decode(RegistryFriendlyByteBuf buf) {
+            int size = buf.readVarInt();
+            List<Entry> entries = new ArrayList<>(size);
+            for (int i = 0; i < size; i++) {
+                ResourceLocation id = buf.readResourceLocation();
+                String formula = buf.readUtf(64);
+                int color = buf.readVarInt();
+                String pattern = buf.readUtf(96);
+                String sound = buf.readUtf(96);
+                String form = buf.readUtf(96);
+                int phase = buf.readVarInt();
+                float mass = buf.readFloat();
+                float volume = buf.readFloat();
+                float melting = buf.readFloat();
+                float boiling = buf.readFloat();
+                boolean artifact = buf.readBoolean();
+                boolean massUnstable = buf.readBoolean();
+                int partCount = buf.readVarInt();
+                List<String> parts = new ArrayList<>(partCount);
+                for (int part = 0; part < partCount; part++) {
+                    parts.add(buf.readUtf(96));
                 }
+                int countSize = buf.readVarInt();
+                var identity = BindingIdentity.STREAM_CODEC.decode(buf);
+                entries.add(new Entry(id, formula, color, pattern, sound, form, phase, mass, volume,
+                        melting, boiling, artifact, massUnstable, List.copyOf(parts),
+                        identity));
+            }
+            return new BindingSnapshotPayload(List.copyOf(entries));
+        }
 
-                @Override
-                public void encode(RegistryFriendlyByteBuf buf, BindingSnapshotPayload payload) {
-                    buf.writeVarInt(payload.entries().size());
-                    for (Entry entry : payload.entries()) {
-                        buf.writeResourceLocation(entry.id());
-                        buf.writeUtf(entry.formula(), 64);
-                        buf.writeVarInt(entry.color());
-                        buf.writeUtf(entry.pattern(), 96);
-                        buf.writeUtf(entry.sound(), 96);
-                        buf.writeUtf(entry.form(), 96);
-                        buf.writeVarInt(entry.phase());
-                        buf.writeFloat(entry.mass());
-                        buf.writeFloat(entry.volume());
-                        buf.writeFloat(entry.melting());
-                        buf.writeFloat(entry.boiling());
-                        buf.writeBoolean(entry.artifact());
-                        buf.writeBoolean(entry.massUnstable());
-                        buf.writeVarInt(entry.parts().size());
-                        for (String part : entry.parts()) {
-                            buf.writeUtf(part, 96);
-                        }
-                        buf.writeVarInt(entry.counts().size());
-                        for (ElementCount count : entry.counts()) {
-                            ElementCount.STREAM_CODEC.encode(buf, count);
-                        }
-                    }
+        @Override
+        public void encode(RegistryFriendlyByteBuf buf, BindingSnapshotPayload payload) {
+            buf.writeVarInt(payload.entries().size());
+            for (Entry entry : payload.entries()) {
+                buf.writeResourceLocation(entry.id());
+                buf.writeUtf(entry.formula(), 64);
+                buf.writeVarInt(entry.color());
+                buf.writeUtf(entry.pattern(), 96);
+                buf.writeUtf(entry.sound(), 96);
+                buf.writeUtf(entry.form(), 96);
+                buf.writeVarInt(entry.phase());
+                buf.writeFloat(entry.mass());
+                buf.writeFloat(entry.volume());
+                buf.writeFloat(entry.melting());
+                buf.writeFloat(entry.boiling());
+                buf.writeBoolean(entry.artifact());
+                buf.writeBoolean(entry.massUnstable());
+                buf.writeVarInt(entry.parts().size());
+                for (String part : entry.parts()) {
+                    buf.writeUtf(part, 96);
                 }
-            };
+                buf.writeVarInt(entry.counts().size());
+                BindingIdentity.STREAM_CODEC.encode(buf, entry.identity());
+            }
+        }
+    };
 
     public static BindingSnapshotPayload snapshot(MinecraftServer server) {
         Map<ResourceLocation, Binding> bindings = new HashMap<>();
@@ -120,7 +116,9 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
                     binding.phase() == null ? -1 : binding.phase().ordinal(),
                     (float) binding.mass(), (float) VolumeModel.volumeOf(id),
                     (float) binding.melting(), (float) binding.boiling(), artifact,
-                    MassAudit.unstable(id), parts(id, binding, artifact), CompositionStore.get(id)));
+                    MassAudit.unstable(id), parts(id, binding, artifact), CompositionStore.identityOf(id)
+                            .orElseGet(() -> new BindingIdentity(
+                                    new SpeciesIdentity(List.of(), Optional.empty())))));
         }
         return new BindingSnapshotPayload(List.copyOf(entries));
     }
@@ -218,7 +216,8 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
             }
             String label = tool ? (i == 0 ? "head" : i == chosen.size() - 1 ? "handle" : "binding")
                     : candidate.toString().length() + formula.length() + 1 <= 96
-                    ? candidate.toString() : candidate.getPath();
+                            ? candidate.toString()
+                            : candidate.getPath();
             parts.add(label + " " + formula);
         }
         return List.copyOf(parts);
@@ -287,8 +286,24 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
     }
 
     public record Entry(ResourceLocation id, String formula, int color, String pattern, String sound,
-                        String form, int phase, float mass, float volume, float melting, float boiling,
-                        boolean artifact, boolean massUnstable, List<String> parts,
-                        List<ElementCount> counts) {
+            String form, int phase, float mass, float volume, float melting, float boiling,
+            boolean artifact, boolean massUnstable, List<String> parts,
+            BindingIdentity identity) {
+        public Entry(ResourceLocation id, String formula,
+                int color, String pattern, String sound,
+                String form, int phase, float mass, float volume,
+                float melting, float boiling,
+                boolean artifact, boolean massUnstable,
+                List<String> parts, List<ElementCount> counts) {
+            this(id, formula, color, pattern, sound, form, phase,
+                    mass, volume, melting, boiling, artifact,
+                    massUnstable, parts,
+                    new BindingIdentity(
+                            new SpeciesIdentity(counts, Optional.empty())));
+        }
+
+        public List<ElementCount> counts() {
+            return identity.species().counts();
+        }
     }
 }

@@ -2,6 +2,7 @@ package com.agsl.elesora.binding;
 
 import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.compile.MassAudit;
+import com.agsl.elesora.binding.compile.TraitCompile;
 import com.agsl.elesora.binding.domain.ColorRules;
 import com.agsl.elesora.binding.domain.Domains;
 import com.agsl.elesora.binding.domain.ViewKeys;
@@ -12,6 +13,11 @@ import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.binding.view.OreView;
+import com.agsl.elesora.binding.trait.TraitMath;
+import com.agsl.elesora.binding.trait.TraitRules;
+import com.agsl.elesora.binding.trait.TraitRuleSpec;
+import com.agsl.elesora.binding.trait.TraitSet;
+import com.mojang.serialization.JsonOps;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.compound.ElementVariantKey;
 import com.agsl.elesora.substance.element.ElementTableHolder;
@@ -34,9 +40,12 @@ public final class BindingDump {
     public static Report write(MinecraftServer server, Path directory) {
         var ores = OreView.oreIds(server);
         Map<ResourceLocation, String> tabs = creativeTabs(server);
+        var traitInputs = new TreeMap<ResourceLocation, TraitSet>();
+        CompositionStore.allIdentities().forEach((id, identity) -> traitInputs.put(id, identity.traits()));
+        var traitRules = TraitRules.all();
         List<String> rows = new ArrayList<>();
         rows.add(
-                "tab\tid\tformula\telements\tmass\tphase\tprimitive\troot\tedge\tslots\tparts\tflags\tcolor\tpattern\tsound\tresistance\tvolume\tstructure\tform\treason");
+                "tab\tid\tformula\telements\tmass\tphase\tprimitive\troot\tedge\tslots\tparts\tflags\tcolor\tpattern\tsound\tresistance\tvolume\tstructure\tform\treason\ttraits\ttrait_issues");
         int opaque = 0;
         int unknown = 0;
         int mismatch = 0;
@@ -97,7 +106,9 @@ public final class BindingDump {
                     + "\t" + (StructureSpec.Holder.match(id) == null
                             ? "-"
                             : StructureSpec.Holder.match(id).name())
-                    + "\t" + formOf(id) + "\t");
+                    + "\t" + formOf(id) + "\t\t"
+                    + traitJson(traitInputs.getOrDefault(id, TraitSet.EMPTY)) + "\t"
+                    + traitIssues(id, traitInputs, traitRules));
         }
         Path file = directory.resolve("elesora").resolve("bind_dump.tsv");
         try {
@@ -113,7 +124,36 @@ public final class BindingDump {
     static String unresolvedRow(String tab, ResourceLocation id, BindingAudit.Status status, String reason) {
         return String.join("\t", tab, id.toString(), "", "0", "0", "-", status.name(),
                 "-", "-", "0", "", status.name().toLowerCase(Locale.ROOT), "-", "", "",
-                "0.00", "0.0", "-", "-", reason);
+                "0.00", "0.0", "-", "-", reason, "{}", "");
+    }
+
+    static String traitJson(TraitSet traits) {
+        return TraitSet.CODEC.encodeStart(JsonOps.INSTANCE, traits).getOrThrow().toString();
+    }
+
+    private static String traitIssues(ResourceLocation id, Map<ResourceLocation, TraitSet> inputs,
+                                      Map<ResourceLocation, TraitRuleSpec> rules) {
+        var current = inputs.getOrDefault(id, TraitSet.EMPTY);
+        var result = TraitCompile.evaluate(id, inputs, rules);
+        var declared = TraitRules.resolve(id);
+        var issues = new TreeMap<>(result.issues());
+        issues.putAll(declared.issues());
+        result.traits().values().forEach((key, value) -> {
+            if (!current.values().containsKey(key)) {
+                issues.putIfAbsent(key, TraitMath.Issue.UNPROPAGATED);
+            }
+        });
+        declared.traits().values().forEach((key, value) -> {
+            var actual = current.values().get(key);
+            if (actual == null) {
+                issues.putIfAbsent(key, TraitMath.Issue.UNPROPAGATED);
+            } else if (!value.equals(actual)) {
+                issues.putIfAbsent(key, TraitMath.Issue.INCOMPATIBLE);
+            }
+        });
+        var labels = new StringJoiner(";");
+        issues.forEach((key, issue) -> labels.add(key + "=" + issue.name().toLowerCase(Locale.ROOT)));
+        return labels.toString();
     }
 
     private static String formulaOf(ResourceLocation part) {

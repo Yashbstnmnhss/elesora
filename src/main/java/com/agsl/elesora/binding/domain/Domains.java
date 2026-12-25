@@ -1,11 +1,15 @@
 package com.agsl.elesora.binding.domain;
 
+import com.agsl.elesora.Elesora;
+import com.agsl.elesora.binding.BindingIdentity;
 import com.agsl.elesora.binding.CompositionSolver;
 import com.agsl.elesora.binding.PartLedger;
 import com.agsl.elesora.binding.RecipeGraph;
 import com.agsl.elesora.binding.form.FormProjection;
 import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.trait.TraitPropagation;
+import com.agsl.elesora.binding.trait.TraitSet;
 import com.agsl.elesora.substance.compound.ElementCount;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -25,7 +29,7 @@ import java.util.regex.Pattern;
 public final class Domains {
     private static volatile Map<ResourceLocation, List<ResourceLocation>> assemblies = Map.of();
     private static volatile Set<ResourceLocation> substrates = Set.of();
-    private static volatile Map<ResourceLocation, ResourceLocation> exactBases = Map.of();
+    private static volatile Map<ResourceLocation, TraitLink> traitLinks = Map.of();
     private static volatile Set<ResourceLocation> exactMembers = Set.of();
     private static volatile Set<ResourceLocation> formMembers = Set.of();
     private static volatile Map<ResourceLocation, Double> resistances = Map.of();
@@ -34,7 +38,20 @@ public final class Domains {
     }
 
     public static ResourceLocation exactBase(ResourceLocation id) {
-        return exactBases.get(id);
+        var link = traitLinks.get(id);
+        return link != null && link.exact() ? link.base() : null;
+    }
+
+    public static TraitLink traitLink(ResourceLocation id) {
+        return traitLinks.get(id);
+    }
+
+    public record TraitLink(ResourceLocation base, Set<ResourceLocation> differences,
+                            Set<ResourceLocation> required, boolean exact) {
+        public TraitLink {
+            differences = Set.copyOf(differences);
+            required = Set.copyOf(required);
+        }
     }
 
     public static boolean isExactMember(ResourceLocation id) {
@@ -109,7 +126,7 @@ public final class Domains {
 
     public static Report apply() {
         Map<ResourceLocation, List<ResourceLocation>> explicit = new LinkedHashMap<>();
-        Map<ResourceLocation, ResourceLocation> bases = new LinkedHashMap<>();
+        Map<ResourceLocation, TraitLink> links = new LinkedHashMap<>();
         int domains = 0;
         int applied = 0;
         Set<ResourceLocation> members = new LinkedHashSet<>();
@@ -157,7 +174,12 @@ public final class Domains {
                         if (merged != null && !merged.isEmpty()) {
                             CompositionSolver.force(member, merged);
                             CompositionStore.put(member, merged);
+                            links.put(member, new TraitLink(baseId, spec.traitDifferences(), spec.requiredTraits(), false));
                         }
+                    } else if (spec.base() != null && !member.equals(spec.base()) && extraParts.isEmpty()
+                            && !CompositionStore.get(spec.base()).isEmpty()
+                            && CompositionStore.get(spec.base()).equals(CompositionStore.get(member))) {
+                        links.put(member, new TraitLink(spec.base(), spec.traitDifferences(), spec.requiredTraits(), false));
                     }
                 }
                 resistances = Collections.unmodifiableMap(next);
@@ -197,6 +219,20 @@ public final class Domains {
                         continue;
                     }
                 }
+                TraitSet exactTraits = null;
+                if ("exact".equalsIgnoreCase(spec.relation()) && finishParts.isEmpty()) {
+                    var baseTraits = CompositionStore.identityOf(spec.base())
+                            .map(BindingIdentity::traits).orElse(TraitSet.EMPTY);
+                    var memberTraits = CompositionStore.identityOf(member)
+                            .map(BindingIdentity::traits).orElse(TraitSet.EMPTY);
+                    var result = TraitPropagation.exact(baseTraits, memberTraits,
+                            spec.traitDifferences(), spec.requiredTraits());
+                    if (!result.issues().isEmpty()) {
+                        Elesora.LOGGER.warn("Exact domain {} rejects {}: {}", spec.id(), member, result.issues());
+                        continue;
+                    }
+                    exactTraits = result.traits();
+                }
                 List<ElementCount> mergedBase = base;
                 for (ResourceLocation part : finishParts) {
                     mergedBase = BindingSolver.merge(
@@ -212,9 +248,9 @@ public final class Domains {
                     PartLedger.remove(member);
                     explicit.remove(member);
                 }
-                bases.remove(member);
+                links.remove(member);
                 if ("exact".equalsIgnoreCase(spec.relation()) && finishParts.isEmpty()) {
-                    bases.put(member, spec.base());
+                    links.put(member, new TraitLink(spec.base(), spec.traitDifferences(), spec.requiredTraits(), true));
                 }
                 List<ElementCount> value = List.copyOf(mergedBase);
                 if (trace) {
@@ -226,6 +262,12 @@ public final class Domains {
                 }
                 CompositionSolver.force(member, value);
                 CompositionStore.put(member, value);
+                if (exactTraits != null) {
+                    var identity = CompositionStore.identityOf(member).orElseThrow();
+                    if (!identity.traits().equals(exactTraits)) {
+                        CompositionStore.putIdentity(member, new BindingIdentity(identity.species(), exactTraits));
+                    }
+                }
                 members.add(member);
                 applied++;
             }
@@ -238,7 +280,7 @@ public final class Domains {
         }
         substrates = Set.copyOf(supported);
         assemblies = Map.copyOf(explicit);
-        exactBases = Map.copyOf(bases);
+        traitLinks = Map.copyOf(links);
         exactMembers = Collections.unmodifiableSet(members);
         formMembers = Collections.unmodifiableSet(form);
         return new Report(domains, applied);
