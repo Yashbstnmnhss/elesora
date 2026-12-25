@@ -78,7 +78,7 @@ public final class LiquidFlowSystem {
                 if (VolumeModel.volume(table, belowContent) < belowCapacity - 1.0e-9) {
                     double residual = 0.0;
                     if (!base.getOrDefault(pos.above(), FluidContent.EMPTY).empty()) {
-                        residual = Math.min(sourceVolume,
+                        residual = Math.min(sourceVolume * 0.5,
                                 LiquidVolume.FULL / (LiquidVolume.LEVELS * 2.0));
                     }
                     double request = (sourceVolume - residual)

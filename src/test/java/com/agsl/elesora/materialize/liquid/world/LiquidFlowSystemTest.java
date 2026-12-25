@@ -394,6 +394,25 @@ class LiquidFlowSystemTest {
     }
 
     @Test
+    void thinCellUnderUpperLiquidStillDrainsDownward() {
+        ElementTable table = table();
+        BlockPos top = new BlockPos(0, 65, 0);
+        BlockPos source = top.below();
+        BlockPos below = source.below();
+        LiquidFlowSystem.Geometry geometry = pos -> pos.getX() == 0 && pos.getZ() == 0
+                && pos.getY() >= 63 && pos.getY() <= 65 ? 1.0 : 0.0;
+        Map<BlockPos, FluidContent> initial = Map.of(
+                top, volumeContent(table, 0.01),
+                source, volumeContent(table, 0.05));
+        Map<BlockPos, FluidContent> result = LiquidFlowSystem.step(table, initial, geometry);
+        assertEquals(0.025, VolumeModel.volume(table,
+                result.getOrDefault(below, FluidContent.EMPTY)), 1.0e-9);
+        double total = result.values().stream()
+                .mapToDouble(content -> VolumeModel.volume(table, content)).sum();
+        assertEquals(0.06, total, 1.0e-9);
+    }
+
+    @Test
     void viscousFluidTransfersSlowerThanInviscid() {
         ElementTable table = table();
         BlockPos left = new BlockPos(0, 64, 0);

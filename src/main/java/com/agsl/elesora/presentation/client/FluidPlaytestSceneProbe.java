@@ -1839,43 +1839,41 @@ public final class FluidPlaytestSceneProbe {
 
     private static void setupHighFall(ServerLevel level) {
         BlockPos origin = highFallPos;
-        for (int x = -4; x <= 4; x++) {
-            for (int z = -4; z <= 10; z++) {
+        for (int x = -3; x <= 3; x++) {
+            for (int z = -3; z <= 9; z++) {
                 for (int dy = -9; dy <= 3; dy++) {
                     level.setBlock(origin.offset(x, dy, z), Blocks.AIR.defaultBlockState(), 2);
                 }
             }
         }
-        for (int x = -3; x <= 3; x++) {
-            for (int z = -3; z <= 1; z++) {
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -2; z <= 1; z++) {
                 level.setBlock(origin.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2);
             }
         }
+        level.setBlock(origin.offset(0, -5, 2), Blocks.STONE.defaultBlockState(), 2);
         for (int x = -2; x <= 2; x++) {
-            for (int z = 2; z <= 4; z++) {
-                level.setBlock(origin.offset(x, -5, z), Blocks.STONE.defaultBlockState(), 2);
-            }
-        }
-        level.setBlock(origin.offset(0, -5, 4), Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(StairBlock.FACING, Direction.NORTH), 2);
-        for (int x = -3; x <= 3; x++) {
-            for (int z = 5; z <= 9; z++) {
+            for (int z = -2; z <= 8; z++) {
                 level.setBlock(origin.offset(x, -8, z), Blocks.STONE.defaultBlockState(), 2);
             }
         }
+        level.setBlock(origin.offset(0, -8, 5), Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, Direction.NORTH), 2);
         for (int dy = -8; dy <= 2; dy++) {
-            for (int x = -4; x <= 4; x++) {
-                level.setBlock(origin.offset(x, dy, -4), Blocks.BARRIER.defaultBlockState(), 2);
-                level.setBlock(origin.offset(x, dy, 10), Blocks.BARRIER.defaultBlockState(), 2);
+            for (int x = -3; x <= 3; x++) {
+                level.setBlock(origin.offset(x, dy, -3), Blocks.BARRIER.defaultBlockState(), 2);
+                level.setBlock(origin.offset(x, dy, 9), Blocks.BARRIER.defaultBlockState(), 2);
             }
-            for (int z = -4; z <= 10; z++) {
-                level.setBlock(origin.offset(-4, dy, z), Blocks.BARRIER.defaultBlockState(), 2);
-                level.setBlock(origin.offset(4, dy, z), Blocks.BARRIER.defaultBlockState(), 2);
+            for (int z = -3; z <= 9; z++) {
+                level.setBlock(origin.offset(-3, dy, z), Blocks.BARRIER.defaultBlockState(), 2);
+                level.setBlock(origin.offset(3, dy, z), Blocks.BARRIER.defaultBlockState(), 2);
             }
         }
-        for (int x = -3; x <= 3; x++) {
-            for (int dy = -2; dy <= 2; dy++) {
-                level.setBlock(origin.offset(x, dy, 2), Blocks.AIR.defaultBlockState(), 2);
+        for (int x : new int[]{-2, 2}) {
+            for (int z = -2; z <= 2; z++) {
+                for (int dy = -1; dy <= 2; dy++) {
+                    level.setBlock(origin.offset(x, dy, z), Blocks.BARRIER.defaultBlockState(), 2);
+                }
             }
         }
         Elesora.LOGGER.info("fluid playtest scene: highFall setup origin={}", origin);
@@ -1905,7 +1903,7 @@ public final class FluidPlaytestSceneProbe {
         }
         BlockPos origin = highFallPos;
         double top = 0.0;
-        for (int x = -2; x <= 2; x++) {
+        for (int x = -1; x <= 1; x++) {
             for (int z = -2; z <= 1; z++) {
                 top += VolumeModel.volume(table, FluidServerRuntime.cell(level, origin.offset(x, 0, z)));
             }
@@ -1919,21 +1917,19 @@ public final class FluidPlaytestSceneProbe {
                     VolumeModel.volume(table, FluidServerRuntime.cell(level, origin.offset(0, dy, 2)))));
         }
         double ledge = 0.0;
-        for (int x = -2; x <= 2; x++) {
-            for (int z = 2; z <= 4; z++) {
-                ledge += VolumeModel.volume(table, FluidServerRuntime.cell(level, origin.offset(x, -4, z)));
-            }
+        for (int x = -1; x <= 1; x++) {
+            ledge += VolumeModel.volume(table, FluidServerRuntime.cell(level, origin.offset(x, -4, 2)));
         }
         double lower = 0.0;
-        for (int x = -3; x <= 3; x++) {
-            for (int z = 5; z <= 9; z++) {
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 8; z++) {
                 lower += VolumeModel.volume(table, FluidServerRuntime.cell(level, origin.offset(x, -7, z)));
             }
         }
         double total = 0.0;
         int cells = 0;
-        for (int x = -4; x <= 4; x++) {
-            for (int z = -4; z <= 10; z++) {
+        for (int x = -3; x <= 3; x++) {
+            for (int z = -3; z <= 9; z++) {
                 for (int dy = -9; dy <= 3; dy++) {
                     double volume = VolumeModel.volume(table,
                             FluidServerRuntime.cell(level, origin.offset(x, dy, z)));
