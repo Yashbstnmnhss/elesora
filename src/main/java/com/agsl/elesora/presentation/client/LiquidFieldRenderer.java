@@ -788,7 +788,7 @@ public final class LiquidFieldRenderer {
         if (hot) {
             return FluidTextureUv.HOT_COLOR;
         }
-        if (water && (layerCount <= 1 || layerTint == cellTint)) {
+        if (water && layerCount <= 1) {
             return waterTint(level, pos, layerTint, true);
         }
         return layerTint;
