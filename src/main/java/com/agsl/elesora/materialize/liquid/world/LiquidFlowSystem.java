@@ -5,6 +5,7 @@ import com.agsl.elesora.materialize.liquid.core.FluidContent;
 import com.agsl.elesora.materialize.liquid.core.VolumeModel;
 import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -111,9 +112,13 @@ public final class LiquidFlowSystem {
                         }
                         BlockPos xMid = pos.offset(dx, 0, 0);
                         BlockPos zMid = pos.offset(0, 0, dz);
-                        boolean viaX = geometry.openFraction(pos, xMid) > 1.0e-6
+                        boolean xWet = VolumeModel.volume(table,
+                                base.getOrDefault(xMid, FluidContent.EMPTY)) > 1.0e-12;
+                        boolean zWet = VolumeModel.volume(table,
+                                base.getOrDefault(zMid, FluidContent.EMPTY)) > 1.0e-12;
+                        boolean viaX = xWet && geometry.openFraction(pos, xMid) > 1.0e-6
                                 && geometry.openFraction(xMid, next) > 1.0e-6;
-                        boolean viaZ = geometry.openFraction(pos, zMid) > 1.0e-6
+                        boolean viaZ = zWet && geometry.openFraction(pos, zMid) > 1.0e-6
                                 && geometry.openFraction(zMid, next) > 1.0e-6;
                         if (!viaX && !viaZ) {
                             continue;
@@ -158,8 +163,15 @@ public final class LiquidFlowSystem {
                         continue;
                     }
                     BlockPos down = side.below();
-                    if (geometry.capacityFor(down, content, table) > 1.0e-9
-                            && geometry.openFraction(side, down) > 1.0e-6) {
+                    boolean outlet = geometry.capacityFor(down, content, table) > 1.0e-9
+                            && geometry.openFraction(side, down) > 1.0e-6;
+                    int sdx = Integer.signum(side.getX() - pos.getX());
+                    int sdz = Integer.signum(side.getZ() - pos.getZ());
+                    if (!outlet && sdx != 0 && sdz != 0) {
+                        outlet = wet.contains(pos.offset(sdx, 0, 0))
+                                && wet.contains(pos.offset(0, 0, sdz));
+                    }
+                    if (outlet) {
                         outlets.add(side);
                     }
                 }

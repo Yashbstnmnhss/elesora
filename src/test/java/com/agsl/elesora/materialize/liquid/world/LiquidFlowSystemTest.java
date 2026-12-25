@@ -136,6 +136,22 @@ class LiquidFlowSystemTest {
     }
 
     @Test
+    void singleSourceWetsCardinalsBeforeDiagonals() {
+        ElementTable table = table();
+        BlockPos source = new BlockPos(0, 64, 0);
+        Map<BlockPos, FluidContent> initial = Map.of(source, volumeContent(table, 1.0));
+        LiquidFlowSystem.Geometry geometry = pos -> pos.getY() == 64 ? 1.0 : 0.0;
+        Map<BlockPos, FluidContent> first = LiquidFlowSystem.step(table, initial, geometry);
+        assertEquals(0.5, VolumeModel.volume(table, first.get(source)), 1.0e-9);
+        assertEquals(0.125, VolumeModel.volume(table,
+                first.get(source.east())), 1.0e-9);
+        assertEquals(0.125, VolumeModel.volume(table,
+                first.get(source.north())), 1.0e-9);
+        assertEquals(0.0, VolumeModel.volume(table,
+                first.getOrDefault(source.offset(1, 0, 1), FluidContent.EMPTY)), 1.0e-9);
+    }
+
+    @Test
     void coarsePuddleExtendsTowardAdjacentDrop() {
         ElementTable table = table();
         BlockPos source = new BlockPos(0, 64, 0);

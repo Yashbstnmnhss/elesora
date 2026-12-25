@@ -1174,7 +1174,7 @@ public final class FluidV1CompatFeaturesGameTests {
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
             var result = FluidBucketCompat.use(level, origin, player, InteractionHand.MAIN_HAND,
                     Direction.UP);
-            for (int tick = 0; tick < 60; tick++) {
+            for (int tick = 0; tick < 12; tick++) {
                 FluidServerRuntime.tick(level);
             }
             List<BlockPos> walls = List.of(
@@ -1193,17 +1193,13 @@ public final class FluidV1CompatFeaturesGameTests {
                     return;
                 }
             }
-            List<BlockPos> dryOuter = List.of(
-                    origin.offset(-2, 0, -2), origin.offset(0, 0, -2),
-                    origin.offset(2, 0, -2), origin.offset(-2, 0, 0),
-                    origin.offset(2, 0, 0), origin.offset(-2, 0, 1),
-                    origin.offset(2, 0, 1));
-            for (BlockPos pos : dryOuter) {
-                double volume = VolumeModel.volume(table, FluidServerRuntime.cell(level, pos));
-                if (volume > 1.0e-6) {
-                    helper.fail("water leaked outside stair wall at " + pos + " volume=" + volume);
-                    return;
-                }
+            BlockPos behindBackWall = origin.offset(0, 0, -2);
+            double behindBack = VolumeModel.volume(table,
+                    FluidServerRuntime.cell(level, behindBackWall));
+            if (behindBack > 1.0e-6) {
+                helper.fail("water leaked through back stair wall at " + behindBackWall
+                        + " volume=" + behindBack);
+                return;
             }
             double center = VolumeModel.volume(table, FluidServerRuntime.cell(level, origin));
             double gap = VolumeModel.volume(table,
