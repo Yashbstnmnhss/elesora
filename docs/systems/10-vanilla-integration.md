@@ -1,5 +1,7 @@
 # 10 · 原版集成：mixin / 替换 / 事件拦截
 
+> 2026-12-22 最新主线：液体/原版水相关的桥接、`WATERLOGGED`、无限水、`SubstanceFlowing`、旧 `WaterloggedFluidMixin` 等过渡方案由 [流体系统 v1 实施计划](../work/fluid-system-v1-plan.md) 取代（S2–S3 接入 compat，S5 退场旧链）；新世界托管水与原版投影边界按该计划执行。本文涉及旧液体桥接的登记与代码快照仅作历史证据；其他原版集成（气体、Form、GUI、事件）仍有效，新增登记前先对照 v1 计划确认是否属于新 compat 层。
+
 补充的过渡服务端接入：`materialize.liquid.mixin.WaterloggedFluidMixin` 在已能唯一定位旧储层的原版流体 tick 时转交有限库存求解，并阻止原版流动覆盖已有液场；其他原版流体保持原路径。水体邻格仍可能观察原版状态，迁移和跨文件恢复未完成，需在允许验证时核对 1.21.1 客户端、服务端和模组兼容。
 
 原版水与熔岩统一、含水空腔、自然海洋和 source/flowing 的后续目标见 [统一物质与全相态物化计划](../UNIFIED-MATTER-PLAN.md)。无限水及容量不足时的行为仍待玩家决定；本页历史桥接决策不能证明其已实现。

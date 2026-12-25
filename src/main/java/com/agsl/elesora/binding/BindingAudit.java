@@ -33,6 +33,13 @@ public final class BindingAudit {
     private BindingAudit() {
     }
 
+    static boolean isLimitedKind(Primitive.Kind kind) {
+        return switch(kind) {
+            case FORM, EXTRACT, SUBSTANCE -> true;
+            default -> false;
+        };
+    }
+
     public static Report run(Path root) {
         FoodAudit.Report food = FoodAudit.audit(FoodSystem.observables(),
                 FoodSystem.overrides(), GeneratedSources.edibleItems());
@@ -114,11 +121,11 @@ public final class BindingAudit {
         Map<String, Integer> formulaCounts = new LinkedHashMap<>();
         List<String> worst = new ArrayList<>();
         for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
-            if (BindingSolver.ignored(id)) {
+            Binding binding = BindingSolver.resolve(id);
+            if (BindingSolver.ignored(id) && binding.opaque()) {
                 continue;
             }
             items++;
-            Binding binding = BindingSolver.resolve(id);
             if (binding.opaque()) {
                 opaque++;
                 continue;
@@ -196,14 +203,16 @@ public final class BindingAudit {
                     && !SourceHolder.has(id)
                     && !LootSourceHolder.isWorldObtainable(id)
                     && !LootSourceHolder.isEntityDrop(id);
+            String e = id.getPath() + " " + binding.formula()
+                    + " m=" + String.format("%.2f", binding.mass());
             if (!MassAudit.massPathsAgree(id, binding)) {
                 ledgerError++;
                 verdict = "ledgerError";
                 reason = "path-mismatch m=" + String.format("%.2f", binding.mass())
                         + " volume=" + String.format("%.2f", MassAudit.volumeMassOf(id));
                 if (ledgerSamples.size() < 10) {
-                    ledgerSamples.add(id.getPath() + " " + binding.formula()
-                            + " m=" + String.format("%.2f", binding.mass()));
+                    ledgerSamples.add(
+                            e);
                 }
             } else if (unstable) {
                 unstableMass++;
@@ -227,8 +236,7 @@ public final class BindingAudit {
                     verdict = "ledgerError";
                     reason = edgeInfo;
                     if (ledgerSamples.size() < 10) {
-                        ledgerSamples.add(id.getPath() + " " + binding.formula()
-                                + " m=" + String.format("%.2f", binding.mass()));
+                        ledgerSamples.add(e);
                     }
                 }
             }

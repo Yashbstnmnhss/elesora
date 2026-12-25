@@ -11,6 +11,7 @@ import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.ElementVariantKey;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -40,7 +41,7 @@ public final class BindingDump {
             if (binding.opaque()) {
                 opaque++;
                 rows.add(tab + "\t" + id + "\t" + binding.formula() + "\t0\t0\t-"
-                        + "\tOPAQUE\t\t\t0\t\topaque\t-\t\t\t0.00\t0.0\t-");
+                        + "\tOPAQUE\t\t\t0\t\topaque\t-\t\t\t0.00\t0.0\t-\t-");
                 continue;
             }
             List<ElementCount> counts = CompositionStore.get(id);
@@ -113,22 +114,19 @@ public final class BindingDump {
                 .composition(table, content.content()).orElse(List.of());
         var expected = BindingSolver.merge(shell, contentComposition);
         var stored = CompositionStore.get(id);
-        if (stored.size() != expected.size()) {
-            return true;
+        return !sameComposition(expected, stored);
+    }
+
+    static boolean sameComposition(List<ElementCount> first, List<ElementCount> second) {
+        return variantCounts(first).equals(variantCounts(second));
+    }
+
+    private static Map<ElementVariantKey, Long> variantCounts(List<ElementCount> counts) {
+        Map<ElementVariantKey, Long> result = new TreeMap<>();
+        for (ElementCount count : counts) {
+            result.merge(ElementVariantKey.of(count), (long) count.count(), Long::sum);
         }
-        for (var count : expected) {
-            boolean matched = false;
-            for (var other : stored) {
-                if (other.elementIndex() == count.elementIndex()) {
-                    matched = other.count() == count.count();
-                    break;
-                }
-            }
-            if (!matched) {
-                return true;
-            }
-        }
-        return false;
+        return result;
     }
 
     public static Map<String, Integer> summary(Path file) {

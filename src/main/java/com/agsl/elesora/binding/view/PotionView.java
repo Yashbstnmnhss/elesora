@@ -38,10 +38,10 @@ public final class PotionView {
 
     public static Map<String, Integer> effectBuckets(Map<ResourceLocation, Variant> variants) {
         Map<String, Integer> buckets = new LinkedHashMap<>();
-        buckets.put("water", 0);
+        buckets.put("no_effects", 0);
         for (Variant variant : variants.values()) {
-            if (variant.water()) {
-                buckets.merge("water", 1, Integer::sum);
+            if (variant.effectless()) {
+                buckets.merge("no_effects", 1, Integer::sum);
             } else {
                 buckets.merge("effects=" + variant.effects(), 1, Integer::sum);
             }
@@ -52,7 +52,7 @@ public final class PotionView {
     public static List<String> summary(Map<ResourceLocation, Variant> variants) {
         List<String> samples = new ArrayList<>();
         variants.values().stream()
-                .filter(variant -> !variant.water())
+                .filter(variant -> !variant.effectless())
                 .sorted((left, right) -> Double.compare(right.concentration(), left.concentration()))
                 .limit(6)
                 .forEach(variant -> samples.add(variant.id().getPath()
@@ -63,12 +63,12 @@ public final class PotionView {
 
     public static double averageConcentration(Map<ResourceLocation, Variant> variants) {
         return variants.values().stream()
-                .filter(variant -> !variant.water())
+                .filter(variant -> !variant.effectless())
                 .mapToDouble(Variant::concentration)
                 .average()
                 .orElse(0.0);
     }
 
-    public record Variant(ResourceLocation id, int effects, double concentration, boolean water) {
+    public record Variant(ResourceLocation id, int effects, double concentration, boolean effectless) {
     }
 }

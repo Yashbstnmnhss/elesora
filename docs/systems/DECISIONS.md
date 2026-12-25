@@ -546,3 +546,29 @@
 | VI30 | 温度是所有物态物质的通用属性（都有当前温度并吸放热）；给原版 `ItemStack` 增加温度是 VI16 的一个例外候选，实现方式待定 | 已定（概念） |
 | VI31 | `SubstanceFlowing.tick` 保留对原版 tick 的覆盖，登记为必要过渡；桥接后复核能否并回 | 已定 |
 | VI32 | 原版容器 mixin 默认不做；先用事件/能力；真要做时按 VI2 的开关流程 | 已定 |
+
+## 2026-12-22 流体系统 v1 与 Binding 修复（已定，实施见 work 计划）
+
+> 实施细节、切片顺序与验收见 [fluid-system-v1-plan.md](../work/fluid-system-v1-plan.md) 与 [binding-remediation-plan-2026-12-22.md](../work/binding-remediation-plan-2026-12-22.md)。以下只记已锁定结论；与旧条目冲突时以本节及新计划为准。
+
+| ID | 结论 | 状态 |
+|---|---|---|
+| FL1 | 新世界默认有限水模式；自然海洋按世界规则初始化有限库存；旧世界警告/拒绝，不迁移、不为旧流体账写迁移 | 已定 |
+| FL2 | 权威状态只存逐物种量 `n_i` + 温度/焓；体积/密度/相/压力/颜色/层高全部派生；禁止整数化 `mixture()` 参与物理 | 已定 |
+| FL3 | 主水由绑定/世界求解器按元素性质原语选出每世界唯一主 water anchor；额外 water-like 数量由数据上限控制；广义含水由相组成派生能力 | 已定 |
+| FL4 | 有限新世界来源格 `source=满格`；flowing 是体积/水位投影，不重复计量；每个位置最终是可反应/互溶/分层的 cell | 已定 |
+| FL5 | 单 owner：`ChunkLiquidStore` 持有托管格；方块/`FluidState`/`WATERLOGGED` 只是投影；跨区块用持久 journal + 单事务；pending 是持有者不是环境损失 | 已定 |
+| FL6 | 相平衡统一用元素原语派生模型（数据可校准覆盖），支持互溶/分层/溶解/饱和/析出；旧 `polarity_gap`/`medium_fraction`/`equilibrium_ratio` 并行启发式废弃；未建模/失败返回 `Unevaluated` 不静默给收益 | 已定 |
+| FL7 | 微量阈值用绝对量+摩尔分数双阈值与滞回；冻结只冻结模拟/显示，不删除物种、不离开守恒账 | 已定 |
+| FL8 | 部分固体用 ItemStack 组件 `FluidSolidContent`、原版方块 `SolidResidualStore`、自有 Form 残余 BE；v1 两者都做 | 已定 |
+| FL9 | 压力/破裂只对 `Enclosure` 密封空间，强度取 `ContainerSpec` 或最弱围壁；超压失效并释放内容到邻格/pending，不做爆炸伤害 | 已定 |
+| FL10 | v1 只做原版水循环必需最小反应模板（水/熔岩/灭火/产汽）；完整反应目录、旧世界迁移、真实可压缩性、食物/药水全闭环不纳入 v1 | 已定 |
+| FL11 | 旧液体链在 S5 退场/删除，旧液体审计只作证据；每切片独立 worktree、独立测试(单测/GameTest/客户端证据)与对账后合入 | 已定 |
+| BR1 | Binding 身份新增通用 open trait 容器（key → typed value），与 `ElementCount` 并列，参与合并/守恒/转化/审计逐维度比较；不写死具体 key 或物品名 | 已定 |
+| BR2 | 颜色/木种/物种/熟化等走 trait/variant 维度；16 色染料共享统一基体 + RGB/颜色 trait，按来源损耗转化并传播到染色物品；木种同式+物种维度；石头/土壤/地质变种需组成或维度区分 | 已定 |
+| BR3 | `exact` 域：基体组成相同，允许 trait 维度差异；同群成员必须自洽不漂移；`root` = 初始自然来源；自引用配方（输出∈输入）推导/选根/环检测忽略 | 已定 |
+| BR4 | 同式多出质量进入显式未表现组分/杂质池；质量 ≥ 元素式纯质量，多出部分须由池/trait/部件解释，否则审计 `unrepresented_mass` | 已定 |
+| BR5 | 审计口径：`long` 豁免 COMPOSITE/CONTENT/STATE/VARIANT 与矿石，仅基本 FORM/EXTRACT/普通 SUBSTANCE；`multiYield` 降为信息，loss 允许、仅 gain 报错；`mass_invalid` 不用固定 10000 阈值；`opaque` 仅不可获得/不可合成/作弊/创造模式且显式忽略；无据/仅合成物品用合法 `unknown` verdict 不填默认元素 | 已定 |
+| BR6 | 生物/实体掉落全部归生物/实体系统；花/蘑菇/树苗归生物，作物/种子归作物；生物桶 content 取实体生物组成；汤/炖菜统一 CONTENT 取食谱；药水计入各自辅料/药水内容；tipped_arrow = arrow + 药水 | 已定 |
+| BR7 | 烧制/烹饪应有转化差异且不得增重；生熟不得共享泛化式；潜影盒为壳+箱复合物/容器；infested 方块不是加 O 化学 STATE；92 项通用 SUBSTANCE 必须逐项区分来源/约束 | 已定 |
+| BR8 | 铜族当前逻辑保留为正确基准（物理 VARIANT、氧化 STATE 开系统加空气元素、蜡封 COMPOSITE 加 honeycomb）；仅合成且无据者可创造栏显示 `?`、实际获得时惰性求解 | 已定 |

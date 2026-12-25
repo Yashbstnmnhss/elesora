@@ -151,6 +151,8 @@ class BiologyAuditTest {
 
         assertEquals(2, OrganHolder.matches(BiologyFixtures.id("minecraft:white_wool"),
                 Set.of("minecraft:wool")).size());
+        assertTrue(BiologyAudit.audit(rules).stream().anyMatch(error ->
+                error.contains("biomass tag minecraft:wool") && error.contains("elesora:duplicate_tag")));
     }
 
     @Test

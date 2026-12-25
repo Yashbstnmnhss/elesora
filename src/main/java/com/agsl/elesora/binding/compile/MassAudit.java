@@ -73,7 +73,7 @@ public final class MassAudit {
             return Optional.empty();
         }
         RecipeGraph.Edge edge = edges.getFirst();
-        if (edge.count() != 1 || edge.selfReferential() || edge.slots().size() < 2) {
+        if (edge.count() <= 0 || edge.selfReferential() || edge.slots().size() < 2) {
             return Optional.empty();
         }
         int bases = 0;
@@ -95,8 +95,9 @@ public final class MassAudit {
                 extra += value;
             }
         }
-        return bases == 1 && Double.isFinite(extra) && extra > 0.0 && Math.abs(output - retained) <= 0.005
-                ? Optional.of(new Unallocated(base, retained, extra)) : Optional.empty();
+        return bases == edge.count() && Double.isFinite(extra) && extra > 0.0
+                && Math.abs(output - retained) <= 0.005
+                ? Optional.of(new Unallocated(base, retained, extra / edge.count())) : Optional.empty();
     }
 
     public static boolean unstable(ResourceLocation id) {

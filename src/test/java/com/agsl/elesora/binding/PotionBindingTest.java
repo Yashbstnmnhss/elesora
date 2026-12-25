@@ -181,6 +181,28 @@ class PotionBindingTest {
     }
 
     @Test
+    void formulationUsesEachComponentsPartsWithinItsOwnRole() {
+        var a = ResourceLocation.fromNamespaceAndPath("test", "a");
+        var b = ResourceLocation.fromNamespaceAndPath("test", "b");
+        var c = ResourceLocation.fromNamespaceAndPath("test", "c");
+        var spec = new PotionSpec(ResourceLocation.fromNamespaceAndPath("test", "potion"),
+                Optional.empty(), List.of(
+                new PotionSpec.Component("medium", 1, Optional.empty(), a),
+                new PotionSpec.Component("medium", 2, Optional.empty(), a),
+                new PotionSpec.Component("medium", 3, Optional.empty(), b),
+                new PotionSpec.Component("elesora:functional", 4, Optional.empty(), a),
+                new PotionSpec.Component("elesora:functional", 4, Optional.empty(), c)),
+                Optional.empty(), 8);
+
+        PotionBinding.MediumActives view = PotionBinding.formulation(spec);
+
+        assertEquals(0.5, view.medium().fractionOf("test:a"), 1e-9);
+        assertEquals(0.5, view.medium().fractionOf("test:b"), 1e-9);
+        assertEquals(0.5, view.actives().fractionOf("test:a"), 1e-9);
+        assertEquals(0.5, view.actives().fractionOf("test:c"), 1e-9);
+    }
+
+    @Test
     void arrowDurationComesFromNormalizedParts() {
         assertEquals(PotionBinding.arrowDuration(swiftness(1)),
                 PotionBinding.arrowDuration(swiftness(2)));

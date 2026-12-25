@@ -1,10 +1,12 @@
 # 子系统专项（brainstorm）
 
+> 2026-12-22 最新主线：液体/流体按 [流体系统 v1 实施计划](../work/fluid-system-v1-plan.md)（S0–S5，新世界有限水，旧液体链 S5 退场，旧世界不迁移）；Binding/审计按 [Binding 修复计划](../work/binding-remediation-plan-2026-12-22.md)（trait/variant 维度、未表现组分池、颜色/物种维度、审计口径重做）。本目录 07/10 等文档中涉及旧液体链与旧绑定口径的内容仅作历史证据；新实现按上述计划和已锁定决策执行。全部工作记录索引见 [docs/work/README.md](../work/README.md)。
+
 > 跨地质、bindings、容器、固液气与原版流体的一体化目标、阶段依赖及待决定事项见 [统一物质与全相态物化计划](../UNIFIED-MATTER-PLAN.md)。
 
 > 作物自然/人工育种与物质、烹饪和程序化视觉的新增提案见 [18 · 作物育种](18-crop-breeding.md)；不是已实现功能。
 
-> 状态：`07-materialize.md` 为已实现 v1（含 Form 系统）；`08-text-ponder.md` 文本层与 Ponder 四个演示场景已实现；`10-vanilla-integration.md` 为板块立项（清单是当前代码快照；“原版是 anchor”的总原则与桥接方向已定，规则状态见文档 §5）；`01`–`06` 仍为设计草案/讨论稿。
+> 状态：`07-materialize.md` 的 Form 与气体部分已有实现，液体/流体内核按 `fluid-system-v1-plan.md` 重写（旧液体链待 S5 退场）；`08-text-ponder.md` 文本层与 Ponder 四个演示场景已实现；`10-vanilla-integration.md` 为原版集成登记（液体桥接条目按 v1 计划重做，其他原版集成规则状态见文档）；`01`–`06` 为设计草案/讨论稿，其中 2026-12-22 Binding 修复已定的领域决策见 `binding-remediation-plan-2026-12-22.md`。
 > 目的：把 `Mechanics` 导航里剩下的五个大系统拆成可落地的数据/代码边界，避免继续用零散特例补 JSON。
 > 总纲仍是 `docs/BINDINGS.md` 与 `docs/bindings/README.md`：**能生成的不手写、关系与组成分层、守恒可审计、代码不出现具体物品名**。
 

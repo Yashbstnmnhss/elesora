@@ -83,17 +83,16 @@ public final class PotionBinding {
     }
 
     public static MediumActives formulation(PotionSpec spec) {
-        Bundle whole = content(spec);
         Map<String, Double> medium = new LinkedHashMap<>();
         Map<String, Double> actives = new LinkedHashMap<>();
         List<String> roles = PotionContentRules.get().concentrationRoles();
         for (PotionSpec.Component component : spec.components()) {
             String key = component.ingredient().toString();
-            double fraction = whole.fractionOf(key);
+            double parts = Math.max(0, component.parts());
             if (roles.contains(component.role())) {
-                actives.merge(key, fraction, Double::sum);
+                actives.merge(key, parts, Double::sum);
             } else {
-                medium.merge(key, fraction, Double::sum);
+                medium.merge(key, parts, Double::sum);
             }
         }
         return new MediumActives(Bundle.normalize(medium), Bundle.normalize(actives));

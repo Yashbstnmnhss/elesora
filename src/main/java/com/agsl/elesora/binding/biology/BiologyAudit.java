@@ -6,7 +6,9 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public final class BiologyAudit {
@@ -17,6 +19,7 @@ public final class BiologyAudit {
         List<String> errors = new ArrayList<>();
         Set<ResourceLocation> ids = new LinkedHashSet<>();
         Set<ResourceLocation> duplicates = new LinkedHashSet<>();
+        Map<String, ResourceLocation> tagOwners = new LinkedHashMap<>();
         for (OrganSpec organ : OrganHolder.all()) {
             if (!ids.add(organ.id())) {
                 errors.add("duplicate organ id: " + organ.id());
@@ -27,6 +30,12 @@ public final class BiologyAudit {
             for (String modifier : organ.modifiers()) {
                 if (!rules.modifierTags().contains(modifier)) {
                     errors.add("organ " + organ.id() + " uses unknown modifier: " + modifier);
+                }
+            }
+            for (String tag : organ.tags()) {
+                ResourceLocation previous = tagOwners.putIfAbsent(tag, organ.id());
+                if (previous != null && !previous.equals(organ.id())) {
+                    errors.add("biomass tag " + tag + " is shared by organs " + previous + " and " + organ.id());
                 }
             }
             for (ResourceLocation id : organ.ids()) {

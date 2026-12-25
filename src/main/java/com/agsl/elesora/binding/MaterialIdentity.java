@@ -17,6 +17,7 @@ public final class MaterialIdentity {
             return "";
         }
         List<ElementCount> composition = CompositionStore.get(id);
+        // 找到组成
         if (!composition.isEmpty()) {
             return "composition:" + key(composition);
         }

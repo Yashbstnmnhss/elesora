@@ -1,5 +1,7 @@
 # 普通模型接续任务：统一物质系统
 
+> 2026-12-22 状态：本清单中的任务与旧实现描述早于两份新计划，仅作背景/交接参考。当前执行顺序：液体/流体按 [fluid-system-v1-plan.md](work/fluid-system-v1-plan.md) 的 S0–S5 切片；Binding/审计按 [binding-remediation-plan-2026-12-22.md](work/binding-remediation-plan-2026-12-22.md) 的阶段 0–4；气体任务继续参考 [GAS-EMERGENCE-HANDOFF.md](GAS-EMERGENCE-HANDOFF.md)。涉及旧液体链的 N/L/S 条目不再逐项实现，按 v1 计划退场或接入 compat。
+
 本清单供普通模型直接领取任务。它是工作顺序与验收合同，不是完成报告。先阅读仓库根目录 `AGENTS.md`、[设计总纲](DESIGN.md)、[统一物质计划](UNIFIED-MATTER-PLAN.md) 与 [完整任务手册](ORDINARY-MODEL-WORKBOOK.md)；开始每项前再读对应分系统文档和实际代码。文档中的历史进度可能互相过时，以代码和可核查证据为准。
 
 气体的探索玩法目标、当前限制及可直接领取的 `G-E01–G-E23` 任务见 [气体可探索性实施计划](GAS-EMERGENCE-HANDOFF.md)；强模型的状态方程、热账、跨存储和玩法贯通任务也在那里明确列出。

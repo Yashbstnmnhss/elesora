@@ -1,5 +1,7 @@
 # 已确认缺陷清单
 
+> 2026-12-22 新计划入口：液体/流体内核的旧链缺陷按 [流体系统 v1 实施计划](work/fluid-system-v1-plan.md) 整体重写/退场（S5 清理），不再逐项修补旧液体链；Binding 组成、审计口径与逐项判定按 [Binding 修复计划](work/binding-remediation-plan-2026-12-22.md) 与 [世界审计记录](work/bindings-world-audit-2026-12-22.md) 执行。本清单保留作缺陷证据与历史号段；执行前仍须按当前代码复核，已由新计划取代的条目以新计划状态为准（不删除历史记录）。
+
 > 记录时间：2026-12-14
 > 二次复核：2026-12-14 下午（跟随 `gradlew test --rerun-tasks` / `runGameTestServer` / `clean build` 复核）
 > 清理：2026-12-14 删除已修复的 `content_display`、B4、B5、B6、B7、B8、B9、B10、B12、B13、B15、B16、B18、B20、B21、B22、A1、A2、A3、A4、A5、A6、D1、D3、D4、D5、D6、L1、L2、L4、L5、L6、L7、L9、L11、L12、L13、T1、T2、T3、T4、T5、T6、T7 条目（含 X2/X3/X8/X9/X10/X20/X21/X-MP3 重复项）；更新 X4/X19/X22 的当前行号与状态。

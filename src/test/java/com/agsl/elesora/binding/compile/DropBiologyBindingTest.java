@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -73,13 +72,9 @@ class DropBiologyBindingTest {
     }
 
     @Test
-    void inorganicDropUsesTraceWithoutFabricatingAnOrgan() {
+    void inorganicDropFallsBackWithoutFabricatingBiomass() {
         assertTrue(OrganHolder.matches(REDSTONE, Set.of()).isEmpty());
-
-        List<ElementCount> derived = DropBiologySource.composition(REDSTONE);
-        assertEquals(Biomass.trace(table, rules), derived);
-        assertEquals(1, derived.size());
-        assertFalse(derived.isEmpty());
+        assertNull(DropBiologySource.composition(REDSTONE));
     }
 
     @Test

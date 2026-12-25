@@ -103,22 +103,19 @@ public final class DropBiologyGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 60)
-    public static void inorganicDropUsesTraceWithoutFabricatingAnOrgan(GameTestHelper helper) {
-        ElementTable table = ElementTableHolder.get();
-        BiologyRules rules = BiologyRulesHolder.get();
+    public static void inorganicDropFallsBackWithoutFabricatingBiomass(GameTestHelper helper) {
         if (!OrganHolder.matches(REDSTONE, Set.of()).isEmpty()) {
             helper.fail("redstone must not hit an organ");
             return;
         }
         List<ElementCount> derived = DropBiologySource.composition(REDSTONE);
-        if (derived == null || !derived.equals(Biomass.trace(table, rules))) {
-            helper.fail("inorganic drop must use neutral trace: " + derived);
+        if (derived != null) {
+            helper.fail("inorganic drop must not claim a biomass composition: " + derived);
             return;
         }
         Binding binding = BindingSolver.lootBinding(REDSTONE, ENTITY.toString());
-        String expected = CompositionSolver.formula(table, derived);
-        if (binding.opaque() || !expected.equals(binding.formula())) {
-            helper.fail("inorganic drop formula does not match trace: " + binding.formula());
+        if (binding.opaque() || !binding.projections().contains(ENTITY.toString())) {
+            helper.fail("inorganic drop did not resolve through its generic source: " + binding);
             return;
         }
         helper.succeed();

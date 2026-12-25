@@ -7,6 +7,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 
 import java.util.HashSet;
+import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -34,7 +35,7 @@ public final class LootSourceHolder {
                 if (entry.getKey() == null || entry.getValue() == null || entry.getValue().isEmpty()) {
                     continue;
                 }
-                resolved.put(entry.getKey(), Set.copyOf(new TreeSet<>(entry.getValue())));
+                resolved.put(entry.getKey(), Collections.unmodifiableNavigableSet(new TreeSet<>(entry.getValue())));
             }
         }
         LootSourceHolder.sourceEntities = Map.copyOf(resolved);

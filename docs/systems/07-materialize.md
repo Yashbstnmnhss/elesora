@@ -1,5 +1,7 @@
 # 07 · Materialize · 气体 / 液体 / Form
 
+> 2026-12-22 最新主线：液体/流体内核按 [流体系统 v1 实施计划](../work/fluid-system-v1-plan.md)（S0–S5）重写，新世界默认有限水；旧液体链（`ContentField` 液体部分、`Reservoir*`、`SubstanceLiquidBlockEntity` cell、`NativeLiquidBridge`、`InfiniteWaterSupply`、旧 `LiquidFieldManager/Ticker/Layers/PhaseDistribution/Solubility` 等）在 S5 退场，旧世界不迁移。本文以下关于旧液体实现/桥接/Reservoir/分层的章节仅作历史与证据；气体、Form、孔隙、温度与热账中不依赖旧液体 owner 的部分仍有效，但接口以 v1 计划为准。绑定侧（容器内容/液体的元素身份、trait 维度等）见 [Binding 修复计划](../work/binding-remediation-plan-2026-12-22.md)。
+
 跨固液气与容器的目标、原版水与熔岩的统一、含水空腔、所有可流动内容物的倾倒及相界实施任务见 [统一物质与全相态物化计划](../UNIFIED-MATTER-PLAN.md)。该计划不把 `FluidState` 的 level 当作第二份 mol 库存；原版兼容方式和无限水选择仍待讨论。本文历史记录描述相应时点的实现，不能直接证明当前统一桥接或断电恢复已完成。
 
 气场的逐物种扩散以两侧该物种的分压差决定方向，并将目标分压换算到源格的温度和自由体积，再按现有扩散系数计算通量；同温同自由体积时退化为原有的 mol 差。源格实际可用量、目标节点预算和边界拒收仍约束转移。气体采样返回原始总量，不在模拟层按显示精度舍入，微量物质是否显示由具体界面决定。湍流和体积流仍是现有模型，不表示气体跨文件恢复或微量输运已完整验证。

@@ -6,6 +6,7 @@ import com.agsl.elesora.binding.biology.Biomass;
 import com.agsl.elesora.binding.domain.food.FoodSystem;
 import com.agsl.elesora.binding.query.Binding;
 import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.source.SourceHolder;
 import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.binding.view.ContainerView;
 import com.agsl.elesora.container.HeatSpec;
@@ -152,10 +153,14 @@ public final class BindingSolver {
     }
 
     private static Optional<Binding> worldStage(ResourceLocation target) {
-        if (!LootSourceHolder.isWorldObtainable(target)) {
+        if (!worldSource(target)) {
             return Optional.empty();
         }
         return Optional.of(lootBinding(target, "elesora:world_loot"));
+    }
+
+    static boolean worldSource(ResourceLocation target) {
+        return LootSourceHolder.isWorldObtainable(target) || SourceHolder.has(target);
     }
 
     static Binding lootBinding(ResourceLocation target, String source) {
@@ -422,7 +427,7 @@ public final class BindingSolver {
         if (RecipeIndexHolder.isOutput(id) || RecipeIndexHolder.isInput(id)) {
             return false;
         }
-        if (LootSourceHolder.isWorldObtainable(id)) {
+        if (worldSource(id)) {
             return false;
         }
         return Block.byItem(BuiltInRegistries.ITEM.get(id)) == Blocks.AIR;
