@@ -50,7 +50,7 @@ public final class FoodReturnInventory {
             return;
         }
         try {
-            if (IngredientInventory.partition(total, container, 1, 1).isEmpty()) {
+            if (IngredientInventory.partitionOwned(total, container, 1, 1).empty()) {
                 return;
             }
             ItemStack returnedWithInventory = returned.copy();

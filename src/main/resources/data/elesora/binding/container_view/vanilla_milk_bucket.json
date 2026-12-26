@@ -1,0 +1,12 @@
+{
+  "id": "elesora:vanilla_milk_bucket_reference",
+  "shell": "minecraft:bucket",
+  "content": {
+    "type": "literal",
+    "name": "milk"
+  },
+  "when": {
+    "condition": "elesora:item_id",
+    "id": "minecraft:milk_bucket"
+  }
+}

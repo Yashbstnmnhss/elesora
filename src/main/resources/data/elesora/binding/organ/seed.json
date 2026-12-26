@@ -1,0 +1,15 @@
+{
+  "id": "elesora:seed",
+  "element_tag": "inert",
+  "ids": [
+    "minecraft:cocoa_beans",
+    "minecraft:pitcher_pod"
+  ],
+  "tags": [
+    "#c:seeds",
+    "#minecraft:saplings",
+    "#c:crops/cocoa_bean"
+  ],
+  "modifiers": [],
+  "environment": "elesora:temperate"
+}

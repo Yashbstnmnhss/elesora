@@ -13,11 +13,17 @@ import java.util.TreeSet;
 
 public record DomainSpec(ResourceLocation id, String relation, ResourceLocation base, List<String> members,
         List<String> parts, double resistance, JsonElement when, Set<ResourceLocation> traitDifferences,
-        Set<ResourceLocation> requiredTraits) {
+        Set<ResourceLocation> requiredTraits, boolean preserveAssembly) {
 
     public DomainSpec(ResourceLocation id, String relation, ResourceLocation base, List<String> members,
             List<String> parts, double resistance, JsonElement when) {
-        this(id, relation, base, members, parts, resistance, when, Set.of(), Set.of());
+        this(id, relation, base, members, parts, resistance, when, Set.of(), Set.of(), false);
+    }
+
+    public DomainSpec(ResourceLocation id, String relation, ResourceLocation base, List<String> members,
+            List<String> parts, double resistance, JsonElement when, Set<ResourceLocation> traitDifferences,
+            Set<ResourceLocation> requiredTraits) {
+        this(id, relation, base, members, parts, resistance, when, traitDifferences, requiredTraits, false);
     }
 
     public DomainSpec {
@@ -25,6 +31,9 @@ public record DomainSpec(ResourceLocation id, String relation, ResourceLocation 
         parts = List.copyOf(parts);
         traitDifferences = Set.copyOf(traitDifferences);
         requiredTraits = Set.copyOf(requiredTraits);
+        if (preserveAssembly && (!"exact".equalsIgnoreCase(relation) || base == null || !parts.isEmpty())) {
+            throw new IllegalArgumentException("preserve_assembly requires exact base without added parts");
+        }
     }
 
     private static Set<ResourceLocation> traitKeys(JsonElement value) {
@@ -61,7 +70,8 @@ public record DomainSpec(ResourceLocation id, String relation, ResourceLocation 
             var differences = traitKeys(object.get("trait_differences"));
             var required = traitKeys(object.get("required_traits"));
             return DataResult.success(new DomainSpec(id, relation, base, List.copyOf(members),
-                    List.copyOf(parts), resistance, object.get("when"), differences, required));
+                    List.copyOf(parts), resistance, object.get("when"), differences, required,
+                    object.has("preserve_assembly") && object.get("preserve_assembly").getAsBoolean()));
         } catch (RuntimeException error) {
             return DataResult.error(() -> "bad domain: " + error.getMessage());
         }

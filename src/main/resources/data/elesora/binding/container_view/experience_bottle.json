@@ -1,0 +1,12 @@
+{
+  "id": "elesora:experience_bottle_reference",
+  "shell": "minecraft:glass_bottle",
+  "content": {
+    "type": "literal",
+    "name": "experience"
+  },
+  "when": {
+    "condition": "elesora:item_id",
+    "id": "minecraft:experience_bottle"
+  }
+}

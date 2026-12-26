@@ -1,6 +1,7 @@
 package com.agsl.elesora.platform.network;
 
 import com.agsl.elesora.binding.BindingIdentity;
+import com.agsl.elesora.binding.query.BindingPart;
 import com.agsl.elesora.binding.trait.TraitSet;
 import com.agsl.elesora.binding.trait.TraitValue;
 import com.agsl.elesora.substance.compound.ElementCount;
@@ -36,7 +37,8 @@ class BindingSnapshotPayloadTest {
                         "Fe2", 0xA12722, "piglin", "music_disc_13", "elesora:ingot", 1, 12.5F, 0.111F,
                         1811.0F, 3134.0F, true, true,
                         List.of("head Fe2", "handle C6"),
-                        expected)));
+                        expected, List.of(new BindingPart("head", "minecraft:iron_ingot", 3, Optional.of(expected), true),
+                                new BindingPart("content", "unknown", 1, Optional.empty(), false)),"PARTIAL_CONTAINER_REFERENCE")));
 
         RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         BindingSnapshotPayload.CODEC.encode(buffer, payload);
@@ -58,6 +60,8 @@ class BindingSnapshotPayloadTest {
         assertEquals(List.of("head Fe2", "handle C6"), entry.parts());
         assertEquals(List.of(new ElementCount(3, 0, 2), new ElementCount(7, 1, 1)), entry.counts());
         assertEquals(expected, entry.identity());
+        assertEquals("PARTIAL_CONTAINER_REFERENCE",entry.materialEvidence());
+        assertEquals(payload.entries().getFirst().partIdentities(), entry.partIdentities());
         assertEquals(0, buffer.readableBytes());
         buffer.release();
         assertTrue(entry.artifact());

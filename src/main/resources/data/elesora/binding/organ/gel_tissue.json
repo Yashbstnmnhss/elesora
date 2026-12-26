@@ -1,0 +1,13 @@
+{
+  "id": "elesora:gel_tissue",
+  "element_tag": "inert",
+  "ids": [
+    "minecraft:slime_ball"
+  ],
+  "tags": [
+    "#c:slime_balls"
+  ],
+  "modifiers": [
+    "gel"
+  ]
+}

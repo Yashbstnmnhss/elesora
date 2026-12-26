@@ -6,7 +6,8 @@
     "minecraft:bone_block",
     "minecraft:bone_meal",
     "minecraft:shulker_shell",
-    "minecraft:turtle_scute"
+    "minecraft:turtle_scute",
+    "minecraft:goat_horn"
   ],
   "tags": [
     "#c:bones",

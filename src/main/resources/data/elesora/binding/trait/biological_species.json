@@ -1,0 +1,642 @@
+{
+  "id": "elesora:biological_species",
+  "kind": "symbol",
+  "operation": "equal",
+  "weight_basis": "none",
+  "recipe_types": [
+    "minecraft:smelting",
+    "minecraft:smoking",
+    "minecraft:campfire_cooking",
+    "minecraft:crafting"
+  ],
+  "assignments": [
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:beef"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:bovine"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:porkchop"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:pig"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:chicken"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:egg"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:chicken"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:mutton"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:magenta_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_blue_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:yellow_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:lime_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:gray_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:light_gray_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cyan_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:purple_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:blue_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brown_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:green_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_carpet"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_wool"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:black_carpet"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:sheep"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:rabbit"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:rabbit_hide"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:rabbit_foot"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:rabbit"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:cod"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:cod"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:salmon"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:salmon"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:tropical_fish"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:tropical_fish"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:pufferfish"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:pufferfish"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:ink_sac"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:squid"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:glow_ink_sac"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:glow_squid"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:slime_ball"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:slime"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:phantom_membrane"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:phantom"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:turtle_scute"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:turtle_egg"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:turtle"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:shulker_shell"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:shulker"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:ghast_tear"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:ghast"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:blaze_rod"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:blaze"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:breeze_rod"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:breeze"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:tube_coral"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:tube_coral_fan"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:tube_coral_block"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_tube_coral"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_tube_coral_fan"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_tube_coral_block"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:tube_coral"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brain_coral"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brain_coral_fan"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:brain_coral_block"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_brain_coral"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_brain_coral_fan"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_brain_coral_block"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:brain_coral"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:bubble_coral"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:bubble_coral_fan"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:bubble_coral_block"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_bubble_coral"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_bubble_coral_fan"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_bubble_coral_block"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:bubble_coral"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:fire_coral"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:fire_coral_fan"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:fire_coral_block"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_fire_coral"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_fire_coral_fan"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_fire_coral_block"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:fire_coral"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:horn_coral"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:horn_coral_fan"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:horn_coral_block"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_horn_coral"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_horn_coral_fan"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dead_horn_coral_block"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:horn_coral"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:goat_horn"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:goat"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:creeper_head"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:creeper"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:dragon_head"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:ender_dragon"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:player_head"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:player"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:zombie_head"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:zombie"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:skeleton_skull"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:skeleton"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:wither_skeleton_skull"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:wither_skeleton"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:piglin_head"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:piglin"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:nautilus_shell"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:nautilus"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:prismarine_shard"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:prismarine_crystals"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:guardian_family"
+      }
+    }
+  ]
+}

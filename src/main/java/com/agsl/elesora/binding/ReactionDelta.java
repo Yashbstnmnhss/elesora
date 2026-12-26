@@ -4,6 +4,7 @@ import com.agsl.elesora.binding.compile.Conservation;
 import com.agsl.elesora.binding.medium.MediumHolder;
 import com.agsl.elesora.binding.medium.RoleHolder;
 import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.resources.ResourceLocation;
@@ -18,6 +19,11 @@ public final class ReactionDelta {
     }
 
     public static List<ElementCount> apply(ElementTable table, List<ElementCount> base, ReactionSpec reaction) {
+        if (reaction.releaseContent() != null) {
+            return ContainerContentSpec.declaredComposition(table, reaction.releaseContent())
+                    .flatMap(release -> ContainerContentSpec.subtract(base,
+                            ContainerContentSpec.scale(release, reaction.releaseUnits()))).orElse(List.of());
+        }
         Map<ElementVariantKey, Integer> counts = new TreeMap<>();
         for (ElementCount count : base) {
             counts.merge(ElementVariantKey.of(count), count.count(), Integer::sum);

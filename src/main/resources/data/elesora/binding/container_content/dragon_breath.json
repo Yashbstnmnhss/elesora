@@ -1,0 +1,11 @@
+{
+  "id": "elesora:content/dragon_breath",
+  "phase": "GAS",
+  "profile": {
+    "cohesion": 1.0,
+    "affinity": 5.5,
+    "energy": 6.0,
+    "reactivity": 6.0,
+    "valence": 1.0
+  }
+}

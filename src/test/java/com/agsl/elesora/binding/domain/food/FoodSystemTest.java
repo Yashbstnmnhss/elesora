@@ -132,7 +132,8 @@ class FoodSystemTest {
                 List.of(new RecipeGraph.Slot(List.of(raw))), false, null);
         RecipeGraph.Edge crafting = new RecipeGraph.Edge(food, "minecraft:crafting_shaped", 1,
                 List.of(new RecipeGraph.Slot(List.of(raw))), false, null);
-        FoodSystem.Cooking cooking = FoodSystem.cooking(List.of(crafting, smelting));
+        FoodSystem.Cooking cooking = FoodSystem.cooking(List.of(smelting));
+        assertNull(FoodSystem.cooking(List.of(crafting, smelting)));
         assertEquals(Primitive.Kind.STATE, cooking.kind());
         assertNotEquals(Primitive.Kind.VARIANT, cooking.kind());
         assertEquals(raw, cooking.base());

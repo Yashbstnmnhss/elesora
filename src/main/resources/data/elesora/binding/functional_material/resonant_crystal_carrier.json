@@ -1,0 +1,18 @@
+{
+  "id": "elesora:resonant_crystal_carrier",
+  "members": [
+    "minecraft:echo_shard"
+  ],
+  "targets": {
+    "cohesion": 0.83,
+    "energy": 0.69,
+    "reactivity": 0.37
+  },
+  "min": {
+    "cohesion": 0.42
+  },
+  "max": {
+    "reactivity": 0.85
+  },
+  "elements_max": 3
+}

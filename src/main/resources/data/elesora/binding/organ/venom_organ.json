@@ -1,0 +1,11 @@
+{
+  "id": "elesora:venom_organ",
+  "element_tag": "toxic",
+  "ids": [
+    "minecraft:spider_eye"
+  ],
+  "tags": [],
+  "modifiers": [
+    "toxic"
+  ]
+}

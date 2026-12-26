@@ -5,9 +5,24 @@ import com.mojang.serialization.DataResult;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Set;
+import java.util.TreeSet;
 
 public record ContainerViewSpec(ResourceLocation id, ResourceLocation shell, String reader,
-                                String name, JsonElement predicate, boolean fluidCarrier) {
+                                String name, JsonElement predicate, boolean fluidCarrier, List<ResourceLocation> additives, Set<ResourceLocation> contentOnlyAdditives, int portions) {
+    public ContainerViewSpec(ResourceLocation id, ResourceLocation shell, String reader,
+                             String name, JsonElement predicate, boolean fluidCarrier) {
+        this(id, shell, reader, name, predicate, fluidCarrier, List.of(), Set.of(), 1);
+    }
+
+    public ContainerViewSpec {
+        additives = List.copyOf(additives);
+        contentOnlyAdditives = Set.copyOf(contentOnlyAdditives);
+        if (portions < 1 || portions > 64 || !additives.containsAll(contentOnlyAdditives)) {
+            throw new IllegalArgumentException("content-only additive not declared");
+        }
+    }
     public static DataResult<ContainerViewSpec> decode(JsonElement element) {
         try {
             var object = element.getAsJsonObject();
@@ -28,7 +43,20 @@ public record ContainerViewSpec(ResourceLocation id, ResourceLocation shell, Str
                 name = value.has("name") ? value.get("name").getAsString() : null;
             }
             boolean fluidCarrier = object.has("fluid_carrier") && object.get("fluid_carrier").getAsBoolean();
-            return DataResult.success(new ContainerViewSpec(id, shell, reader, name, when, fluidCarrier));
+            var additives = new ArrayList<ResourceLocation>();
+            if (object.has("additives")) {
+                for (var value : object.getAsJsonArray("additives")) {
+                    additives.add(ResourceLocation.parse(value.getAsString()));
+                }
+            }
+            var contentOnly = new TreeSet<ResourceLocation>();
+            if (object.has("content_only_additives")) {
+                for (var value : object.getAsJsonArray("content_only_additives")) {
+                    contentOnly.add(ResourceLocation.parse(value.getAsString()));
+                }
+            }
+            int portions = object.has("portions") ? object.get("portions").getAsInt() : 1;
+            return DataResult.success(new ContainerViewSpec(id, shell, reader, name, when, fluidCarrier, additives, contentOnly, portions));
         } catch (RuntimeException error) {
             return DataResult.error(() -> "bad container view: " + error.getMessage());
         }

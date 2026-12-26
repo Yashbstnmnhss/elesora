@@ -43,7 +43,7 @@ public final class CraftingComposition {
             return;
         }
         ResourceLocation outputId = BuiltInRegistries.ITEM.getKey(result.getItem());
-        if (BindingSolver.ignored(outputId)) {
+        if (BindingSolver.ignored(outputId) || RecipeGraph.replicas().containsKey(outputId)) {
             return;
         }
         if (attachFinish(event.getInventory(), result)) {

@@ -1,5 +1,25 @@
 {
   "id": "elesora:structure_amethyst",
-  "when": { "condition": "elesora:item_id", "id": "minecraft:amethyst_shard" },
+  "when": {
+    "condition": "minecraft:any_of",
+    "terms": [
+      {
+        "condition": "elesora:item_id",
+        "id": "minecraft:amethyst_shard"
+      },
+      {
+        "condition": "elesora:item_id",
+        "id": "minecraft:small_amethyst_bud"
+      },
+      {
+        "condition": "elesora:item_id",
+        "id": "minecraft:medium_amethyst_bud"
+      },
+      {
+        "condition": "elesora:item_id",
+        "id": "minecraft:large_amethyst_bud"
+      }
+    ]
+  },
   "structure": "SINGLE_CRYSTAL"
 }

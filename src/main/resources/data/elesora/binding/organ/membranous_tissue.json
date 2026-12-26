@@ -1,0 +1,12 @@
+{
+  "id": "elesora:membranous_tissue",
+  "element_tag": "insulating",
+  "ids": [
+    "minecraft:phantom_membrane",
+    "minecraft:elytra"
+  ],
+  "tags": [],
+  "modifiers": [
+    "membrane"
+  ]
+}

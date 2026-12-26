@@ -1,0 +1,199 @@
+{
+  "id": "elesora:template_pattern",
+  "kind": "symbol",
+  "operation": "equal",
+  "weight_basis": "none",
+  "recipe_types": [],
+  "assignments": [
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:bolt_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:bolt_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:coast_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:coast_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:dune_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:dune_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:eye_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:eye_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:flow_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:flow_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:host_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:host_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:netherite_upgrade_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:netherite_upgrade"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:raiser_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:raiser_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:rib_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:rib_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:sentry_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:sentry_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:shaper_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:shaper_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:silence_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:silence_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:snout_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:snout_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:spire_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:spire_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:tide_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:tide_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:vex_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:vex_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:ward_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:ward_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:wayfinder_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:wayfinder_armor_trim"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:wild_armor_trim_smithing_template"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:wild_armor_trim"
+      }
+    }
+  ]
+}

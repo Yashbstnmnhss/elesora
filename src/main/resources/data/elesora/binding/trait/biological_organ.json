@@ -1,0 +1,13 @@
+{
+  "id": "elesora:biological_organ",
+  "kind": "symbol",
+  "operation": "equal",
+  "weight_basis": "none",
+  "recipe_types": [
+    "minecraft:smelting",
+    "minecraft:smoking",
+    "minecraft:campfire_cooking",
+    "minecraft:crafting"
+  ],
+  "assignments": []
+}

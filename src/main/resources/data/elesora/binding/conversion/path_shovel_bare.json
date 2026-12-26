@@ -1,0 +1,10 @@
+{
+  "id": "elesora:path_shovel_bare",
+  "from": [
+    "minecraft:dirt"
+  ],
+  "to": "minecraft:dirt_path",
+  "method": "shovel",
+  "kind": "physical",
+  "unit_preserving": true
+}

@@ -3,7 +3,8 @@
   "element_tag": "hard",
   "ids": [
     "minecraft:leather",
-    "minecraft:rabbit_hide"
+    "minecraft:rabbit_hide",
+    "minecraft:rabbit_foot"
   ],
   "tags": [
     "#c:leathers"

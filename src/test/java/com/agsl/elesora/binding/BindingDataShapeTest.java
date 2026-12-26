@@ -45,7 +45,9 @@ class BindingDataShapeTest {
         assertTrue(Files.isRegularFile(ROOT.resolve("conversion/convert_copper_exposed.json")));
         assertTrue(Files.isRegularFile(ROOT.resolve("conversion/wax_oxidized_copper.json")));
         assertTrue(Files.isRegularFile(ROOT.resolve("reaction/hydrate_white_concrete.json")));
-        assertTrue(Files.isRegularFile(ROOT.resolve("reaction/infest_deepslate.json")));
+        assertFalse(Files.exists(ROOT.resolve("reaction/infest_deepslate.json")));
+        assertTrue(Files.isRegularFile(ROOT.resolve("domain/infested_deepslate.json")));
+        assertTrue(Files.isRegularFile(ROOT.resolve("trait/carried_entity.json")));
         assertFalse(Files.exists(ROOT.resolve("conversion/copper_oxidation.json")));
         assertFalse(Files.exists(ROOT.resolve("conversion/copper_scrape.json")));
         assertFalse(Files.exists(ROOT.resolve("conversion/copper_wax.json")));

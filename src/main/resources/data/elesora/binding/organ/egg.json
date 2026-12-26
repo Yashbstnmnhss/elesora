@@ -1,0 +1,11 @@
+{
+  "id": "elesora:egg",
+  "element_tag": "inert",
+  "ids": [
+    "minecraft:egg",
+    "minecraft:turtle_egg",
+    "minecraft:sniffer_egg"
+  ],
+  "tags": [],
+  "modifiers": []
+}

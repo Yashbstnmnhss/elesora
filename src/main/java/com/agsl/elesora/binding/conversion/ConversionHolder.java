@@ -1,6 +1,7 @@
 package com.agsl.elesora.binding.conversion;
 
 import java.util.List;
+import net.minecraft.resources.ResourceLocation;
 
 public final class ConversionHolder {
     private static volatile List<ConversionSpec> conversions = List.of();
@@ -14,6 +15,13 @@ public final class ConversionHolder {
 
     public static List<ConversionSpec> all() {
         return conversions;
+    }
+
+    public static boolean preservesUnit(ResourceLocation source, ResourceLocation target) {
+        return conversions.stream().filter(ConversionSpec::unitPreserving)
+                .flatMap(spec -> spec.pairs().stream())
+                .anyMatch(pair -> !pair.from().tag() && !pair.to().tag()
+                        && pair.from().location().equals(source) && pair.to().location().equals(target));
     }
 
     public static int size() {

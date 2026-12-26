@@ -1,6 +1,7 @@
 package com.agsl.elesora.binding.query;
 
 import com.agsl.elesora.binding.BindingIdentity;
+import com.agsl.elesora.binding.BundleComponentStore;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.compound.SpeciesIdentity;
 
@@ -89,6 +90,7 @@ public final class CompositionStore {
 
     public static void clear() {
         COMPOSITIONS.clear();
+        BundleComponentStore.clear();
         REVISION.incrementAndGet();
     }
 }

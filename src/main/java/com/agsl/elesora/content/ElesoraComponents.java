@@ -4,6 +4,7 @@ import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.CompositionData;
 import com.agsl.elesora.binding.FinishAssembly;
 import com.agsl.elesora.binding.IngredientInventory;
+import com.agsl.elesora.binding.CraftingWitness;
 import com.agsl.elesora.materialize.form.FormStructure;
 import com.agsl.elesora.materialize.form.HeatData;
 import com.agsl.elesora.materialize.liquid.ContentCell;
@@ -39,6 +40,17 @@ public final class ElesoraComponents {
             COMPONENTS.registerComponentType("ingredient_inventory", builder -> builder
                     .persistent(IngredientInventory.CODEC)
                     .networkSynchronized(IngredientInventory.STREAM_CODEC));
+
+    /** One actually consumed but quantitatively uncalibrated surface input per item. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<net.minecraft.resources.ResourceLocation>> OWNED_COATING =
+            COMPONENTS.registerComponentType("owned_coating", builder -> builder
+                    .persistent(net.minecraft.resources.ResourceLocation.CODEC)
+                    .networkSynchronized(net.minecraft.resources.ResourceLocation.STREAM_CODEC));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CraftingWitness>> CRAFTING_WITNESS =
+            COMPONENTS.registerComponentType("crafting_witness", builder -> builder
+                    .persistent(CraftingWitness.CODEC)
+                    .networkSynchronized(CraftingWitness.STREAM_CODEC));
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<HeatData>> HEAT =
             COMPONENTS.registerComponentType("heat", builder -> builder

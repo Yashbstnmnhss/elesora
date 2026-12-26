@@ -1,0 +1,15 @@
+{
+  "id": "elesora:filled_map",
+  "relation": "exact",
+  "base": "minecraft:map",
+  "members": [
+    "minecraft:filled_map"
+  ],
+  "trait_differences": [
+    "elesora:map_state"
+  ],
+  "required_traits": [
+    "elesora:map_state"
+  ],
+  "preserve_assembly": true
+}

@@ -1,0 +1,19 @@
+{
+  "id": "elesora:tipped_arrow",
+  "shell": "minecraft:arrow",
+  "content": {
+    "type": "potion"
+  },
+  "when": {
+    "condition": "elesora:item_id",
+    "id": "minecraft:tipped_arrow"
+  },
+  "additives": [
+    "minecraft:gunpowder",
+    "minecraft:dragon_breath"
+  ],
+  "content_only_additives": [
+    "minecraft:dragon_breath"
+  ],
+  "portions": 8
+}

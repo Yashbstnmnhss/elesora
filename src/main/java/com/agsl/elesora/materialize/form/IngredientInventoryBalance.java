@@ -1,6 +1,7 @@
 package com.agsl.elesora.materialize.form;
 
 import com.agsl.elesora.binding.IngredientInventory;
+import com.agsl.elesora.binding.BindingIdentity;
 import com.agsl.elesora.binding.compile.IngredientAllocation.Amount;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.substance.compound.SpeciesIdentity;
@@ -19,7 +20,7 @@ public final class IngredientInventoryBalance {
         BALANCED, MISMATCH, UNKNOWN
     }
 
-    private record Key(ResourceLocation source, SpeciesIdentity identity) {
+    private record Key(ResourceLocation source, BindingIdentity identity) {
     }
 
     private IngredientInventoryBalance() {
@@ -63,11 +64,17 @@ public final class IngredientInventoryBalance {
             }
             for (var part : inventory.parts()) {
                 for (var entry : part.entries()) {
-                    totals.merge(new Key(part.source(), entry.identity()), entry.amount().multiply(stack.getCount()),
+                    totals.merge(new Key(part.source(), entry.bindingIdentity()), entry.amount().multiply(stack.getCount()),
                             Amount::add);
                     if (totals.size() > MAX_KEYS) {
                         return null;
                     }
+                }
+            }
+            for (var pool : inventory.pools()) {
+                totals.merge(new Key(pool.source(), null), pool.mass().multiply(stack.getCount()), Amount::add);
+                if (totals.size() > MAX_KEYS) {
+                    return null;
                 }
             }
         }

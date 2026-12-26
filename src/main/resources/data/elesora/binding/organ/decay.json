@@ -1,0 +1,11 @@
+{
+  "id": "elesora:decay",
+  "element_tag": "volatile",
+  "ids": [
+    "minecraft:rotten_flesh"
+  ],
+  "tags": [],
+  "modifiers": [
+    "toxic"
+  ]
+}

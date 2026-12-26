@@ -1,0 +1,9 @@
+{
+  "id": "elesora:map_assembly",
+  "kind": "COMPOSITE",
+  "priority": 60,
+  "when": {
+    "condition": "elesora:item_id",
+    "id": "minecraft:filled_map"
+  }
+}

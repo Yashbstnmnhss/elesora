@@ -1,5 +1,8 @@
 package com.agsl.elesora.binding.view;
 
+import com.agsl.elesora.binding.Bundle;
+import com.agsl.elesora.binding.BundleHolder;
+import com.agsl.elesora.binding.SubstanceGroups;
 import com.agsl.elesora.binding.MaterialClasses;
 import com.agsl.elesora.binding.MaterialClassesHolder;
 import com.agsl.elesora.binding.MineralHolder;
@@ -27,8 +30,12 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.util.RandomSource;
 
 import java.util.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.io.IOException;
 
 public final class OreView {
     private static final int SAMPLES = 16;
@@ -45,7 +52,7 @@ public final class OreView {
     }
 
     private static List<OreCand> candidates(MinecraftServer server, List<String> rejections) {
-        List<OreCand> results = new ArrayList<>();
+        Map<ResourceLocation, Set<ResourceLocation>> results = new TreeMap<>();
         Set<ResourceLocation> smeltsToMineral = smeltsToMineral(server);
         for (var holder : server.getRecipeManager().getRecipes()) {
             if (!(holder.value() instanceof AbstractCookingRecipe recipe)) {
@@ -63,20 +70,29 @@ public final class OreView {
             if (stacks.length == 0) {
                 continue;
             }
-            Item input = stacks[0].getItem();
-            ResourceLocation inputId = BuiltInRegistries.ITEM.getKey(input);
             ResourceLocation outputId = BuiltInRegistries.ITEM.getKey(result.getItem());
-            String reason = rejection(input, outputId, smeltsToMineral);
-            if (reason != null) {
-                if (rejections.size() < 40) {
-                    rejections.add(inputId.getPath() + "->" + outputId.getPath() + " " + reason);
+            for (var stack : stacks) {
+                Item input = stack.getItem();
+                ResourceLocation inputId = BuiltInRegistries.ITEM.getKey(input);
+                String reason = rejection(input, outputId, smeltsToMineral);
+                if (reason != null) {
+                    if (rejections.size() < 40) {
+                        rejections.add(inputId.getPath() + "->" + outputId.getPath() + " " + reason);
+                    }
+                    continue;
                 }
-                continue;
+                results.computeIfAbsent(inputId, key -> new TreeSet<>()).add(outputId);
             }
-
-            results.add(new OreCand(inputId, outputId));
         }
-        return results;
+        List<OreCand> agreed = new ArrayList<>();
+        for (var entry : results.entrySet()) {
+            if (entry.getValue().size() == 1) {
+                agreed.add(new OreCand(entry.getKey(), entry.getValue().iterator().next()));
+            } else if (rejections.size() < 40) {
+                rejections.add(entry.getKey() + " incompatible mineral outputs " + entry.getValue());
+            }
+        }
+        return List.copyOf(agreed);
     }
 
     public static Set<ResourceLocation> oreIds(MinecraftServer server) {
@@ -106,39 +122,118 @@ public final class OreView {
             double massShare = Math.min(0.95, drop.mass() / oreMass);
             double grade = atomShare > 0.0 ? 0.5 * atomShare + 0.5 * massShare : massShare;
             specs.putIfAbsent(inputId, new OreSpec(inputId, outputId,
-                    Math.max(0.02, Math.min(0.98, grade)), drop.count()));
+                    Math.max(0.02, Math.min(0.98, grade)), drop.count(), drop.item()));
         }
         return Map.copyOf(specs);
+    }
+
+    public record FrozenObservation(ResourceLocation ore, ResourceLocation refined, ResourceLocation drop,
+                                    double expectedDropCount, OptionalDouble modeledDropMassRatio,
+                                    Optional<String> deposit, OptionalDouble frozenGrade, String status) {}
+
+    public static List<FrozenObservation> frozenObservations(MinecraftServer server) {
+        var rows = new ArrayList<FrozenObservation>();
+        for (var cand : candidates(server, new ArrayList<>())) {
+            var drop = expectedDrop(server, cand.ore());
+            var bundle = BundleHolder.bundleOf(cand.ore());
+            String refined = SubstanceGroups.canonical(cand.mineral()).toString();
+            String deposit = drop.item() == null || drop.item().equals(cand.ore()) ? refined
+                    : SubstanceGroups.canonical(drop.item()).toString();
+            var grade = drop.count() > 0 && drop.item() != null ? frozenGrade(bundle, deposit) : OptionalDouble.empty();
+            if (grade.isEmpty() && !deposit.equals(refined) && drop.count() > 0 && drop.item() != null) {
+                var refinedGrade = frozenGrade(bundle, refined);
+                if (refinedGrade.isPresent()) {
+                    deposit = refined;
+                    grade = refinedGrade;
+                }
+            }
+            double oreMass = BindingSolver.resolve(cand.ore()).mass();
+            double ratio = oreMass > 0 && drop.count() > 0 ? drop.mass() / oreMass : Double.NaN;
+            var massRatio = Double.isFinite(ratio) && ratio > 0 ? OptionalDouble.of(ratio) : OptionalDouble.empty();
+            String status = grade.isEmpty() ? "UNVERIFIED_FROZEN_DEPOSIT"
+                    : !deposit.equals(refined) ? "FROZEN_RAW_DEPOSIT" : "FROZEN_REFINED_REFERENCE";
+            rows.add(new FrozenObservation(cand.ore(), cand.mineral(), drop.item(), drop.count(), massRatio,
+                    grade.isPresent() ? Optional.of(deposit) : Optional.empty(), grade, status));
+        }
+        return List.copyOf(rows);
+    }
+
+    static OptionalDouble frozenGrade(Bundle bundle, String deposit) {
+        if (bundle == null || bundle.single() || deposit == null || !bundle.fractions().containsKey(deposit)) {
+            return OptionalDouble.empty();
+        }
+        double fraction = bundle.fractionOf(deposit);
+        double total = bundle.fractions().values().stream().mapToDouble(Double::doubleValue).sum();
+        return Double.isFinite(fraction) && fraction > 0 && fraction < 1
+                && bundle.fractions().values().stream().allMatch(value -> Double.isFinite(value) && value > 0)
+                && Math.abs(total - 1.0) < 1.0e-9 ? OptionalDouble.of(fraction) : OptionalDouble.empty();
+    }
+
+    public static Map<ResourceLocation, OreSpec> collectFrozen(MinecraftServer server) {
+        var result = new TreeMap<ResourceLocation, OreSpec>();
+        for (var row : frozenObservations(server)) {
+            if (row.frozenGrade().isPresent()) {
+                result.put(row.ore(), new OreSpec(row.ore(), row.refined(), row.frozenGrade().getAsDouble(),
+                        row.expectedDropCount(), row.drop()));
+            }
+        }
+        return Collections.unmodifiableMap(result);
+    }
+
+    public static void writeFrozenObservations(MinecraftServer server, Path directory) throws IOException {
+        var rows = new ArrayList<String>();
+        rows.add("ore\trefined\tdrop\tstatus\tdeposit_component\tfrozen_bundle_fraction\tmodel_drop_count\tmodel_drop_mass_ratio");
+        for (var row : frozenObservations(server)) {
+            rows.add(String.join("\t", row.ore().toString(), row.refined().toString(),
+                    row.drop() == null ? "" : row.drop().toString(), row.status(), row.deposit().orElse(""),
+                    row.frozenGrade().isPresent() ? Double.toString(row.frozenGrade().getAsDouble()) : "",
+                    Double.toString(row.expectedDropCount()),
+                    row.modeledDropMassRatio().isPresent() ? Double.toString(row.modeledDropMassRatio().getAsDouble()) : ""));
+        }
+        Files.write(directory.resolve("bind_ore_reference.tsv"), rows);
     }
 
     private static Drop expectedDrop(MinecraftServer server, ResourceLocation oreId) {
         ServerLevel level = server.getLevel(ServerLevel.OVERWORLD);
         if (level == null) {
-            return new Drop(0.0, 0.0);
+            return new Drop(0.0, 0.0, null);
         }
         ResourceLocation tableId = ResourceLocation.fromNamespaceAndPath(oreId.getNamespace(),
                 "blocks/" + oreId.getPath());
         LootTable table = server.reloadableRegistries()
                 .getLootTable(ResourceKey.create(Registries.LOOT_TABLE, tableId));
         if (table == LootTable.EMPTY) {
-            return new Drop(0.0, 0.0);
+            return new Drop(0.0, 0.0, null);
         }
         LootParams params = new LootParams.Builder(level)
-                .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(level.getSharedSpawnPos()))
+                .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
                 .withParameter(LootContextParams.TOOL, ItemStack.EMPTY)
                 .withParameter(LootContextParams.BLOCK_STATE,
                         Block.byItem(BuiltInRegistries.ITEM.get(oreId)).defaultBlockState())
                 .create(LootContextParamSets.BLOCK);
         double mass = 0.0;
         double count = 0.0;
+        var items = new TreeSet<ResourceLocation>();
+        var random = RandomSource.create(sampleSeed(level.getSeed(), oreId));
         for (int i = 0; i < SAMPLES; i++) {
-            for (ItemStack drop : table.getRandomItems(params)) {
+            for (ItemStack drop : table.getRandomItems(params, random)) {
+                if (!drop.isEmpty()) {
+                    items.add(BuiltInRegistries.ITEM.getKey(drop.getItem()));
+                }
                 mass += BindingSolver.resolve(BuiltInRegistries.ITEM.getKey(drop.getItem())).mass()
                         * drop.getCount();
                 count += drop.getCount();
             }
         }
-        return new Drop(mass / SAMPLES, count / SAMPLES);
+        return new Drop(mass / SAMPLES, count / SAMPLES, items.size() == 1 ? items.iterator().next() : null);
+    }
+
+    public static long sampleSeed(long worldSeed, ResourceLocation ore) {
+        long seed = 0xcbf29ce484222325L ^ worldSeed;
+        for (byte value : ore.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)) {
+            seed = (seed ^ (value & 0xffL)) * 0x100000001b3L;
+        }
+        return seed;
     }
 
     private static Set<ResourceLocation> smeltsToMineral(MinecraftServer server) {
@@ -324,9 +419,12 @@ public final class OreView {
     }
 
     public record OreSpec(ResourceLocation ore, ResourceLocation mineral, double grade,
-            double dropCount) {
+            double dropCount, ResourceLocation drop) {
+        public OreSpec(ResourceLocation ore, ResourceLocation mineral, double grade, double dropCount) {
+            this(ore, mineral, grade, dropCount, null);
+        }
     }
 
-    private record Drop(double mass, double count) {
+    private record Drop(double mass, double count, ResourceLocation item) {
     }
 }

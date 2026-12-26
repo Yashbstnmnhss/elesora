@@ -223,8 +223,8 @@ class H1WbSnapshotStabilityTest {
         assertEquals(first, second, "current snapshot must round-trip byte-for-byte");
         assertEquals(semanticText(first), semanticText(second));
         assertEquals(trackedPresent(first), trackedPresent(second));
-        assertEquals(31, first.getInt("schema"));
-        assertEquals(31, restored.schema());
+        assertEquals(32, first.getInt("schema"));
+        assertEquals(32, restored.schema());
         assertEquals(SEED, restored.seed());
         assertEquals(combined, restored.fingerprint());
         assertEquals(identity, restored.identityFingerprint());

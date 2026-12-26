@@ -1,10 +1,14 @@
 package com.agsl.elesora.binding;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SmithingTemplateItem;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -20,17 +24,27 @@ public final class RecipeGraph {
     private static final Map<ResourceLocation, Boolean> MULTI_KIND = new ConcurrentHashMap<>();
     private static volatile Map<ResourceLocation, List<Edge>> edges = Map.of();
     private static volatile Set<ResourceLocation> sources = Set.of();
+    private static volatile List<DynamicRecipe> dynamic = List.of();
+    private static volatile Map<ResourceLocation, Replica> replicas = Map.of();
 
     private RecipeGraph() {
     }
 
     public static void build(MinecraftServer server) {
         Map<ResourceLocation, List<Edge>> collected = new TreeMap<>();
+        var deferred = new ArrayList<DynamicRecipe>();
+        var copyCandidates = new TreeMap<ResourceLocation,List<Replica>>();
         List<RecipeHolder<?>> ordered = new ArrayList<>(server.getRecipeManager().getRecipes());
         ordered.sort(Comparator.comparing(holder -> holder.id().toString()));
         for (var holder : ordered) {
             Recipe<?> recipe = holder.value();
-            ItemStack result = recipe.getResultItem(server.registryAccess());
+            if (recipe.isSpecial()) {
+                ItemStack advertised = recipe.getResultItem(server.registryAccess());
+                deferred.add(new DynamicRecipe(holder.id(), BuiltInRegistries.RECIPE_SERIALIZER.getKey(recipe.getSerializer()),
+                        advertised.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(advertised.getItem())));
+                continue;
+            }
+            ItemStack result = staticResult(recipe, server.registryAccess());
             if (result.isEmpty()) {
                 continue;
             }
@@ -81,6 +95,13 @@ public final class RecipeGraph {
                     slots.add(new Slot(List.copyOf(ids)));
                 }
             }
+            if (selfReferential && result.getItem() instanceof SmithingTemplateItem
+                    && (recipe.getClass() == ShapedRecipe.class || recipe.getClass() == ShapelessRecipe.class)
+                    && !slots.isEmpty() && slots.stream().flatMap(slot -> slot.candidates().stream())
+                    .noneMatch(id -> BuiltInRegistries.ITEM.get(id).hasCraftingRemainingItem())) {
+                replica(holder.id(),output,result.getCount(),slots).ifPresent(copy ->
+                        copyCandidates.computeIfAbsent(output,key->new ArrayList<>()).add(copy));
+            }
             if (slots.isEmpty() || selfReferential) {
                 continue;
             }
@@ -101,9 +122,56 @@ public final class RecipeGraph {
             }
         }
         edges = Collections.unmodifiableMap(new LinkedHashMap<>(frozen));
+        dynamic = List.copyOf(deferred);
+        var accepted = new TreeMap<ResourceLocation,Replica>();
+        copyCandidates.forEach((id,candidates) -> {
+            if (candidates.size()==1) accepted.put(id,candidates.getFirst());
+        });
+        replicas = Collections.unmodifiableMap(accepted);
         sources = Collections.unmodifiableSet(new LinkedHashSet<>(used));
         MULTI_KIND.clear();
         SubstanceGroups.clear();
+    }
+
+    public static ItemStack staticResult(Recipe<?> recipe, HolderLookup.Provider access) {
+        return staticEvidence(recipe.isSpecial(), () -> recipe.getResultItem(access)).orElse(ItemStack.EMPTY);
+    }
+
+    static <T> Optional<T> staticEvidence(boolean dynamic, java.util.function.Supplier<T> advertised) {
+        return dynamic ? Optional.empty() : Optional.ofNullable(advertised.get());
+    }
+
+    public record Replica(ResourceLocation recipe, ResourceLocation target, List<Slot> netSlots) {
+        public Replica {
+            netSlots = List.copyOf(netSlots);
+        }
+        public List<ResourceLocation> netInputs() {
+            return netSlots.stream().filter(slot -> slot.candidates().size()==1)
+                    .map(slot -> slot.candidates().getFirst()).sorted().toList();
+        }
+        public boolean exactInputs() {
+            return netSlots.stream().allMatch(slot -> slot.candidates().size()==1);
+        }
+    }
+
+    static Optional<Replica> replica(ResourceLocation recipe, ResourceLocation target, int count, List<Slot> slots) {
+        if (recipe == null || target == null || count != 2 || slots == null || slots.size() < 2
+                || slots.size() > 9 || slots.stream().anyMatch(slot -> slot.candidates().isEmpty()
+                || slot.candidates().size()>MAX_CANDIDATES)) return Optional.empty();
+        var originals=slots.stream().filter(slot -> slot.candidates().contains(target)).toList();
+        if (originals.size()!=1 || originals.getFirst().candidates().size()!=1) return Optional.empty();
+        var net = slots.stream().filter(slot -> !slot.candidates().contains(target))
+                .map(slot -> new Slot(slot.candidates().stream().distinct().sorted().toList()))
+                .sorted(Comparator.comparing(slot -> slot.candidates().toString())).toList();
+        return net.isEmpty() ? Optional.empty() : Optional.of(new Replica(recipe,target,net));
+    }
+
+    public static Map<ResourceLocation,Replica> replicas() { return replicas; }
+
+    public record DynamicRecipe(ResourceLocation id, ResourceLocation serializer, ResourceLocation advertised) {}
+
+    public static List<DynamicRecipe> dynamicRecipes() {
+        return dynamic;
     }
 
     public static Map<ResourceLocation, ResourceLocation> reversiblePacking() {
@@ -193,6 +261,11 @@ public final class RecipeGraph {
                     }
                 }
             }
+        }
+        for (var recipe : dynamic) {
+            hash = hash * 31L + recipe.id().toString().hashCode();
+            hash = hash * 31L + (recipe.serializer() == null ? 0 : recipe.serializer().toString().hashCode());
+            hash = hash * 31L + (recipe.advertised() == null ? 0 : recipe.advertised().toString().hashCode());
         }
         return hash;
     }

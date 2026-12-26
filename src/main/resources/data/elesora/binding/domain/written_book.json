@@ -1,0 +1,15 @@
+{
+  "id": "elesora:written_book",
+  "relation": "exact",
+  "base": "minecraft:writable_book",
+  "members": [
+    "minecraft:written_book"
+  ],
+  "trait_differences": [
+    "elesora:book_form"
+  ],
+  "required_traits": [
+    "elesora:book_form"
+  ],
+  "preserve_assembly": true
+}

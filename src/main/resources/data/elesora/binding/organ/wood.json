@@ -1,0 +1,16 @@
+{
+  "id": "elesora:wood",
+  "element_tag": "hard",
+  "ids": [
+    "minecraft:bamboo_block",
+    "minecraft:stripped_bamboo_block"
+  ],
+  "tags": [
+    "#minecraft:logs_that_burn"
+  ],
+  "modifiers": [],
+  "environment": "elesora:temperate",
+  "labile_roles": {
+    "elesora:solvent": 1
+  }
+}

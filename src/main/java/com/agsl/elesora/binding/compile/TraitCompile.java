@@ -2,6 +2,7 @@ package com.agsl.elesora.binding.compile;
 
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.BindingIdentity;
+import com.agsl.elesora.binding.AlloyHolder;
 import com.agsl.elesora.binding.RecipeGraph;
 import com.agsl.elesora.binding.SubstanceGroups;
 import com.agsl.elesora.binding.domain.Domains;
@@ -79,7 +80,10 @@ public final class TraitCompile {
                 && (domain == null || !physical.equals(domain.base()))) {
             sources.add(new TraitPropagation.Source(inputs.getOrDefault(physical, TraitSet.EMPTY), Set.of(), Set.of()));
         }
-        var recipe = TraitPropagation.recipe(id, RecipeGraph.edgesOf(id), inputs, rules);
+        var alloy = AlloyHolder.byResult(id);
+        var recipe = alloy == null ? TraitPropagation.recipe(id, RecipeGraph.edgesOf(id), inputs, rules)
+                : alloy.bundle().mixTraits(TraitRuleSpec.WeightBasis.COUNT,
+                        name -> inputs.get(ResourceLocation.tryParse(name)), rules);
         return TraitPropagation.reconcile(inputs.getOrDefault(id, TraitSet.EMPTY), sources, recipe);
     }
 

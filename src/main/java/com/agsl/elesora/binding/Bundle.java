@@ -1,9 +1,16 @@
 package com.agsl.elesora.binding;
 
+import com.agsl.elesora.binding.trait.TraitMath;
+import com.agsl.elesora.binding.trait.TraitRuleSpec;
+import com.agsl.elesora.binding.trait.TraitSet;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Function;
 
 public record Bundle(Map<String, Double> fractions) {
     public static final Bundle EMPTY = new Bundle(Map.of());
@@ -58,6 +65,26 @@ public record Bundle(Map<String, Double> fractions) {
             total += entry.getValue() * unitMass.getOrDefault(entry.getKey(), 0.0);
         }
         return total;
+    }
+
+    public TraitMath.Result mixTraits(TraitRuleSpec.WeightBasis fractionBasis,
+                                      Function<String, TraitSet> resolve,
+                                      Map<ResourceLocation, TraitRuleSpec> rules) {
+        var inputs = new ArrayList<TraitMath.Component>();
+        for (var entry : new TreeMap<>(fractions).entrySet()) {
+            double amount = entry.getValue();
+            if (!Double.isFinite(amount) || amount < 0.0) {
+                throw new IllegalArgumentException("Invalid mixture fraction");
+            }
+            if (amount == 0.0) {
+                continue;
+            }
+            var traits = resolve.apply(entry.getKey());
+            var amounts = fractionBasis == TraitRuleSpec.WeightBasis.NONE
+                    ? Map.<TraitRuleSpec.WeightBasis, Double>of() : Map.of(fractionBasis, amount);
+            inputs.add(new TraitMath.Component(traits == null ? TraitSet.EMPTY : traits, amounts));
+        }
+        return TraitMath.mixByBasis(inputs, rules);
     }
 
     public boolean single() {

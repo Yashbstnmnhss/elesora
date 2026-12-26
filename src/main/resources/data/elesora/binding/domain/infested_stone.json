@@ -1,0 +1,14 @@
+{
+  "id": "elesora:infested_stone",
+  "relation": "exact",
+  "base": "minecraft:stone",
+  "members": [
+    "minecraft:infested_stone"
+  ],
+  "trait_differences": [
+    "elesora:carried_entity"
+  ],
+  "required_traits": [
+    "elesora:carried_entity"
+  ]
+}

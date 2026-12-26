@@ -1,0 +1,12 @@
+{
+  "id": "elesora:honey_bottle",
+  "shell": "minecraft:glass_bottle",
+  "content": {
+    "type": "literal",
+    "name": "honey"
+  },
+  "when": {
+    "condition": "elesora:item_id",
+    "id": "minecraft:honey_bottle"
+  }
+}

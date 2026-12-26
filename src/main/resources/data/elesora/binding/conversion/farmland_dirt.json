@@ -3,5 +3,6 @@
   "from": "minecraft:farmland",
   "to": "minecraft:dirt",
   "method": "trample",
-  "kind": "physical"
+  "kind": "physical",
+  "unit_preserving": true
 }

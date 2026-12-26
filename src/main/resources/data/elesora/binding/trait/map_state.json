@@ -1,0 +1,29 @@
+{
+  "id": "elesora:map_state",
+  "kind": "symbol",
+  "operation": "equal",
+  "weight_basis": "none",
+  "recipe_types": [],
+  "assignments": [
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:map"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:blank"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:filled_map"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:recorded"
+      }
+    }
+  ]
+}

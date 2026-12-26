@@ -123,6 +123,7 @@ public final class TraitMath {
     public enum Issue {
         MISSING_RULE,
         MISSING_INPUT,
+        MISSING_WEIGHT,
         INCOMPATIBLE,
         UNPROPAGATED
     }
@@ -133,6 +134,64 @@ public final class TraitMath {
         public Result {
             issues = Collections.unmodifiableMap(new TreeMap<>(issues));
         }
+    }
+
+    public record Component(TraitSet traits, Map<TraitRuleSpec.WeightBasis, Double> amounts) {
+        public Component {
+            Objects.requireNonNull(traits);
+            amounts = Map.copyOf(amounts);
+            amounts.forEach((basis, amount) -> {
+                if (basis == TraitRuleSpec.WeightBasis.NONE || !Double.isFinite(amount) || amount <= 0.0) {
+                    throw new IllegalArgumentException("Invalid mixture amount");
+                }
+            });
+        }
+    }
+
+    public static Result mixByBasis(List<Component> inputs, Map<ResourceLocation, TraitRuleSpec> rules) {
+        var keys = new TreeSet<ResourceLocation>();
+        inputs.forEach(input -> keys.addAll(input.traits().values().keySet()));
+        var values = new TreeMap<ResourceLocation, TraitValue>();
+        var issues = new TreeMap<ResourceLocation, Issue>();
+        for (var key : keys) {
+            var spec = rules.get(key);
+            if (spec == null) {
+                issues.put(key, Issue.MISSING_RULE);
+                continue;
+            }
+            var weighted = new ArrayList<WeightedValue>();
+            boolean missing = false;
+            boolean invalid = false;
+            boolean missingWeight = false;
+            for (var input : inputs) {
+                var value = input.traits().values().get(key);
+                if (value == null) {
+                    missing = true;
+                    continue;
+                }
+                if (!spec.accepts(value)) {
+                    invalid = true;
+                    continue;
+                }
+                Double amount = spec.operation() == Operation.EQUAL ? Double.valueOf(1.0) : input.amounts().get(spec.weightBasis());
+                if (amount == null) {
+                    missingWeight = true;
+                    continue;
+                }
+                weighted.add(new WeightedValue(value, amount));
+            }
+            if (invalid || missing || missingWeight) {
+                issues.put(key, invalid ? Issue.INCOMPATIBLE : missing ? Issue.MISSING_INPUT : Issue.MISSING_WEIGHT);
+                continue;
+            }
+            var result = combine(spec.operation(), weighted).filter(spec::accepts);
+            if (result.isPresent()) {
+                values.put(key, result.get());
+            } else {
+                issues.put(key, Issue.INCOMPATIBLE);
+            }
+        }
+        return new Result(new TraitSet(values), issues);
     }
 
     public static Result mix(

@@ -1,0 +1,11 @@
+{
+  "id": "elesora:farmland_hoe_bare",
+  "from": [
+    "minecraft:dirt",
+    "minecraft:dirt_path"
+  ],
+  "to": "minecraft:farmland",
+  "method": "hoe",
+  "kind": "physical",
+  "unit_preserving": true
+}

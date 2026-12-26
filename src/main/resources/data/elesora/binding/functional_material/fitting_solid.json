@@ -1,0 +1,19 @@
+{
+  "id": "elesora:fitting_solid",
+  "members": [
+    "minecraft:trial_key",
+    "minecraft:ominous_trial_key"
+  ],
+  "targets": {
+    "cohesion": 0.91,
+    "reactivity": 0.29,
+    "valence": 0.55
+  },
+  "min": {
+    "cohesion": 0.52
+  },
+  "max": {
+    "reactivity": 0.78
+  },
+  "elements_max": 3
+}

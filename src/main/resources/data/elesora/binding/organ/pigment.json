@@ -1,0 +1,10 @@
+{
+  "id": "elesora:pigment",
+  "element_tag": "insulating",
+  "ids": [
+    "minecraft:ink_sac"
+  ],
+  "tags": [],
+  "modifiers": [],
+  "environment": "elesora:aquatic"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "elesora:aquatic_shell",
+  "element_tag": "skeletal",
+  "environment": "elesora:aquatic",
+  "ids": [
+    "minecraft:nautilus_shell"
+  ],
+  "tags": [],
+  "modifiers": [],
+  "retain_environment_material": false
+}

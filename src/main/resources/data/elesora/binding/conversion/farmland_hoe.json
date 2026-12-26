@@ -3,9 +3,7 @@
   "from": [
     "minecraft:grass_block",
     "minecraft:mycelium",
-    "minecraft:podzol",
-    "minecraft:dirt",
-    "minecraft:dirt_path"
+    "minecraft:podzol"
   ],
   "to": "minecraft:farmland",
   "method": "hoe",

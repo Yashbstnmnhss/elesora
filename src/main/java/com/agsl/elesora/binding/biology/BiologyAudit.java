@@ -27,6 +27,14 @@ public final class BiologyAudit {
             if (organ.elementTag() == null || organ.elementTag().isBlank()) {
                 errors.add("organ without element tag: " + organ.id());
             }
+            if (organ.environment() != null && EnvironmentHolder.byId(organ.environment()) == null) {
+                errors.add("organ " + organ.id() + " uses unknown environment: " + organ.environment());
+            }
+            for (var role : organ.labileRoles().entrySet()) {
+                if (role.getValue() <= 0 || RoleHolder.of(role.getKey()) == null) {
+                    errors.add("organ " + organ.id() + " uses invalid labile role: " + role.getKey());
+                }
+            }
             for (String modifier : organ.modifiers()) {
                 if (!rules.modifierTags().contains(modifier)) {
                     errors.add("organ " + organ.id() + " uses unknown modifier: " + modifier);

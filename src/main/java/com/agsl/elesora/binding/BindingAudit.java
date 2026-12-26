@@ -5,6 +5,8 @@ import com.agsl.elesora.binding.biology.Biomass;
 import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.compile.MassAudit;
 import com.agsl.elesora.binding.compile.MassLedger;
+import com.agsl.elesora.binding.compile.MassReferenceAudit;
+import com.agsl.elesora.binding.compile.RecipeSupportAudit;
 import com.agsl.elesora.binding.conversion.ConversionHolder;
 import com.agsl.elesora.binding.conversion.ConversionSpec;
 import com.agsl.elesora.binding.domain.food.FoodAudit;
@@ -16,6 +18,7 @@ import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.source.SourceHolder;
 import com.agsl.elesora.binding.view.ArtifactView;
 import com.agsl.elesora.binding.view.ContainerView;
+import com.agsl.elesora.binding.view.ContainerContentSpec;
 import com.agsl.elesora.binding.view.OreView;
 import com.agsl.elesora.substance.compound.ElementCount;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -32,6 +35,8 @@ import java.util.*;
 
 public final class BindingAudit {
     private static final int MAX_ELEMENTS = 3;
+    private static final net.minecraft.tags.TagKey<Item> INSTANCE_ONLY = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.ITEM, ResourceLocation.parse("elesora:binding_instance_only"));
 
     private BindingAudit() {
     }
@@ -73,7 +78,22 @@ public final class BindingAudit {
                 || (biomass != null && biomass.resolved());
     }
 
+    static boolean featureAcquisitionDisabled(ResourceLocation id,MinecraftServer server) {
+        if(!BuiltInRegistries.ITEM.containsKey(id)) return false;
+        var item=BuiltInRegistries.ITEM.get(id);
+        var features=server.overworld().enabledFeatures();
+        return !item.isEnabled(features) || item instanceof net.minecraft.world.item.BundleItem
+                && !features.contains(net.minecraft.world.flag.FeatureFlags.BUNDLE);
+    }
+
+    static String unknownReason(ResourceLocation id,MinecraftServer server) {
+        return featureAcquisitionDisabled(id,server)?"feature-disabled":unknownReason(id);
+    }
+
     static String unknownReason(ResourceLocation id) {
+        if (ContainerContentSpec.uncharacterized(ContainerView.of(id))) return "uncharacterized-container-payload";
+        if (instanceOnly(id)) return "instance-component-identity";
+        if (RecipeGraph.dynamicRecipes().stream().anyMatch(recipe -> id.equals(recipe.advertised()))) return "dynamic-recipe-output";
         String ignored = BindingSolver.ignoredReason(id);
         if ("unobtainable".equals(ignored)) {
             return "acquisition-not-indexed";
@@ -84,9 +104,13 @@ public final class BindingAudit {
         return hasSourceEvidence(id) ? "unresolved-evidence" : unsourcedReason(id);
     }
 
-    record ElementAudit(Primitive.Kind kind, int elements, int limit, boolean ore) {
+    static boolean instanceOnly(ResourceLocation id) {
+        return BuiltInRegistries.ITEM.containsKey(id) && BuiltInRegistries.ITEM.get(id).getDefaultInstance().is(INSTANCE_ONLY);
+    }
+
+    record ElementAudit(Primitive.Kind kind, int elements, int limit, boolean exemptMixture) {
         boolean tooLong() {
-            return exceedsElementLimit(kind, elements, limit, ore);
+            return exceedsElementLimit(kind, elements, limit, exemptMixture);
         }
     }
 
@@ -96,7 +120,7 @@ public final class BindingAudit {
                 ? Primitive.Kind.CONTENT
                 : choice.kind();
         return new ElementAudit(kind, elementKinds(CompositionStore.get(id)), Primitive.capOf(choice, id, MAX_ELEMENTS),
-                ores.contains(id));
+                ores.contains(id) || AlloyHolder.byResult(id) != null);
     }
 
     static boolean isLimitedKind(Primitive.Kind kind) {
@@ -115,6 +139,11 @@ public final class BindingAudit {
     }
 
     public static Report run(MinecraftServer server, Path root) {
+        var materialEvidenceById=MaterialEvidenceAudit.snapshot(server);
+        if (root != null) {
+            RecipeSupportAudit.write(root);
+            MassReferenceAudit.write(server, root);
+        }
         Set<ResourceLocation> ores = OreView.oreIds(server);
 
         FoodAudit.Report food = FoodAudit.audit(FoodSystem.observables(),
@@ -172,7 +201,7 @@ public final class BindingAudit {
                 conversionMissingSamples.stream().limit(6).toList());
         List<String> lines = new ArrayList<>();
         lines.add(
-                "id\tformula\telements\tphase\tmass\tledger\tedge\tforced\tcounts\tforcedCounts\tprimitive\tcomponent\tedges\tartifact\tparts\tunstable\tflags\tform");
+                "id\tformula\telements\tphase\tmass\tledger\tedge\tforced\tcounts\tforcedCounts\tprimitive\tcomponent\tedges\tartifact\tparts\tunstable\tflags\tform\tvariant_counts");
         int items = 0;
         int opaque = 0;
         int longFormulas = 0;
@@ -210,7 +239,7 @@ public final class BindingAudit {
 
             if (status == Status.UNKNOWN) {
                 unknown++;
-                String why = unknownReason(id);
+                String why = unknownReason(id,server);
                 if (!hasSourceEvidence(id)) {
                     unsourcedCount++;
                     if (unsourcedSamples.size() < 12) {
@@ -220,7 +249,7 @@ public final class BindingAudit {
                 review.add(id + "\tunknown\t\t0\t" + why);
                 lines.add(String.join("\t", id.toString(), "", "0", "-",
                         "0", "-", "-", "false", "", "", "UNKNOWN", "", "",
-                        "false", "", "false", "unknown", "-"));
+                        "false", "", "false", "unknown", "-", ""));
                 continue;
             }
 
@@ -353,6 +382,17 @@ public final class BindingAudit {
                 reason += (reason.isEmpty() ? "" : "; ")
                         + String.join("; ", notes);
             }
+            var materialEvidence=materialEvidenceById.get(id).support();
+            if ("ok".equals(verdict) && materialEvidence==MaterialEvidenceAudit.Support.ACQUISITION_ONLY) {
+                verdict="provisional";
+                reason+=(reason.isEmpty()?"":"; ")+"acquisition-only; formula not materially constrained";
+            } else if ("ok".equals(verdict) && materialEvidence==MaterialEvidenceAudit.Support.PROVISIONAL_DEPENDENCY) {
+                verdict="provisional";
+                reason+=(reason.isEmpty()?"":"; ")+"recipe dependence on uncharacterized material";
+            } else if ("ok".equals(verdict) && MaterialEvidenceAudit.functionalModel(materialEvidence)) {
+                verdict="modeled";
+                reason+=(reason.isEmpty()?"":"; ")+"declared game-world functional material model";
+            }
             review.add(id + "\t" + verdict + "\t" + binding.formula() + "\t"
                     + String.format("%.2f", binding.mass()) + "\t" + reason);
             if (formulaCounts.merge(binding.formula(), 1, Integer::sum) == 1) {
@@ -386,7 +426,8 @@ public final class BindingAudit {
                             + (massUnverified ? "mass_unverified " : "")
                             + (gain ? "gain " : "")
                             + (cycle ? "convention " : ""),
-                    form.form() == null ? "-" : form.form().toString()));
+                    form.form() == null ? "-" : form.form().toString(),
+                    variantCounts(CompositionStore.get(id))));
         }
         Elesora.LOGGER.info("binding unallocated auxiliary inputs: {} (bind_review.tsv)", unallocated);
         Elesora.LOGGER.info("binding mismatch: {} e.g. {}", mismatch,
@@ -508,6 +549,11 @@ public final class BindingAudit {
             builder.append(count.elementIndex()).append(':').append(count.count());
         }
         return builder.toString();
+    }
+
+    private static String variantCounts(List<ElementCount> composition) {
+        return String.join(",", composition.stream().map(count -> count.elementIndex() + ":"
+                + count.variantId() + ":" + count.count()).toList());
     }
 
     private static String edgeInfo(ResourceLocation id) {

@@ -59,6 +59,34 @@ public final class FormIngredientSource {
         }
     }
 
+    public static Optional<Snapshot> captureReference(int slot, ItemStack stack, ItemStack remainder,
+                                                       UnitCalibration.MassBasis basis,
+                                                       Function<ItemStack, Optional<BindingFormCalibration.Reference>> calibration) {
+        if (slot<0 || stack==null || stack.isEmpty() || remainder==null || basis==null || calibration==null) {
+            return Optional.empty();
+        }
+        var reference=calibration.apply(stack.copyWithCount(1)).orElse(null);
+        if (reference==null || !basis.fingerprint().equals(reference.quantity().basisFingerprint())) {
+            return Optional.empty();
+        }
+        try {
+            var returned=Map.<SpeciesIdentity,IngredientAllocation.Amount>of();
+            if (!remainder.isEmpty()) {
+                var other=calibration.apply(remainder.copyWithCount(1)).orElse(null);
+                if (other==null || !reference.proof().identity().equals(other.proof().identity())
+                        || !basis.fingerprint().equals(other.quantity().basisFingerprint())) {
+                    return Optional.empty();
+                }
+                returned=Map.of(other.quantity().identity(),other.quantity().unitMoles().multiply(remainder.getCount()));
+            }
+            var source=new IngredientAllocation.Source(slot,true,Map.of(reference.quantity().identity(),
+                    reference.quantity().unitMoles()),returned);
+            return Optional.of(new Snapshot(source,stack));
+        } catch (ArithmeticException | IllegalArgumentException error) {
+            return Optional.empty();
+        }
+    }
+
     private static boolean matches(UnitCalibration.Quantity quantity, FormMaterializer.Materialized materialized,
                                    UnitCalibration.MassBasis basis) {
         if (quantity == null || quantity.identity() == null

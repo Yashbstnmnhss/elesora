@@ -1,0 +1,21 @@
+{
+  "id": "elesora:structure_snow",
+  "when": {
+    "condition": "minecraft:any_of",
+    "terms": [
+      {
+        "condition": "elesora:item_id",
+        "id": "minecraft:snow"
+      },
+      {
+        "condition": "elesora:item_id",
+        "id": "minecraft:snow_block"
+      },
+      {
+        "condition": "elesora:item_id",
+        "id": "minecraft:snowball"
+      }
+    ]
+  },
+  "structure": "GRANULAR"
+}

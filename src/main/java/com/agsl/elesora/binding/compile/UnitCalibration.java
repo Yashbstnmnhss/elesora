@@ -1,6 +1,12 @@
 package com.agsl.elesora.binding.compile;
 
 import com.agsl.elesora.binding.IngredientInventory;
+import com.agsl.elesora.binding.trait.TraitMath;
+import com.agsl.elesora.binding.trait.TraitRuleSpec;
+import com.agsl.elesora.binding.trait.TraitSet;
+import net.minecraft.resources.ResourceLocation;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import com.agsl.elesora.substance.compound.ElementVariantKey;
 import com.agsl.elesora.substance.compound.SpeciesIdentity;
 
@@ -74,6 +80,16 @@ public final class UnitCalibration {
 
     public static Optional<InventoryMass> inventoryMass(IngredientInventory inventory, int count,
                                                         MassBasis basis) {
+        return inventoryMass(inventory, count, basis, true);
+    }
+
+    public static Optional<InventoryMass> representedInventoryMass(IngredientInventory inventory, int count,
+                                                                   MassBasis basis) {
+        return inventoryMass(inventory, count, basis, false);
+    }
+
+    private static Optional<InventoryMass> inventoryMass(IngredientInventory inventory, int count,
+                                                         MassBasis basis, boolean includePools) {
         if (inventory == null || count <= 0 || basis == null
                 || !inventory.basisFingerprint().equals(basis.fingerprint())) {
             return Optional.empty();
@@ -89,11 +105,41 @@ public final class UnitCalibration {
                     mass = mass.add(entry.amount().multiply(molar));
                 }
             }
-            return mass.positive() ? Optional.of(new InventoryMass(mass, mass.multiply(count), count,
-                    basis.fingerprint())) : Optional.empty();
+            if (includePools) {
+                mass = mass.add(inventory.poolMassPerItem());
+            }
+            return mass.positive() || !includePools && !inventory.pools().isEmpty()
+                    ? Optional.of(new InventoryMass(mass, mass.multiply(count), count, basis.fingerprint())) : Optional.empty();
         } catch (ArithmeticException | IllegalArgumentException error) {
             return Optional.empty();
         }
+    }
+
+    public static Optional<TraitMath.Result> inventoryTraits(IngredientInventory inventory, MassBasis basis,
+                                                              Map<ResourceLocation, TraitRuleSpec> rules) {
+        if (inventory == null || basis == null || rules == null
+                || !inventory.basisFingerprint().equals(basis.fingerprint())) {
+            return Optional.empty();
+        }
+        var inputs = new ArrayList<TraitMath.Component>();
+        for (var part : inventory.parts()) {
+            for (var entry : part.entries()) {
+                var amounts = new EnumMap<TraitRuleSpec.WeightBasis, Double>(TraitRuleSpec.WeightBasis.class);
+                amounts.put(TraitRuleSpec.WeightBasis.MOLES, asDouble(entry.amount()));
+                fromMoles(entry.identity(), entry.amount(), basis).ifPresent(quantity ->
+                        amounts.put(TraitRuleSpec.WeightBasis.MASS, asDouble(quantity.unitMass())));
+                inputs.add(new TraitMath.Component(entry.traits(), amounts));
+            }
+        }
+        for (var pool : inventory.pools()) {
+            inputs.add(new TraitMath.Component(TraitSet.EMPTY,
+                    Map.of(TraitRuleSpec.WeightBasis.MASS, asDouble(pool.mass()))));
+        }
+        return Optional.of(TraitMath.mixByBasis(inputs, rules));
+    }
+
+    private static double asDouble(IngredientAllocation.Amount amount) {
+        return amount.numerator().doubleValue() / amount.denominator().doubleValue();
     }
 
     private static Optional<IngredientAllocation.Amount> molarMass(

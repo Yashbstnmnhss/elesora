@@ -1,0 +1,320 @@
+{
+  "id": "elesora:plant_species",
+  "kind": "symbol",
+  "operation": "equal",
+  "weight_basis": "none",
+  "recipe_types": [
+    "minecraft:smelting",
+    "minecraft:smoking",
+    "minecraft:campfire_cooking",
+    "minecraft:crafting"
+  ],
+  "assignments": [
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:wheat"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:wheat_seeds"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:wheat"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:beetroot"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:beetroot_seeds"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:beetroot"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:carrot"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:carrot"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:potato"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:poisonous_potato"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:potato"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:melon"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:melon_slice"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:melon_seeds"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:melon"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pumpkin"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pumpkin_seeds"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:pumpkin"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:cocoa_beans"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:cocoa"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:sugar_cane"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:sugar_cane"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:cactus"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:cactus"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:nether_wart"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:nether_wart"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:torchflower"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:torchflower_seeds"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:torchflower"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pitcher_plant"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pitcher_pod"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:pitcher_plant"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:brown_mushroom"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:brown_mushroom"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:red_mushroom"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:red_mushroom"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:crimson_fungus"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:crimson_fungus"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:warped_fungus"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:warped_fungus"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:chorus_flower"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:chorus_fruit"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:chorus"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:kelp"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:kelp"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:sweet_berries"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:sweet_berry_bush"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:glow_berries"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:cave_vines"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:moss_block"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:moss_block"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:vine"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:vine"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:sea_pickle"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:sea_pickle"
+      }
+    }
+  ]
+}

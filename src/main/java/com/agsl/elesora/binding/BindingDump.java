@@ -1,13 +1,18 @@
 package com.agsl.elesora.binding;
 
 import com.agsl.elesora.binding.compile.BindingSolver;
+import com.agsl.elesora.binding.compile.ReplicaCompile;
+import com.agsl.elesora.binding.compile.ArmorMatrix;
 import com.agsl.elesora.binding.compile.MassAudit;
 import com.agsl.elesora.binding.compile.TraitCompile;
 import com.agsl.elesora.binding.domain.ColorRules;
 import com.agsl.elesora.binding.domain.Domains;
 import com.agsl.elesora.binding.domain.ViewKeys;
 import com.agsl.elesora.binding.form.FormProjection;
+import com.agsl.elesora.materialize.form.BindingFormCalibration;
 import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.binding.query.BindingPart;
+import com.agsl.elesora.binding.view.ArtifactView;
 import com.agsl.elesora.binding.query.BindingView;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.view.ContainerContentSpec;
@@ -40,12 +45,13 @@ public final class BindingDump {
     public static Report write(MinecraftServer server, Path directory) {
         var ores = OreView.oreIds(server);
         Map<ResourceLocation, String> tabs = creativeTabs(server);
+        var view = BindingView.capture();
         var traitInputs = new TreeMap<ResourceLocation, TraitSet>();
-        CompositionStore.allIdentities().forEach((id, identity) -> traitInputs.put(id, identity.traits()));
+        view.allBindingIdentities().forEach((id, identity) -> traitInputs.put(id, identity.traits()));
         var traitRules = TraitRules.all();
         List<String> rows = new ArrayList<>();
         rows.add(
-                "tab\tid\tformula\telements\tmass\tphase\tprimitive\troot\tedge\tslots\tparts\tflags\tcolor\tpattern\tsound\tresistance\tvolume\tstructure\tform\treason\ttraits\ttrait_issues");
+                "tab\tid\tformula\telements\tmass\tphase\tprimitive\troot\tedge\tslots\tparts\tflags\tcolor\tpattern\tsound\tresistance\tvolume\tstructure\tform\treason\ttraits\ttrait_issues\tpart_identities");
         int opaque = 0;
         int unknown = 0;
         int mismatch = 0;
@@ -60,8 +66,16 @@ public final class BindingDump {
                 } else {
                     unknown++;
                 }
-                rows.add(unresolvedRow(tab, id, status,
-                        ignored ? "tag" : BindingAudit.unknownReason(id)));
+                var unresolved = unresolvedRow(tab,id,status,ignored?"tag":BindingAudit.unknownReason(id,server));
+                var content = ContainerView.of(id);
+                if (!ignored && ContainerContentSpec.uncharacterized(content) && content.shellId()!=null) {
+                    var columns=unresolved.split("\t",-1);
+                    columns[10]="shell "+content.shellId()+" | content "+content.content()+" (uncharacterized)";
+                    columns[columns.length-1]=BindingPart.LIST_CODEC.encodeStart(JsonOps.INSTANCE,
+                            view.partIdentities(id,content,false)).getOrThrow().toString();
+                    unresolved=String.join("\t",columns);
+                }
+                rows.add(unresolved);
                 continue;
             }
             var check = BindingAudit.elementAudit(id, ores);
@@ -108,12 +122,20 @@ public final class BindingDump {
                             : StructureSpec.Holder.match(id).name())
                     + "\t" + formOf(id) + "\t\t"
                     + traitJson(traitInputs.getOrDefault(id, TraitSet.EMPTY)) + "\t"
-                    + traitIssues(id, traitInputs, traitRules));
+                    + traitIssues(id, traitInputs, traitRules) + "\t"
+                    + BindingPart.LIST_CODEC.encodeStart(JsonOps.INSTANCE, view.partIdentities(id, ContainerView.of(id),
+                            ArtifactView.isArtifact(id) && view.parts(id).orElse(List.of()).stream()
+                                    .noneMatch(ArtifactView::isArtifact))).getOrThrow());
         }
         Path file = directory.resolve("elesora").resolve("bind_dump.tsv");
         try {
             Files.createDirectories(file.getParent());
             Files.write(file, rows);
+            OreView.writeFrozenObservations(server, file.getParent());
+            BindingFormCalibration.writeAudit(server,file.getParent());
+            ReplicaCompile.writeAudit(file.getParent());
+            ArmorMatrix.writeAudit(file.getParent());
+            MaterialEvidenceAudit.write(server,file.getParent(),ores);
         } catch (IOException error) {
             throw new RuntimeException(error);
         }
@@ -124,7 +146,7 @@ public final class BindingDump {
     static String unresolvedRow(String tab, ResourceLocation id, BindingAudit.Status status, String reason) {
         return String.join("\t", tab, id.toString(), "", "0", "0", "-", status.name(),
                 "-", "-", "0", "", status.name().toLowerCase(Locale.ROOT), "-", "", "",
-                "0.00", "0.0", "-", "-", reason, "{}", "");
+                "0.00", "0.0", "-", "-", reason, "{}", "", "[]");
     }
 
     static String traitJson(TraitSet traits) {
@@ -173,8 +195,11 @@ public final class BindingDump {
         var table = ElementTableHolder.get();
         var shell = CompositionStore.get(content.shellId());
         var contentComposition = ContainerContentSpec
-                .composition(table, content.content()).orElse(List.of());
-        var expected = BindingSolver.merge(shell, contentComposition);
+                .resolve(table, id, content, CompositionStore::get);
+        if (contentComposition.isEmpty()) {
+            return false;
+        }
+        var expected = ContainerContentSpec.combinePortioned(shell, contentComposition.get(), content.portions());
         var stored = CompositionStore.get(id);
         return !sameComposition(expected, stored);
     }

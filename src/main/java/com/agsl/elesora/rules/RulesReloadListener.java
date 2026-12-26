@@ -69,6 +69,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
+import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -102,32 +103,41 @@ public final class RulesReloadListener implements PreparableReloadListener {
     private static long hashResources(ResourceManager manager) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            List<ResourceLocation> ids = new ArrayList<>();
-            for (var entry : manager.listResources("",
-                    id -> id.getNamespace().equals(Elesora.MODID) && id.getPath().endsWith(".json"))
-                    .entrySet()) {
-                ids.add(entry.getKey());
-            }
-            ids.sort(Comparator.comparing(ResourceLocation::toString));
-            byte[] buffer = new byte[8192];
-            for (ResourceLocation id : ids) {
-                digest.update(id.toString().getBytes(StandardCharsets.UTF_8));
-                var resource = manager.getResource(id).orElse(null);
-                if (resource == null) {
-                    continue;
-                }
-                try (var stream = resource.open()) {
-                    int read;
-                    while ((read = stream.read(buffer)) >= 0) {
-                        digest.update(buffer, 0, read);
+            Map<ResourceLocation, List<Resource>> resources = new TreeMap<>();
+            for (String directory : List.of("binding", "rules", "preds", "lang", "tags", "recipe", "loot_table", "structure")) {
+                boolean shared = directory.equals("binding") || directory.equals("tags")
+                        || directory.equals("recipe") || directory.equals("loot_table");
+                var stacks = manager.listResourceStacks(directory, id -> (shared || id.getNamespace().equals(Elesora.MODID))
+                        && (id.getPath().endsWith(".json") || directory.equals("structure") && id.getPath().endsWith(".nbt")));
+                stacks.forEach((id, stack) -> {
+                    if (!stack.isEmpty()) {
+                        resources.put(id, directory.equals("tags") ? List.copyOf(stack) : List.of(stack.getLast()));
                     }
+                });
+            }
+            byte[] buffer = new byte[8192];
+            for (var entry : resources.entrySet()) {
+                byte[] name = entry.getKey().toString().getBytes(StandardCharsets.UTF_8);
+                digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(name.length).array());
+                digest.update(name);
+                digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(entry.getValue().size()).array());
+                for (var resource : entry.getValue()) {
+                    var perResource = MessageDigest.getInstance("SHA-256");
+                    try (var stream = resource.open()) {
+                        int read;
+                        while ((read = stream.read(buffer)) >= 0) {
+                            perResource.update(buffer, 0, read);
+                        }
+                    }
+                    digest.update(perResource.digest());
                 }
             }
-            byte[] hash = digest.digest();
-            return ByteBuffer.wrap(hash).getLong();
+            if (resources.isEmpty()) {
+                throw new IllegalStateException("Binding resource fingerprint is empty");
+            }
+            return ByteBuffer.wrap(digest.digest()).getLong();
         } catch (Exception error) {
-            Elesora.LOGGER.warn("rules hash failed", error);
-            return 0L;
+            throw new IllegalStateException("Cannot fingerprint effective binding resources", error);
         }
     }
 
@@ -871,7 +881,8 @@ public final class RulesReloadListener implements PreparableReloadListener {
                 equipment.put(spec.id(), spec);
             }
             BindingRules binding = new BindingRules(observables, projections, anchors, List.copyOf(contributions),
-                    loadItems(manager), decodeAll(tree, "variant", VariantSpec::decode, diagnostics::add));
+                    loadItems(manager), decodeAll(tree, "variant", VariantSpec::decode, diagnostics::add),
+                    decodeAll(tree,"functional_material",FunctionalMaterialSpec::decode,diagnostics::add));
             diagnostics.addAll(RuleValidation.binding("elesora:binding", binding));
             Map<ResourceLocation, NumberProvider> baseValues = loadProviders(manager, "binding/value", "values");
             Map<ResourceLocation, NumberProvider> values = new HashMap<>(baseValues);

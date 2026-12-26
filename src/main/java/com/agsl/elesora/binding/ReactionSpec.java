@@ -10,7 +10,17 @@ import java.util.Map;
 
 public record ReactionSpec(ResourceLocation id, ResourceLocation base, ResourceLocation product,
                            Map<String, Double> add, ResourceLocation atmosphere, String kind,
-                           String primitive) {
+                           String primitive, ResourceLocation releaseContent, int releaseUnits) {
+    public ReactionSpec {
+        if (releaseUnits < 1 || releaseUnits > 64 || releaseContent != null && (!add.isEmpty() || !"drying".equals(kind))) {
+            throw new IllegalArgumentException("invalid explicit drying release");
+        }
+    }
+
+    public ReactionSpec(ResourceLocation id, ResourceLocation base, ResourceLocation product,
+                        Map<String, Double> add, ResourceLocation atmosphere, String kind, String primitive) {
+        this(id, base, product, add, atmosphere, kind, primitive, null, 1);
+    }
     public ReactionSpec(ResourceLocation id, ResourceLocation base, ResourceLocation product,
                         Map<String, Double> add, ResourceLocation atmosphere, String kind) {
         this(id, base, product, add, atmosphere, kind, "STATE");
@@ -40,7 +50,13 @@ public record ReactionSpec(ResourceLocation id, ResourceLocation base, ResourceL
                 ? ResourceLocation.tryParse(object.get("atmosphere").getAsString()) : null;
         String kind = object.has("kind") ? object.get("kind").getAsString() : "reaction";
         String primitive = object.has("primitive") ? object.get("primitive").getAsString() : "STATE";
-        return DataResult.success(new ReactionSpec(id, base, product, Map.copyOf(add), atmosphere,
-                kind, primitive));
+        try {
+            var release = object.has("release_content") ? ResourceLocation.parse(object.get("release_content").getAsString()) : null;
+            int units = object.has("release_units") ? object.get("release_units").getAsInt() : 1;
+            return DataResult.success(new ReactionSpec(id, base, product, Map.copyOf(add), atmosphere,
+                    kind, primitive, release, units));
+        } catch (RuntimeException ex) {
+            return DataResult.error(() -> "invalid release: " + ex.getMessage());
+        }
     }
 }

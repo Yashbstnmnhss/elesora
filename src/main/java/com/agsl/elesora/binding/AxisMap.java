@@ -59,6 +59,14 @@ public record AxisMap(Map<String, Map<String, Double>> axes, double mdlPerAtom) 
     }
 
     public Map<String, Double> project(Map<String, Double> features, ElementTable table) {
+        return project(features,table,false);
+    }
+
+    public Map<String, Double> projectObserved(Map<String, Double> features, ElementTable table) {
+        return project(features,table,true);
+    }
+
+    private Map<String, Double> project(Map<String, Double> features, ElementTable table, boolean observedOnly) {
         Map<String, Double> targets = new TreeMap<>();
         for (Map.Entry<String, Map<String, Double>> axis : axes.entrySet()) {
             double[] range = rangeOf(table, axis.getKey());
@@ -68,10 +76,12 @@ public record AxisMap(Map<String, Map<String, Double>> axes, double mdlPerAtom) 
             double weighted = 0.0;
             double total = 0.0;
             for (String feature : new TreeSet<>(axis.getValue().keySet())) {
+                if (observedOnly && !features.containsKey(feature)) continue;
                 double weight = axis.getValue().get(feature);
                 weighted += weight * features.getOrDefault(feature, 0.0);
                 total += weight;
             }
+            if (observedOnly && total<=0.0) continue;
             double ratio = total <= 0.0 ? 0.0 : Math.max(0.0, Math.min(1.0, weighted / total));
             targets.put(axis.getKey(), range[0] + (range[1] - range[0]) * ratio);
         }

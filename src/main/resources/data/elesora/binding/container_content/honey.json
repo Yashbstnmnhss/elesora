@@ -1,0 +1,18 @@
+{
+  "id": "elesora:content/honey",
+  "phase": "LIQUID",
+  "profile": {
+    "cohesion": 5.0,
+    "affinity": 5.0,
+    "energy": 4.0,
+    "reactivity": 2.0,
+    "valence": 2.0
+  },
+  "packing": {
+    "carrier": "minecraft:honey_bottle",
+    "packed": "minecraft:honey_block",
+    "units": 4
+  },
+  "extraction_product": "minecraft:sugar",
+  "solvent_reference": "elesora:content/water"
+}

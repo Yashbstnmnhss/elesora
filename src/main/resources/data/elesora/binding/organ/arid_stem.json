@@ -1,0 +1,12 @@
+{
+  "id": "elesora:arid_stem",
+  "element_tag": "conductive",
+  "environment": "elesora:arid",
+  "ids": [
+    "minecraft:cactus"
+  ],
+  "tags": [
+    "#c:crops/cactus"
+  ],
+  "modifiers": []
+}

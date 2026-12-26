@@ -4,6 +4,7 @@ import com.agsl.elesora.binding.compile.IngredientAllocation;
 import com.agsl.elesora.binding.compile.UnitCalibration;
 import com.agsl.elesora.binding.query.WorldMassBasis;
 import com.agsl.elesora.binding.IngredientInventory;
+import com.agsl.elesora.binding.trait.TraitSet;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.compound.SpeciesIdentity;
@@ -32,6 +33,28 @@ public final class CraftingAllocation {
     private CraftingAllocation() {
     }
 
+    private static boolean independentlyCalibratedPacking(CraftingInput input,ItemStack output,List<ItemStack> remainders,
+                                                           Function<ItemStack,Optional<BindingFormCalibration.Reference>> referenceOf) {
+        if(!OwnedBlockPolicy.permitsAutomaticOwnership(output) || remainders.stream().anyMatch(stack->!stack.isEmpty())) return false;
+        var result=referenceOf.apply(output.copyWithCount(1)).orElse(null);
+        if(result==null) return false;
+        var packed=com.agsl.elesora.binding.RecipeGraph.reversiblePacking();
+        var outputId=result.proof().item();
+        var total=com.agsl.elesora.binding.compile.IngredientAllocation.Amount.of(0,1);
+        int sourceCount=0;
+        for(var stack:input.items()) {
+            if(stack.isEmpty()) continue;
+            var source=referenceOf.apply(stack.copyWithCount(1)).orElse(null);
+            if(source==null || !source.proof().identity().equals(result.proof().identity())) return false;
+            var inputId=source.proof().item();
+            if(!inputId.equals(packed.get(outputId)) && !outputId.equals(packed.get(inputId))) return false;
+            total=total.add(source.quantity().unitMoles());
+            sourceCount++;
+        }
+        return sourceCount>0 && total.equals(result.quantity().unitMoles().multiply(output.getCount()));
+    }
+
+
     public static Result capture(ResourceLocation recipeId, CraftingInput.Positioned positioned,
                                  ItemStack output, List<ItemStack> remainders, ElementTable table,
                                  String basisFingerprint) {
@@ -41,11 +64,19 @@ public final class CraftingAllocation {
     public static Result capture(ResourceLocation recipeId, CraftingInput.Positioned positioned,
                                  ItemStack output, List<ItemStack> remainders, ElementTable table,
                                  WorldMassBasis worldBasis, WorldFormUnits formUnits) {
+        return capture(recipeId, positioned, output, remainders, table, worldBasis, formUnits, stack -> TraitSet.EMPTY);
+    }
+
+    public static Result capture(ResourceLocation recipeId, CraftingInput.Positioned positioned,
+                                 ItemStack output, List<ItemStack> remainders, ElementTable table,
+                                 WorldMassBasis worldBasis, WorldFormUnits formUnits,
+                                 Function<ItemStack, TraitSet> traitOf) {
         if (worldBasis == null || formUnits == null) {
             return new Result(Status.INVALID_INPUT, -1, null);
         }
         return capture(recipeId, positioned, output, remainders, table, worldBasis.basis().fingerprint(),
-                worldBasis, stack -> FormUnitCalibration.one(stack, table, worldBasis, formUnits));
+                worldBasis, stack -> FormUnitCalibration.one(stack, table, worldBasis, formUnits), traitOf,
+                stack -> BindingFormCalibration.one(stack, table, worldBasis, formUnits));
     }
 
     public static Result capture(ResourceLocation recipeId, CraftingInput.Positioned positioned,
@@ -53,6 +84,27 @@ public final class CraftingAllocation {
                                  String basisFingerprint,
                                  WorldMassBasis worldBasis,
                                  Function<ItemStack, Optional<UnitCalibration.Quantity>> calibration) {
+        return capture(recipeId, positioned, output, remainders, table, basisFingerprint, worldBasis, calibration, stack -> TraitSet.EMPTY);
+    }
+
+    public static Result capture(ResourceLocation recipeId, CraftingInput.Positioned positioned,
+                                 ItemStack output, List<ItemStack> remainders, ElementTable table,
+                                 String basisFingerprint, WorldMassBasis worldBasis,
+                                 Function<ItemStack, Optional<UnitCalibration.Quantity>> calibration,
+                                 Function<ItemStack, TraitSet> traitOf) {
+        return capture(recipeId, positioned, output, remainders, table, basisFingerprint, worldBasis, calibration,
+                traitOf, stack -> Optional.empty());
+    }
+
+    private static Result capture(ResourceLocation recipeId, CraftingInput.Positioned positioned,
+                                 ItemStack output, List<ItemStack> remainders, ElementTable table,
+                                 String basisFingerprint, WorldMassBasis worldBasis,
+                                 Function<ItemStack, Optional<UnitCalibration.Quantity>> calibration,
+                                 Function<ItemStack, TraitSet> traitOf,
+                                 Function<ItemStack, Optional<BindingFormCalibration.Reference>> referenceOf) {
+        if (traitOf == null) {
+            return new Result(Status.INVALID_INPUT, -1, null);
+        }
         if (worldBasis != null && (!worldBasis.compatible(table)
                 || !worldBasis.basis().fingerprint().equals(basisFingerprint))) {
             return new Result(Status.INVALID_INPUT, -1, null);
@@ -77,6 +129,10 @@ public final class CraftingAllocation {
         List<ItemStack> before = new ArrayList<>(input.size());
         List<ItemStack> returned = new ArrayList<>(input.size());
         List<IngredientAllocation.Source> sources = new ArrayList<>();
+        var referenceTraits = new HashMap<Integer,TraitSet>();
+        boolean ownedContext = input.items().stream().anyMatch(stack -> stack.has(ElesoraComponents.INGREDIENT_INVENTORY.get())
+                || FormMaterializer.extract(stack).isPresent())
+                || independentlyCalibratedPacking(input,output,remainders,referenceOf);
         for (int slot = 0; slot < input.size(); slot++) {
             ItemStack stack = input.getItem(slot);
             ItemStack remainder = remainders.get(slot);
@@ -98,7 +154,15 @@ public final class CraftingAllocation {
             } else {
                 var source = FormIngredientSource.captureOne(slot, stack, remainder, table,
                         worldBasis == null ? null : worldBasis.basis(), calibration);
-                if (source.isEmpty()) {
+                if (source.isEmpty() && ownedContext && worldBasis!=null) {
+                    source=FormIngredientSource.captureReference(slot,stack,remainder,worldBasis.basis(),referenceOf);
+                    if (source.isPresent()) {
+                        var modeled=referenceOf.apply(stack.copyWithCount(1)).orElseThrow();
+                        referenceTraits.put(slot,modeled.proof().identity().traits());
+                    }
+                }
+                if (source.isEmpty() || !referenceTraits.containsKey(slot) && !remainder.isEmpty()
+                        && !traitOf.apply(stack).equals(traitOf.apply(remainder))) {
                     return new Result(Status.UNKNOWN_SOURCE_OR_REMAINDER, slot, null);
                 }
                 sources.add(source.get().source());
@@ -116,7 +180,8 @@ public final class CraftingAllocation {
                     slot -> before.get(slot).has(ElesoraComponents.INGREDIENT_INVENTORY.get())
                             ? returned.get(slot).get(ElesoraComponents.INGREDIENT_INVENTORY.get()) : null,
                     slot -> before.get(slot).has(ElesoraComponents.INGREDIENT_INVENTORY.get())
-                            && !returned.get(slot).isEmpty() ? returned.get(slot).getCount() : 0, basisFingerprint);
+                            && !returned.get(slot).isEmpty() ? returned.get(slot).getCount() : 0,
+                    slot -> referenceTraits.getOrDefault(slot, traitOf.apply(before.get(slot))), basisFingerprint);
         } catch (RuntimeException error) {
             return new Result(Status.UNREPRESENTABLE, -1, null);
         }
@@ -143,6 +208,7 @@ public final class CraftingAllocation {
                                                                       IngredientInventory inventory,
                                                                       String basisFingerprint) {
         if (!inventory.basisFingerprint().equals(basisFingerprint)
+                || stack.has(ElesoraComponents.OWNED_COATING.get())
                 || stack.has(ElesoraComponents.COMPOSITION.get())
                 || stack.has(ElesoraComponents.CONTENT_CELL.get())
                 || stack.has(ElesoraComponents.FINISH_ASSEMBLY.get())
@@ -154,7 +220,7 @@ public final class CraftingAllocation {
             IngredientInventory returned = remainder.isEmpty() ? null
                     : remainder.get(ElesoraComponents.INGREDIENT_INVENTORY.get());
             if (!remainder.isEmpty() && (returned == null
-                    || remainder.has(ElesoraComponents.COMPOSITION.get())
+                    || remainder.has(ElesoraComponents.OWNED_COATING.get()) || remainder.has(ElesoraComponents.COMPOSITION.get())
                     || remainder.has(ElesoraComponents.CONTENT_CELL.get())
                     || remainder.has(ElesoraComponents.FINISH_ASSEMBLY.get())
                     || remainder.has(ElesoraComponents.HEAT.get())
@@ -162,7 +228,7 @@ public final class CraftingAllocation {
                 return Optional.empty();
             }
             int returnedCount = remainder.isEmpty() ? 0 : remainder.getCount();
-            IngredientInventory.partition(inventory, returned, returnedCount, 1);
+            IngredientInventory.partitionOwned(inventory, returned, returnedCount, 1);
             Map<SpeciesIdentity, IngredientAllocation.Amount> amounts = new HashMap<>();
             for (var part : inventory.parts()) {
                 for (var entry : part.entries()) {
@@ -178,7 +244,9 @@ public final class CraftingAllocation {
                     }
                 }
             }
-            return Optional.of(new IngredientAllocation.Source(slot, true, amounts, returnedAmounts));
+            var consumedPool = inventory.poolMassPerItem().subtract(returned == null
+                    ? IngredientAllocation.Amount.of(0, 1) : returned.poolMassPerItem().multiply(returnedCount));
+            return Optional.of(new IngredientAllocation.Source(slot, true, amounts, returnedAmounts, consumedPool));
         } catch (ArithmeticException | IllegalArgumentException error) {
             return Optional.empty();
         }

@@ -1,0 +1,14 @@
+{
+  "id": "elesora:nether_fungus",
+  "element_tag": "volatile",
+  "environment": "elesora:nether",
+  "ids": [
+    "minecraft:crimson_fungus",
+    "minecraft:warped_fungus",
+    "minecraft:nether_wart"
+  ],
+  "tags": [
+    "#c:crops/nether_wart"
+  ],
+  "modifiers": []
+}

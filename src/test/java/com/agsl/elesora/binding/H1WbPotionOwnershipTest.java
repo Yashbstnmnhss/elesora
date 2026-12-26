@@ -142,8 +142,19 @@ class H1WbPotionOwnershipTest {
         assertEquals("potion", potionView.reader());
         assertNull(potionView.name());
         Set<String> targets = predicateItemIds(potionView.predicate());
-        assertEquals(Set.of("minecraft:potion", "minecraft:splash_potion",
-                "minecraft:lingering_potion"), targets);
+        assertEquals(Set.of("minecraft:potion"), targets);
+        assertTrue(potionView.additives().isEmpty());
+        var splashView = readDecode("binding/container_view/splash_potion.json", ContainerViewSpec::decode);
+        var lingeringView = readDecode("binding/container_view/lingering_potion.json", ContainerViewSpec::decode);
+        var gunpowder = ResourceLocation.parse("minecraft:gunpowder");
+        var breath = ResourceLocation.parse("minecraft:dragon_breath");
+        assertEquals(GLASS_BOTTLE, splashView.shell());
+        assertEquals(GLASS_BOTTLE, lingeringView.shell());
+        assertEquals(Set.of("minecraft:splash_potion"), predicateItemIds(splashView.predicate()));
+        assertEquals(Set.of("minecraft:lingering_potion"), predicateItemIds(lingeringView.predicate()));
+        assertEquals(List.of(gunpowder), splashView.additives());
+        assertEquals(List.of(gunpowder, breath), lingeringView.additives());
+        assertEquals(Set.of(breath), lingeringView.contentOnlyAdditives());
         assertTrue(Arrays.stream(ContainerViewSpec.class.getRecordComponents())
                 .noneMatch(component -> component.getName().contains("color")));
         record("g05", "containerView shell=" + potionView.shell()

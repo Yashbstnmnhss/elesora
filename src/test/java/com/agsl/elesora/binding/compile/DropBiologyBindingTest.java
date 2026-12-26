@@ -61,9 +61,10 @@ class DropBiologyBindingTest {
                 VolumeHolder.get().fallback(), rules);
         assertTrue(expected.resolved());
         assertEquals(BiologyFixtures.id("elesora:flesh"), expected.organ());
-        assertEquals(BiologyFixtures.id("elesora:arid"), expected.environment());
+        assertEquals(BiologyFixtures.id("elesora:temperate"), expected.environment());
         assertTrue(expected.backbone() > 0);
-        assertEquals(3, expected.counts().size());
+        assertTrue(expected.counts().stream().anyMatch(count -> count.elementIndex()
+                == RoleHolder.select(table, "elesora:solvent") && count.count() >= 2));
 
         List<ElementCount> derived = DropBiologySource.composition(BEEF);
         assertEquals(expected.counts(), derived);

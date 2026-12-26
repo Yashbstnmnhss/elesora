@@ -1,0 +1,89 @@
+{
+  "id": "elesora:banner_pattern",
+  "kind": "symbol",
+  "operation": "equal",
+  "weight_basis": "none",
+  "recipe_types": [],
+  "assignments": [
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:creeper_banner_pattern"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:creeper"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:flow_banner_pattern"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:flow"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:flower_banner_pattern"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:flower"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:globe_banner_pattern"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:globe"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:guster_banner_pattern"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:guster"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:mojang_banner_pattern"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:mojang"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:piglin_banner_pattern"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:piglin"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:skull_banner_pattern"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:skull"
+      }
+    }
+  ]
+}

@@ -88,7 +88,10 @@ public final class IngredientAllocation {
     }
 
     public record Source(int slot, boolean complete, Map<SpeciesIdentity, Amount> owned,
-                         Map<SpeciesIdentity, Amount> returned) {
+                         Map<SpeciesIdentity, Amount> returned, Amount consumedPool) {
+        public Source(int slot, boolean complete, Map<SpeciesIdentity, Amount> owned, Map<SpeciesIdentity, Amount> returned) {
+            this(slot, complete, owned, returned, Amount.of(0, 1));
+        }
         public Source {
             owned = Map.copyOf(owned);
             returned = Map.copyOf(returned);
@@ -96,7 +99,10 @@ public final class IngredientAllocation {
     }
 
     public record Portion(int slot, Map<SpeciesIdentity, Amount> consumed,
-                          Map<SpeciesIdentity, Amount> perOutput) {
+                          Map<SpeciesIdentity, Amount> perOutput, Amount consumedPool) {
+        public Portion(int slot, Map<SpeciesIdentity, Amount> consumed, Map<SpeciesIdentity, Amount> perOutput) {
+            this(slot, consumed, perOutput, Amount.of(0, 1));
+        }
         public Portion {
             consumed = immutable(consumed);
             perOutput = immutable(perOutput);
@@ -118,7 +124,7 @@ public final class IngredientAllocation {
         try {
             List<Source> orderedSources = new ArrayList<>(sources);
             if (orderedSources.stream().anyMatch(source -> source == null || !source.complete()
-                    || source.slot() < 0 || !valid(source.owned()) || !valid(source.returned()))) {
+                    || source.slot() < 0 || source.consumedPool() == null || !valid(source.owned()) || !valid(source.returned()))) {
                 return Optional.empty();
             }
             orderedSources.sort(Comparator.comparingInt(Source::slot));
@@ -126,7 +132,7 @@ public final class IngredientAllocation {
             List<Portion> portions = new ArrayList<>();
             Map<SpeciesIdentity, Amount> totals = ordered();
             for (Source source : orderedSources) {
-                if (!seen.add(source.slot()) || source.owned().isEmpty()) {
+                if (!seen.add(source.slot()) || source.owned().isEmpty() && !source.consumedPool().positive()) {
                     return Optional.empty();
                 }
                 Map<SpeciesIdentity, Amount> consumed = ordered();
@@ -153,9 +159,9 @@ public final class IngredientAllocation {
                         return Optional.empty();
                     }
                 }
-                portions.add(new Portion(source.slot(), consumed, perOutput));
+                portions.add(new Portion(source.slot(), consumed, perOutput, source.consumedPool()));
             }
-            return totals.isEmpty() ? Optional.empty()
+            return totals.isEmpty() && portions.stream().noneMatch(portion -> portion.consumedPool().positive()) ? Optional.empty()
                     : Optional.of(new Plan(outputCount, portions, totals));
         } catch (ArithmeticException | IllegalArgumentException error) {
             return Optional.empty();

@@ -1,0 +1,11 @@
+{
+  "id": "elesora:nether_wood",
+  "element_tag": "hard",
+  "environment": "elesora:nether",
+  "ids": [],
+  "tags": [
+    "#minecraft:crimson_stems",
+    "#minecraft:warped_stems"
+  ],
+  "modifiers": []
+}

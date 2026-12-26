@@ -2,6 +2,7 @@ package com.agsl.elesora.binding.trait;
 
 import com.google.gson.JsonElement;
 import com.agsl.elesora.binding.Predicates;
+import com.agsl.elesora.binding.biology.BiologyTraitProjection;
 import net.minecraft.resources.ResourceLocation;
 import java.util.*;
 import java.util.function.Predicate;
@@ -28,7 +29,21 @@ public final class TraitRules {
     }
 
     public static TraitMath.Result resolve(ResourceLocation target) {
-        return resolve(when -> Predicates.test(when, target));
+        var declared = resolve(when -> Predicates.test(when, target));
+        var projected = BiologyTraitProjection.of(target, rules);
+        var values = new TreeMap<>(declared.traits().values());
+        var issues = new TreeMap<>(declared.issues());
+        projected.values().forEach((key, value) -> {
+            if (issues.containsKey(key)) {
+                return;
+            }
+            var previous = values.putIfAbsent(key, value);
+            if (previous != null && !previous.equals(value)) {
+                values.remove(key);
+                issues.put(key, TraitMath.Issue.INCOMPATIBLE);
+            }
+        });
+        return new TraitMath.Result(new TraitSet(values), issues);
     }
 
     public static TraitMath.Result resolve(Predicate<JsonElement> matches) {

@@ -5,6 +5,7 @@ import com.agsl.elesora.container.PhaseEnvelopeHolder;
 import com.agsl.elesora.substance.compound.CompoundGenerator;
 import com.agsl.elesora.substance.compound.CompoundMetrics;
 import com.agsl.elesora.substance.compound.ElementCount;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementMass;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -468,6 +469,36 @@ public final class CompositionSolver {
             case "valence" -> element.valence();
             default -> 0.0;
         };
+    }
+
+    public static List<List<ElementCount>> rankedSolid(ElementTable table, Map<String, Double> targets,
+            java.util.function.Predicate<List<ElementCount>> allowed, int limit) {
+        return rankedPhase(table, targets, Phase.SOLID, allowed, limit);
+    }
+
+    public static List<List<ElementCount>> rankedPhase(ElementTable table, Map<String, Double> targets, Phase phase,
+            java.util.function.Predicate<List<ElementCount>> allowed, int limit) {
+        record Ranked(List<ElementCount> counts, double loss) {}
+        var ranked = new ArrayList<Ranked>();
+        if (table == null || targets.isEmpty() || limit <= 0) {
+            return List.of();
+        }
+        for (var candidate : candidates(table)) {
+            if (allowed.test(candidate) && CompoundGenerator.validComposition(table, candidate)) {
+                ranked.add(new Ranked(candidate, score(table, candidate, targets)));
+            }
+        }
+        ranked.sort(Comparator.comparingDouble(Ranked::loss).thenComparing(value -> new SpeciesIdentity(value.counts(), Optional.empty()).key()));
+        var results = new ArrayList<List<ElementCount>>();
+        for (var candidate : ranked) {
+            if (phaseOf(table, candidate.counts()) == phase) {
+                results.add(candidate.counts());
+                if (results.size() >= limit) {
+                    break;
+                }
+            }
+        }
+        return List.copyOf(results);
     }
 
     private static List<ElementCount> pick(ElementTable table, String familyKey,

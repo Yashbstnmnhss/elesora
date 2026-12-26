@@ -1,0 +1,11 @@
+{
+  "id": "elesora:aquatic_biomineral_crystal",
+  "element_tag": "luminescent",
+  "environment": "elesora:aquatic",
+  "ids": [
+    "minecraft:prismarine_crystals"
+  ],
+  "tags": [],
+  "modifiers": [],
+  "retain_environment_material": false
+}

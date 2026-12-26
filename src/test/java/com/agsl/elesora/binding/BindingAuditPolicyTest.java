@@ -33,11 +33,12 @@ class BindingAuditPolicyTest {
         var id = ResourceLocation.parse("elesora:test");
         for (var status : new BindingAudit.Status[]{BindingAudit.Status.OPAQUE, BindingAudit.Status.UNKNOWN}) {
             var row = BindingDump.unresolvedRow("test", id, status, "reason").split("\\t", -1);
-            assertEquals(22, row.length);
+            assertEquals(23, row.length);
             assertEquals(status.name(), row[6]);
             assertEquals("reason", row[19]);
             assertEquals("{}", row[20]);
             assertEquals("", row[21]);
+            assertEquals("[]", row[22]);
             assertFalse(BindingSanity.resolvedRow(row));
         }
     }

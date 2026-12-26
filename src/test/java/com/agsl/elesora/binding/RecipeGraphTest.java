@@ -38,6 +38,12 @@ class RecipeGraphTest {
     }
 
     @Test
+    void dynamicRecipeAdvertisementIsNotStaticAcquisitionEvidence() {
+        assertTrue(RecipeGraph.staticEvidence(true, () -> { throw new AssertionError("dynamic advertisement must not be read as evidence"); }).isEmpty());
+        assertEquals("actual", RecipeGraph.staticEvidence(false, () -> "actual").orElseThrow());
+    }
+
+    @Test
     void anvilIsAPrimaryRecipe() {
         String witness = RecipeGraph.witnessOf("anvil", "Anvil",
                 false,

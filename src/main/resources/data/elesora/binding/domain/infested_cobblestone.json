@@ -1,0 +1,14 @@
+{
+  "id": "elesora:infested_cobblestone",
+  "relation": "exact",
+  "base": "minecraft:cobblestone",
+  "members": [
+    "minecraft:infested_cobblestone"
+  ],
+  "trait_differences": [
+    "elesora:carried_entity"
+  ],
+  "required_traits": [
+    "elesora:carried_entity"
+  ]
+}

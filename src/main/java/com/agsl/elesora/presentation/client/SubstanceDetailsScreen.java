@@ -59,12 +59,17 @@ public class SubstanceDetailsScreen extends Screen {
         graphics.fill(0, 0, width, height, 0x70000000);
         List<Either<FormattedText, TooltipComponent>> elements = new ArrayList<>();
         elements.add(Either.left(Component.translatable("elesora.details.title")));
+        for(var line:BindingTooltip.storageLines(stack,8)) elements.add(Either.left(line));
+        var staticEvidence=BindingTooltip.entryOf(stack);
+        var materialWarning=BindingTooltip.materialEvidenceLine(entry==null && BindingTooltip.functionalModelEntry(staticEvidence)?staticEvidence:entry,data);
+        if(materialWarning!=null) elements.add(Either.left(materialWarning));
         if (inventory != null) {
             for (Component line : BindingTooltip.ingredientLines(inventory, 5)) {
                 elements.add(Either.left(line));
             }
             elements.add(Either.left(Component.translatable("elesora.tooltip.ingredient.basis_unknown")));
-            if (cell != null || stack.has(ElesoraComponents.FINISH_ASSEMBLY.get())) {
+            if(stack.has(ElesoraComponents.OWNED_COATING.get()))elements.add(Either.left(Component.translatable("elesora.tooltip.ingredient.coating_unmeasured")));
+            if (cell != null || stack.has(ElesoraComponents.FINISH_ASSEMBLY.get()) || stack.has(ElesoraComponents.OWNED_COATING.get())) {
                 elements.add(Either.left(Component.translatable("elesora.tooltip.ingredient.separate_parts")));
             }
             DetailsSelection.suppressHint(true);
@@ -88,7 +93,8 @@ public class SubstanceDetailsScreen extends Screen {
         for (String part : parts) {
             elements.add(Either.left(Component.literal(PartNames.line(part))));
         }
-        if (entry != null) {
+        if(BindingTooltip.unknownEntry(entry) && (data==null || data.empty())) elements.add(Either.left(Component.literal("?")));
+        if (entry != null && !BindingTooltip.unknownEntry(entry)) {
             elements.add(Either.left(SubstanceText.measured("elesora.tooltip.melting", entry.melting(), GRAY)));
             elements.add(Either.left(SubstanceText.measured("elesora.tooltip.boiling", entry.boiling(), GRAY)));
         }

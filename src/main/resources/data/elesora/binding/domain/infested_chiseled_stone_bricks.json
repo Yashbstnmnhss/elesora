@@ -1,0 +1,14 @@
+{
+  "id": "elesora:infested_chiseled_stone_bricks",
+  "relation": "exact",
+  "base": "minecraft:chiseled_stone_bricks",
+  "members": [
+    "minecraft:infested_chiseled_stone_bricks"
+  ],
+  "trait_differences": [
+    "elesora:carried_entity"
+  ],
+  "required_traits": [
+    "elesora:carried_entity"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "elesora:aquatic_stem",
+  "element_tag": "conductive",
+  "environment": "elesora:aquatic",
+  "ids": [
+    "minecraft:kelp"
+  ],
+  "tags": [],
+  "modifiers": []
+}

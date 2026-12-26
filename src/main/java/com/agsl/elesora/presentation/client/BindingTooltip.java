@@ -4,7 +4,10 @@ import com.agsl.elesora.Config;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.content.ElesoraComponents;
 import com.agsl.elesora.binding.CompositionData;
+import com.agsl.elesora.binding.trait.TraitValue;
 import com.agsl.elesora.binding.IngredientInventory;
+import com.agsl.elesora.binding.CraftingWitness;
+import com.agsl.elesora.binding.query.NativeStorageContents;
 import com.agsl.elesora.materialize.form.FormMaterializer;
 import com.agsl.elesora.materialize.form.FormProperties;
 import com.agsl.elesora.materialize.form.FormStructure;
@@ -86,10 +89,16 @@ public final class BindingTooltip {
             return;
         }
         ItemStack stack = event.getItemStack();
+        var storage=storageLines(stack,detailsVisible()?5:0);
+        if(!storage.isEmpty()) {
+            DetailsSelection.remember(stack);
+            event.getToolTip().addAll(storage);
+        }
         IngredientInventory inventory = stack.get(ElesoraComponents.INGREDIENT_INVENTORY.get());
         if (inventory != null) {
             DetailsSelection.remember(stack);
             event.getToolTip().addAll(ingredientLines(inventory, detailsVisible() ? 3 : 0));
+            if(stack.has(ElesoraComponents.OWNED_COATING.get()))event.getToolTip().add(Component.translatable("elesora.tooltip.ingredient.coating_unmeasured").withStyle(ChatFormatting.YELLOW));
             if (detailsVisible()) {
                 event.getToolTip().add(Component.translatable("elesora.tooltip.ingredient.basis_unknown")
                         .withStyle(ChatFormatting.DARK_GRAY));
@@ -106,11 +115,21 @@ public final class BindingTooltip {
             }
             return;
         }
+        var witness = craftingWitness(stack);
+        if (witness != null) {
+            DetailsSelection.remember(stack);
+            event.getToolTip().addAll(witnessLines(witness, detailsVisible() ? 6 : 0));
+        }
         BindingSnapshotPayload.Entry entry = displayEntryOf(stack);
         CompositionData data = stack.get(ElesoraComponents.COMPOSITION.get());
         ContentCell cell = stack.get(ElesoraComponents.CONTENT_CELL.get());
         List<String> parts = partsOf(stack, entry);
         List<Component> tooltip = event.getToolTip();
+        var staticEvidence=entryOf(stack);
+        if(entry==null && functionalModelEntry(staticEvidence) && (data==null || data.empty())) {
+            var warning=materialEvidenceLine(staticEvidence,data);
+            if(warning!=null) tooltip.add(warning);
+        }
         if (entry == null && (data == null || data.empty()) && (cell == null || cell.empty())) {
             return;
         }
@@ -141,10 +160,25 @@ public final class BindingTooltip {
             addFormLines(tooltip, stack, data);
             return;
         }
+        if ("PARTIAL_CONTAINER_REFERENCE".equals(entry.materialEvidence())) {
+            tooltip.add(Component.translatable("elesora.tooltip.material.partial").withStyle(ChatFormatting.YELLOW));
+            addPartsSummary(tooltip, parts);
+            if (detailsVisible()) addTraitDetails(tooltip,entry);
+            return;
+        }
+        var materialWarning=materialEvidenceLine(entry,data);
+        if(materialWarning!=null) tooltip.add(materialWarning);
+        if(unknownEntry(entry) && (data==null || data.empty()) && (cell==null || cell.empty())) {
+            tooltip.add(Component.literal("?").withStyle(ChatFormatting.GRAY));
+            return;
+        }
         List<ElementShare> shares = sharesOf(data, entry);
         String formula = data != null && !data.empty() ? data.formula() : entry.formula();
         if (entry.artifact() || stack.has(ElesoraComponents.FINISH_ASSEMBLY.get())) {
             addAssembly(tooltip, entry, parts, formula, shares, cell);
+            if (snapshotTraitsVisible(stack, data, cell)) {
+                addTraitDetails(tooltip, entry);
+            }
             return;
         }
         if (formula.isEmpty() && shares.isEmpty() && (cell == null || cell.empty())) {
@@ -158,6 +192,76 @@ public final class BindingTooltip {
             return;
         }
         addDetails(tooltip, entry);
+        if (snapshotTraitsVisible(stack, data, cell)) {
+            addTraitDetails(tooltip, entry);
+        }
+    }
+
+    static Component materialEvidenceLine(BindingSnapshotPayload.Entry entry,CompositionData data) {
+        if(entry==null || data!=null && !data.empty()) return null;
+        String label=switch(entry.materialEvidence()) {
+            case "ACQUISITION_ONLY" -> "elesora.tooltip.material.provisional";
+            case "PROVISIONAL_DEPENDENCY" -> "elesora.tooltip.material.provisional_dependency";
+            case "DECLARED_FUNCTIONAL_MODEL", "RECIPE_FUNCTIONAL_MODEL", "ASSEMBLY_FUNCTIONAL_MODEL" -> "elesora.tooltip.material.functional_model";
+            case "REPAIR_MATRIX_ONLY" -> "elesora.tooltip.material.repair_matrix";
+            case "REPLICA_COMMON_SUPPORT" -> "elesora.tooltip.material.common_support";
+            case "PARTIAL_CONTAINER_REFERENCE" -> "elesora.tooltip.material.partial";
+            case "UNRESOLVED" -> "elesora.tooltip.material.unresolved";
+            case "FEATURE_DISABLED" -> "elesora.tooltip.material.feature_disabled";
+            default -> "";
+        };
+        return label.isEmpty()?null:Component.translatable(label).withStyle(ChatFormatting.YELLOW);
+    }
+
+    static boolean functionalModelEntry(BindingSnapshotPayload.Entry entry) {
+        return entry!=null && ("DECLARED_FUNCTIONAL_MODEL".equals(entry.materialEvidence())
+                || "RECIPE_FUNCTIONAL_MODEL".equals(entry.materialEvidence()) || "ASSEMBLY_FUNCTIONAL_MODEL".equals(entry.materialEvidence()));
+    }
+
+    static boolean unknownEntry(BindingSnapshotPayload.Entry entry) {
+        return entry!=null && ("UNRESOLVED".equals(entry.materialEvidence()) || "FEATURE_DISABLED".equals(entry.materialEvidence()));
+    }
+
+    static List<Component> storageLines(ItemStack stack,int limit) {
+        var actual=NativeStorageContents.of(stack);
+        if(actual.isEmpty()) return List.of();
+        var lines=new ArrayList<Component>();
+        lines.add(Component.translatable("elesora.tooltip.storage.separate",actual.size()).withStyle(ChatFormatting.YELLOW));
+        actual.stream().limit(Math.max(0,limit)).forEach(held->lines.add(Component.translatable(
+                "elesora.tooltip.storage.stack",held.count(),PartNames.label(held.item().toString())).withStyle(ChatFormatting.GRAY)));
+        if(limit>0 && actual.size()>limit) lines.add(Component.translatable("elesora.tooltip.storage.remaining",actual.size()-limit)
+                .withStyle(ChatFormatting.DARK_GRAY));
+        return List.copyOf(lines);
+    }
+
+    private static boolean snapshotTraitsVisible(ItemStack stack, CompositionData data, ContentCell cell) {
+        return detailsVisible() && (data == null || data.empty()) && (cell == null || cell.empty())
+                && !stack.has(ElesoraComponents.FINISH_ASSEMBLY.get());
+    }
+
+    private static String traitValue(TraitValue value) {
+        return switch (value) {
+            case TraitValue.Symbol symbol -> symbol.value().toString();
+            case TraitValue.Scalar scalar -> Double.toString(scalar.value());
+            case TraitValue.Vector vector -> vector.values().toString();
+        };
+    }
+
+    private static void addTraitDetails(List<Component> tooltip, BindingSnapshotPayload.Entry entry) {
+        entry.identity().traits().values().forEach((key, value) -> tooltip.add(Component.translatable(
+                "elesora.tooltip.trait", key.toString(), traitValue(value)).withStyle(ChatFormatting.GRAY)));
+        for (var part : entry.partIdentities()) {
+            String label = PartNames.label(part.role()) + " " + PartNames.label(part.source()) + " ×" + part.count()
+                    + (part.denominator() == 1 ? "" : "/" + part.denominator());
+            Component name = part.witness() ? Component.translatable("elesora.tooltip.trait_witness", label)
+                    : Component.literal(label);
+            if (part.identity().isEmpty()) {
+                tooltip.add(Component.translatable("elesora.tooltip.trait_part_unknown", name).withStyle(ChatFormatting.DARK_GRAY));
+                continue;
+            }
+            part.identity().get().traits().values().forEach((key, value) -> tooltip.add(Component.translatable(
+                    "elesora.tooltip.trait_part", name, key.toString(), traitValue(value)).withStyle(ChatFormatting.GRAY)));
+        }
     }
 
     private static void addFormLines(List<Component> tooltip, ItemStack stack, CompositionData data) {
@@ -198,11 +302,65 @@ public final class BindingTooltip {
         }
     }
 
+    static CraftingWitness craftingWitness(ItemStack stack) {
+        var witness = stack.get(ElesoraComponents.CRAFTING_WITNESS.get());
+        return witness != null && witness.output().equals(BuiltInRegistries.ITEM.getKey(stack.getItem())) ? witness : null;
+    }
+
+    static List<Component> witnessLines(CraftingWitness witness, int limit) {
+        var lines = new ArrayList<Component>();
+        lines.add(Component.translatable("elesora.tooltip.witness.summary", witness.inputs().size(), witness.outputCount())
+                .withStyle(ChatFormatting.YELLOW));
+        if (limit <= 0) {
+            return List.copyOf(lines);
+        }
+        lines.add(Component.translatable("elesora.tooltip.witness.unquantified").withStyle(ChatFormatting.DARK_GRAY));
+        int index = 0;
+        for (var observation : witness.outputObservations()) {
+            if (index >= limit) break;
+            lines.add(fitIngredientLine(Component.translatable("elesora.tooltip.witness.observation",
+                    observation.key(), clipped(observation.value(), 38)).withStyle(ChatFormatting.GRAY)));
+            index++;
+        }
+        for (var part : witness.inputs()) {
+            if (index++ >= limit) {
+                break;
+            }
+            lines.add(fitIngredientLine(Component.translatable("elesora.tooltip.witness.input", part.count(),
+                    PartNames.label(part.item().toString()),
+                    Component.translatable("elesora.tooltip.witness." + part.evidence().name().toLowerCase(java.util.Locale.ROOT)))));
+        }
+        for (var inferred : witness.inferredTraits().values().entrySet()) {
+            if (index++ >= limit) {
+                break;
+            }
+            String value = inferred.getValue() instanceof TraitValue.Symbol symbol ? PartNames.label(symbol.value().toString())
+                    : inferred.getValue().key();
+            lines.add(fitIngredientLine(Component.translatable("elesora.tooltip.witness.trait", inferred.getKey().getPath(),
+                    clipped(value,24)).withStyle(ChatFormatting.GRAY)));
+        }
+        for (var part : witness.returns()) {
+            if (index++ >= limit) {
+                break;
+            }
+            lines.add(fitIngredientLine(Component.translatable("elesora.tooltip.witness.return", part.count(),
+                    PartNames.label(part.item().toString()))));
+        }
+        return List.copyOf(lines);
+    }
+
     static List<Component> ingredientLines(IngredientInventory inventory, int limit) {
         List<Component> lines = new ArrayList<>();
         int total = inventory.parts().stream().mapToInt(part -> part.entries().size()).sum();
         lines.add(Component.translatable("elesora.tooltip.ingredient.count", total)
                 .withStyle(ChatFormatting.GRAY));
+        if (!inventory.pools().isEmpty()) {
+            var mass = inventory.poolMassPerItem();
+            String amount = mass.denominator().equals(BigInteger.ONE) ? mass.numerator().toString()
+                    : mass.numerator() + "/" + mass.denominator();
+            lines.add(fitIngredientLine(Component.translatable("elesora.tooltip.ingredient.pool_mass",
+                    clipped(amount, 20), inventory.pools().size()).withStyle(ChatFormatting.YELLOW)));
+        }
         int index = 0;
         for (var part : inventory.parts()) {
             for (var entry : part.entries()) {
@@ -216,6 +374,13 @@ public final class BindingTooltip {
                 Component line = Component.translatable("elesora.tooltip.ingredient.entry", ++index,
                         clipped(value, 20), source);
                 lines.add(fitIngredientLine(line));
+                if (!entry.traits().values().isEmpty()) {
+                    var trait = entry.traits().values().entrySet().iterator().next();
+                    var observed = trait.getValue() instanceof TraitValue.Symbol symbol ? PartNames.label(symbol.value().toString())
+                            : trait.getValue().key();
+                    lines.add(fitIngredientLine(Component.translatable("elesora.tooltip.witness.trait",
+                            trait.getKey().getPath(), clipped(observed, 24)).withStyle(ChatFormatting.GRAY)));
+                }
             }
             if (index >= limit) {
                 break;
@@ -393,6 +558,9 @@ public final class BindingTooltip {
     }
 
     static BindingSnapshotPayload.Entry displayEntryOf(ItemStack stack) {
+        var staticEntry=entryOf(stack);
+        if (unknownEntry(staticEntry) && !stack.has(ElesoraComponents.COMPOSITION.get())
+                && !stack.has(ElesoraComponents.CONTENT_CELL.get()) && craftingWitness(stack)==null) return staticEntry;
         boolean fireworkType = FireworkView.of(BuiltInRegistries.ITEM.getKey(stack.getItem())) != null;
         return FormMaterializer.extract(stack).isPresent() || stack.has(DataComponents.POTION_CONTENTS)
                 || stack.has(DataComponents.FIREWORKS) || stack.has(DataComponents.FIREWORK_EXPLOSION)
@@ -402,6 +570,10 @@ public final class BindingTooltip {
     }
 
     static List<String> partsOf(ItemStack stack, BindingSnapshotPayload.Entry entry) {
+        var witness = craftingWitness(stack);
+        if (witness != null && !stack.has(ElesoraComponents.FINISH_ASSEMBLY.get())) {
+            return witness.inputs().stream().map(part -> part.item() + " ×" + part.count()).toList();
+        }
         return SubstanceParts.of(stack.get(ElesoraComponents.FINISH_ASSEMBLY.get()),
                 entry == null ? List.of() : entry.parts());
     }

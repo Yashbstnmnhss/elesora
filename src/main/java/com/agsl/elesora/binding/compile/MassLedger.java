@@ -1,9 +1,15 @@
 package com.agsl.elesora.binding.compile;
 
 import com.agsl.elesora.binding.AlloyHolder;
+import com.agsl.elesora.binding.CompositionSolver;
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.binding.view.ContainerContentSpec;
+import com.agsl.elesora.binding.view.ContainerView;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.agsl.elesora.binding.AlloySpec;
 import com.agsl.elesora.binding.Coefficients;
 import com.agsl.elesora.binding.domain.Domains;
+import com.agsl.elesora.binding.conversion.ConversionHolder;
 import com.agsl.elesora.binding.form.FormProjection;
 import com.agsl.elesora.binding.SubstanceGroups;
 import com.agsl.elesora.binding.RecipeGraph;
@@ -13,15 +19,29 @@ import java.util.*;
 
 public final class MassLedger {
     private static volatile Map<ResourceLocation, Double> masses = Map.of();
+    private static volatile Map<ResourceLocation, MassReferenceAudit.Reference> references = Map.of();
 
     private MassLedger() {
     }
 
     public static void solve() {
         masses = Map.of();
+        references = Map.of();
         Map<ResourceLocation, Double> memo = new LinkedHashMap<>();
         Set<ResourceLocation> visiting = new HashSet<>();
-        List<ResourceLocation> derived = new ArrayList<>(RecipeGraph.edges().keySet());
+        Set<ResourceLocation> outputs = new TreeSet<>(RecipeGraph.edges().keySet());
+        outputs.addAll(RecipeGraph.replicas().keySet());
+        if (!BindingCompile.active()) {
+            outputs.addAll(Domains.unitExactMembers());
+            for (var source : SubstanceGroups.physicalSources()) {
+                for (var member : SubstanceGroups.physicalMembersOf(source)) {
+                    if (unitConversionBase(member) != null) {
+                        outputs.add(member);
+                    }
+                }
+            }
+        }
+        List<ResourceLocation> derived = new ArrayList<>(outputs);
         derived.sort(ResourceLocation::compareTo);
         for (ResourceLocation id : derived) {
             if (BindingSolver.ignored(id)) {
@@ -37,6 +57,31 @@ public final class MassLedger {
             boolean changed = false;
             for (ResourceLocation id : derived) {
                 if (BindingSolver.ignored(id)) {
+                    continue;
+                }
+                var replica = replicaMass(id,memo,new HashSet<>());
+                if (replica != null) {
+                    changed |= !Objects.equals(next.put(id,round(replica)),round(replica));
+                    continue;
+                }
+                var soluble = solubleMass(id, memo, new HashSet<>());
+                if (soluble != null) {
+                    changed |= !Objects.equals(next.put(id, round(soluble)), round(soluble));
+                    continue;
+                }
+                var pigment = pigmentMass(id, memo, new HashSet<>());
+                if (pigment != null) {
+                    changed |= !Objects.equals(next.put(id, round(pigment)), round(pigment));
+                    continue;
+                }
+                var packed = packingMass(id, memo, new HashSet<>());
+                if (packed != null) {
+                    changed |= !Objects.equals(next.put(id, round(packed)), round(packed));
+                    continue;
+                }
+                var thermal = thermalMass(id, memo, new HashSet<>());
+                if (thermal != null) {
+                    changed |= !Objects.equals(next.put(id, round(thermal)), round(thermal));
                     continue;
                 }
                 ResourceLocation base = sameFormBase(id);
@@ -103,9 +148,36 @@ public final class MassLedger {
             return volume(id);
         }
         try {
+            Double replica = replicaMass(id,memo,visiting);
+            if (replica != null) {
+                memo.put(id,replica);
+                return replica;
+            }
+            Double soluble = solubleMass(id, memo, visiting);
+            if (soluble != null) {
+                memo.put(id, soluble);
+                return soluble;
+            }
+            Double pigment = pigmentMass(id, memo, visiting);
+            if (pigment != null) {
+                memo.put(id, pigment);
+                return pigment;
+            }
+            Double packed = packingMass(id, memo, visiting);
+            if (packed != null) {
+                memo.put(id, packed);
+                return packed;
+            }
+            Double thermal = thermalMass(id, memo, visiting);
+            if (thermal != null) {
+                memo.put(id, thermal);
+                return thermal;
+            }
             ResourceLocation base = sameFormBase(id);
             if (base != null) {
-                return resolve(base, memo, visiting);
+                double mass = resolve(base, memo, visiting);
+                memo.put(id, mass);
+                return mass;
             }
             if (!RecipeGraph.derived(id)) {
                 return volume(id);
@@ -139,6 +211,64 @@ public final class MassLedger {
         } finally {
             visiting.remove(id);
         }
+    }
+
+    private static Double replicaMass(ResourceLocation id, Map<ResourceLocation, Double> memo,
+                                      Set<ResourceLocation> visiting) {
+        if (!ReplicaCompile.frozen(id) || !RecipeGraph.replicas().get(id).exactInputs()) return null;
+        double total=0;
+        for (var input : RecipeGraph.replicas().get(id).netInputs()) {
+            double value=resolve(input,memo,visiting);
+            if (!Double.isFinite(value) || value<=0) return null;
+            total+=value;
+        }
+        return Double.isFinite(total) && total>0 ? total : null;
+    }
+
+    private static Double solubleMass(ResourceLocation id, Map<ResourceLocation, Double> memo,
+                                      Set<ResourceLocation> visiting) {
+        return BindingCompile.active() ? null : SolubleExtraction.massBound(ElementTableHolder.get(), id,
+                source -> resolve(source, memo, visiting));
+    }
+
+    private static Double pigmentMass(ResourceLocation id, Map<ResourceLocation, Double> memo,
+                                      Set<ResourceLocation> visiting) {
+        return BindingCompile.active() ? null : PigmentCompile.massBound(ElementTableHolder.get(), id,
+                source -> resolve(source, memo, visiting));
+    }
+
+    private static Double thermalMass(ResourceLocation id, Map<ResourceLocation, Double> memo,
+                                      Set<ResourceLocation> visiting) {
+        return BindingCompile.active() ? null : ThermalTransform.massBound(ElementTableHolder.get(), id,
+                source -> resolve(source, memo, visiting));
+    }
+
+    private static Double packingMass(ResourceLocation id, Map<ResourceLocation, Double> memo,
+                                      Set<ResourceLocation> visiting) {
+        if (BindingCompile.active()) {
+            return null;
+        }
+        var packing = ContainerContentSpec.packingOf(id);
+        if (packing == null) {
+            return null;
+        }
+        var table = ElementTableHolder.get();
+        var counts = CompositionStore.get(packing.packed());
+        if (table == null || counts.isEmpty()) {
+            return null;
+        }
+        var carrier = ContainerView.of(packing.carrier());
+        if (!carrier.present() || carrier.shellId() == null) {
+            return null;
+        }
+        double unit = CompositionSolver.molarMass(table, counts);
+        if (!Double.isFinite(unit) || unit <= 0.0) {
+            return null;
+        }
+        if (id.equals(packing.packed())) {
+            return unit * packing.units();
+        }
+        return unit + resolve(carrier.shellId(), memo, visiting);
     }
 
     private static RecipeGraph.Edge bestEdge(ResourceLocation id, Map<ResourceLocation, Double> memo,
@@ -211,12 +341,30 @@ public final class MassLedger {
         if (BindingCompile.active()) {
             return null;
         }
+        ResourceLocation conversion = unitConversionBase(id);
+        if (conversion != null) {
+            return conversion;
+        }
         ResourceLocation base = Domains.exactBase(id);
         if (base == null) {
             return null;
         }
+        var link = Domains.traitLink(id);
+        if (link != null && link.preserveAssembly() && !CompositionStore.get(id).isEmpty()
+                && CompositionStore.get(id).equals(CompositionStore.get(base))) {
+            return base;
+        }
         ResourceLocation form = FormProjection.of(id).form();
         return form != null && form.equals(FormProjection.of(base).form()) ? base : null;
+    }
+
+    static ResourceLocation unitConversionBase(ResourceLocation id) {
+        var source = SubstanceGroups.physicalSource(id);
+        if (source == null || source.equals(id) || !ConversionHolder.preservesUnit(source, id)) {
+            return null;
+        }
+        var counts = CompositionStore.get(id);
+        return !counts.isEmpty() && counts.equals(CompositionStore.get(source)) ? source : null;
     }
 
     private static double volume(ResourceLocation id) {
@@ -229,6 +377,14 @@ public final class MassLedger {
 
     public static Double massOf(ResourceLocation id) {
         return masses.get(id);
+    }
+
+    static void setReferences(Map<ResourceLocation, MassReferenceAudit.Reference> values) {
+        references = Map.copyOf(values);
+    }
+
+    public static Map<ResourceLocation, MassReferenceAudit.Reference> references() {
+        return references;
     }
 
     public static int size() {

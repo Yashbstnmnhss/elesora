@@ -30,8 +30,7 @@ public final class TraitPropagation {
             return new TraitMath.Result(TraitSet.EMPTY, issues);
         }
         for (var spec : rules.values()) {
-            if (spec.operation() != TraitMath.Operation.EQUAL
-                    || usable.stream().anyMatch(edge -> !spec.recipeTypes().contains(edge.type()))) {
+            if (usable.stream().anyMatch(edge -> !spec.recipeTypes().contains(edge.type()))) {
                 continue;
             }
             var key = spec.id();

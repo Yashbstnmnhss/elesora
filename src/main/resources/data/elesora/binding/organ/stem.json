@@ -1,0 +1,15 @@
+{
+  "id": "elesora:stem",
+  "element_tag": "conductive",
+  "ids": [
+    "minecraft:wheat",
+    "minecraft:sugar_cane",
+    "minecraft:bamboo"
+  ],
+  "tags": [
+    "#c:crops/wheat",
+    "#c:crops/sugar_cane"
+  ],
+  "modifiers": [],
+  "environment": "elesora:temperate"
+}

@@ -7,7 +7,11 @@ import com.agsl.elesora.binding.compile.BindingSolver;
 import com.agsl.elesora.binding.compile.Conservation;
 import com.agsl.elesora.binding.compile.MassAudit;
 import com.agsl.elesora.binding.compile.MassLedger;
+import com.agsl.elesora.binding.compile.MineralLineage;
+import com.agsl.elesora.binding.compile.PigmentCompile;
+import com.agsl.elesora.binding.compile.SolubleExtraction;
 import com.agsl.elesora.binding.compile.TraitCompile;
+import com.agsl.elesora.binding.compile.ThermalTransform;
 import com.agsl.elesora.binding.domain.AssetIndex;
 import com.agsl.elesora.binding.domain.ColorRules;
 import com.agsl.elesora.binding.domain.Domains;
@@ -205,6 +209,7 @@ public class Elesora {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::place);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::notifyPlacement);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::drops);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FinishInteractions::piston);
         NeoForge.EVENT_BUS
                 .addListener((AddReloadListenerEvent event) -> event.addListener(RulesReloadListener.INSTANCE));
         NeoForge.EVENT_BUS
@@ -316,6 +321,7 @@ public class Elesora {
                 });
 
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> BindingCompile.scoped(scope -> {
+            BundleComponentStore.clear();
             FieldManager.applyConfig();
             Predicates.setRegistries(event.getServer().registryAccess());
             ServerLevel level = event.getServer().getLevel(Level.OVERWORLD);
@@ -366,7 +372,7 @@ public class Elesora {
                 BindingSolver.resetSources();
                 RecipeGraph.build(event.getServer());
                 warmBindings();
-                applyOreBundles(event.getServer());
+                var oreSpecs = applyOreBundles(event.getServer());
                 BindingSavedData bindings = BindingSavedData.get(level);
 
                 long fingerprint = BindingSavedData.fingerprint(table, bindingConfigSalt());
@@ -390,9 +396,22 @@ public class Elesora {
                     bindings.apply();
                 }
                 if (!snapshotLoaded) {
+                    LOGGER.info("binding mineral lineage: {}", MineralLineage.prepare(table, oreSpecs));
+                    LOGGER.info("binding pigment extraction: {}", PigmentCompile.prepare(table));
+                    LOGGER.info("binding luminous mineral models: {}", com.agsl.elesora.binding.compile.LuminousMineralCompile.prepare(table));
+                    LOGGER.info("binding retained loot inclusions: {}", com.agsl.elesora.binding.compile.LootInclusionCompile.prepare(event.getServer(),table));
+                    LOGGER.info("binding observed durability models: {}", com.agsl.elesora.binding.compile.ObservedDurabilityCompile.prepare(
+                            table,oreSpecs.keySet(),com.agsl.elesora.binding.compile.LootInclusionCompile.collect(event.getServer())));
+                    LOGGER.info("binding observed luminous assemblies: {}", com.agsl.elesora.binding.compile.ObservedLuminousAssemblyCompile.prepare(
+                            table,oreSpecs.keySet(),com.agsl.elesora.binding.compile.LootInclusionCompile.collect(event.getServer())));
+                    LOGGER.info("binding declared functional material models: {}", com.agsl.elesora.binding.compile.FunctionalMaterialCompile.prepare(
+                            table,oreSpecs.keySet(),com.agsl.elesora.binding.compile.LootInclusionCompile.collect(event.getServer())));
+                    LOGGER.info("binding shared phase members: {}", ContainerContentSpec.freezePhaseMembers(table));
+                    LOGGER.info("binding wet thermal sources unresolved: {}", ThermalTransform.prepareWetSources(table));
                     TraitCompile.seed();
                 }
 
+                LOGGER.info("binding soluble extraction unresolved: {}", SolubleExtraction.prepare(table, !snapshotLoaded));
                 Conservation.Report conservation = Conservation.solve(table);
                 LOGGER.info(
                         "binding conservation: outputs={} derived={} repaired={} rebuilt={} droppedAtoms={} unresolved={} cyclic={} pooled={} distinct={} phaseClash={}",
@@ -527,16 +546,25 @@ public class Elesora {
                 LOGGER.info("binding support repair: clipped={} partsPruned={}",
                         Conservation.enforceSupport(), Conservation.pruneParts());
                 if (!snapshotLoaded) {
+                    LOGGER.info("binding wet thermal members: {}", ThermalTransform.applyWetSources());
+                    LOGGER.info("binding thermal transformations: {} updates", ThermalTransform.freeze(table));
+                    LOGGER.info("binding shared phase members: {}", ContainerContentSpec.freezePhaseMembers(table));
+                    LOGGER.info("binding explicit content: {} updates", ContainerContentSpec.freezeExplicit(table));
+                    LOGGER.info("binding net replica models: {}", com.agsl.elesora.binding.compile.ReplicaCompile.freeze());
                     LOGGER.info("binding trait propagation: {} updates", TraitCompile.propagate());
+                    LOGGER.info("binding armor matrix references: {}", com.agsl.elesora.binding.compile.ArmorMatrix.freeze());
                 }
                 LOGGER.info("binding domains: applied {} domains, {} members", domains.domains(),
                         domains.members());
                 LOGGER.info("binding assets: {} indexed", AssetIndex.size());
                 if (!snapshotLoaded) {
+                    LOGGER.info("binding frozen bundle components: {}", BindingSolver.freezeBundleComponents(table));
                     bindings.capture(table.seed(), fingerprint);
                     level.getDataStorage().save();
                     LOGGER.info("binding snapshot: saved {} compositions, {} part ledgers (seed={}, fingerprint={})",
                             bindings.compositions(), bindings.parts(), table.seed(), fingerprint);
+                } else {
+                    bindings.apply();
                 }
                 scope.close();
                 MassLedger.solve();
@@ -701,6 +729,7 @@ public class Elesora {
             return null;
         }
         CompositionStore.clear();
+        BundleComponentStore.clear();
         CompositionSolver.clear();
         PartLedger.clear();
         RootHolder.clear();
@@ -729,8 +758,15 @@ public class Elesora {
         Domains.Report domains;
         try {
             warmBindings();
-            applyOreBundles(server);
+            var oreSpecs = applyOreBundles(server);
+            LOGGER.info("binding mineral lineage: {}", MineralLineage.prepare(table, oreSpecs));
+            LOGGER.info("binding pigment extraction: {}", PigmentCompile.prepare(table));
+            LOGGER.info("binding luminous mineral models: {}", com.agsl.elesora.binding.compile.LuminousMineralCompile.prepare(table));
+            LOGGER.info("binding retained loot inclusions: {}", com.agsl.elesora.binding.compile.LootInclusionCompile.prepare(server,table));
+            LOGGER.info("binding shared phase members: {}", ContainerContentSpec.freezePhaseMembers(table));
+            LOGGER.info("binding wet thermal sources unresolved: {}", ThermalTransform.prepareWetSources(table));
             TraitCompile.seed();
+            LOGGER.info("binding soluble extraction unresolved: {}", SolubleExtraction.prepare(table, true));
             conservation = Conservation.solve(table);
             Composites.solve(server, table);
             MassLedger.solve();
@@ -757,10 +793,17 @@ public class Elesora {
             Conservation.resyncStoredParts(true);
             Conservation.enforceSupport();
             Conservation.pruneParts();
+            LOGGER.info("binding wet thermal members: {}", ThermalTransform.applyWetSources());
+            LOGGER.info("binding thermal transformations: {} updates", ThermalTransform.freeze(table));
+            LOGGER.info("binding shared phase members: {}", ContainerContentSpec.freezePhaseMembers(table));
+            LOGGER.info("binding explicit content: {} updates", ContainerContentSpec.freezeExplicit(table));
+            LOGGER.info("binding net replica models: {}", com.agsl.elesora.binding.compile.ReplicaCompile.freeze());
             LOGGER.info("binding trait propagation: {} updates", TraitCompile.propagate());
+            LOGGER.info("binding armor matrix references: {}", com.agsl.elesora.binding.compile.ArmorMatrix.freeze());
         } finally {
             BindingCompile.end();
         }
+        LOGGER.info("binding frozen bundle components: {}", BindingSolver.freezeBundleComponents(table));
         MassLedger.solve();
         long fingerprint = BindingSavedData.fingerprint(table, bindingConfigSalt());
         BindingSavedData saved = BindingSavedData.get(level);
@@ -802,10 +845,55 @@ public class Elesora {
         LOGGER.info("phase envelope: {}K .. {}K", Math.round(min), Math.round(max));
     }
 
+    private static int reportBlockObservation(CommandSourceStack source,BlockPos pos) {
+        var observation=com.agsl.elesora.binding.query.WorldBindingObservation.observe(source.getLevel(),pos);
+        if(observation.isEmpty()) {
+            source.sendFailure(Component.literal("Observation unavailable"));
+            return 0;
+        }
+        for(var line:com.agsl.elesora.binding.query.WorldBindingObservation.lines(observation.orElseThrow(),source.hasPermission(2))) {
+            source.sendSuccess(()->Component.literal(line),false);
+        }
+        return 1;
+    }
+
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         var root = Commands.literal("elesora");
         root.then(MvpCommandEntries.command());
         root.then(Commands.literal("binding")
+                .then(Commands.literal("look")
+                        .executes(context -> {
+                            var player=context.getSource().getPlayer();
+                            if(player==null) {
+                                context.getSource().sendFailure(Component.literal("binding look requires a player"));
+                                return 0;
+                            }
+                            var hit=player.pick(Math.min(6.0,player.blockInteractionRange()),1.0f,false);
+                            if(!(hit instanceof net.minecraft.world.phys.BlockHitResult blockHit)
+                                    || hit.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK) {
+                                context.getSource().sendFailure(Component.literal("Look at a nearby block"));
+                                return 0;
+                            }
+                            return reportBlockObservation(context.getSource(),blockHit.getBlockPos());
+                        }))
+                .then(Commands.literal("at").requires(source->source.hasPermission(2))
+                        .then(Commands.argument("pos",net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                .executes(context->reportBlockObservation(context.getSource(),
+                                        net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(context,"pos")))))
+                .then(Commands.literal("measure")
+                        .executes(context -> {
+                            var player=context.getSource().getPlayer();
+                            if(player==null) return 0;
+                            var observed=com.agsl.elesora.materialize.form.StackMaterialObservation.observe(player.serverLevel(),player.getMainHandItem());
+                            if(observed.isEmpty()) {
+                                context.getSource().sendFailure(Component.literal("No measurable item"));
+                                return 0;
+                            }
+                            for(var line:com.agsl.elesora.materialize.form.StackMaterialObservation.lines(observed.orElseThrow())) {
+                                context.getSource().sendSuccess(()->Component.literal(line),false);
+                            }
+                            return 1;
+                        }))
                 .then(Commands.literal("stats")
                         .executes(context -> {
                             long start = System.nanoTime();
@@ -1971,10 +2059,10 @@ public class Elesora {
         };
     }
 
-    private static void applyOreBundles(MinecraftServer server) {
+    private static Map<ResourceLocation, OreView.OreSpec> applyOreBundles(MinecraftServer server) {
         Map<ResourceLocation, OreView.OreSpec> ores = OreView.collect(server);
         if (ores.isEmpty()) {
-            return;
+            return ores;
         }
         Map<ResourceLocation, Bundle> bundles = new HashMap<>(BundleHolder.all());
         int applied = 0;
@@ -2001,6 +2089,7 @@ public class Elesora {
             warmBindings();
             LOGGER.info("ore phases pass {}: applied {}", pass, applied);
         }
+        return ores;
     }
 
     private static void logTagGroups() {
@@ -2123,7 +2212,7 @@ public class Elesora {
     }
 
     private static void logOres(MinecraftServer server) {
-        Map<ResourceLocation, OreView.OreSpec> specs = OreView.collect(server);
+        Map<ResourceLocation, OreView.OreSpec> specs = OreView.collectFrozen(server);
         double average = specs.values().stream().mapToDouble(OreView.OreSpec::grade).average().orElse(0.0);
         LOGGER.info("ores: {} extracted, average grade {}, e.g. {}",
                 specs.size(), Math.round(average * 100) / 100.0, OreView.summary(specs));
@@ -2544,11 +2633,7 @@ public class Elesora {
     }
 
     private static ItemStack resultOf(Recipe<?> recipe, RegistryAccess access) {
-        ItemStack result = recipe.getResultItem(access);
-        if (!result.isEmpty()) {
-            return result;
-        }
-        return recipe.getToastSymbol();
+        return RecipeGraph.staticResult(recipe, access);
     }
 
     private static Map<ResourceLocation, ResourceLocation> groupRoots(FamilyUnion union) {

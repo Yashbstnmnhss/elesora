@@ -1,0 +1,19 @@
+{
+  "id": "elesora:marking_carrier",
+  "members": [
+    "minecraft:name_tag"
+  ],
+  "targets": {
+    "cohesion": 0.34,
+    "affinity": 0.86,
+    "reactivity": 0.16
+  },
+  "min": {
+    "affinity": 0.25
+  },
+  "max": {
+    "cohesion": 0.75,
+    "reactivity": 0.75
+  },
+  "elements_max": 3
+}

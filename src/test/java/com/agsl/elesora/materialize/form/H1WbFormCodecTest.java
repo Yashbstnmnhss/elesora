@@ -39,7 +39,7 @@ class H1WbFormCodecTest {
         FormRules rules = FormRules.load(json, warnings::add);
         assertEquals(List.of(), warnings, "actual forms.json should decode without warnings");
         assertEquals(22, rules.size());
-        Set<String> allowedKeys = Set.of("id", "placement", "when", "requires");
+        Set<String> allowedKeys = Set.of("id", "placement", "when", "requires", "calibration_anchor");
         int itemForms = 0;
         int blockForms = 0;
         for (JsonElement entry : json.getAsJsonObject().getAsJsonArray("forms")) {
@@ -61,7 +61,10 @@ class H1WbFormCodecTest {
         List<String> fields = Arrays.stream(FormRules.Rule.class.getRecordComponents())
                 .map(component -> component.getName())
                 .toList();
-        assertEquals(List.of("id", "placement", "when", "requires"), fields);
+        assertEquals(List.of("id", "placement", "when", "requires", "calibrationAnchor"), fields);
+        assertEquals(Set.of("elesora:nugget", "elesora:dust", "elesora:raw", "elesora:gem", "elesora:ingot"),
+                rules.rules().stream().filter(FormRules.Rule::calibrationAnchor)
+                        .map(rule -> rule.id().toString()).collect(Collectors.toSet()));
         System.out.println("[H1-WB-G14] valid-data forms=22 item=9 block=13 fields=" + fields);
     }
 

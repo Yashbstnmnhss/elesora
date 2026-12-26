@@ -1,0 +1,18 @@
+{
+  "id": "elesora:amethyst_growth",
+  "relation": "exact",
+  "base": "minecraft:amethyst_shard",
+  "members": [
+    "minecraft:budding_amethyst",
+    "minecraft:amethyst_cluster",
+    "minecraft:small_amethyst_bud",
+    "minecraft:medium_amethyst_bud",
+    "minecraft:large_amethyst_bud"
+  ],
+  "trait_differences": [
+    "elesora:crystal_growth_stage"
+  ],
+  "required_traits": [
+    "elesora:crystal_growth_stage"
+  ]
+}

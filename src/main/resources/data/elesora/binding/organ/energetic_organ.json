@@ -1,0 +1,11 @@
+{
+  "id": "elesora:energetic_organ",
+  "element_tag": "luminescent",
+  "ids": [
+    "minecraft:blaze_rod",
+    "minecraft:breeze_rod",
+    "minecraft:ender_pearl"
+  ],
+  "tags": [],
+  "modifiers": []
+}

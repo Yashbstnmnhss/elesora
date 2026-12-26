@@ -1,0 +1,16 @@
+{
+  "id": "elesora:granular_game_reagent",
+  "members": [
+    "minecraft:gunpowder"
+  ],
+  "targets": {
+    "cohesion": 0.3,
+    "affinity": 0.4,
+    "reactivity": 0.52
+  },
+  "min": {},
+  "max": {
+    "cohesion": 0.78
+  },
+  "elements_max": 3
+}

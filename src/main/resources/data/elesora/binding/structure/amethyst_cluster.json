@@ -1,0 +1,8 @@
+{
+  "id": "elesora:amethyst_cluster_structure",
+  "when": {
+    "condition": "elesora:item_id",
+    "id": "minecraft:amethyst_cluster"
+  },
+  "structure": "POLYCRYSTAL"
+}

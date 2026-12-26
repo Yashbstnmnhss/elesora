@@ -1,0 +1,14 @@
+{
+  "id": "elesora:aquatic_live_amphibian",
+  "element_tag": "catalytic",
+  "environment": "elesora:aquatic",
+  "ids": [
+    "elesora:content/axolotl_bucket",
+    "elesora:content/tadpole_bucket"
+  ],
+  "tags": [],
+  "modifiers": [],
+  "labile_roles": {
+    "elesora:solvent": 1
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "elesora:root",
+  "element_tag": "skeletal",
+  "ids": [
+    "minecraft:carrot",
+    "minecraft:potato",
+    "minecraft:beetroot",
+    "minecraft:poisonous_potato"
+  ],
+  "tags": [
+    "#c:crops/carrot",
+    "#c:crops/potato",
+    "#c:crops/beetroot"
+  ],
+  "modifiers": [],
+  "environment": "elesora:temperate",
+  "labile_roles": {
+    "elesora:solvent": 1
+  }
+}

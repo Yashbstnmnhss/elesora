@@ -3,5 +3,6 @@
   "min": {
     "cohesion": 3.6,
     "valence": 2.0
-  }
+  },
+  "observed_capability": "equipment_tier"
 }

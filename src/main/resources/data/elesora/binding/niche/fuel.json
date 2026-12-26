@@ -2,5 +2,6 @@
   "id": "fuel",
   "min": {
     "energy": 4.0
-  }
+  },
+  "observed_capability": "fuel"
 }

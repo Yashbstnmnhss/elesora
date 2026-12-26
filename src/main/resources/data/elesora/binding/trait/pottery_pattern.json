@@ -1,0 +1,239 @@
+{
+  "id": "elesora:pottery_pattern",
+  "kind": "symbol",
+  "operation": "equal",
+  "weight_basis": "none",
+  "recipe_types": [],
+  "assignments": [
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:angler_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:angler"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:archer_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:archer"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:arms_up_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:arms_up"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:blade_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:blade"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:brewer_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:brewer"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:burn_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:burn"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:danger_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:danger"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:explorer_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:explorer"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:friend_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:friend"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:heart_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:heart"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:heartbreak_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:heartbreak"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:howl_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:howl"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:miner_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:miner"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:mourner_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:mourner"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:plenty_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:plenty"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:prize_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:prize"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:sheaf_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:sheaf"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:shelter_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:shelter"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:skull_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:skull"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:snort_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:snort"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:flow_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:flow"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:guster_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:guster"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:scrape_pottery_sherd"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:scrape"
+      }
+    }
+  ]
+}

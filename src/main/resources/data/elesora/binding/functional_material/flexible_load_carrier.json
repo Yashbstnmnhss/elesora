@@ -1,0 +1,19 @@
+{
+  "id": "elesora:flexible_load_carrier",
+  "members": [
+    "minecraft:saddle"
+  ],
+  "targets": {
+    "cohesion": 0.51,
+    "affinity": 0.74,
+    "reactivity": 0.32
+  },
+  "min": {
+    "affinity": 0.25
+  },
+  "max": {
+    "cohesion": 0.78,
+    "reactivity": 0.85
+  },
+  "elements_max": 3
+}

@@ -183,6 +183,7 @@ public final class BindingSolver {
         if (!content.present() || content.shellId() == null || content.shellId().equals(target)) {
             return Optional.empty();
         }
+        if (ContainerContentSpec.uncharacterized(content)) return Optional.of(opaque(target));
         Binding shell = resolve(content.shellId());
         List<ElementCount> base = CompositionStore.get(content.shellId());
         if (base.isEmpty()) {
@@ -192,10 +193,16 @@ public final class BindingSolver {
             return Optional.empty();
         }
         ElementTable table = ElementTableHolder.get();
-        List<ElementCount> contentBase = ContainerContentSpec.composition(table, content.content())
-                .orElse(List.of());
-        List<ElementCount> merged = merge(base, contentBase);
-        double contentMass = CompositionSolver.molarMass(table, contentBase);
+        List<ElementCount> contentBase = ContainerContentSpec.resolve(table, target, content, id -> {
+            var counts = CompositionStore.get(id);
+            return counts.isEmpty() ? CompositionSolver.forced(id) : counts;
+        }).orElse(List.of());
+        var stored = CompositionStore.get(target);
+        if (contentBase.isEmpty() && (BindingCompile.active() || stored.isEmpty())) {
+            return Optional.empty();
+        }
+        List<ElementCount> merged = !BindingCompile.active() && !stored.isEmpty() ? stored : ContainerContentSpec.combinePortioned(base, contentBase, content.portions());
+        double contentMass = CompositionSolver.molarMass(table, contentBase) / content.portions();
         if (BindingCompile.active()) {
             CompositionStore.put(target, merged);
         }
@@ -473,6 +480,11 @@ public final class BindingSolver {
         return null;
     }
 
+    static Map<String, Double> declaredProfile(ResourceLocation id) {
+        String family = projectionFamily(id);
+        return family == null ? Map.of() : profileOf(family);
+    }
+
     private static Map<String, Double> profileOf(String family) {
         for (ProjectionSpec projection : BindingRulesHolder.get().projections()) {
             if (projection.id().equals(family)) {
@@ -611,7 +623,10 @@ public final class BindingSolver {
         double unitMass = weightedMass(table, bundle, matrixName, matrixComposition);
         double mass = MassAudit.resolveMass(target, unitMass
                 * MassFactorHolder.factorOf(target) * VolumeModel.volumeOf(target));
-        Phase resolved = CompositionSolver.phaseOf(table, matrixComposition);
+        Phase resolved = ContainerContentSpec.declaredMemberPhase(table, target, matrixComposition);
+        if (resolved == null) {
+            resolved = CompositionSolver.phaseOf(table, matrixComposition);
+        }
         double melting = CompositionSolver.meltingPoint(table, matrixComposition);
         double boiling = CompositionSolver.boilingPoint(table, matrixComposition);
         return Binding.of(target, label, bundle, CompositionSolver.formula(table, matrixComposition), mass, matched, resolved, melting, boiling);
@@ -631,7 +646,7 @@ public final class BindingSolver {
         if (InheritedHolder.inherited(target) && choice.kind() != Primitive.Kind.SUBSTANCE) {
             return composition;
         }
-        List<ElementCount> reshaped = Primitive.reshape(table, target, composition);
+        List<ElementCount> reshaped = composition;
         int cap = Primitive.capOf(choice, target, baseCap);
         ClassSpec classSpec = ClassSpec.Holder.match(target);
         if (classSpec != null && classSpec.elementsMax() > 0) {
@@ -722,7 +737,25 @@ public final class BindingSolver {
         return List.copyOf(blended);
     }
 
-    private static List<ElementCount> componentCounts(ElementTable table, String name) {
+    public static int freezeBundleComponents(ElementTable table) {
+        var components = new TreeMap<String, List<ElementCount>>();
+        for (var bundle : BundleHolder.all().values()) {
+            if (bundle.single()) {
+                continue;
+            }
+            for (var name : bundle.fractions().keySet()) {
+                ResourceLocation key = ResourceLocation.tryParse(name);
+                if (key != null && !CompositionStore.get(key).isEmpty()) {
+                    continue;
+                }
+                components.computeIfAbsent(name, part -> componentCounts(table, part));
+            }
+        }
+        BundleComponentStore.install(components);
+        return components.size();
+    }
+
+    static List<ElementCount> componentCounts(ElementTable table, String name) {
         ResourceLocation key = ResourceLocation.tryParse(name);
         if (key != null) {
             List<ElementCount> stored = CompositionStore.get(key);
@@ -733,6 +766,9 @@ public final class BindingSolver {
             if (forced != null && !forced.isEmpty()) {
                 return forced;
             }
+        }
+        if (BundleComponentStore.frozen()) {
+            return BundleComponentStore.get(name).orElse(List.of());
         }
         return CompositionSolver.solve(table, name, profileOf(name)).orElse(List.of());
     }

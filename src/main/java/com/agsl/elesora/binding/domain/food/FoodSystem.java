@@ -3,6 +3,11 @@ package com.agsl.elesora.binding.domain.food;
 import com.agsl.elesora.binding.NumberProviders;
 import com.agsl.elesora.binding.Primitive;
 import com.agsl.elesora.binding.RecipeGraph;
+import com.agsl.elesora.binding.biology.Biomass;
+import com.agsl.elesora.binding.biology.OrganHolder;
+import com.agsl.elesora.binding.medium.RoleHolder;
+import com.agsl.elesora.substance.compound.ElementVariantKey;
+import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
 import com.agsl.elesora.substance.element.ElementTable;
@@ -22,6 +27,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
+import java.util.function.Function;
 
 public final class FoodSystem {
     private static final int MAX_ATOMS = 8;
@@ -130,21 +136,117 @@ public final class FoodSystem {
         return false;
     }
 
+    public static Optional<List<ElementCount>> recipeContent(ResourceLocation target, ResourceLocation shell,
+                                                              List<RecipeGraph.Edge> edges,
+                                                              Function<ResourceLocation, List<ElementCount>> source) {
+        List<ElementCount> agreed = null;
+        for (var edge : edges) {
+            if (edge.selfReferential() || !target.equals(edge.output())) {
+                continue;
+            }
+            int shells = 0;
+            var atoms = new ArrayList<ElementCount>();
+            for (var slot : edge.slots()) {
+                if (slot.candidates().equals(List.of(shell))) {
+                    shells++;
+                    continue;
+                }
+                if (slot.candidates().isEmpty() || slot.candidates().contains(shell)
+                        || slot.candidates().contains(target) || slot.candidates().size() >= RecipeGraph.MAX_CANDIDATES) {
+                    return Optional.empty();
+                }
+                List<ElementCount> slotValue = null;
+                for (var candidate : slot.candidates()) {
+                    var counts = source.apply(candidate);
+                    if (counts == null || counts.isEmpty()) {
+                        return Optional.empty();
+                    }
+                    var canonical = new SpeciesIdentity(counts, Optional.empty()).counts();
+                    if (slotValue != null && !slotValue.equals(canonical)) {
+                        return Optional.empty();
+                    }
+                    slotValue = canonical;
+                }
+                atoms.addAll(slotValue);
+            }
+            if (shells != 1 || atoms.isEmpty() || edge.count() != 1) {
+                return Optional.empty();
+            }
+            var value = new SpeciesIdentity(atoms, Optional.empty()).counts();
+            if (agreed != null && !agreed.equals(value)) {
+                return Optional.empty();
+            }
+            agreed = value;
+        }
+        return Optional.ofNullable(agreed);
+    }
+
     public record Cooking(Primitive.Kind kind, ResourceLocation base) {
     }
 
     public static Cooking cooking(List<RecipeGraph.Edge> edges) {
+        ResourceLocation base = null;
         for (RecipeGraph.Edge edge : edges) {
-            if (edge.selfReferential() || edge.type() == null || !edge.type().contains("smelting")) {
+            if (edge.selfReferential()) {
                 continue;
             }
-            for (RecipeGraph.Slot slot : edge.slots()) {
-                if (!slot.candidates().isEmpty()) {
-                    return new Cooking(Primitive.Kind.STATE, slot.candidates().getFirst());
-                }
+            if (!Set.of("minecraft:smelting", "minecraft:smoking", "minecraft:campfire_cooking").contains(edge.type())
+                    || edge.slots().size() != 1 || edge.slots().getFirst().candidates().size() != 1) {
+                return null;
+            }
+            var input = edge.slots().getFirst().candidates().getFirst();
+            if (base != null && !base.equals(input)) {
+                return null;
+            }
+            base = input;
+        }
+        return base == null ? null : new Cooking(Primitive.Kind.STATE, base);
+    }
+
+    public static Optional<List<ElementCount>> cookedComposition(ElementTable table, ResourceLocation source,
+                                                                  List<ElementCount> raw) {
+        var biomass = Biomass.generated(source);
+        var organ = biomass == null ? null : OrganHolder.byId(biomass.organ());
+        if (organ == null || organ.labileRoles().isEmpty()) {
+            return Optional.empty();
+        }
+        var losses = new TreeMap<ElementVariantKey, Integer>();
+        for (var entry : organ.labileRoles().entrySet()) {
+            int element = RoleHolder.select(table, entry.getKey());
+            if (element < 0) {
+                return Optional.empty();
+            }
+            losses.merge(new ElementVariantKey(element, ElementCount.MAIN_VARIANT), entry.getValue(), Math::addExact);
+        }
+        return removeLabile(raw, losses);
+    }
+
+    public static Optional<List<ElementCount>> removeLabile(List<ElementCount> raw, Map<ElementVariantKey, Integer> losses) {
+        var counts = new TreeMap<ElementVariantKey, Integer>();
+        for (var count : raw) {
+            counts.merge(ElementVariantKey.of(count), count.count(), Math::addExact);
+        }
+        if (losses.isEmpty()) {
+            return Optional.empty();
+        }
+        for (var entry : losses.entrySet()) {
+            int available = counts.getOrDefault(entry.getKey(), 0);
+            int loss = entry.getValue();
+            if (loss <= 0 || available < loss) {
+                return Optional.empty();
+            }
+            if (available == loss) {
+                counts.remove(entry.getKey());
+            } else {
+                counts.put(entry.getKey(), available - loss);
             }
         }
-        return null;
+        if (counts.isEmpty()) {
+            return Optional.empty();
+        }
+        var result = counts.entrySet().stream().map(entry -> new ElementCount(entry.getKey().elementIndex(),
+                entry.getKey().variantId(), entry.getValue())).toList();
+        return Optional.of(new SpeciesIdentity(result, Optional.empty()).counts());
     }
 
     public static Nutrients nutrients(ItemStack stack) {

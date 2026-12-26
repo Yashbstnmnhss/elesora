@@ -1,6 +1,9 @@
 package com.agsl.elesora.binding.query;
 
 import com.agsl.elesora.binding.BindingIdentity;
+import com.agsl.elesora.binding.BundleComponentStore;
+import com.agsl.elesora.binding.Bundle;
+import com.agsl.elesora.binding.BundleHolder;
 import com.agsl.elesora.binding.CompositionSolver;
 import com.agsl.elesora.binding.MaterialIdentity;
 import com.agsl.elesora.binding.trait.TraitSet;
@@ -26,6 +29,8 @@ class BindingSavedDataTest {
     @AfterEach
     void reset() {
         CompositionStore.clear();
+        BundleComponentStore.clear();
+        BundleHolder.set(Map.of());
         PartLedger.clear();
         CompositionSolver.clear();
         RootHolder.clear();
@@ -82,7 +87,7 @@ class BindingSavedDataTest {
         var data = new BindingSavedData();
         data.capture(42L, 123L);
         var tag = data.save(new CompoundTag(), null);
-        assertEquals(31, tag.getInt("schema"));
+        assertEquals(32, tag.getInt("schema"));
 
         CompositionStore.put(oak, List.of(new ElementCount(3, 3)));
         assertEquals(a, view.bindingIdentity(oak).orElseThrow());
@@ -124,6 +129,30 @@ class BindingSavedDataTest {
     }
 
     @Test
+    void frozenFamilyComponentsRoundTripAndCannotBeOmitted() {
+        var item = ResourceLocation.parse("elesora:sample");
+        CompositionStore.put(item, List.of(new ElementCount(2, 1)));
+        var family = List.of(new ElementCount(3, 2, 4), new ElementCount(7, 1));
+        BundleComponentStore.install(Map.of("elesora:virtual_matrix", family, "elesora:unresolved", List.of()));
+        var bundle = Bundle.normalize(Map.of("elesora:virtual_matrix", 0.42, "elesora:unresolved", 0.58));
+        BundleHolder.set(Map.of(item, bundle));
+        var data = new BindingSavedData();
+        data.capture(42L, 123L);
+        var tag = data.save(new CompoundTag(), null);
+        BundleComponentStore.clear();
+        BundleHolder.set(Map.of(item, Bundle.of("elesora:other", 1.0)));
+        BindingSavedData.load(tag, null).apply();
+        assertEquals(bundle, BundleHolder.bundleOf(item));
+        assertTrue(BundleComponentStore.frozen());
+        assertEquals(family, BundleComponentStore.get("elesora:virtual_matrix").orElseThrow());
+        assertEquals(List.of(), BundleComponentStore.get("elesora:unresolved").orElseThrow());
+        assertTrue(BundleComponentStore.get("elesora:missing").isEmpty());
+        assertEquals(tag, BindingSavedData.load(tag, null).save(new CompoundTag(), null));
+        tag.remove("bundle_components");
+        assertThrows(IllegalArgumentException.class, () -> BindingSavedData.load(tag, null));
+    }
+
+    @Test
     void currentSnapshotWithoutTraitFieldIsRejected() {
         var id = ResourceLocation.parse("elesora:test");
         CompositionStore.put(id, List.of(new ElementCount(3, 2)));
@@ -137,7 +166,7 @@ class BindingSavedDataTest {
     @Test
     void emptyCurrentArchiveIsRejectedRatherThanRebuilt() {
         var tag = new CompoundTag();
-        tag.putInt("schema", 31);
+        tag.putInt("schema", 32);
         tag.putLong("seed", 42L);
         tag.putLong("fingerprint", 123L);
         tag.put("compositions", new ListTag());
@@ -147,7 +176,7 @@ class BindingSavedDataTest {
     @Test
     void futureSchemaIsRejected() {
         var tag = new CompoundTag();
-        tag.putInt("schema", 32);
+        tag.putInt("schema", 33);
         assertThrows(IllegalArgumentException.class, () -> BindingSavedData.load(tag, null));
     }
 }

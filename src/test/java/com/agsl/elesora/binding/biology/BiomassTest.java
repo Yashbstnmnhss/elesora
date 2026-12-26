@@ -33,10 +33,10 @@ class BiomassTest {
 
         assertTrue(result.resolved());
         assertEquals(BiologyFixtures.id("elesora:flesh"), result.organ());
-        assertEquals(BiologyFixtures.id("elesora:arid"), result.environment());
+        assertEquals(BiologyFixtures.id("elesora:temperate"), result.environment());
         assertEquals(Biomass.Size.LARGE, result.size());
         assertEquals(3, result.backbone());
-        assertEquals(List.of(new ElementCount(3, 1), new ElementCount(5, 1), new ElementCount(6, 3)),
+        assertEquals(List.of(new ElementCount(3, 1), new ElementCount(5, 2), new ElementCount(6, 3)),
                 result.counts());
     }
 

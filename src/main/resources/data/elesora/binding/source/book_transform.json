@@ -1,0 +1,8 @@
+{
+  "id": "elesora:book_transform",
+  "origin": "interaction",
+  "items": [
+    "minecraft:written_book",
+    "minecraft:enchanted_book"
+  ]
+}

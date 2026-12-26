@@ -1,0 +1,14 @@
+{
+  "id": "elesora:infested_deepslate",
+  "relation": "exact",
+  "base": "minecraft:deepslate",
+  "members": [
+    "minecraft:infested_deepslate"
+  ],
+  "trait_differences": [
+    "elesora:carried_entity"
+  ],
+  "required_traits": [
+    "elesora:carried_entity"
+  ]
+}

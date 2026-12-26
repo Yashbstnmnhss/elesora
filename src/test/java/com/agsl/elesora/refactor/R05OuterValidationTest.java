@@ -569,7 +569,7 @@ class R05OuterValidationTest {
         record("case-i-missing-file", trace);
         assertFalse(attempt.overwritten(), "no pre-existing file to overwrite");
         assertTrue(Files.exists(dat(dir)), "fresh world snapshot must be created");
-        assertEquals(31, after.getInt("schema"));
+        assertEquals(32, after.getInt("schema"));
         assertEquals(SEED, after.getLong("seed"));
     }
 }

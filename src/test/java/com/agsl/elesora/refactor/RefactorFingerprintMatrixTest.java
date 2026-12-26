@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 class RefactorFingerprintMatrixTest {
     private static final long SEED = 4242L;
     private static final long SALT = 1234567L;
-    private static final long BASE_DIGEST = 6223681854964690092L;
+    private static final long BASE_DIGEST = -4397450460129269030L;
 
     private Map<ResourceLocation, List<RecipeGraph.Edge>> priorEdges;
 
@@ -100,7 +100,7 @@ class RefactorFingerprintMatrixTest {
 
         private static boolean under(ResourceLocation id, String path) {
             if (path.isEmpty()) {
-                return true;
+                throw new IllegalArgumentException("NeoForge rejects empty resource paths");
             }
             String value = id.getPath();
             return value.equals(path) || value.startsWith(path + "/");
@@ -304,6 +304,20 @@ class RefactorFingerprintMatrixTest {
     }
 
     @Test
+    void mergedTagLowerPriorityLayerChangesFingerprint() throws Exception {
+        var resources = new Mem(base());
+        var tag = id("elesora:tags/item/variant/chemical/copper.json");
+        var upper = resources.stacks.get(tag).getLast();
+        var method = RulesReloadListener.class.getDeclaredMethod("hashResources", ResourceManager.class);
+        method.setAccessible(true);
+        resources.stacks.put(tag, List.of(res("{\"values\":[\"minecraft:iron_ingot\"]}"), upper));
+        long first = (Long) method.invoke(null, resources);
+        resources.stacks.put(tag, List.of(res("{\"values\":[\"minecraft:gold_ingot\"]}"), upper));
+        long second = (Long) method.invoke(null, resources);
+        assertNotEquals(first, second);
+    }
+
+    @Test
     void baselineDigestIsRecorded() throws Exception {
         assertEquals(BASE_DIGEST, resourceDigest(base()),
                 "raw hashResources digest of the fixed matrix fixture changed");
@@ -330,7 +344,7 @@ class RefactorFingerprintMatrixTest {
                 new Row("whitespace", true, false, false, false),
                 new Row("color", true, true, false, true),
                 new Row("tag", true, true, true, true),
-                new Row("other_namespace_evidence", false, false, false, true),
+                new Row("other_namespace_evidence", true, false, false, true),
                 new Row("identity_constraint", true, true, true, true)), actual,
                 "matrix row = (category, digestChanged, elesoraCanonicalChanged, "
                         + "identityChanged, allNamespaceChanged)");

@@ -37,9 +37,19 @@ public final class Domains {
     private Domains() {
     }
 
+    public static boolean exactBaseMembers(ResourceLocation id) {
+        return id!=null && traitLinks.entrySet().stream().anyMatch(entry -> entry.getValue().exact()
+                && id.equals(entry.getValue().base()) && !entry.getKey().equals(id));
+    }
+
     public static ResourceLocation exactBase(ResourceLocation id) {
         var link = traitLinks.get(id);
         return link != null && link.exact() ? link.base() : null;
+    }
+
+    public static Set<ResourceLocation> unitExactMembers() {
+        return traitLinks.entrySet().stream().filter(e -> e.getValue().preserveAssembly())
+                .map(Map.Entry::getKey).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     public static TraitLink traitLink(ResourceLocation id) {
@@ -47,7 +57,11 @@ public final class Domains {
     }
 
     public record TraitLink(ResourceLocation base, Set<ResourceLocation> differences,
-                            Set<ResourceLocation> required, boolean exact) {
+                            Set<ResourceLocation> required, boolean exact, boolean preserveAssembly) {
+        public TraitLink(ResourceLocation base, Set<ResourceLocation> differences, Set<ResourceLocation> required, boolean exact) {
+            this(base, differences, required, exact, false);
+        }
+
         public TraitLink {
             differences = Set.copyOf(differences);
             required = Set.copyOf(required);
@@ -238,7 +252,14 @@ public final class Domains {
                     mergedBase = BindingSolver.merge(
                             mergedBase, CompositionStore.get(part));
                 }
-                if (!finishParts.isEmpty()) {
+                if (spec.preserveAssembly()) {
+                    var slots = PartLedger.slotsOf(spec.base());
+                    if (slots.size() < 2 || slots.stream().anyMatch(id -> CompositionStore.get(id).isEmpty())) {
+                        continue;
+                    }
+                    PartLedger.put(member, slots);
+                    explicit.remove(member);
+                } else if (!finishParts.isEmpty()) {
                     List<ResourceLocation> recorded = new ArrayList<>();
                     recorded.add(spec.base());
                     recorded.addAll(finishParts);
@@ -250,7 +271,7 @@ public final class Domains {
                 }
                 links.remove(member);
                 if ("exact".equalsIgnoreCase(spec.relation()) && finishParts.isEmpty()) {
-                    links.put(member, new TraitLink(spec.base(), spec.traitDifferences(), spec.requiredTraits(), true));
+                    links.put(member, new TraitLink(spec.base(), spec.traitDifferences(), spec.requiredTraits(), true, spec.preserveAssembly()));
                 }
                 List<ElementCount> value = List.copyOf(mergedBase);
                 if (trace) {

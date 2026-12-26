@@ -1,0 +1,59 @@
+{
+  "id": "elesora:crystal_growth_stage",
+  "kind": "symbol",
+  "operation": "equal",
+  "weight_basis": "none",
+  "recipe_types": [],
+  "assignments": [
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:budding_amethyst"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:budding_amethyst"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:amethyst_cluster"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:amethyst_cluster"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:small_amethyst_bud"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:small_amethyst_bud"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:medium_amethyst_bud"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:medium_amethyst_bud"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:large_amethyst_bud"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:large_amethyst_bud"
+      }
+    }
+  ]
+}

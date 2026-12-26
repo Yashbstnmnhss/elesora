@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.Set;
 
 public final class ContainerView {
     public static final Content NONE = new Content(null, null, null);
@@ -42,7 +43,7 @@ public final class ContainerView {
             if (content == null) {
                 return NONE;
             }
-            return new Content("shell", spec.shell(), content);
+            return new Content("shell", spec.shell(), content, spec.additives(), spec.contentOnlyAdditives(), spec.portions());
         }
         FoodSystem.Content food = FoodSystem.content(id);
         if (food != null) {
@@ -126,7 +127,18 @@ public final class ContainerView {
         String read(ContainerViewSpec spec, ItemStack stack, ResourceLocation id);
     }
 
-    public record Content(String shell, ResourceLocation shellId, String content) {
+    public record Content(String shell, ResourceLocation shellId, String content, List<ResourceLocation> additives, Set<ResourceLocation> contentOnlyAdditives, int portions) {
+        public Content(String shell, ResourceLocation shellId, String content) {
+            this(shell, shellId, content, List.of(), Set.of(), 1);
+        }
+
+        public Content {
+            additives = List.copyOf(additives);
+            contentOnlyAdditives = Set.copyOf(contentOnlyAdditives);
+            if (portions < 1 || portions > 64) {
+                throw new IllegalArgumentException("invalid content portions");
+            }
+        }
         public boolean present() {
             return content != null;
         }

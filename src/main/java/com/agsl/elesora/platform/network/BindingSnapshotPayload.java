@@ -1,6 +1,7 @@
 package com.agsl.elesora.platform.network;
 
 import com.agsl.elesora.binding.BindingIdentity;
+import com.agsl.elesora.binding.MaterialEvidenceAudit;
 import com.agsl.elesora.substance.compound.SpeciesIdentity;
 import com.agsl.elesora.binding.PartLedger;
 import com.agsl.elesora.binding.RecipeGraph;
@@ -11,6 +12,8 @@ import com.agsl.elesora.binding.domain.ColorRules;
 import com.agsl.elesora.binding.domain.ViewKeys;
 import com.agsl.elesora.binding.form.FormProjection;
 import com.agsl.elesora.binding.query.Binding;
+import com.agsl.elesora.binding.query.BindingPart;
+import com.agsl.elesora.binding.query.BindingView;
 import com.agsl.elesora.binding.query.CompositionStore;
 import com.agsl.elesora.binding.view.ArtifactView;
 import com.agsl.elesora.binding.view.AssemblyView;
@@ -55,9 +58,11 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
                 }
                 int countSize = buf.readVarInt();
                 var identity = BindingIdentity.STREAM_CODEC.decode(buf);
+                var partIdentities = BindingPart.STREAM_CODEC.decode(buf);
+                String evidence=buf.readUtf(48);
                 entries.add(new Entry(id, formula, color, pattern, sound, form, phase, mass, volume,
                         melting, boiling, artifact, massUnstable, List.copyOf(parts),
-                        identity));
+                        identity, partIdentities, evidence));
             }
             return new BindingSnapshotPayload(List.copyOf(entries));
         }
@@ -85,6 +90,8 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
                 }
                 buf.writeVarInt(entry.counts().size());
                 BindingIdentity.STREAM_CODEC.encode(buf, entry.identity());
+                BindingPart.STREAM_CODEC.encode(buf, entry.partIdentities());
+                buf.writeUtf(entry.materialEvidence(),48);
             }
         }
     };
@@ -95,11 +102,16 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
             bindings.put(id, BindingSolver.resolve(id));
         }
         List<Entry> entries = new ArrayList<>();
+        var view = BindingView.capture();
+        var materialEvidence=MaterialEvidenceAudit.snapshot(server);
         for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
             Binding binding = bindings.get(id);
-            if (binding.opaque()) {
-                continue;
-            }
+            var material=materialEvidence.get(id);
+            if(material.support()==MaterialEvidenceAudit.Support.EXPLICITLY_IGNORED) continue;
+            boolean partial=material.support()==MaterialEvidenceAudit.Support.PARTIAL_CONTAINER_REFERENCE;
+            boolean unresolved=material.support()==MaterialEvidenceAudit.Support.UNRESOLVED;
+            String evidence=unresolved && material.observations().contains("unresolved_reason:feature-disabled")
+                    ?"FEATURE_DISABLED":material.support().name();
             boolean artifact = ArtifactView.isArtifact(id);
             String formula = AssemblyView.stoichiometry(id, part -> {
                 Binding known = bindings.get(part);
@@ -108,17 +120,20 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
             if (formula.isEmpty()) {
                 formula = binding.formula();
             }
+            if (partial || unresolved) formula="";
             FormProjection.Result form = FormProjection.of(id);
             entries.add(new Entry(id, formula, ColorRules.colorOf(id),
                     ViewKeys.patternOf(id, BuiltInRegistries.ITEM.get(id).getDefaultInstance()),
                     ViewKeys.soundOf(id, BuiltInRegistries.ITEM.get(id).getDefaultInstance()),
                     form.form() == null ? "" : form.form().toString(),
-                    binding.phase() == null ? -1 : binding.phase().ordinal(),
-                    (float) binding.mass(), (float) VolumeModel.volumeOf(id),
-                    (float) binding.melting(), (float) binding.boiling(), artifact,
-                    MassAudit.unstable(id), parts(id, binding, artifact), CompositionStore.identityOf(id)
-                            .orElseGet(() -> new BindingIdentity(
-                                    new SpeciesIdentity(List.of(), Optional.empty())))));
+                    unresolved || binding.phase()==null ? -1 : binding.phase().ordinal(),
+                    unresolved?0.0f:(float) binding.mass(), unresolved?0.0f:(float) VolumeModel.volumeOf(id),
+                    unresolved?0.0f:(float) binding.melting(), unresolved?0.0f:(float) binding.boiling(), artifact,
+                    !unresolved && MassAudit.unstable(id), unresolved?List.of():parts(id, binding, artifact),
+                    unresolved?new BindingIdentity(new SpeciesIdentity(List.of(),Optional.empty())):view.bindingIdentity(id)
+                            .orElseGet(() -> new BindingIdentity(new SpeciesIdentity(List.of(), Optional.empty()))),
+                    unresolved?List.of():view.partIdentities(id, ContainerView.of(id), artifact
+                            && view.parts(id).orElse(List.of()).stream().noneMatch(ArtifactView::isArtifact)),evidence));
         }
         return new BindingSnapshotPayload(List.copyOf(entries));
     }
@@ -288,7 +303,28 @@ public record BindingSnapshotPayload(List<Entry> entries) implements CustomPacke
     public record Entry(ResourceLocation id, String formula, int color, String pattern, String sound,
             String form, int phase, float mass, float volume, float melting, float boiling,
             boolean artifact, boolean massUnstable, List<String> parts,
-            BindingIdentity identity) {
+            BindingIdentity identity, List<BindingPart> partIdentities, String materialEvidence) {
+        public Entry {
+            parts = List.copyOf(parts);
+            partIdentities = List.copyOf(partIdentities);
+            materialEvidence = Objects.requireNonNull(materialEvidence);
+        }
+
+        public Entry(ResourceLocation id, String formula, int color, String pattern, String sound,
+                     String form, int phase, float mass, float volume, float melting, float boiling,
+                     boolean artifact, boolean massUnstable, List<String> parts, BindingIdentity identity,
+                     List<BindingPart> partIdentities) {
+            this(id,formula,color,pattern,sound,form,phase,mass,volume,melting,boiling,artifact,massUnstable,
+                    parts,identity,partIdentities,"");
+        }
+
+        public Entry(ResourceLocation id, String formula, int color, String pattern, String sound,
+                     String form, int phase, float mass, float volume, float melting, float boiling,
+                     boolean artifact, boolean massUnstable, List<String> parts, BindingIdentity identity) {
+            this(id, formula, color, pattern, sound, form, phase, mass, volume, melting, boiling,
+                    artifact, massUnstable, parts, identity, List.of());
+        }
+
         public Entry(ResourceLocation id, String formula,
                 int color, String pattern, String sound,
                 String form, int phase, float mass, float volume,

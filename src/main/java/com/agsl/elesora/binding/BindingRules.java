@@ -11,7 +11,11 @@ import java.util.Map;
 public record BindingRules(Observables observables, List<ProjectionSpec> projections, List<AnchorSpec> anchors,
                            List<ContributionSpec> contributions,
                            Map<ResourceLocation, ItemBindingSpec> items,
-                           List<VariantSpec> variants) {
+                           List<VariantSpec> variants, List<FunctionalMaterialSpec> functionalMaterials) {
+    public BindingRules(Observables observables,List<ProjectionSpec> projections,List<AnchorSpec> anchors,
+                        List<ContributionSpec> contributions,Map<ResourceLocation,ItemBindingSpec> items,List<VariantSpec> variants) {
+        this(observables,projections,anchors,contributions,items,variants,List.of());
+    }
     public static final BindingRules EMPTY = new BindingRules(Observables.EMPTY, List.of(), List.of(),
             List.of(), Map.of(), List.of());
     private static final String[] NESTED_KEYS = {"require", "constraints", "all_of", "any_of", "not", "child"};
@@ -123,6 +127,8 @@ public record BindingRules(Observables observables, List<ProjectionSpec> project
                         + ": process contribution must declare state or always_active");
             }
         }
+        var ids=new java.util.HashSet<ResourceLocation>();
+        for(var spec:functionalMaterials) if(!ids.add(spec.id())) errors.add("duplicate functional material: "+spec.id());
         return List.copyOf(errors);
     }
 }

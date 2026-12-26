@@ -1,0 +1,12 @@
+{
+  "id": "elesora:dragon_breath",
+  "shell": "minecraft:glass_bottle",
+  "content": {
+    "type": "literal",
+    "name": "dragon_breath"
+  },
+  "when": {
+    "condition": "elesora:item_id",
+    "id": "minecraft:dragon_breath"
+  }
+}

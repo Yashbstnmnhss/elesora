@@ -56,18 +56,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class H1WbMaterialIdentityTest {
     private static final long[] SEEDS = {0L, 3854815890466530797L};
     private static final List<String> CANONICAL = List.of(
-            "minecraft:raw_iron", "minecraft:iron_ingot",
-            "minecraft:raw_gold", "minecraft:gold_ingot",
-            "minecraft:raw_copper", "minecraft:copper_ingot",
+            "minecraft:raw_iron", "minecraft:raw_iron_block",
+            "minecraft:raw_gold", "minecraft:raw_gold_block",
+            "minecraft:raw_copper", "minecraft:raw_copper_block",
             "minecraft:netherite_ingot");
     private static final Map<String, String> PROJECTIONS = Map.of(
             "minecraft:raw_iron", "binding/projection/raw_iron_family.json",
             "minecraft:raw_gold", "binding/projection/raw_gold_family.json",
             "minecraft:raw_copper", "binding/projection/raw_copper_family.json");
     private static final Map<String, VariantLink> VARIANTS = Map.of(
-            "minecraft:iron_ingot", new VariantLink("minecraft:raw_iron", "binding/variant/physical_iron.json"),
-            "minecraft:gold_ingot", new VariantLink("minecraft:raw_gold", "binding/variant/physical_gold.json"),
-            "minecraft:copper_ingot", new VariantLink("minecraft:raw_copper", "binding/variant/physical_copper.json"));
+            "minecraft:iron_block", new VariantLink("minecraft:iron_ingot", "binding/variant/physical_iron.json"),
+            "minecraft:iron_nugget", new VariantLink("minecraft:iron_ingot", "binding/variant/physical_iron.json"),
+            "minecraft:gold_block", new VariantLink("minecraft:gold_ingot", "binding/variant/physical_gold.json"),
+            "minecraft:gold_nugget", new VariantLink("minecraft:gold_ingot", "binding/variant/physical_gold.json"),
+            "#elesora:variant/physical/copper", new VariantLink("minecraft:copper_ingot", "binding/variant/physical_copper.json"),
+            "minecraft:raw_iron_block", new VariantLink("minecraft:raw_iron", "binding/variant/physical_raw_iron.json"),
+            "minecraft:raw_gold_block", new VariantLink("minecraft:raw_gold", "binding/variant/physical_raw_gold.json"),
+            "minecraft:raw_copper_block", new VariantLink("minecraft:raw_copper", "binding/variant/physical_raw_copper.json"));
     private static final String ALLOY_FILE = "binding/alloy/netherite.json";
     private static final List<String> LINES = new ArrayList<>();
 
@@ -142,6 +147,10 @@ class H1WbMaterialIdentityTest {
             VariantSpec spec = readDecode(entry.getValue().file(), VariantSpec::decode);
             assertTrue(spec.physical());
             assertEquals(entry.getValue().base(), spec.base().toString());
+            assertFalse(spec.members().stream().anyMatch(member -> member.equals("minecraft:raw_iron")
+                    || member.equals("minecraft:raw_gold") || member.equals("minecraft:raw_copper")
+                    || member.equals("minecraft:iron_ingot") || member.equals("minecraft:gold_ingot")
+                    || member.equals("minecraft:copper_ingot")), "raw material and refined ingot must not be physical aliases");
             assertTrue(spec.members().contains(entry.getKey()), "variant data misses " + entry.getKey());
             LINES.add("data|variant|" + entry.getKey() + "|file=" + entry.getValue().file()
                     + "|kind=" + spec.kind() + "|base=" + spec.base() + "|members=" + spec.members());
@@ -207,6 +216,9 @@ class H1WbMaterialIdentityTest {
                 assertTrue(row.identityKey().contains("#"));
             }
             for (Map.Entry<String, VariantLink> entry : VARIANTS.entrySet()) {
+                if (!PROJECTIONS.containsKey(entry.getValue().base())) {
+                    continue;
+                }
                 MaterialRow member = result.rows().get(entry.getKey());
                 MaterialRow base = result.rows().get(entry.getValue().base());
                 assertNotNull(member);

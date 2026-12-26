@@ -1,0 +1,10 @@
+{
+  "id": "elesora:leaf",
+  "element_tag": "insulating",
+  "ids": [],
+  "tags": [
+    "#minecraft:leaves"
+  ],
+  "modifiers": [],
+  "environment": "elesora:temperate"
+}

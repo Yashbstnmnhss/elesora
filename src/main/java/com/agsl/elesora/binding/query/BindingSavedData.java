@@ -3,6 +3,9 @@ package com.agsl.elesora.binding.query;
 import net.minecraft.nbt.StringTag;
 import com.agsl.elesora.Elesora;
 import com.agsl.elesora.binding.BindingIdentity;
+import com.agsl.elesora.binding.BundleComponentStore;
+import com.agsl.elesora.binding.Bundle;
+import com.agsl.elesora.binding.BundleHolder;
 import com.agsl.elesora.binding.CompositionSolver;
 import com.agsl.elesora.binding.PartLedger;
 import com.agsl.elesora.binding.RecipeGraph;
@@ -37,7 +40,8 @@ import java.util.TreeMap;
 
 public final class BindingSavedData extends SavedData {
     private static final String NAME = "elesora_bindings";
-    private static final int SCHEMA = 31;
+    private static final int SCHEMA = 32;
+    private static final int COMPILER_REVISION = 6;
 
     private long seed;
     private long fingerprint;
@@ -50,6 +54,8 @@ public final class BindingSavedData extends SavedData {
     private Map<ResourceLocation, BindingIdentity> compositions = Map.of();
     private Map<ResourceLocation, List<ResourceLocation>> parts = Map.of();
     private Map<ResourceLocation, ResourceLocation> roots = Map.of();
+    private Map<String, List<ElementCount>> bundleComponents = Map.of();
+    private Map<ResourceLocation, Bundle> bundles = Map.of();
 
     public BindingSavedData() {
     }
@@ -62,7 +68,8 @@ public final class BindingSavedData extends SavedData {
             boolean splitVersion, int schema, int recipes,
             Map<ResourceLocation, BindingIdentity> compositions,
             Map<ResourceLocation, List<ResourceLocation>> parts,
-            Map<ResourceLocation, ResourceLocation> roots) {
+            Map<ResourceLocation, ResourceLocation> roots,
+            Map<String, List<ElementCount>> bundleComponents, Map<ResourceLocation, Bundle> bundles) {
         this.seed = seed;
         this.fingerprint = fingerprint;
         this.identityFingerprint = identityFingerprint;
@@ -73,6 +80,8 @@ public final class BindingSavedData extends SavedData {
         this.compositions = compositions;
         this.parts = parts;
         this.roots = roots;
+        this.bundleComponents = bundleComponents;
+        this.bundles = bundles;
     }
 
     public static BindingSavedData get(ServerLevel level) {
@@ -96,6 +105,7 @@ public final class BindingSavedData extends SavedData {
         long hash = 1125899906842597L;
         hash = hash * 31L + table.seed();
         hash = hash * 31L + SCHEMA;
+        hash = hash * 31L + COMPILER_REVISION;
         hash = hash * 31L + input.presentationHash();
         hash = hash * 31L + input.identityHash();
         hash = hash * 31L + configSalt;
@@ -106,6 +116,7 @@ public final class BindingSavedData extends SavedData {
         long hash = 1125899906842597L;
         hash = hash * 31L + tableSeed;
         hash = hash * 31L + SCHEMA;
+        hash = hash * 31L + COMPILER_REVISION;
         hash = hash * 31L + input.identityHash();
         hash = hash * 31L + configSalt;
         return hash;
@@ -236,10 +247,54 @@ public final class BindingSavedData extends SavedData {
             }
         }
 
+        Map<String, List<ElementCount>> bundleComponents = new TreeMap<>();
+        if (schema == SCHEMA) {
+            if (!tag.contains("bundle_components", Tag.TAG_LIST)) {
+                throw new IllegalArgumentException("Missing bundle component archive");
+            }
+            var componentList = tag.getList("bundle_components", Tag.TAG_COMPOUND);
+            for (int i = 0; i < componentList.size(); i++) {
+                var item = componentList.getCompound(i);
+                var name = item.getString("family");
+                var counts = ElementCount.CODEC.listOf().parse(NbtOps.INSTANCE, item.get("counts")).getOrThrow();
+                if (name.isBlank() || counts.stream().anyMatch(c -> c.elementIndex() < 0 || c.variantId() < 0 || c.count() <= 0)
+                        || bundleComponents.putIfAbsent(name, new SpeciesIdentity(counts, Optional.empty()).counts()) != null) {
+                    throw new IllegalArgumentException("Invalid or duplicate bundle component " + name);
+                }
+            }
+        }
+
+        Map<ResourceLocation, Bundle> bundles = new TreeMap<>();
+        if (schema == SCHEMA) {
+            if (!tag.contains("bundles", Tag.TAG_LIST)) {
+                throw new IllegalArgumentException("Missing bundle fraction archive");
+            }
+            var bundleList = tag.getList("bundles", Tag.TAG_COMPOUND);
+            for (int i = 0; i < bundleList.size(); i++) {
+                var item = bundleList.getCompound(i);
+                var id = ResourceLocation.tryParse(item.getString("id"));
+                var fractions = new TreeMap<String, Double>();
+                var entries = item.getList("fractions", Tag.TAG_COMPOUND);
+                for (int j = 0; j < entries.size(); j++) {
+                    var part = entries.getCompound(j);
+                    var name = part.getString("family");
+                    var weight = part.getDouble("weight");
+                    if (name.isBlank() || !Double.isFinite(weight) || weight <= 0.0 || fractions.putIfAbsent(name, weight) != null) {
+                        throw new IllegalArgumentException("Invalid bundle fraction for " + id);
+                    }
+                }
+                double total = fractions.values().stream().mapToDouble(Double::doubleValue).sum();
+                if (id == null || fractions.isEmpty() || Math.abs(total - 1.0) > 1e-9
+                        || bundles.putIfAbsent(id, new Bundle(java.util.Collections.unmodifiableMap(fractions))) != null) {
+                    throw new IllegalArgumentException("Invalid or duplicate frozen bundle " + id);
+                }
+            }
+        }
+
         var loaded = new BindingSavedData(seed, fingerprint,
                 identityFingerprint, presentationHash, splitVersion,
                 schema, recipes, new TreeMap<>(compositions),
-                new TreeMap<>(parts), new TreeMap<>(roots));
+                new TreeMap<>(parts), new TreeMap<>(roots), bundleComponents, bundles);
 
         if (schema < SCHEMA) {
             loaded.legacySnapshot = tag.copy();
@@ -319,6 +374,8 @@ public final class BindingSavedData extends SavedData {
             PartLedger.put(entry.getKey(), entry.getValue());
         }
         RootHolder.set(roots);
+        BundleComponentStore.install(bundleComponents);
+        BundleHolder.set(bundles);
     }
 
     public void capture(long tableSeed, long tableFingerprint) {
@@ -341,6 +398,9 @@ public final class BindingSavedData extends SavedData {
         legacySnapshot = null;
         parts = PartLedger.slotsAll();
         roots = RootHolder.all();
+        bundleComponents = BundleComponentStore.all();
+        bundles = new TreeMap<>(BundleHolder.all());
+        bundles.values().removeIf(bundle -> bundle.fractions().isEmpty());
         setDirty();
     }
 
@@ -356,6 +416,10 @@ public final class BindingSavedData extends SavedData {
         schema = SCHEMA;
         parts = Map.of();
         roots = Map.of();
+        bundleComponents = Map.of();
+        bundles = Map.of();
+        BundleHolder.set(Map.of());
+        BundleComponentStore.clear();
         CompositionStore.clear();
         PartLedger.clear();
         RootHolder.clear();
@@ -397,6 +461,10 @@ public final class BindingSavedData extends SavedData {
 
     public long identityFingerprint() {
         return identityFingerprint;
+    }
+
+    public long witnessFingerprint() {
+        return splitVersion ? identityFingerprint : fingerprint;
     }
 
     public long presentationHash() {
@@ -461,6 +529,29 @@ public final class BindingSavedData extends SavedData {
             rootList.add(item);
         }
         tag.put("roots", rootList);
+        var componentList = new ListTag();
+        for (var entry : bundleComponents.entrySet()) {
+            var item = new CompoundTag();
+            item.putString("family", entry.getKey());
+            item.put("counts", ElementCount.CODEC.listOf().encodeStart(NbtOps.INSTANCE, entry.getValue()).getOrThrow());
+            componentList.add(item);
+        }
+        tag.put("bundle_components", componentList);
+        var bundleList = new ListTag();
+        for (var entry : bundles.entrySet()) {
+            var item = new CompoundTag();
+            item.putString("id", entry.getKey().toString());
+            var fractions = new ListTag();
+            for (var component : new TreeMap<>(entry.getValue().fractions()).entrySet()) {
+                var part = new CompoundTag();
+                part.putString("family", component.getKey());
+                part.putDouble("weight", component.getValue());
+                fractions.add(part);
+            }
+            item.put("fractions", fractions);
+            bundleList.add(item);
+        }
+        tag.put("bundles", bundleList);
         return tag;
     }
 }

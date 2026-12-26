@@ -1,0 +1,10 @@
+{
+  "id": "elesora:luminous_pigment",
+  "element_tag": "luminescent",
+  "ids": [
+    "minecraft:glow_ink_sac"
+  ],
+  "tags": [],
+  "modifiers": [],
+  "environment": "elesora:aquatic"
+}

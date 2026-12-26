@@ -1,0 +1,49 @@
+{
+  "id": "elesora:book_form",
+  "kind": "symbol",
+  "operation": "equal",
+  "weight_basis": "none",
+  "recipe_types": [],
+  "assignments": [
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:book"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:plain"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:writable_book"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:writable"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:written_book"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:signed"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:enchanted_book"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:enchantment_carrier"
+      }
+    }
+  ]
+}

@@ -206,14 +206,15 @@ public final class GeneratedSources {
     }
 
     private static SourceEntity sourceEntity(ResourceLocation item) {
+        var categories = new TreeSet<String>();
         for (ResourceLocation entityId : LootSourceHolder.sourceEntitiesOf(item)) {
             if (!BuiltInRegistries.ENTITY_TYPE.containsKey(entityId)) {
-                continue;
+                return null;
             }
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(entityId);
-            return new SourceEntity(type.getCategory().getName(), null, Set.of());
+            categories.add(type.getCategory().getName());
         }
-        return null;
+        return categories.size() == 1 ? new SourceEntity(categories.first(), null, Set.of()) : null;
     }
 
     public static List<ContributionSpec> contributions(List<GeneratedSpec> generated,

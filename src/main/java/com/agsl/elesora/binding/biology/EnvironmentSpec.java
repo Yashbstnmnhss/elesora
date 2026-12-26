@@ -50,6 +50,6 @@ public record EnvironmentSpec(ResourceLocation id, String role, int count,
     }
 
     public boolean matchesCategory(String category) {
-        return category != null && categories.contains(category);
+        return category != null && categories.stream().anyMatch(value -> value.equalsIgnoreCase(category));
     }
 }

@@ -263,6 +263,8 @@ Binding / Entry {
 
 配方传播：`binding/trait/<id>.json` 的可选 `recipe_types` 明确限定允许继承的配方类型，缺省不传播。`TraitPropagation.recipe` 对 EQUAL 维度要求所有非自引用配方、所有实际槽位及其所有候选一致；候选缺失、超过可完整证明的候选预算、冲突均不填值，不能以 witness 或排序第一项替代实际证据。`TraitCompile.propagate` 在各轮读取同一世界身份快照，只增加未声明且无冲突的维度，迭代到无变化，保存前执行；已有世界读取快照时不执行。当前仅开放 crafting/stonecutting，配方混合、反应及按权重的实际传播仍待接入。 已接受的 exact、具有可验证基体的 form/view、物理变体关系参与同一不动点：不允许差异的维度从一致基体继承；基体缺失时不以配方猜测替代，发生冲突保留原值并诊断。`bind_dump.tsv` 追加 `traits`（完整 typed JSON）与 `trait_issues`（逐维度原因）；原有列位置不变。配方缺失或多候选不可判断是信息，不意味着化学守恒失败。
 
+后续实测已将 typed 部件身份作为只读冻结视图：从 `PartLedger` 槽位归并数量并保留各部件的完整 Trait，区分配方见证、已证实 shell/content 与未知内容；不生成第二份持久化部件账本。`Bundle.mixTraits` 只接受显式分数基准；每维按各自计数、质量或物质的量计算，权重未知时不猜测。普通上游 Bundle family 分数不是可信质量或摩尔份额，只有声明的合金计数份额在本切片接入。
+
 **已落地的 exact 域**（`data/elesora/binding/domain/*.json`）：
 
 | 域 | base | 成员 |
@@ -637,3 +639,9 @@ finish 未声明 parts 时，只允许唯一单产出双槽合成推导一份辅
 
 矿石、粗矿和锭的矿物来源可以相关，但关系、相同形态族和完整组成等价是不同约束；围岩、矿物、富集物、锭及剩余物不得因同族关系强制为相同库存。生物掉落物的形态相同不证明物种身份相同。静态绑定是世界快照的参考与约束，不自动成为当前实例的实存数量。染色按下文 C1–C3 区分外观和真实投入；无法解释的配方差额不得伪装守恒。详细核查、迁移和实施顺序见 [统一物质与全相态物化计划](UNIFIED-MATTER-PLAN.md)。此段为目标，不表示实例染色和全部来源已实现。
 
+
+
+**世界归档与可复现实验（2026-12-25）**：schema 32 冻结 `BindingIdentity`、部件、来源、非物品族的 bundle 元素/variant 计数及权重，旧档保留而非静默重编。矿石采样以世界种子和矿石完整 ID 派生独立 RNG，不推进运行时随机流。`preserve_assembly=true` 只允许 exact 域无新增部件且 base 的完整装配可解析，保留相同的单位质量与部件；例如签署/附魔书只是状态 trait，不分解原书。独立世界复验用 `tools/binding-isolated-run.py` 和 `tools/binding-reproducibility-audit.py`，同时校验元素/variant counts、物品公式、质量、trait、部件及归档 SHA256。此为实测验收工具，不代表未通过项目已满足全量守恒。
+
+
+**地质/矿物谱系与功能生态位（2026-12-25）**：`MineralLineage` 由 smelting/blasting 真实候选、矿石实际掉落、projection 物性先验共同生成粗矿与精炼物；精炼物是原矿各备选共同支持的精确元素变体保留量。矿石按冻结品位与矿物、围岩成分构成代表式，不能等同实际实例库存。`NicheSpec.observed_capability` 将真实燃料表/原版装备修复材料观测接入已有 fuel/tool 物性下限，确保不是人为 hash 分配随机元素；不同有效观测参与约束竞争，相同观测允许局部重合。`RecipeSupportAudit` 写出 `bind_recipe_support.tsv`，采用每槽候选交集再跨槽并集，不以全部配方 union 当作全部合法备选证明；`variant_counts` 单列准确变体。`UNSUPPORTED/UNION_ONLY/UNKNOWN` 须保留直到修正来源；真正的总量守恒须有可信校准和余量去向。

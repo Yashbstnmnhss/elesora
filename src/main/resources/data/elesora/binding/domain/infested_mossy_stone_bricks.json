@@ -1,0 +1,15 @@
+{
+  "id": "elesora:infested_mossy_stone_bricks",
+  "relation": "exact",
+  "base": "minecraft:mossy_stone_bricks",
+  "members": [
+    "minecraft:infested_mossy_stone_bricks"
+  ],
+  "trait_differences": [
+    "elesora:carried_entity"
+  ],
+  "required_traits": [
+    "elesora:carried_entity"
+  ],
+  "preserve_assembly": true
+}

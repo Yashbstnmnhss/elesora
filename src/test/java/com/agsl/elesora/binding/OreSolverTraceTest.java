@@ -31,6 +31,15 @@ class OreSolverTraceTest {
     private static final long SEED = 4242L;
     private static final Path DATA = Path.of("src/main/resources/data/elesora/binding");
 
+    @Test
+    void oreSamplingDependsOnlyOnWorldSeedAndOreIdentity() {
+        var a = id("a");
+        var b = id("b");
+        assertEquals(OreView.sampleSeed(SEED, a), OreView.sampleSeed(SEED, a));
+        assertNotEquals(OreView.sampleSeed(SEED, a), OreView.sampleSeed(SEED, b));
+        assertNotEquals(OreView.sampleSeed(SEED, a), OreView.sampleSeed(SEED + 1, a));
+    }
+
     @AfterEach
     void cleanup() {
         CompositionStore.clear();

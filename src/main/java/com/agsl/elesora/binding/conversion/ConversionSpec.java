@@ -10,7 +10,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public record ConversionSpec(ResourceLocation id, List<Selector> from, List<Selector> to,
-                             String method, String kind, GrowthFields growth) {
+                             String method, String kind, GrowthFields growth, boolean unitPreserving) {
+    public ConversionSpec(ResourceLocation id, List<Selector> from, List<Selector> to,
+                          String method, String kind, GrowthFields growth) {
+        this(id, from, to, method, kind, growth, false);
+    }
     public ConversionSpec(ResourceLocation id, List<Selector> from, List<Selector> to,
                           String method, String kind) {
         this(id, from, to, method, kind, GrowthFields.EMPTY);
@@ -59,8 +63,12 @@ public record ConversionSpec(ResourceLocation id, List<Selector> from, List<Sele
             }
             growth = decodedGrowth.result().orElseThrow();
         }
+        boolean unitPreserving = object.has("unit_preserving") && object.get("unit_preserving").getAsBoolean();
+        if (unitPreserving && (!"physical".equals(kind) || sources.stream().anyMatch(Selector::tag))) {
+            return DataResult.error(() -> "unit_preserving requires concrete physical conversions");
+        }
         return DataResult.success(new ConversionSpec(id, List.copyOf(sources), List.copyOf(targets),
-                method, kind, growth));
+                method, kind, growth, unitPreserving));
     }
 
     private static DataResult<List<Selector>> selectors(JsonElement element) {

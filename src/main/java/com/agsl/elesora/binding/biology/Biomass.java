@@ -97,8 +97,11 @@ public final class Biomass {
         List<OrganSpec> matches = OrganHolder.matches(item, itemTags);
         OrganSpec organ = matches.isEmpty() ? null : matches.getFirst();
         Size size = sizeOf(bulk, rules);
-        EnvironmentSpec environment = EnvironmentHolder.derive(category, dimension, traits,
-                rules.defaultEnvironment());
+        EnvironmentSpec explicitDimension = EnvironmentHolder.all().stream()
+                .filter(spec -> spec.matchesDimension(dimension)).findFirst().orElse(null);
+        EnvironmentSpec environment = explicitDimension != null ? explicitDimension
+                : organ != null && organ.environment() != null ? EnvironmentHolder.byId(organ.environment())
+                : EnvironmentHolder.derive(category, dimension, traits, rules.defaultEnvironment());
         if (organ == null) {
             return new Composition(null, null, size, 0, List.of());
         }
@@ -114,15 +117,23 @@ public final class Biomass {
                 counts.merge(organElement, 1, Integer::sum);
             }
         }
-        if (environment != null && environment.count() > 0 && environment.role() != null) {
+        for (var entry : organ.labileRoles().entrySet()) {
+            int labile = RoleHolder.select(table, entry.getKey());
+            if (labile >= 0) {
+                counts.merge(labile, entry.getValue(), Integer::sum);
+            }
+        }
+        if (organ.retainEnvironmentMaterial() && environment != null && environment.count() > 0 && environment.role() != null) {
             int environmentElement = RoleHolder.select(table, environment.role());
             if (environmentElement >= 0) {
                 counts.merge(environmentElement, environment.count(), Integer::sum);
             }
         }
-        return new Composition(organ == null ? null : organ.id(),
-                environment == null ? null : environment.id(), size, backbone,
-                Conservation.reduceCounts(counts));
+        var composition = organ.preserveCounts() ? counts.entrySet().stream()
+                .filter(entry -> entry.getValue() > 0)
+                .map(entry -> new ElementCount(entry.getKey(),entry.getValue())).toList()
+                : Conservation.reduceCounts(counts);
+        return new Composition(organ.id(), environment == null ? null : environment.id(), size, backbone, composition);
     }
 
     public static List<ElementCount> trace(ElementTable table, BiologyRules rules) {

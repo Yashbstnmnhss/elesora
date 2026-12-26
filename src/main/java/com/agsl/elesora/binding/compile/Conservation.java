@@ -719,6 +719,14 @@ public final class Conservation {
                 return ReactionDelta.apply(table, source, reaction);
             }
         }
+        var thermal = ThermalTransform.derive(table, id, input -> compositionOf(input, resolved));
+        if (thermal.isPresent()) {
+            return thermal.get();
+        }
+        var woodenRod = HomogeneousExtraction.woodenRod(table, id, base, input -> compositionOf(input, resolved));
+        if (!woodenRod.isEmpty()) {
+            return woodenRod;
+        }
         if (Primitive.mineralSource(id) && !base.isEmpty()) {
             return base;
         }

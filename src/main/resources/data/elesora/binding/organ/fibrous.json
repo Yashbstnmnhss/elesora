@@ -3,10 +3,7 @@
   "element_tag": "insulating",
   "ids": [
     "minecraft:string",
-    "minecraft:feather",
-    "minecraft:wool",
-    "minecraft:phantom_membrane",
-    "minecraft:elytra"
+    "minecraft:feather"
   ],
   "tags": [
     "#minecraft:wool",

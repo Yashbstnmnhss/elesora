@@ -40,7 +40,7 @@ public final class InstanceMass {
     public static Optional<UnitCalibration.Quantity> singleSpecies(ItemStack stack, ElementTable table,
                                                                     WorldMassBasis worldBasis) {
         IngredientInventory inventory = inventory(stack, table, worldBasis);
-        if (inventory == null) {
+        if (inventory == null || !inventory.pools().isEmpty()) {
             return Optional.empty();
         }
         try {
@@ -48,7 +48,7 @@ public final class InstanceMass {
             Amount moles = Amount.of(0, 1);
             for (var part : inventory.parts()) {
                 for (var entry : part.entries()) {
-                    if (identity != null && !identity.equals(entry.identity())) {
+                    if (!entry.traits().values().isEmpty() || identity != null && !identity.equals(entry.identity())) {
                         return Optional.empty();
                     }
                     identity = entry.identity();
@@ -59,9 +59,8 @@ public final class InstanceMass {
             if (identity == null || mass.isEmpty()) {
                 return Optional.empty();
             }
-            Amount expected = moles;
-            return UnitCalibration.calculate(identity, mass.get().perItem(), worldBasis.basis())
-                    .filter(quantity -> quantity.unitMoles().equals(expected));
+            return UnitCalibration.fromMoles(identity, moles, worldBasis.basis())
+                    .filter(quantity -> quantity.unitMass().equals(mass.get().perItem()));
         } catch (ArithmeticException | IllegalArgumentException error) {
             return Optional.empty();
         }
@@ -72,6 +71,7 @@ public final class InstanceMass {
                 || stack.has(ElesoraComponents.COMPOSITION.get())
                 || stack.has(ElesoraComponents.CONTENT_CELL.get())
                 || stack.has(ElesoraComponents.FINISH_ASSEMBLY.get())
+                || stack.has(ElesoraComponents.OWNED_COATING.get())
                 || stack.has(ElesoraComponents.HEAT.get())
                 || stack.has(ElesoraComponents.STRUCTURE.get())) {
             return null;

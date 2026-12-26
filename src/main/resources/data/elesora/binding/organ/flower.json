@@ -1,0 +1,15 @@
+{
+  "id": "elesora:flower",
+  "element_tag": "luminescent",
+  "ids": [
+    "minecraft:pink_petals",
+    "minecraft:chorus_flower",
+    "minecraft:spore_blossom"
+  ],
+  "tags": [
+    "#minecraft:small_flowers",
+    "#minecraft:tall_flowers"
+  ],
+  "modifiers": [],
+  "environment": "elesora:temperate"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "elesora:fungus",
+  "element_tag": "volatile",
+  "ids": [
+    "minecraft:red_mushroom",
+    "minecraft:brown_mushroom"
+  ],
+  "tags": [
+    "#c:mushrooms"
+  ],
+  "modifiers": [],
+  "environment": "elesora:temperate"
+}

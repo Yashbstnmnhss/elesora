@@ -1,0 +1,16 @@
+{
+  "id": "elesora:aquatic_live_fish",
+  "element_tag": "catalytic",
+  "environment": "elesora:aquatic",
+  "ids": [
+    "elesora:content/cod_bucket",
+    "elesora:content/salmon_bucket",
+    "elesora:content/pufferfish_bucket",
+    "elesora:content/tropical_fish_bucket"
+  ],
+  "tags": [],
+  "modifiers": [],
+  "labile_roles": {
+    "elesora:solvent": 1
+  }
+}

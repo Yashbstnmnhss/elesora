@@ -110,6 +110,39 @@ class TraitPropagationTest {
     }
 
     @Test
+    void exactAssemblyPreservationRequiresResolvedPartsAndKeepsMultiplicity() {
+        var before = CompositionStore.allIdentities();
+        var previousParts = PartLedger.slotsAll();
+        var previousDomains = DomainHolder.all();
+        var base = ResourceLocation.parse("elesora:assembly_base");
+        var member = ResourceLocation.parse("elesora:assembly_member");
+        var part = ResourceLocation.parse("elesora:assembly_part");
+        try {
+            CompositionStore.put(base, List.of(new ElementCount(0, 2)));
+            CompositionStore.put(part, List.of(new ElementCount(0, 1)));
+            CompositionStore.put(member, List.of(new ElementCount(1, 1)));
+            DomainHolder.set(List.of(new DomainSpec(ResourceLocation.parse("elesora:assembly_probe"),
+                    "exact", base, List.of(member.toString()), List.of(), 0, null, Set.of(), Set.of(), true)));
+            PartLedger.remove(base);
+            assertEquals(0, Domains.apply().members());
+            assertNull(Domains.exactBase(member));
+            PartLedger.put(base, List.of(part, part));
+            assertEquals(1, Domains.apply().members());
+            assertEquals(List.of(part, part), PartLedger.slotsOf(member));
+            assertEquals(Set.of(member), Domains.unitExactMembers());
+            assertEquals(CompositionStore.get(base), CompositionStore.get(member));
+        } finally {
+            CompositionStore.clear();
+            before.forEach(CompositionStore::putIdentity);
+            CompositionSolver.clear();
+            PartLedger.clear();
+            previousParts.forEach(PartLedger::put);
+            DomainHolder.set(previousDomains);
+            Domains.apply();
+        }
+    }
+
+    @Test
     void acceptedLinkInheritsLateBaseTraitAndRespectsAllowedDifference() {
         var member = new TraitSet(Map.of(COLOR, RED));
         var source = new TraitPropagation.Source(new TraitSet(Map.of(COLOR, WHITE, SPECIES, OAK)),

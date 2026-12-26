@@ -1,0 +1,11 @@
+{
+  "id": "elesora:aquatic_biomineral_shard",
+  "element_tag": "skeletal",
+  "environment": "elesora:aquatic",
+  "ids": [
+    "minecraft:prismarine_shard"
+  ],
+  "tags": [],
+  "modifiers": [],
+  "retain_environment_material": false
+}

@@ -3,8 +3,7 @@
   "from": [
     "minecraft:grass_block",
     "minecraft:mycelium",
-    "minecraft:podzol",
-    "minecraft:dirt"
+    "minecraft:podzol"
   ],
   "to": "minecraft:dirt_path",
   "method": "shovel",

@@ -1,0 +1,18 @@
+{
+  "id": "elesora:fish",
+  "element_tag": "catalytic",
+  "ids": [
+    "minecraft:cod",
+    "minecraft:salmon",
+    "minecraft:pufferfish",
+    "minecraft:tropical_fish"
+  ],
+  "tags": [
+    "#c:foods/raw_fish"
+  ],
+  "modifiers": [],
+  "environment": "elesora:aquatic",
+  "labile_roles": {
+    "elesora:solvent": 1
+  }
+}

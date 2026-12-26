@@ -25,8 +25,8 @@ class BiologyAuditTest {
     }
 
     @Test
-    void datapackDeclaresTheFourOrgansAndOneOrganPerBiomassItem() throws Exception {
-        assertEquals(4, OrganHolder.size());
+    void datapackDeclaresAnimalPlantAndFungalOrgansWithoutOverlap() throws Exception {
+        assertTrue(OrganHolder.size() >= 20);
         assertEquals(6, EnvironmentHolder.size());
         assertTrue(BiologyAudit.audit(rules).isEmpty(), () -> "audit: " + BiologyAudit.audit(rules));
 
@@ -40,7 +40,8 @@ class BiologyAuditTest {
                         () -> item + " must hit exactly one organ");
             }
         }
-        assertEquals(Set.of("fibrous", "hide", "skeletal", "flesh"), ids);
+        assertTrue(ids.containsAll(Set.of("fibrous", "hide", "skeletal", "flesh", "fish", "decay", "venom_organ",
+                "gel_tissue", "pigment", "wood", "root", "stem", "seed", "fruit", "leaf", "flower", "fungus")));
         assertTrue(ids.stream().noneMatch(modifiers::contains),
                 "modifiers must not become new organs");
         assertTrue(OrganHolder.matches(BiologyFixtures.id("minecraft:redstone"), Set.of())
@@ -67,28 +68,28 @@ class BiologyAuditTest {
         assertSingleOrgan("minecraft:skeleton_skull", "minecraft:skulls");
 
         assertSingleOrgan("minecraft:beef", "minecraft:meat", "c:foods/raw_meat");
-        assertSingleOrgan("minecraft:cooked_beef", "minecraft:meat", "c:foods/cooked_meat");
+        assertNoOrgan("minecraft:cooked_beef", "minecraft:meat", "c:foods/cooked_meat");
         assertSingleOrgan("minecraft:rabbit", "minecraft:meat", "c:foods/raw_meat");
         assertSingleOrgan("minecraft:cod", "minecraft:fishes", "c:foods/raw_fish");
-        assertSingleOrgan("minecraft:cooked_salmon", "minecraft:fishes", "c:foods/cooked_fish");
+        assertNoOrgan("minecraft:cooked_salmon", "minecraft:fishes", "c:foods/cooked_fish");
         assertSingleOrgan("minecraft:spider_eye");
         assertSingleOrgan("minecraft:slime_ball", "c:slime_balls");
     }
 
     @Test
-    void inorganicAndNonBiomassDropsStayOutOfOrgans() {
+    void inorganicDropsStayOutWhileDeclaredPlantAndEntitySourcesAreCovered() {
         assertNoOrgan("minecraft:redstone", "c:dusts/redstone");
         assertNoOrgan("minecraft:glowstone_dust", "c:dusts/glowstone");
         assertNoOrgan("minecraft:potion", "c:potions", "c:potions/bottle");
         assertNoOrgan("minecraft:gunpowder", "c:gunpowders");
-        assertNoOrgan("minecraft:ender_pearl", "c:ender_pearls");
+        assertSingleOrgan("minecraft:ender_pearl", "c:ender_pearls");
         assertNoOrgan("minecraft:nether_star", "c:nether_stars");
-        assertNoOrgan("minecraft:blaze_rod", "c:rods/blaze");
+        assertSingleOrgan("minecraft:blaze_rod", "c:rods/blaze");
 
-        assertNoOrgan("minecraft:egg", "c:eggs");
-        assertNoOrgan("minecraft:wheat", "c:crops/wheat");
-        assertNoOrgan("minecraft:apple", "c:foods/fruit");
-        assertNoOrgan("minecraft:oak_log", "minecraft:logs");
+        assertSingleOrgan("minecraft:egg", "c:eggs");
+        assertSingleOrgan("minecraft:wheat", "c:crops/wheat");
+        assertSingleOrgan("minecraft:apple", "c:foods/fruit");
+        assertSingleOrgan("minecraft:oak_log", "minecraft:logs", "minecraft:logs_that_burn");
     }
 
     @Test
@@ -157,6 +158,8 @@ class BiologyAuditTest {
 
     @Test
     void environmentIsDerivedFromCategoryAndDimension() {
+        assertEquals(BiologyFixtures.id("elesora:aquatic"),
+                EnvironmentHolder.derive("water_creature", BiologyFixtures.id("minecraft:overworld"), rules.defaultEnvironment()).id());
         assertEquals(BiologyFixtures.id("elesora:aquatic"),
                 EnvironmentHolder.derive("WATER_CREATURE",
                         BiologyFixtures.id("minecraft:overworld"), rules.defaultEnvironment()).id());

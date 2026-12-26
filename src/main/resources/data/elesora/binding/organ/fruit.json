@@ -1,0 +1,22 @@
+{
+  "id": "elesora:fruit",
+  "element_tag": "catalytic",
+  "ids": [
+    "minecraft:apple",
+    "minecraft:sweet_berries",
+    "minecraft:glow_berries",
+    "minecraft:melon_slice",
+    "minecraft:melon",
+    "minecraft:pumpkin",
+    "minecraft:chorus_fruit"
+  ],
+  "tags": [
+    "#c:crops/melon",
+    "#c:crops/pumpkin"
+  ],
+  "modifiers": [],
+  "environment": "elesora:temperate",
+  "labile_roles": {
+    "elesora:solvent": 1
+  }
+}

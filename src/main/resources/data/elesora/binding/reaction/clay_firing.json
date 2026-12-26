@@ -1,0 +1,9 @@
+{
+  "id": "elesora:clay_firing",
+  "base": "minecraft:clay_ball",
+  "product": "minecraft:brick",
+  "kind": "drying",
+  "primitive": "STATE",
+  "release_content": "elesora:content/water",
+  "release_units": 1
+}

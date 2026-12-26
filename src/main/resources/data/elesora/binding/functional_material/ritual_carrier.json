@@ -1,0 +1,19 @@
+{
+  "id": "elesora:ritual_carrier",
+  "members": [
+    "minecraft:totem_of_undying"
+  ],
+  "targets": {
+    "cohesion": 0.65,
+    "affinity": 0.66,
+    "reactivity": 0.23,
+    "valence": 0.66
+  },
+  "min": {
+    "cohesion": 0.32
+  },
+  "max": {
+    "reactivity": 0.78
+  },
+  "elements_max": 3
+}

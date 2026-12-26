@@ -20,7 +20,10 @@ public final class FormRules {
     }
 
     public record Rule(ResourceLocation id, Placement placement, JsonElement when,
-                       JsonElement requires) {
+                       JsonElement requires, boolean calibrationAnchor) {
+        public Rule(ResourceLocation id, Placement placement, JsonElement when, JsonElement requires) {
+            this(id, placement, when, requires, false);
+        }
     }
 
     public static final FormRules EMPTY = new FormRules(List.of());
@@ -132,7 +135,10 @@ public final class FormRules {
                 }
                 required = requires.deepCopy();
             }
-            result.add(new Rule(id, placement, when.deepCopy(), required));
+            boolean calibrationAnchor = object.has("calibration_anchor") && object.get("calibration_anchor").isJsonPrimitive()
+                    && object.getAsJsonPrimitive("calibration_anchor").isBoolean()
+                    && object.get("calibration_anchor").getAsBoolean();
+            result.add(new Rule(id, placement, when.deepCopy(), required, calibrationAnchor));
         }
         return new FormRules(result);
     }

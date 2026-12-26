@@ -15,7 +15,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.material.MapColor;
+import net.minecraft.util.RandomSource;
+import com.agsl.elesora.binding.compile.MineralLineage;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -26,7 +27,6 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class Composites {
-    private static final int MAX_ATOMS = 8;
     private static final Set<ResourceLocation> APPLIED = ConcurrentHashMap.newKeySet();
 
     private Composites() {
@@ -81,10 +81,10 @@ public final class Composites {
             if (hostComposition.isEmpty()) {
                 continue;
             }
-            if (!covers(own, hostComposition)) {
+            if (!MineralLineage.contains(own, hostComposition)) {
                 continue;
             }
-            List<ElementCount> merged = overlay(table, id, host, own, hostComposition);
+            List<ElementCount> merged = retainedAssembly(own, hostComposition);
             if (merged.isEmpty()) {
                 continue;
             }
@@ -129,9 +129,10 @@ public final class Composites {
                 .create(LootContextParamSets.BLOCK);
         Map<ResourceLocation, Double> counts = new LinkedHashMap<>();
         int samples = 0;
+        var random = RandomSource.create(level.getSeed() ^ (long) id.toString().hashCode() * 0x9E3779B97F4A7C15L);
         for (int attempt = 0; attempt < 4; attempt++) {
             samples++;
-            for (ItemStack stack : table.getRandomItems(params)) {
+            for (ItemStack stack : table.getRandomItems(params, random)) {
                 if (stack.isEmpty()) {
                     continue;
                 }
@@ -149,93 +150,11 @@ public final class Composites {
         return average;
     }
 
-    private static List<ElementCount> overlay(ElementTable table, ResourceLocation id, ResourceLocation hostId,
-                                              List<ElementCount> own, List<ElementCount> host) {
-        Map<Integer, Integer> counts = new TreeMap<>();
-        for (ElementCount count : host) {
-            counts.merge(count.elementIndex(), count.count(), Integer::sum);
-        }
-        int overlay = signature(table, id, hostId, own);
-        if (overlay < 0) {
+    static List<ElementCount> retainedAssembly(List<ElementCount> own, List<ElementCount> host) {
+        if (!MineralLineage.contains(own, host) || own.equals(host)) {
             return List.of();
         }
-        counts.merge(overlay, 1, Integer::sum);
-        return normalise(counts);
-    }
-
-    private static int signature(ElementTable table, ResourceLocation id, ResourceLocation hostId,
-                                 List<ElementCount> own) {
-        List<Integer> candidates = new ArrayList<>();
-        for (var element : table.elements()) {
-            boolean inHost = false;
-            for (ElementCount count : own) {
-                if (count.elementIndex() == element.index()) {
-                    inHost = true;
-                    break;
-                }
-            }
-            if (!inHost) {
-                candidates.add(element.index());
-            }
-        }
-        if (candidates.isEmpty()) {
-            return -1;
-        }
-        Item item = BuiltInRegistries.ITEM.get(id);
-        Block block = Block.byItem(item);
-        if (block == Blocks.AIR) {
-            ResourceLocation source = SourceBlocks.blockOf(id);
-            if (source != null) {
-                block = BuiltInRegistries.BLOCK.get(source);
-            }
-        }
-        int colour = 0;
-        if (block != Blocks.AIR) {
-            colour = block.defaultMapColor()
-                    .calculateRGBColor(MapColor.Brightness.NORMAL);
-        }
-        int mix = Math.floorMod(MaterialKey.identityHash(item) * 31
-                        + (colour & 0xFF) * 7 + ((colour >> 8) & 0xFF) * 3 + ((colour >> 16) & 0xFF),
-                candidates.size());
-        return candidates.get(mix);
-    }
-
-    private static boolean covers(List<ElementCount> own, List<ElementCount> host) {
-        for (ElementCount count : host) {
-            if (!contains(own, count.elementIndex())) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean contains(List<ElementCount> composition, int element) {
-        for (ElementCount count : composition) {
-            if (count.elementIndex() == element) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static List<ElementCount> normalise(Map<Integer, Integer> counts) {
-        int total = 0;
-        for (int value : counts.values()) {
-            total += value;
-        }
-        Map<Integer, Integer> scaled = counts;
-        if (total > MAX_ATOMS) {
-            scaled = new TreeMap<>();
-            double scale = (double) MAX_ATOMS / total;
-            for (Map.Entry<Integer, Integer> entry : counts.entrySet()) {
-                scaled.put(entry.getKey(), Math.max(1, (int) Math.round(entry.getValue() * scale)));
-            }
-        }
-        List<ElementCount> result = new ArrayList<>();
-        for (Map.Entry<Integer, Integer> entry : scaled.entrySet()) {
-            result.add(new ElementCount(entry.getKey(), entry.getValue()));
-        }
-        return List.copyOf(result);
+        return new com.agsl.elesora.substance.compound.SpeciesIdentity(own, Optional.empty()).counts();
     }
 
     public record Report(int blocks, int applied, List<String> samples) {

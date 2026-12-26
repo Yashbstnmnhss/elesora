@@ -1,0 +1,21 @@
+{
+  "id": "elesora:banner_pattern_carriers",
+  "relation": "exact",
+  "base": "minecraft:paper",
+  "members": [
+    "minecraft:creeper_banner_pattern",
+    "minecraft:flow_banner_pattern",
+    "minecraft:flower_banner_pattern",
+    "minecraft:globe_banner_pattern",
+    "minecraft:guster_banner_pattern",
+    "minecraft:mojang_banner_pattern",
+    "minecraft:piglin_banner_pattern",
+    "minecraft:skull_banner_pattern"
+  ],
+  "trait_differences": [
+    "elesora:banner_pattern"
+  ],
+  "required_traits": [
+    "elesora:banner_pattern"
+  ]
+}

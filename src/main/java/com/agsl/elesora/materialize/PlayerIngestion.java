@@ -35,9 +35,7 @@ public final class PlayerIngestion {
             return Optional.empty();
         }
         try {
-            var parts = IngredientInventory.partition(food, returned, remainder.getCount(), 1);
-            return parts.isEmpty() ? Optional.empty()
-                    : Optional.of(new IngredientInventory(food.basisFingerprint(), parts));
+            return IngredientInventory.partitionOwned(food, returned, remainder.getCount(), 1).inventory(food.basisFingerprint());
         } catch (ArithmeticException | IllegalArgumentException error) {
             return Optional.empty();
         }

@@ -1,0 +1,14 @@
+{
+  "id": "elesora:pottery_sherds",
+  "relation": "exact",
+  "base": "minecraft:brick",
+  "members": [
+    "#minecraft:decorated_pot_sherds"
+  ],
+  "trait_differences": [
+    "elesora:pottery_pattern"
+  ],
+  "required_traits": [
+    "elesora:pottery_pattern"
+  ]
+}

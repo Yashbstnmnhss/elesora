@@ -15,7 +15,8 @@
     "SmithingInventoryMixin",
     "StonecutterInventoryMixin",
     "GrindstoneInventoryMixin",
-    "LoomInventoryMixin"
+    "LoomInventoryMixin",
+    "OwnedWeatheringMixin"
   ],
   "injectors": {
     "defaultRequire": 1

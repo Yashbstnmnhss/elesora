@@ -1,9 +1,12 @@
 package com.agsl.elesora.binding;
 
 import com.agsl.elesora.binding.domain.food.FoodSystem;
+import com.agsl.elesora.binding.compile.SolubleExtraction;
+import com.agsl.elesora.binding.compile.ReplicaCompile;
+import com.agsl.elesora.binding.compile.ThermalTransform;
+import com.agsl.elesora.binding.query.CompositionStore;
+import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.agsl.elesora.binding.source.SourceHolder;
-import com.agsl.elesora.substance.compound.ElementCount;
-import com.agsl.elesora.substance.element.ElementTable;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -19,6 +22,10 @@ public final class Primitive {
         if (override != null) {
             Kind overrideKind = Kind.valueOf(override.kind());
             return new Choice(overrideKind, null, overrideKind == Kind.ANCHOR ? 2 : baseCap);
+        }
+        if (ReplicaCompile.frozen(id) || SolubleExtraction.packedSolution(id) != null
+                || ThermalTransform.wetAssembly(ElementTableHolder.get(), id, CompositionStore::get) != null) {
+            return new Choice(Kind.COMPOSITE, null, 0);
         }
         if (FoodSystem.observable(id) != null) {
             FoodSystem.Cooking cooking = FoodSystem.cooking(RecipeGraph.edgesOf(id));
@@ -74,25 +81,6 @@ public final class Primitive {
         return kinds.size() == 1;
     }
 
-    public static List<ElementCount> reshape(ElementTable table, ResourceLocation target,
-                                             List<ElementCount> composition) {
-        if (composition == null || composition.isEmpty()) {
-            return composition;
-        }
-        List<ElementCount> result = composition;
-        String rawClass = rawMaterialClass(target);
-        if (rawClass == null && mineralSource(target)) {
-            rawClass = target.toString();
-        }
-        if (rawClass == null && Anchors.anchored(target)) {
-            rawClass = Anchors.originOf(target) + ":" + target.getPath();
-        }
-        if (rawClass != null) {
-            result = rawShape(table, rawClass, result);
-        }
-        return List.copyOf(result);
-    }
-
     public static int capOf(Choice choice, ResourceLocation target, int baseCap) {
         return switch (choice.kind()) {
             case COMPOSITE, CONTENT, STATE -> 0;
@@ -101,24 +89,6 @@ public final class Primitive {
                     : choice.cap();
             default -> pureMaterial(target) ? Math.min(baseCap <= 0 ? 2 : baseCap, 2) : baseCap;
         };
-    }
-
-    private static List<ElementCount> rawShape(ElementTable table, String rawClass,
-                                               List<ElementCount> composition) {
-        int primary = Math.floorMod(rawClass.hashCode(), table.elements().size());
-        List<ElementCount> shaped = new ArrayList<>();
-        shaped.add(new ElementCount(primary, 2));
-        ElementCount runner = null;
-        for (ElementCount count : composition) {
-            if (count.elementIndex() != primary && (runner == null || count.count() > runner.count())) {
-                runner = count;
-            }
-        }
-        if (runner != null) {
-            shaped.add(new ElementCount(runner.elementIndex(), 1));
-        }
-        shaped.sort(Comparator.comparingInt(ElementCount::elementIndex));
-        return shaped;
     }
 
     public static boolean mineralSource(ResourceLocation target) {
@@ -135,14 +105,6 @@ public final class Primitive {
             }
         }
         return false;
-    }
-
-    private static String rawMaterialClass(ResourceLocation id) {
-        return BuiltInRegistries.ITEM.get(id).builtInRegistryHolder().tags()
-                .map(tag -> tag.location())
-                .filter(tag -> tag.getNamespace().equals("c") && tag.getPath().startsWith("raw_materials/"))
-                .map(tag -> tag.getPath().substring("raw_materials/".length()))
-                .sorted().findFirst().orElse(null);
     }
 
     private static boolean pureMaterial(ResourceLocation id) {
