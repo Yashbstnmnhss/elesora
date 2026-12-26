@@ -7,6 +7,8 @@ import com.agsl.elesora.materialize.form.FormPhysical;
 import com.agsl.elesora.substance.compound.CompoundMetrics;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementMass;
+import com.agsl.elesora.substance.element.ElementMassModel;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableHolder;
 import com.agsl.elesora.substance.element.isotope.IsotopeGenerator;
@@ -36,6 +38,7 @@ class H1DropVariantMassTest {
     private static ElementTable previousTable;
     private static IsotopeParameters previousIsotopes;
     private static FormConversionRules previousConversions;
+    private static ElementMassModel previousMassModel;
     private static ElementTable table;
     private static IsotopeGenerator.Variant mainVariant;
     private static IsotopeGenerator.Variant rareVariant;
@@ -45,6 +48,8 @@ class H1DropVariantMassTest {
         previousTable = ElementTableHolder.get();
         previousIsotopes = IsotopeParameters.get();
         previousConversions = FormConversionRules.Holder.get();
+        previousMassModel = ElementMass.model();
+        ElementMass.setModel(ElementMassModel.DEFAULT);
         FormConversionRules.Holder.set(FormConversionRules.DEFAULT);
         IsotopeParameters.set(new IsotopeParameters(8, 8, 0.6, 0.95, 0.01, 0.25, 1.0, 0.2));
         Element element = new Element(0, 1, 1, "A", "a", 2, 5.0, 2.0, 4.0, 3.0,
@@ -74,6 +79,7 @@ class H1DropVariantMassTest {
         ElementTableHolder.set(previousTable);
         IsotopeParameters.set(previousIsotopes);
         FormConversionRules.Holder.set(previousConversions);
+        ElementMass.setModel(previousMassModel);
         Path root = Path.of(System.getProperty("user.dir", "."));
         Path file = root.resolve("build").resolve("h1-drop-variant-mass-fixtures.txt");
         Files.createDirectories(file.getParent());
@@ -87,7 +93,7 @@ class H1DropVariantMassTest {
     }
 
     @Test
-    void variantCoreCountDoesNotChangeMassOrMoles() {
+    void variantCoreCountChangesMassButNotMoles() {
         assertNotNull(mainVariant);
         assertNotNull(rareVariant);
         assertNotEquals(mainVariant.coreCount(), rareVariant.coreCount());
@@ -112,14 +118,15 @@ class H1DropVariantMassTest {
         record("variantMass", "mainStack64Moles=" + mainStack.moles()
                 + " mainStack64Mass=" + mainStack.mass()
                 + " stackEqualsOneTimes64=" + Math.abs(mainStack.mass() - mainOne.mass() * 64.0));
-        assertEquals(2 * (10.0 + 2.0 * 2.0), mainMolar, EPS);
-        assertEquals(mainMolar, rareMolar, EPS);
+        assertEquals(2*(10.0+2.0*2.0)*(1+0.01*Math.max(0,mainVariant.coreCount())),mainMolar,EPS);
+        assertEquals(2*(10.0+2.0*2.0)*(1+0.01*Math.max(0,rareVariant.coreCount())),rareMolar,EPS);
+        assertNotEquals(mainMolar,rareMolar);
         assertEquals(units, mainOne.moles(), EPS);
-        assertEquals(mainMolar * units, mainOne.mass(), EPS);
+        assertEquals(mainMolar * units, mainOne.mass(), 1e-7);
         assertEquals(mainOne.moles(), rareOne.moles(), EPS);
-        assertEquals(mainOne.mass(), rareOne.mass(), EPS);
+        assertEquals(rareMolar*units, rareOne.mass(), 1e-7);
         assertEquals(mainOne.moles() * 64.0, mainStack.moles(), EPS);
-        assertEquals(mainOne.mass() * 64.0, mainStack.mass(), EPS);
+        assertEquals(mainOne.mass() * 64.0, mainStack.mass(), 1e-5);
         assertFalse(main.canonicalKey().equals(rare.canonicalKey()));
     }
 

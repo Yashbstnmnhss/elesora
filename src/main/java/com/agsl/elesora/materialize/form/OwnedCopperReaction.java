@@ -44,16 +44,26 @@ public final class OwnedCopperReaction {
         var base=basis==null?null:BindingFormCalibration.one(new ItemStack(Items.COPPER_BLOCK),table,basis,WorldFormUnits.get(level)).orElse(null);
         return base==null?null:new Model(table,basis,base);
     }
-    private static List<ReactionSpec> path(ResourceLocation target) {
+    private record Chain(ResourceLocation root,List<ReactionSpec> steps) {}
+
+    private static Chain path(Model model,ResourceLocation target) {
         var chain=new ArrayList<ReactionSpec>();
         var cursor=target;
-        while(!ROOT.equals(cursor) && chain.size()<3) {
+        var seen=new HashSet<ResourceLocation>();
+        while(true) {
+            if(!seen.add(cursor))return null;
             var reaction=ReactionHolder.byProduct(cursor);
-            if(reaction==null || !"oxidation".equals(reaction.kind()) || reaction.add().isEmpty() || reaction.releaseContent()!=null) return List.of();
+            if(reaction==null)break;
+            if(chain.size()==3 || !"oxidation".equals(reaction.kind()) || reaction.add().isEmpty()
+                    || reaction.releaseContent()!=null)return null;
             chain.add(reaction);cursor=reaction.base();
         }
-        if(!ROOT.equals(cursor)) return List.of();
-        Collections.reverse(chain);return chain;
+        var item=BuiltInRegistries.ITEM.get(cursor);
+        if(!(item instanceof net.minecraft.world.item.BlockItem block)
+                || !(block.getBlock() instanceof net.minecraft.world.level.block.WeatheringCopper)
+                || !CompositionStore.identityOf(cursor).filter(model.base().proof().identity()::equals).isPresent())return null;
+        Collections.reverse(chain);
+        return new Chain(cursor,List.copyOf(chain));
     }
     private static Map<ElementVariantKey,Amount> atoms(IngredientInventory inventory) {
         var result=new TreeMap<ElementVariantKey,Amount>();
@@ -95,29 +105,72 @@ public final class OwnedCopperReaction {
     private static IngredientInventory combine(IngredientInventory a,IngredientInventory b) {
         var parts=new ArrayList<>(a.parts());parts.addAll(b.parts());return new IngredientInventory(a.basisFingerprint(),parts);
     }
-    private static Optional<IngredientInventory> expected(Model model,ResourceLocation target) {
-        var chain=path(target);if(chain.isEmpty() && !ROOT.equals(target))return Optional.empty();
-        var base=model.base();var initial=new IngredientInventory(model.basis().basis().fingerprint(),List.of(new IngredientInventory.Part(ROOT,List.of(
-                new IngredientInventory.Entry(base.proof().identity().species(),base.quantity().unitMoles(),base.proof().identity().traits())))));
-        var result=initial;
-        for(var reaction:chain) {
+    private static boolean atmospheric(IngredientInventory.Part part) {
+        return part.source().getNamespace().equals("elesora") && part.source().getPath().startsWith("atmosphere/");
+    }
+
+    private static Optional<IngredientInventory> core(Model model,ResourceLocation target,IngredientInventory actual) {
+        var chain=path(model,target);
+        if(chain==null || actual==null || !actual.pools().isEmpty()
+                || !actual.basisFingerprint().equals(model.basis().basis().fingerprint()))return Optional.empty();
+        var coreParts=actual.parts().stream().filter(p->!atmospheric(p)).toList();
+        if(coreParts.isEmpty())return Optional.empty();
+        var core=new IngredientInventory(actual.basisFingerprint(),coreParts);
+        if(core.parts().stream().flatMap(p->p.entries().stream())
+                .anyMatch(e->!e.bindingIdentity().equals(model.base().proof().identity())))return Optional.empty();
+        var amount=formulaUnits(core,chain.root()).orElse(null);
+        if(amount==null || ROOT.equals(chain.root()) && !amount.equals(model.base().quantity().unitMoles()))return Optional.empty();
+        return Optional.of(core);
+    }
+
+    private static Optional<IngredientInventory> expected(Model model,ResourceLocation target,IngredientInventory actual) {
+        var chain=path(model,target);
+        var result=core(model,target,actual).orElse(null);
+        if(chain==null || result==null)return Optional.empty();
+        for(var reaction:chain.steps()) {
             var units=formulaUnits(result,reaction.base()).orElse(null);if(units==null)return Optional.empty();
             var incoming=intake(model,reaction,units).orElse(null);if(incoming==null)return Optional.empty();
             result=combine(result,incoming);if(formulaUnits(result,reaction.product()).isEmpty())return Optional.empty();
         }
         return Optional.of(result);
     }
-    private static boolean matches(Model model,ItemStack stack,IngredientInventory inventory) {
-        if(inventory==null || !inventory.pools().isEmpty() || !inventory.basisFingerprint().equals(model.basis().basis().fingerprint()))return false;
-        var expected=expected(model,id(stack)).orElse(null);
-        if(expected==null || !atoms(expected).equals(atoms(inventory)))return false;
-        // Atmospheric provenance is exact by stage; native base source may be ingot or block.
-        var incoming=expected.parts().stream().filter(p->!ROOT.equals(p.source())).toList();
-        var actual=inventory.parts().stream().filter(p->p.source().getPath().startsWith("atmosphere/") && p.source().getNamespace().equals("elesora")).toList();
-        if(!incoming.equals(actual))return false;
-        if(inventory.parts().stream().filter(p->!actual.contains(p)).flatMap(p->p.entries().stream()).anyMatch(e->!e.bindingIdentity().equals(model.base().proof().identity())))return false;
-        return UnitCalibration.inventoryMass(inventory,1,model.basis().basis()).isPresent();
+
+    private static ResourceLocation equivalentAtmosphere(Model model,IngredientInventory.Part part,Chain target) {
+        for(var original:ReactionHolder.reactions()) {
+            for(var medium:original.add().keySet()) {
+                if(!source(original,medium).equals(part.source()))continue;
+                var originalChain=path(model,original.product());
+                if(originalChain==null || originalChain.steps().isEmpty()
+                        || originalChain.steps().size()>target.steps().size())return null;
+                var equivalent=target.steps().get(originalChain.steps().size()-1);
+                if(!equivalent.add().equals(original.add()) || !Objects.equals(equivalent.atmosphere(),original.atmosphere()))return null;
+                return source(equivalent,medium);
+            }
+        }
+        return null;
     }
+
+    private static Optional<List<IngredientInventory.Part>> normalizeAtmosphere(Model model,ResourceLocation target,IngredientInventory actual) {
+        var chain=path(model,target);
+        if(chain==null)return Optional.empty();
+        var parts=new ArrayList<IngredientInventory.Part>();
+        for(var part:actual.parts()) {
+            if(!atmospheric(part))continue;
+            var equivalent=equivalentAtmosphere(model,part,chain);
+            if(equivalent==null)return Optional.empty();
+            parts.add(new IngredientInventory.Part(equivalent,part.entries()));
+        }
+        return Optional.of(parts.isEmpty()?List.of():new IngredientInventory(actual.basisFingerprint(),parts).parts());
+    }
+
+    private static boolean matches(Model model,ItemStack stack,IngredientInventory inventory) {
+        var expected=expected(model,id(stack),inventory).orElse(null);
+        if(expected==null || !atoms(expected).equals(atoms(inventory)))return false;
+        var actualIntake=normalizeAtmosphere(model,id(stack),inventory).orElse(null);
+        var expectedIntake=expected.parts().stream().filter(OwnedCopperReaction::atmospheric).toList();
+        return expectedIntake.equals(actualIntake) && UnitCalibration.inventoryMass(inventory,1,model.basis().basis()).isPresent();
+    }
+
     public static boolean validates(ServerLevel level,ItemStack stack) {
         try {
             var model=model(level);if(model==null)return false;
@@ -127,7 +180,8 @@ public final class OwnedCopperReaction {
                 if(slots.size()!=2 || !WAX.equals(slots.getLast()) || !WAX.equals(stack.get(ElesoraComponents.OWNED_COATING.get())))return false;
                 base=new ItemStack(BuiltInRegistries.ITEM.get(slots.getFirst()));
             }
-            var plain=stack.copyWithCount(1);plain.remove(ElesoraComponents.INGREDIENT_INVENTORY.get());plain.remove(ElesoraComponents.OWNED_COATING.get());
+            var plain=stack.copyWithCount(1);plain.remove(ElesoraComponents.INGREDIENT_INVENTORY.get());plain.remove(ElesoraComponents.OWNED_COATING.get());plain.remove(ElesoraComponents.COATING_ACQUISITION.get());
+            if(stack.has(ElesoraComponents.COATING_ACQUISITION.get()) && (!stack.has(ElesoraComponents.OWNED_COATING.get()) || !"hive_comb".equals(stack.get(ElesoraComponents.COATING_ACQUISITION.get()).action())))return false;
             return ItemStack.isSameItemSameComponents(plain,stack.getItem().getDefaultInstance()) && matches(model,base,stack.get(ElesoraComponents.INGREDIENT_INVENTORY.get()));
         } catch(RuntimeException ex){return false;}
     }
@@ -137,24 +191,30 @@ public final class OwnedCopperReaction {
             var reaction=ReactionHolder.byProduct(id(before));
             if(model==null || !isFullCopper(target) || reaction==null || !id(target).equals(reaction.base()) || !"oxidation".equals(reaction.kind())
                     || before.has(ElesoraComponents.OWNED_COATING.get()) || !matches(model,before,ledger))return Optional.empty();
-            var expected=expected(model,id(target)).orElseThrow();var units=formulaUnits(expected,id(target)).orElseThrow();
-            var removed=intake(model,reaction,units).orElseThrow();var sources=removed.parts().stream().map(IngredientInventory.Part::source).collect(java.util.stream.Collectors.toSet());
-            var kept=new IngredientInventory(ledger.basisFingerprint(),ledger.parts().stream().filter(p->!sources.contains(p.source())).toList());
-            var actualRemoved=new IngredientInventory(ledger.basisFingerprint(),ledger.parts().stream().filter(p->sources.contains(p.source())).toList());
-            if(!actualRemoved.equals(removed))return Optional.empty();
+            var chain=path(model,id(before));
+            var equivalentSources=reaction.add().keySet().stream().map(key->source(reaction,key)).collect(java.util.stream.Collectors.toSet());
+            var removedParts=ledger.parts().stream().filter(p->atmospheric(p)
+                    && equivalentSources.contains(equivalentAtmosphere(model,p,chain))).toList();
+            var kept=new IngredientInventory(ledger.basisFingerprint(),ledger.parts().stream().filter(p->!removedParts.contains(p)).toList());
+            var actualRemoved=new IngredientInventory(ledger.basisFingerprint(),removedParts);
+            var units=formulaUnits(kept,id(target)).orElseThrow();
+            var removed=intake(model,reaction,units).orElseThrow();
+            if(!normalizeAtmosphere(model,id(before),actualRemoved).filter(removed.parts()::equals).isPresent())return Optional.empty();
             var result=new ItemStack(target.getBlock());result.set(ElesoraComponents.INGREDIENT_INVENTORY.get(),kept);
-            return matches(model,result,kept)?Optional.of(new Transition(result,removed)):Optional.empty();
+            return matches(model,result,kept)?Optional.of(new Transition(result,actualRemoved)):Optional.empty();
         } catch(RuntimeException ex){return Optional.empty();}
     }
 
     /** Plain honeycomb has no absolute mole calibration; preserve its actual count separately. */
     public static Optional<ItemStack> wax(ServerLevel level,ItemStack before,ItemStack coating,BlockState target) {
         var slots=Domains.assemblySlots(id(target));
+        var unmarked=coating.copyWithCount(1);var acquisition=unmarked.remove(ElesoraComponents.BIOLOGICAL_ACQUISITION.get());
+        if(acquisition!=null && !"hive_comb".equals(acquisition.action()))return Optional.empty();
         if(!validates(level,before) || before.has(ElesoraComponents.OWNED_COATING.get()) || !coating.is(Items.HONEYCOMB)
-                || !ItemStack.isSameItemSameComponents(coating,Items.HONEYCOMB.getDefaultInstance()) || slots.size()!=2
+                || !ItemStack.isSameItemSameComponents(unmarked,Items.HONEYCOMB.getDefaultInstance()) || slots.size()!=2
                 || !slots.getFirst().equals(id(before)) || !slots.getLast().equals(WAX) || target.hasBlockEntity() || !target.getValues().isEmpty())return Optional.empty();
         var result=new ItemStack(target.getBlock());result.set(ElesoraComponents.INGREDIENT_INVENTORY.get(),before.get(ElesoraComponents.INGREDIENT_INVENTORY.get()));
-        result.set(ElesoraComponents.OWNED_COATING.get(),WAX);return validates(level,result)?Optional.of(result):Optional.empty();
+        result.set(ElesoraComponents.OWNED_COATING.get(),WAX);if(acquisition!=null)result.set(ElesoraComponents.COATING_ACQUISITION.get(),acquisition);return validates(level,result)?Optional.of(result):Optional.empty();
     }
     public static Optional<ItemStack> unwax(ServerLevel level,ItemStack before,BlockState target) {
         var slots=Domains.assemblySlots(id(before));

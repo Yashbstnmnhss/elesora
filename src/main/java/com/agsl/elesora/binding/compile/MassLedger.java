@@ -24,9 +24,13 @@ public final class MassLedger {
     private MassLedger() {
     }
 
-    public static void solve() {
+    public static void clear() {
         masses = Map.of();
         references = Map.of();
+    }
+
+    public static void solve() {
+        clear();
         Map<ResourceLocation, Double> memo = new LinkedHashMap<>();
         Set<ResourceLocation> visiting = new HashSet<>();
         Set<ResourceLocation> outputs = new TreeSet<>(RecipeGraph.edges().keySet());
@@ -350,6 +354,7 @@ public final class MassLedger {
             return null;
         }
         var link = Domains.traitLink(id);
+        if (link != null && link.quantityFromRecipe()) return null;
         if (link != null && link.preserveAssembly() && !CompositionStore.get(id).isEmpty()
                 && CompositionStore.get(id).equals(CompositionStore.get(base))) {
             return base;

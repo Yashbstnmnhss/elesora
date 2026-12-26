@@ -1,7 +1,5 @@
 package com.agsl.elesora.presentation.text;
 
-import net.minecraft.world.inventory.tooltip.TooltipComponent;
-
 import java.util.List;
 
 public record CompositionBar(List<ElementShare> shares) implements SegmentBar {

@@ -139,6 +139,7 @@ public final class BindingAudit {
     }
 
     public static Report run(MinecraftServer server, Path root) {
+        var snapshot=com.agsl.elesora.binding.query.BindingSavedData.get(server.overworld());
         var materialEvidenceById=MaterialEvidenceAudit.snapshot(server);
         if (root != null) {
             RecipeSupportAudit.write(root);
@@ -253,6 +254,7 @@ public final class BindingAudit {
                 continue;
             }
 
+            var diagnostic=snapshot.compileDiagnostic(id).orElse(null);
             FormProjection.Result form = FormProjection.of(id);
             if (form.unknown()) {
                 formUnknown++;
@@ -404,11 +406,11 @@ public final class BindingAudit {
                     String.format("%.2f", binding.mass()),
                     MassLedger.massOf(id) == null ? "-" : String.format("%.2f", MassLedger.massOf(id)),
                     edgeInfo,
-                    Boolean.toString(CompositionSolver.forced(id) != null),
+                    diagnostic==null?"UNKNOWN_ARCHIVED":Boolean.toString(diagnostic.forced()),
                     counts(CompositionStore.get(id)),
-                    counts(CompositionSolver.forced(id)),
+                    diagnostic==null?"UNKNOWN_ARCHIVED":counts(diagnostic.forced()?diagnostic.forcedCounts():null),
                     primitiveKind.name(),
-                    componentInfo(id),
+                    diagnostic==null?"UNKNOWN_ARCHIVED":componentInfo(diagnostic.component()),
                     edgeList(id),
                     Boolean.toString(artifact),
                     String.join(" | ", parts),
@@ -510,8 +512,7 @@ public final class BindingAudit {
         return Math.max(0.0, high - low);
     }
 
-    private static String componentInfo(ResourceLocation id) {
-        List<ResourceLocation> component = ComponentHolder.componentOf(id);
+    private static String componentInfo(List<ResourceLocation> component) {
         StringBuilder builder = new StringBuilder().append(component.size());
         for (int i = 0; i < Math.min(3, component.size()); i++) {
             builder.append(i == 0 ? '[' : ',').append(component.get(i).getPath());

@@ -204,6 +204,16 @@
         "type": "symbol",
         "value": "elesora:dead"
       }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:dead_bush"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "elesora:dead"
+      }
     }
   ]
 }

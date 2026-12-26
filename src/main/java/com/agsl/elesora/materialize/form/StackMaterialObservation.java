@@ -37,6 +37,8 @@ public final class StackMaterialObservation {
             for(var part:inventory.parts()) for(var entry:part.entries()) rows.add(part.source()+" "+entry.identity().key()+" mol="+format(entry.amount().multiply(stack.getCount())));
             for(var pool:inventory.pools()) rows.add("uncharacterized:"+pool.source()+" mass="+format(pool.mass().multiply(stack.getCount())));
             var coating=stack.get(ElesoraComponents.OWNED_COATING.get());
+            var acquiredCoating=stack.get(ElesoraComponents.COATING_ACQUISITION.get());
+            if(acquiredCoating!=null)rows.add("coating_acquisition:"+acquiredCoating.observation());
             if(coating!=null)rows.add("unmeasured_coating:"+coating+" count="+stack.getCount()+" mass=UNMEASURED");
             boolean separated=coating!=null || stack.has(ElesoraComponents.CONTENT_CELL.get()) || stack.has(ElesoraComponents.FINISH_ASSEMBLY.get())
                     || !NativeStorageContents.of(stack).isEmpty();
@@ -60,7 +62,8 @@ public final class StackMaterialObservation {
                         +" reference_mol="+format(quantity.unitMoles().multiply(stack.getCount())))));
             }
         }
-        return Optional.of(new Readout(id,stack.getCount(),fingerprint,Status.UNMEASURED,Optional.empty(),"",List.of()));
+        var sources=com.agsl.elesora.materialize.FoodAcquisitionObservation.sources(stack,fingerprint).stream().map(source->"biological_acquisition:"+source).toList();
+        return Optional.of(new Readout(id,stack.getCount(),fingerprint,Status.UNMEASURED,Optional.empty(),"",sources));
     }
 
     private static String format(Amount amount) { return amount.numerator()+"/"+amount.denominator(); }

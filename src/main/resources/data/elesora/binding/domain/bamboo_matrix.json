@@ -1,0 +1,24 @@
+{
+  "id": "elesora:bamboo_matrix",
+  "relation": "exact",
+  "base": "minecraft:bamboo",
+  "members": [
+    "minecraft:bamboo_block",
+    "minecraft:stripped_bamboo_block",
+    "minecraft:bamboo_planks",
+    "minecraft:bamboo_slab",
+    "minecraft:bamboo_stairs",
+    "minecraft:bamboo_mosaic",
+    "minecraft:bamboo_mosaic_slab",
+    "minecraft:bamboo_mosaic_stairs",
+    "minecraft:bamboo_button",
+    "minecraft:bamboo_pressure_plate",
+    "minecraft:bamboo_door",
+    "minecraft:bamboo_trapdoor"
+  ],
+  "required_traits": [
+    "elesora:wood_species",
+    "elesora:biological_organ"
+  ],
+  "quantity_from_recipe": true
+}

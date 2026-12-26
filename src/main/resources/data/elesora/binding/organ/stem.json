@@ -4,7 +4,10 @@
   "ids": [
     "minecraft:wheat",
     "minecraft:sugar_cane",
-    "minecraft:bamboo"
+    "minecraft:bamboo",
+    "minecraft:dead_bush",
+    "minecraft:bamboo_block",
+    "minecraft:stripped_bamboo_block"
   ],
   "tags": [
     "#c:crops/wheat",

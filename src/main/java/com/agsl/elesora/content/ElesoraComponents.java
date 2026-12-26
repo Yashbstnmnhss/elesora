@@ -41,6 +41,15 @@ public final class ElesoraComponents {
                     .persistent(IngredientInventory.CODEC)
                     .networkSynchronized(IngredientInventory.STREAM_CODEC));
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.agsl.elesora.materialize.BiologicalAcquisition>> BIOLOGICAL_ACQUISITION =
+            COMPONENTS.registerComponentType("biological_acquisition",builder->builder
+                    .persistent(com.agsl.elesora.materialize.BiologicalAcquisition.CODEC)
+                    .networkSynchronized(com.agsl.elesora.materialize.BiologicalAcquisition.STREAM_CODEC));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.agsl.elesora.materialize.BiologicalAcquisition>> COATING_ACQUISITION =
+            COMPONENTS.registerComponentType("coating_acquisition",builder->builder
+                    .persistent(com.agsl.elesora.materialize.BiologicalAcquisition.CODEC)
+                    .networkSynchronized(com.agsl.elesora.materialize.BiologicalAcquisition.STREAM_CODEC));
+
     /** One actually consumed but quantitatively uncalibrated surface input per item. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<net.minecraft.resources.ResourceLocation>> OWNED_COATING =
             COMPONENTS.registerComponentType("owned_coating", builder -> builder

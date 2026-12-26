@@ -37,6 +37,15 @@ public final class Domains {
     private Domains() {
     }
 
+    public static void clearCompiled() {
+        assemblies = Map.of();
+        substrates = Set.of();
+        traitLinks = Map.of();
+        exactMembers = Set.of();
+        formMembers = Set.of();
+        resistances = Map.of();
+    }
+
     public static boolean exactBaseMembers(ResourceLocation id) {
         return id!=null && traitLinks.entrySet().stream().anyMatch(entry -> entry.getValue().exact()
                 && id.equals(entry.getValue().base()) && !entry.getKey().equals(id));
@@ -57,9 +66,9 @@ public final class Domains {
     }
 
     public record TraitLink(ResourceLocation base, Set<ResourceLocation> differences,
-                            Set<ResourceLocation> required, boolean exact, boolean preserveAssembly) {
+                            Set<ResourceLocation> required, boolean exact, boolean preserveAssembly, boolean quantityFromRecipe) {
         public TraitLink(ResourceLocation base, Set<ResourceLocation> differences, Set<ResourceLocation> required, boolean exact) {
-            this(base, differences, required, exact, false);
+            this(base, differences, required, exact, false, false);
         }
 
         public TraitLink {
@@ -271,7 +280,7 @@ public final class Domains {
                 }
                 links.remove(member);
                 if ("exact".equalsIgnoreCase(spec.relation()) && finishParts.isEmpty()) {
-                    links.put(member, new TraitLink(spec.base(), spec.traitDifferences(), spec.requiredTraits(), true, spec.preserveAssembly()));
+                    links.put(member, new TraitLink(spec.base(), spec.traitDifferences(), spec.requiredTraits(), true, spec.preserveAssembly(), spec.quantityFromRecipe()));
                 }
                 List<ElementCount> value = List.copyOf(mergedBase);
                 if (trace) {

@@ -9,7 +9,6 @@ import com.agsl.elesora.binding.RecipeGraph;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -52,7 +51,6 @@ class FoodSystemTest {
     @Test
     void generatedFoodSourceDeclaresCurrentVersion() throws IOException {
         Path file = Path.of("src/main/resources/data/elesora/binding/generated/item_food.json");
-        Assumptions.assumeTrue(Files.isRegularFile(file), "datapack file not available from " + Path.of(".").toAbsolutePath());
         GeneratedSpec spec = GeneratedSpec.decode(JsonParser.parseString(
                 Files.readString(file, StandardCharsets.UTF_8))).getOrThrow();
         assertEquals(1, spec.version());
@@ -142,9 +140,7 @@ class FoodSystemTest {
 
     @Test
     void foodOverrideParsesDocumentedDatapackExample() throws IOException {
-        Path file = Path.of("src/main/resources/data/elesora/binding/food/overrides/minecraft/golden_apple.json");
-        Assumptions.assumeTrue(Files.isRegularFile(file),
-                "datapack file not available from " + Path.of(".").toAbsolutePath());
+        Path file = Path.of("src/main/resources/data/elesora/binding/food/overrides/golden_apple.json");
         FoodOverrideSpec spec = FoodOverrideSpec.decode(JsonParser.parseString(
                 Files.readString(file, StandardCharsets.UTF_8))).getOrThrow();
         assertEquals(ResourceLocation.parse("minecraft:golden_apple"), spec.id());

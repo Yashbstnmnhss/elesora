@@ -34,6 +34,25 @@ class BindingSavedDataTest {
         PartLedger.clear();
         CompositionSolver.clear();
         RootHolder.clear();
+        com.agsl.elesora.binding.ComponentHolder.clear();
+    }
+
+    @Test
+    void retainsCompileDiagnosticsWithoutTreatingRestoredForcesAsOriginalEvidence() {
+        var a=ResourceLocation.parse("elesora:diagnostic_a");var b=ResourceLocation.parse("elesora:diagnostic_b");
+        var counts=List.of(new ElementCount(2,0,3));
+        CompositionStore.put(a,counts);CompositionStore.put(b,counts);CompositionSolver.force(a,counts);
+        com.agsl.elesora.binding.ComponentHolder.set(List.of(List.of(a,b)));
+        var archive=new BindingSavedData();archive.capture(42L,123L);var tag=archive.save(new CompoundTag(),null);
+        var loaded=BindingSavedData.load(tag,null);loaded.apply();
+        assertNotNull(CompositionSolver.forced(b)); // restore mechanism, not original compile evidence
+        assertTrue(loaded.diagnosticsRecorded());assertTrue(loaded.compileDiagnostic(a).orElseThrow().forced());
+        assertFalse(loaded.compileDiagnostic(b).orElseThrow().forced());assertEquals(List.of(a,b),loaded.compileDiagnostic(b).orElseThrow().component());
+        assertEquals(tag,loaded.save(new CompoundTag(),null));
+        tag.remove("compile_diagnostics");var old=BindingSavedData.load(tag,null);
+        assertFalse(old.diagnosticsRecorded());assertTrue(old.compileDiagnostic(a).isEmpty());
+        assertFalse(old.save(new CompoundTag(),null).contains("compile_diagnostics"));
+        assertEquals(loaded.witnessFingerprint(),old.witnessFingerprint());
     }
 
     @Test

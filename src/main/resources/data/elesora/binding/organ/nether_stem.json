@@ -1,0 +1,11 @@
+{
+  "id": "elesora:nether_stem",
+  "element_tag": "conductive",
+  "environment": "elesora:nether",
+  "ids": [
+    "minecraft:weeping_vines",
+    "minecraft:twisting_vines"
+  ],
+  "tags": [],
+  "modifiers": []
+}

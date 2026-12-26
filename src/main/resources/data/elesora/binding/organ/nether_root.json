@@ -1,0 +1,11 @@
+{
+  "id": "elesora:nether_root",
+  "element_tag": "skeletal",
+  "environment": "elesora:nether",
+  "ids": [
+    "minecraft:crimson_roots",
+    "minecraft:warped_roots"
+  ],
+  "tags": [],
+  "modifiers": []
+}

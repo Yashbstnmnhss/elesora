@@ -7,6 +7,7 @@ import com.agsl.elesora.binding.BundleComponentStore;
 import com.agsl.elesora.binding.Bundle;
 import com.agsl.elesora.binding.BundleHolder;
 import com.agsl.elesora.binding.CompositionSolver;
+import com.agsl.elesora.binding.ComponentHolder;
 import com.agsl.elesora.binding.PartLedger;
 import com.agsl.elesora.binding.RecipeGraph;
 import com.agsl.elesora.binding.RootHolder;
@@ -56,6 +57,17 @@ public final class BindingSavedData extends SavedData {
     private Map<ResourceLocation, ResourceLocation> roots = Map.of();
     private Map<String, List<ElementCount>> bundleComponents = Map.of();
     private Map<ResourceLocation, Bundle> bundles = Map.of();
+    // Diagnostic evidence is optional in schema 32; it has no effect on a world's identity.
+    public record CompileDiagnostic(boolean forced,List<ElementCount> forcedCounts,List<ResourceLocation> component) {
+        public CompileDiagnostic {
+            forcedCounts=List.copyOf(forcedCounts);component=List.copyOf(component);
+            if(!forced && !forcedCounts.isEmpty() || component.isEmpty())throw new IllegalArgumentException("Invalid compile diagnostic");
+        }
+    }
+    private Map<ResourceLocation,CompileDiagnostic> compileDiagnostics=Map.of();
+    private boolean diagnosticsRecorded;
+    public Optional<CompileDiagnostic> compileDiagnostic(ResourceLocation id) {return Optional.ofNullable(compileDiagnostics.get(id));}
+    public boolean diagnosticsRecorded() {return diagnosticsRecorded;}
 
     public BindingSavedData() {
     }
@@ -296,6 +308,22 @@ public final class BindingSavedData extends SavedData {
                 schema, recipes, new TreeMap<>(compositions),
                 new TreeMap<>(parts), new TreeMap<>(roots), bundleComponents, bundles);
 
+        if (schema == SCHEMA && tag.contains("compile_diagnostics")) {
+            if(!tag.contains("compile_diagnostics",Tag.TAG_LIST))throw new IllegalArgumentException("Invalid compile diagnostics archive");
+            var diagnostics=new TreeMap<ResourceLocation,CompileDiagnostic>();
+            var rows=tag.getList("compile_diagnostics",Tag.TAG_COMPOUND);
+            for(int i=0;i<rows.size();i++) {
+                var row=rows.getCompound(i);var item=ResourceLocation.tryParse(row.getString("id"));
+                if(item==null || !compositions.containsKey(item) || !row.contains("forced",Tag.TAG_BYTE) || !row.contains("forced_counts",Tag.TAG_LIST) || !row.contains("component",Tag.TAG_LIST))throw new IllegalArgumentException("Invalid compile diagnostics row");
+                var counts=ElementCount.CODEC.listOf().parse(NbtOps.INSTANCE,row.get("forced_counts")).getOrThrow();
+                if(counts.stream().anyMatch(c->c.elementIndex()<0 || c.variantId()<0 || c.count()<=0))throw new IllegalArgumentException("Invalid diagnostic counts");
+                var component=new ArrayList<ResourceLocation>();var ids=row.getList("component",Tag.TAG_STRING);
+                for(int j=0;j<ids.size();j++)component.add(ResourceLocation.parse(ids.getString(j)));
+                if(!component.contains(item) || diagnostics.putIfAbsent(item,new CompileDiagnostic(row.getBoolean("forced"),counts,component))!=null)throw new IllegalArgumentException("Duplicate or invalid compile diagnostic");
+            }
+            if(!diagnostics.keySet().equals(compositions.keySet()))throw new IllegalArgumentException("Incomplete compile diagnostic archive");
+            loaded.compileDiagnostics=java.util.Collections.unmodifiableMap(diagnostics);loaded.diagnosticsRecorded=true;
+        }
         if (schema < SCHEMA) {
             loaded.legacySnapshot = tag.copy();
         }
@@ -378,6 +406,16 @@ public final class BindingSavedData extends SavedData {
         BundleHolder.set(bundles);
     }
 
+    public boolean matchesCompiledContent() {
+        var compiledBundles = new TreeMap<>(BundleHolder.all());
+        compiledBundles.values().removeIf(bundle -> bundle.fractions().isEmpty());
+        return compositions.equals(CompositionStore.allIdentities())
+                && parts.equals(PartLedger.slotsAll())
+                && roots.equals(RootHolder.all())
+                && bundleComponents.equals(BundleComponentStore.all())
+                && bundles.equals(compiledBundles);
+    }
+
     public void capture(long tableSeed, long tableFingerprint) {
         capture(tableSeed, tableFingerprint, 0L, 0L, false);
     }
@@ -395,6 +433,9 @@ public final class BindingSavedData extends SavedData {
         schema = SCHEMA;
         recipes = RecipeGraph.outputCount();
         compositions = CompositionStore.allIdentities();
+        var diagnostics=new TreeMap<ResourceLocation,CompileDiagnostic>();
+        compositions.keySet().forEach(id->{var forced=CompositionSolver.forced(id);diagnostics.put(id,new CompileDiagnostic(forced!=null,forced==null?List.of():forced,ComponentHolder.componentOf(id)));});
+        compileDiagnostics=java.util.Collections.unmodifiableMap(diagnostics);diagnosticsRecorded=true;
         legacySnapshot = null;
         parts = PartLedger.slotsAll();
         roots = RootHolder.all();
@@ -412,6 +453,7 @@ public final class BindingSavedData extends SavedData {
         splitVersion = false;
         recipes = 0;
         compositions = Map.of();
+        compileDiagnostics=Map.of();diagnosticsRecorded=false;
         legacySnapshot = null;
         schema = SCHEMA;
         parts = Map.of();
@@ -509,6 +551,15 @@ public final class BindingSavedData extends SavedData {
         }
 
         tag.put("compositions", compositionList);
+        if(diagnosticsRecorded) {
+            var rows=new ListTag();
+            for(var entry:compileDiagnostics.entrySet()) {
+                var row=new CompoundTag();row.putString("id",entry.getKey().toString());var value=entry.getValue();
+                row.putBoolean("forced",value.forced());row.put("forced_counts",ElementCount.CODEC.listOf().encodeStart(NbtOps.INSTANCE,value.forcedCounts()).getOrThrow());
+                var members=new ListTag();value.component().forEach(id->members.add(StringTag.valueOf(id.toString())));row.put("component",members);rows.add(row);
+            }
+            tag.put("compile_diagnostics",rows);
+        }
         ListTag partList = new ListTag();
         for (Map.Entry<ResourceLocation, List<ResourceLocation>> entry : parts.entrySet()) {
             CompoundTag item = new CompoundTag();

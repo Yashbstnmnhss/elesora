@@ -1,0 +1,11 @@
+{
+  "id": "elesora:aquatic_leaf",
+  "element_tag": "insulating",
+  "environment": "elesora:aquatic",
+  "ids": [
+    "minecraft:lily_pad",
+    "minecraft:seagrass"
+  ],
+  "tags": [],
+  "modifiers": []
+}

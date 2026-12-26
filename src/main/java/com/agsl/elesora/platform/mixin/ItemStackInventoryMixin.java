@@ -24,7 +24,12 @@ public abstract class ItemStackInventoryMixin {
             target = "Lnet/minecraft/world/item/Item;finishUsingItem(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack elesora$transferFood(Item item, ItemStack stack, Level level, LivingEntity entity) {
         if (!CraftingInventoryGuard.ownsInventory(stack)) {
-            return item.finishUsingItem(stack, level, entity);
+            var observed=stack.copyWithCount(1);int count=stack.getCount();
+            boolean nativeFood=stack.getFoodProperties(entity)!=null;
+            var result=item.finishUsingItem(stack,level,entity);
+            if(nativeFood && entity instanceof ServerPlayer player && !player.hasInfiniteMaterials() && stack.getCount()==count-1)
+                com.agsl.elesora.materialize.FoodAcquisitionObservation.record(player,observed);
+            return result;
         }
         if (!(entity instanceof Player player)
                 || item.getClass() != Item.class && item.getClass() != SuspiciousStewItem.class

@@ -57,7 +57,8 @@ public final class DropBiologyGameTests {
             helper.fail("biology source did not derive biomass counts: " + derived);
             return;
         }
-        Map<ResourceLocation, List<ElementCount>> saved = CompositionStore.all();
+        var saved=CompositionStore.allIdentities();
+        var savedBundles=com.agsl.elesora.binding.BundleComponentStore.all();
         CompositionStore.clear();
         try {
             Binding binding = compile(() -> BindingSolver.lootBinding(BEEF, ENTITY.toString()));
@@ -79,7 +80,7 @@ public final class DropBiologyGameTests {
                 return;
             }
         } finally {
-            restore(saved);
+            restore(saved,savedBundles);
         }
         helper.succeed();
     }
@@ -123,7 +124,8 @@ public final class DropBiologyGameTests {
 
     @GameTest(template = "empty", timeoutTicks = 60)
     public static void repeatedBindingIsDeterministicAndConserves(GameTestHelper helper) {
-        Map<ResourceLocation, List<ElementCount>> saved = CompositionStore.all();
+        var saved=CompositionStore.allIdentities();
+        var savedBundles=com.agsl.elesora.binding.BundleComponentStore.all();
         CompositionStore.clear();
         try {
             Binding first = compile(() -> BindingSolver.lootBinding(BEEF, ENTITY.toString()));
@@ -158,8 +160,51 @@ public final class DropBiologyGameTests {
                 return;
             }
         } finally {
-            restore(saved);
+            restore(saved,savedBundles);
         }
+        helper.succeed();
+    }
+
+    @GameTest(template="empty",timeoutTicks=60)
+    public static void wildPlantsAndTreeOrgansHaveSpeciesEnvironmentAndMaterialEvidence(GameTestHelper helper) {
+        var plant=ResourceLocation.parse("elesora:plant_species");
+        var organ=ResourceLocation.parse("elesora:biological_organ");
+        var environment=ResourceLocation.parse("elesora:biological_environment");
+        for(var pair:List.of(List.of("oak_leaves","oak_sapling","oak"),
+                List.of("birch_leaves","birch_sapling","birch"),List.of("mangrove_leaves","mangrove_propagule","mangrove"),
+                List.of("short_grass","tall_grass","grass"),List.of("fern","large_fern","fern"))) {
+            var first=CompositionStore.identityOf(ResourceLocation.parse("minecraft:"+pair.get(0))).orElseThrow();
+            var second=CompositionStore.identityOf(ResourceLocation.parse("minecraft:"+pair.get(1))).orElseThrow();
+            var expected=new com.agsl.elesora.binding.trait.TraitValue.Symbol(ResourceLocation.parse("minecraft:"+pair.get(2)));
+            helper.assertTrue(expected.equals(first.traits().values().get(plant)) && expected.equals(second.traits().values().get(plant)),"plant lineage differs: "+pair);
+            helper.assertTrue(first.traits().values().containsKey(organ) && second.traits().values().containsKey(organ),"plant organ missing: "+pair);
+        }
+        for(var entry:Map.of("weeping_vines","nether","crimson_roots","nether","lily_pad","aquatic","seagrass","aquatic").entrySet()) {
+            var id=ResourceLocation.parse("minecraft:"+entry.getKey());
+            var identity=CompositionStore.identityOf(id).orElseThrow();
+            helper.assertTrue(new com.agsl.elesora.binding.trait.TraitValue.Symbol(ResourceLocation.parse("elesora:"+entry.getValue())).equals(identity.traits().values().get(environment)) && identity.traits().values().containsKey(organ),"plant environmental source missing: "+id);
+        }
+        var oak=CompositionStore.identityOf(ResourceLocation.parse("minecraft:oak_leaves")).orElseThrow();
+        var birch=CompositionStore.identityOf(ResourceLocation.parse("minecraft:birch_leaves")).orElseThrow();
+        helper.assertTrue(!oak.equals(birch),"different tree species collapsed into the same binding");
+        helper.succeed();
+    }
+
+    @GameTest(template="empty",timeoutTicks=60)
+    public static void bambooPackingStripAndShapesShareSpeciesNotUnitQuantity(GameTestHelper helper) {
+        var bamboo=ResourceLocation.parse("minecraft:bamboo");
+        var original=CompositionStore.identityOf(bamboo).orElseThrow();
+        for(String suffix:List.of("_block","_planks","_slab","_stairs","_mosaic","_mosaic_slab","_mosaic_stairs")) {
+            var id=ResourceLocation.parse("minecraft:bamboo"+suffix);
+            helper.assertTrue(original.equals(CompositionStore.identityOf(id).orElseThrow()),"bamboo matrix changed through "+id);
+        }
+        var block=ResourceLocation.parse("minecraft:bamboo_block");
+        var stripped=ResourceLocation.parse("minecraft:stripped_bamboo_block");
+        helper.assertTrue(original.equals(CompositionStore.identityOf(stripped).orElseThrow()),"stripping bamboo changed material identity");
+        double stem=BindingSolver.resolve(bamboo).mass(),packed=BindingSolver.resolve(block).mass();
+        double strippedMass=BindingSolver.resolve(stripped).mass(),planks=BindingSolver.resolve(ResourceLocation.parse("minecraft:bamboo_planks")).mass();
+        helper.assertTrue(Math.abs(packed-stem*9)<0.06 && Math.abs(packed-strippedMass)<0.01
+                && Math.abs(planks*2-packed)<0.02,"bamboo shape mass changed: "+stem+"/"+packed+"/"+strippedMass+"/"+planks);
         helper.succeed();
     }
 
@@ -172,8 +217,9 @@ public final class DropBiologyGameTests {
         }
     }
 
-    private static void restore(Map<ResourceLocation, List<ElementCount>> saved) {
+    private static void restore(Map<ResourceLocation, com.agsl.elesora.binding.BindingIdentity> saved,Map<String,List<ElementCount>> bundles) {
         CompositionStore.clear();
-        saved.forEach(CompositionStore::put);
+        saved.forEach(CompositionStore::putIdentity);
+        com.agsl.elesora.binding.BundleComponentStore.install(bundles);
     }
 }

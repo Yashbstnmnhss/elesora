@@ -1,0 +1,10 @@
+{
+  "id": "elesora:nether_leaf",
+  "element_tag": "insulating",
+  "environment": "elesora:nether",
+  "ids": [
+    "minecraft:nether_sprouts"
+  ],
+  "tags": [],
+  "modifiers": []
+}

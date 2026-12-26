@@ -6,6 +6,8 @@ import com.agsl.elesora.materialize.form.FormPhysical;
 import com.agsl.elesora.substance.compound.CompoundMetrics;
 import com.agsl.elesora.substance.compound.ElementCount;
 import com.agsl.elesora.substance.element.Element;
+import com.agsl.elesora.substance.element.ElementMass;
+import com.agsl.elesora.substance.element.ElementMassModel;
 import com.agsl.elesora.substance.element.ElementTable;
 import com.agsl.elesora.substance.element.ElementTableGenerator;
 import com.agsl.elesora.substance.element.MarkovNames;
@@ -37,11 +39,14 @@ class H1WbVariantMassChainTest {
     private static final ResourceLocation BLOCK = ResourceLocation.fromNamespaceAndPath("elesora", "block");
     private static IsotopeParameters previousIsotopes;
     private static FormConversionRules previousConversions;
+    private static ElementMassModel previousMassModel;
 
     @BeforeAll
     static void install() {
         previousIsotopes = IsotopeParameters.get();
         previousConversions = FormConversionRules.Holder.get();
+        previousMassModel = ElementMass.model();
+        ElementMass.setModel(ElementMassModel.DEFAULT);
         FormConversionRules.Holder.set(FormConversionRules.DEFAULT);
     }
 
@@ -49,6 +54,7 @@ class H1WbVariantMassChainTest {
     static void tearDown() throws IOException {
         IsotopeParameters.set(previousIsotopes);
         FormConversionRules.Holder.set(previousConversions);
+        ElementMass.setModel(previousMassModel);
         Path root = Path.of(System.getProperty("user.dir", "."));
         Path file = root.resolve("build").resolve("h1-wb-b18-variant-mass-fixtures.txt");
         Files.createDirectories(file.getParent());
@@ -104,42 +110,32 @@ class H1WbVariantMassChainTest {
         return null;
     }
 
-    @Test
-    void variantMassTestHeavierVariantIsElementDefaultCoreNotVariantId() {
-        Element lightElement = baseElement();
-        Element heavyElement = baseElement().withVariant(40, 0.1, true);
-        ElementTable lightTable = new ElementTable(1234L, List.of(lightElement));
-        ElementTable heavyTable = new ElementTable(1234L, List.of(heavyElement));
-        List<ElementCount> composition = List.of(new ElementCount(0, 2));
-        double light = CompositionSolver.molarMass(lightTable, composition);
-        double dense = CompositionSolver.molarMass(heavyTable, composition);
-        assertEquals(40.0, light, EPS);
-        assertEquals(56.0, dense, EPS);
-        assertTrue(dense > light);
-        double lightCompound = CompoundMetrics.of(lightTable, composition).mass();
-        double heavyCompound = CompoundMetrics.of(heavyTable, composition).mass();
-        assertEquals(40.0, lightCompound, EPS);
-        assertEquals(40.0, heavyCompound, EPS);
-        CompositionData data = new CompositionData("X2", composition);
-        FormPhysical.Quantity lightQuantity = FormPhysical.quantity(lightTable, data, INGOT, 1).orElseThrow();
-        FormPhysical.Quantity heavyQuantity = FormPhysical.quantity(heavyTable, data, INGOT, 1).orElseThrow();
-        int units = FormConversion.units(INGOT);
-        assertEquals(lightQuantity.moles(), heavyQuantity.moles(), EPS);
-        assertEquals(lightQuantity.mass(), heavyQuantity.mass(), EPS);
-        assertEquals(units, heavyQuantity.moles(), EPS);
-        assertEquals(40.0 * units, heavyQuantity.mass(), EPS);
-        record("elementDefaultCore", "lightCore=" + lightElement.coreCount()
-                + " heavyCore=" + heavyElement.coreCount()
-                + " molarLight=" + light + " molarHeavy=" + dense
-                + " compoundLight=" + lightCompound + " compoundHeavy=" + heavyCompound
-                + " ingotUnits=" + units + " lightMoles=" + lightQuantity.moles()
-                + " heavyMoles=" + heavyQuantity.moles()
-                + " lightMass=" + lightQuantity.mass() + " heavyMass=" + heavyQuantity.mass()
-                + " variantIdInput=0");
+    private static double expectedMass(Element element,int coreCount,int count) {
+        return count*(10.0+2.0*element.cohesion())*(1.0+0.01*Math.max(0,coreCount));
     }
 
     @Test
-    void variantIdCoreCountIsNotUsedByMolarMassOrFormMass() {
+    void elementDefaultCoreDoesNotOverrideResolvedVariant() {
+        Element lightElement=baseElement();
+        Element heavyElement=baseElement().withVariant(40,0.1,true);
+        ElementTable lightTable=new ElementTable(1234L,List.of(lightElement));
+        ElementTable heavyTable=new ElementTable(1234L,List.of(heavyElement));
+        var counts=List.of(new ElementCount(0,2));
+        var data=new CompositionData("X2",counts);
+        int units=FormConversion.units(INGOT);
+        for(var table:List.of(lightTable,heavyTable)) {
+            double expected=expectedMass(table.at(0),table.variantView(0,0).coreCount(),2);
+            assertEquals(expected,CompositionSolver.molarMass(table,counts),EPS);
+            assertEquals(expected,CompoundMetrics.of(table,counts).mass(),EPS);
+            var quantity=FormPhysical.quantity(table,data,INGOT,1).orElseThrow();
+            assertEquals(units,quantity.moles(),EPS);
+            assertEquals(expected*units,quantity.mass(),1e-7);
+        }
+        record("resolvedVariantCore","light="+lightTable.variantView(0,0).coreCount()+" heavy="+heavyTable.variantView(0,0).coreCount());
+    }
+
+    @Test
+    void variantCoreCountIsUsedByMolarMassAndFormMass() {
         try {
             VariantTable fixture = syntheticTableWithDifferentCoreCounts(8, 7);
             ElementTable table = fixture.table();
@@ -158,19 +154,20 @@ class H1WbVariantMassChainTest {
             double rareMolar = CompositionSolver.molarMass(table, rare.counts());
             double mainCompound = CompoundMetrics.of(table, main.counts()).mass();
             double rareCompound = CompoundMetrics.of(table, rare.counts()).mass();
-            assertEquals(28.84, mainMolar, EPS);
-            assertEquals(mainMolar, rareMolar, EPS);
-            assertEquals(28.0, mainCompound, EPS);
-            assertEquals(mainCompound, rareCompound, EPS);
+            assertEquals(expectedMass(element,fixture.main().coreCount(),2),mainMolar,EPS);
+            assertEquals(expectedMass(element,fixture.rare().coreCount(),2),rareMolar,EPS);
+            assertNotEquals(mainMolar,rareMolar);
+            assertEquals(mainMolar,mainCompound,EPS);
+            assertEquals(rareMolar,rareCompound,EPS);
             int units = FormConversion.units(INGOT);
             assertEquals(230400, units);
             FormPhysical.Quantity mainQuantity = FormPhysical.quantity(table, main, INGOT, 1).orElseThrow();
             FormPhysical.Quantity rareQuantity = FormPhysical.quantity(table, rare, INGOT, 1).orElseThrow();
             assertEquals(units, mainQuantity.moles(), EPS);
             assertEquals(mainQuantity.moles(), rareQuantity.moles(), EPS);
-            assertEquals(mainCompound * units, mainQuantity.mass(), EPS);
-            assertEquals(mainQuantity.mass(), rareQuantity.mass(), EPS);
-            record("variantIdIgnored", "seed=" + fixture.seed()
+            assertEquals(mainCompound * units, mainQuantity.mass(), 1e-7);
+            assertEquals(rareCompound*units,rareQuantity.mass(),1e-7);
+            record("variantCoreUsed", "seed=" + fixture.seed()
                     + " elementCohesion=" + element.cohesion()
                     + " elementDefaultCore=" + element.coreCount()
                     + " variant0=" + fixture.main() + " variant7=" + fixture.rare()
@@ -190,7 +187,7 @@ class H1WbVariantMassChainTest {
     }
 
     @Test
-    void generatedTableUsesMainVariantCoreAsElementDefaultForAllVariantMasses() {
+    void generatedTableUsesEachResolvedVariantCoreForMass() {
         try {
             GeneratedTable fixture = generatedTableWithDifferentVariantCores();
             ElementTable table = fixture.table();
@@ -210,13 +207,11 @@ class H1WbVariantMassChainTest {
             double rareMolar = CompositionSolver.molarMass(table, rare.counts());
             double mainCompound = CompoundMetrics.of(table, main.counts()).mass();
             double rareCompound = CompoundMetrics.of(table, rare.counts()).mass();
-            double expectedCompound = 10.0 + element.cohesion() * 2.0;
-            double expectedMolar = Math.round(expectedCompound
-                    * (1.0 + element.coreCount() / 100.0) * 100.0) / 100.0;
-            assertEquals(expectedMolar, mainMolar, EPS);
-            assertEquals(mainMolar, rareMolar, EPS);
-            assertEquals(expectedCompound, mainCompound, EPS);
-            assertEquals(mainCompound, rareCompound, EPS);
+            assertEquals(expectedMass(element,fixture.main().coreCount(),1),mainMolar,EPS);
+            assertEquals(expectedMass(element,fixture.rare().coreCount(),1),rareMolar,EPS);
+            assertNotEquals(mainMolar,rareMolar);
+            assertEquals(mainMolar,mainCompound,EPS);
+            assertEquals(rareMolar,rareCompound,EPS);
             record("generatedTable", "seed=" + fixture.seed() + " index=" + index
                     + " symbol=" + element.symbol() + " cohesion=" + element.cohesion()
                     + " elementDefaultCore=" + element.coreCount()
@@ -230,7 +225,7 @@ class H1WbVariantMassChainTest {
     }
 
     @Test
-    void formUnitsAndCountScaleLinearlyWithoutVariantCoreTerm() {
+    void formUnitsAndCountScaleLinearlyWithVariantMass() {
         try {
             VariantTable fixture = syntheticTableWithDifferentCoreCounts(8, 7);
             ElementTable table = fixture.table();
@@ -244,7 +239,8 @@ class H1WbVariantMassChainTest {
             assertEquals(2073600, blockUnits);
             assertEquals(3 * plateUnits, ingotUnits);
             assertEquals(9 * ingotUnits, blockUnits);
-            double expectedCompound = CompoundMetrics.of(table, main.counts()).mass();
+            double expectedCompound = expectedMass(table.at(0),fixture.main().coreCount(),2);
+            double expectedRare = expectedMass(table.at(0),fixture.rare().coreCount(),2);
             for (ResourceLocation form : List.of(INGOT, PLATE, BLOCK)) {
                 int units = FormConversion.units(form);
                 FormPhysical.Quantity mainQuantity = FormPhysical.quantity(table, main, form, 1).orElseThrow();
@@ -252,8 +248,8 @@ class H1WbVariantMassChainTest {
                 double singleMass = FormPhysical.mass(table, main, form);
                 assertEquals(units, mainQuantity.moles(), EPS);
                 assertEquals(mainQuantity.moles(), rareQuantity.moles(), EPS);
-                assertEquals(expectedCompound * units, mainQuantity.mass(), EPS);
-                assertEquals(mainQuantity.mass(), rareQuantity.mass(), EPS);
+                assertEquals(expectedCompound * units, mainQuantity.mass(), 1e-7);
+                assertEquals(expectedRare * units, rareQuantity.mass(), 1e-7);
                 assertEquals(mainQuantity.mass(), singleMass, EPS);
                 record("formUnit", "form=" + form + " units=" + units
                         + " mainMoles=" + mainQuantity.moles() + " rareMoles=" + rareQuantity.moles()
@@ -263,7 +259,7 @@ class H1WbVariantMassChainTest {
             FormPhysical.Quantity ingotOne = FormPhysical.quantity(table, main, INGOT, 1).orElseThrow();
             FormPhysical.Quantity ingotStack = FormPhysical.quantity(table, main, INGOT, 64).orElseThrow();
             assertEquals(ingotOne.moles() * 64.0, ingotStack.moles(), EPS);
-            assertEquals(ingotOne.mass() * 64.0, ingotStack.mass(), EPS);
+            assertEquals(ingotOne.mass() * 64.0, ingotStack.mass(), 1e-5);
             record("stackScale", "ingotCount1Moles=" + ingotOne.moles() + " ingotCount1Mass=" + ingotOne.mass()
                     + " ingotCount64Moles=" + ingotStack.moles() + " ingotCount64Mass=" + ingotStack.mass()
                     + " linearMassRatio=" + (ingotStack.mass() / ingotOne.mass()));

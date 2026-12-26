@@ -1,10 +1,7 @@
 {
   "id": "elesora:wood",
   "element_tag": "hard",
-  "ids": [
-    "minecraft:bamboo_block",
-    "minecraft:stripped_bamboo_block"
-  ],
+  "ids": [],
   "tags": [
     "#minecraft:logs_that_burn"
   ],

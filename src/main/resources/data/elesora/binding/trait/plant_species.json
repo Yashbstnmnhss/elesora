@@ -315,6 +315,503 @@
         "type": "symbol",
         "value": "minecraft:sea_pickle"
       }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:oak_leaves"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:oak_sapling"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:oak"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:spruce_leaves"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:spruce_sapling"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:spruce"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:birch_leaves"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:birch_sapling"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:birch"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:jungle_leaves"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:jungle_sapling"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:jungle"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:acacia_leaves"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:acacia_sapling"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:acacia"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dark_oak_leaves"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:dark_oak_sapling"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:dark_oak"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cherry_leaves"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:cherry_sapling"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:cherry"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:mangrove_leaves"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:mangrove_propagule"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:mangrove_roots"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:mangrove"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:azalea"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:flowering_azalea"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:azalea_leaves"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:flowering_azalea_leaves"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:azalea"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:short_grass"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:tall_grass"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:grass"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:fern"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:large_fern"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:fern"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:small_dripleaf"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:big_dripleaf"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:dripleaf"
+      }
+    },
+    {
+      "when": {
+        "condition": "minecraft:any_of",
+        "terms": [
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:red_tulip"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:orange_tulip"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:white_tulip"
+          },
+          {
+            "condition": "elesora:item_id",
+            "id": "minecraft:pink_tulip"
+          }
+        ]
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:tulip"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:dandelion"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:dandelion"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:poppy"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:poppy"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:blue_orchid"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:blue_orchid"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:allium"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:allium"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:azure_bluet"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:azure_bluet"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:oxeye_daisy"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:oxeye_daisy"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:cornflower"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:cornflower"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:lily_of_the_valley"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:lily_of_the_valley"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:wither_rose"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:wither_rose"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:sunflower"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:sunflower"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:lilac"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:lilac"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:rose_bush"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:rose_bush"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:peony"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:peony"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:pink_petals"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:pink_petals"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:spore_blossom"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:spore_blossom"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:weeping_vines"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:weeping_vines"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:twisting_vines"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:twisting_vines"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:nether_sprouts"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:nether_sprouts"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:crimson_roots"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:crimson_roots"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:warped_roots"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:warped_roots"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:seagrass"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:seagrass"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:lily_pad"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:lily_pad"
+      }
+    },
+    {
+      "when": {
+        "condition": "elesora:item_id",
+        "id": "minecraft:hanging_roots"
+      },
+      "value": {
+        "type": "symbol",
+        "value": "minecraft:hanging_roots"
+      }
     }
   ]
 }

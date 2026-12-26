@@ -146,7 +146,8 @@ public final class RefactorBindingBaselineGameTests {
     private static Output compile(String label, ElementTable table, boolean cacheLoaded,
                                   boolean liveCacheLoaded, long rulesHash, long recipeHash,
                                   long worldSeed) {
-        Map<ResourceLocation, List<ElementCount>> savedCompositions = CompositionStore.all();
+        var savedCompositions=CompositionStore.allIdentities();
+        var savedBundles=com.agsl.elesora.binding.BundleComponentStore.all();
         Map<ResourceLocation, List<ResourceLocation>> savedParts = PartLedger.slotsAll();
         Map<ResourceLocation, ResourceLocation> savedRoots = RootHolder.all();
         Map<ResourceLocation, List<ElementCount>> savedForced = new HashMap<>();
@@ -198,7 +199,8 @@ public final class RefactorBindingBaselineGameTests {
         } finally {
             ElementTableHolder.set(savedTable);
             CompositionStore.clear();
-            savedCompositions.forEach(CompositionStore::put);
+            savedCompositions.forEach(CompositionStore::putIdentity);
+            com.agsl.elesora.binding.BundleComponentStore.install(savedBundles);
             PartLedger.clear();
             savedParts.forEach(PartLedger::put);
             RootHolder.clear();

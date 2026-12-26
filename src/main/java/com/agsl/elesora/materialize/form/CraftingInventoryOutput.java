@@ -16,6 +16,7 @@ import net.minecraft.world.item.crafting.FireworkStarRecipe;
 import net.minecraft.world.item.crafting.FireworkStarFadeRecipe;
 import net.minecraft.world.item.crafting.SuspiciousStewRecipe;
 import net.minecraft.world.item.crafting.DecoratedPotRecipe;
+import net.minecraft.world.item.crafting.ArmorDyeRecipe;
 
 public final class CraftingInventoryOutput {
     private CraftingInventoryOutput() {
@@ -59,9 +60,9 @@ public final class CraftingInventoryOutput {
         ItemStack candidateOutput = output;
         if (output.has(ElesoraComponents.INGREDIENT_INVENTORY.get())) {
             var inherited = output.get(ElesoraComponents.INGREDIENT_INVENTORY.get());
-            boolean found = crafting.getClass() == FireworkStarFadeRecipe.class
-                    && positioned.input().items().stream().anyMatch(stack -> !stack.isEmpty()
-                    && inherited.equals(stack.get(ElesoraComponents.INGREDIENT_INVENTORY.get())));
+            boolean found = (crafting.getClass() == FireworkStarFadeRecipe.class || crafting.getClass()==ArmorDyeRecipe.class)
+                    && output.getCount()==1 && positioned.input().items().stream().anyMatch(stack -> !stack.isEmpty()
+                    && stack.is(output.getItem()) && inherited.equals(stack.get(ElesoraComponents.INGREDIENT_INVENTORY.get())));
             if (!found) {
                 return output;
             }
@@ -85,6 +86,6 @@ public final class CraftingInventoryOutput {
         return type == ShapedRecipe.class || type == ShapelessRecipe.class
                 || type == FireworkRocketRecipe.class || type == FireworkStarRecipe.class
                 || type == FireworkStarFadeRecipe.class || type == SuspiciousStewRecipe.class
-                || type == DecoratedPotRecipe.class;
+                || type == DecoratedPotRecipe.class || type==ArmorDyeRecipe.class;
     }
 }

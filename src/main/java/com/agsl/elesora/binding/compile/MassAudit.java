@@ -109,6 +109,11 @@ public final class MassAudit {
         return List.copyOf(result);
     }
 
+    public static void clear() {
+        VOLUME_MASSES.clear();
+        unstable = Set.of();
+    }
+
     public static double resolveMass(ResourceLocation id, double volumeMass) {
         double rounded = round2(volumeMass);
         VOLUME_MASSES.put(id, rounded);

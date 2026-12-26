@@ -13,17 +13,23 @@ import java.util.TreeSet;
 
 public record DomainSpec(ResourceLocation id, String relation, ResourceLocation base, List<String> members,
         List<String> parts, double resistance, JsonElement when, Set<ResourceLocation> traitDifferences,
-        Set<ResourceLocation> requiredTraits, boolean preserveAssembly) {
+        Set<ResourceLocation> requiredTraits, boolean preserveAssembly, boolean quantityFromRecipe) {
 
     public DomainSpec(ResourceLocation id, String relation, ResourceLocation base, List<String> members,
             List<String> parts, double resistance, JsonElement when) {
-        this(id, relation, base, members, parts, resistance, when, Set.of(), Set.of(), false);
+        this(id, relation, base, members, parts, resistance, when, Set.of(), Set.of(), false, false);
     }
 
     public DomainSpec(ResourceLocation id, String relation, ResourceLocation base, List<String> members,
             List<String> parts, double resistance, JsonElement when, Set<ResourceLocation> traitDifferences,
             Set<ResourceLocation> requiredTraits) {
-        this(id, relation, base, members, parts, resistance, when, traitDifferences, requiredTraits, false);
+        this(id, relation, base, members, parts, resistance, when, traitDifferences, requiredTraits, false, false);
+    }
+
+    public DomainSpec(ResourceLocation id, String relation, ResourceLocation base, List<String> members,
+            List<String> parts, double resistance, JsonElement when, Set<ResourceLocation> traitDifferences,
+            Set<ResourceLocation> requiredTraits, boolean preserveAssembly) {
+        this(id,relation,base,members,parts,resistance,when,traitDifferences,requiredTraits,preserveAssembly,false);
     }
 
     public DomainSpec {
@@ -31,6 +37,9 @@ public record DomainSpec(ResourceLocation id, String relation, ResourceLocation 
         parts = List.copyOf(parts);
         traitDifferences = Set.copyOf(traitDifferences);
         requiredTraits = Set.copyOf(requiredTraits);
+        if (quantityFromRecipe && (preserveAssembly || !"exact".equalsIgnoreCase(relation) || base == null || !parts.isEmpty())) {
+            throw new IllegalArgumentException("quantity_from_recipe requires exact base without preserved assembly");
+        }
         if (preserveAssembly && (!"exact".equalsIgnoreCase(relation) || base == null || !parts.isEmpty())) {
             throw new IllegalArgumentException("preserve_assembly requires exact base without added parts");
         }
@@ -71,7 +80,8 @@ public record DomainSpec(ResourceLocation id, String relation, ResourceLocation 
             var required = traitKeys(object.get("required_traits"));
             return DataResult.success(new DomainSpec(id, relation, base, List.copyOf(members),
                     List.copyOf(parts), resistance, object.get("when"), differences, required,
-                    object.has("preserve_assembly") && object.get("preserve_assembly").getAsBoolean()));
+                    object.has("preserve_assembly") && object.get("preserve_assembly").getAsBoolean(),
+                    object.has("quantity_from_recipe") && object.get("quantity_from_recipe").getAsBoolean()));
         } catch (RuntimeException error) {
             return DataResult.error(() -> "bad domain: " + error.getMessage());
         }

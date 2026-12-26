@@ -1,7 +1,14 @@
 {
   "id": "elesora:leaf",
   "element_tag": "insulating",
-  "ids": [],
+  "ids": [
+    "minecraft:short_grass",
+    "minecraft:tall_grass",
+    "minecraft:fern",
+    "minecraft:large_fern",
+    "minecraft:small_dripleaf",
+    "minecraft:big_dripleaf"
+  ],
   "tags": [
     "#minecraft:leaves"
   ],

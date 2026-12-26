@@ -12,8 +12,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChangeOverTimeBlock.class)
 public interface OwnedWeatheringMixin {
-    @Inject(method="lambda$changeOverTime$0",at=@At("HEAD"),cancellable=true)
-    private static void elesora$ownedWeathering(ServerLevel level,BlockPos pos,BlockState target,CallbackInfo ci) {
-        if(FinishInteractions.weatherOwned(level,pos,target))ci.cancel();
+    @Inject(method = "lambda$changeOverTime$0", at = @At("HEAD"), cancellable = true)
+    private static void elesora$ownedWeathering(ServerLevel level, BlockPos pos, BlockState target, CallbackInfo ci) {
+        if (FinishInteractions.weatherOwned(level, pos, target))
+            ci.cancel();
     }
 }

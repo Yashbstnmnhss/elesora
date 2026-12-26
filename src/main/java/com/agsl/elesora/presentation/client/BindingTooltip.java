@@ -83,12 +83,22 @@ public final class BindingTooltip {
         return forceDetails || Screen.hasShiftDown();
     }
 
+    static List<Component> acquisitionLines(ItemStack stack) {
+        var result=new ArrayList<Component>();
+        var acquired=stack.get(ElesoraComponents.BIOLOGICAL_ACQUISITION.get());
+        if(acquired!=null)result.add(Component.translatable("elesora.tooltip.acquisition",acquired.source().toString(),acquired.action()).withStyle(ChatFormatting.GRAY));
+        var coating=stack.get(ElesoraComponents.COATING_ACQUISITION.get());
+        if(coating!=null)result.add(Component.translatable("elesora.tooltip.coating_acquisition",coating.source().toString()).withStyle(ChatFormatting.GRAY));
+        return result;
+    }
+
     @SubscribeEvent
     public static void onTooltip(ItemTooltipEvent event) {
         if (!Config.TOOLTIP_ENABLED.get()) {
             return;
         }
         ItemStack stack = event.getItemStack();
+        event.getToolTip().addAll(acquisitionLines(stack));
         var storage=storageLines(stack,detailsVisible()?5:0);
         if(!storage.isEmpty()) {
             DetailsSelection.remember(stack);

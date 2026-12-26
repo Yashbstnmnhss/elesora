@@ -5,7 +5,9 @@
     "minecraft:carrot",
     "minecraft:potato",
     "minecraft:beetroot",
-    "minecraft:poisonous_potato"
+    "minecraft:poisonous_potato",
+    "minecraft:mangrove_roots",
+    "minecraft:hanging_roots"
   ],
   "tags": [
     "#c:crops/carrot",

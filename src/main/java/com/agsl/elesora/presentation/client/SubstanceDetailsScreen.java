@@ -60,6 +60,7 @@ public class SubstanceDetailsScreen extends Screen {
         List<Either<FormattedText, TooltipComponent>> elements = new ArrayList<>();
         elements.add(Either.left(Component.translatable("elesora.details.title")));
         for(var line:BindingTooltip.storageLines(stack,8)) elements.add(Either.left(line));
+        for(var line:BindingTooltip.acquisitionLines(stack))elements.add(Either.left(line));
         var staticEvidence=BindingTooltip.entryOf(stack);
         var materialWarning=BindingTooltip.materialEvidenceLine(entry==null && BindingTooltip.functionalModelEntry(staticEvidence)?staticEvidence:entry,data);
         if(materialWarning!=null) elements.add(Either.left(materialWarning));

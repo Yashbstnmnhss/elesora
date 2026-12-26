@@ -30,6 +30,15 @@ public final class RecipeGraph {
     private RecipeGraph() {
     }
 
+    public static void clearCompiled() {
+        edges = Map.of();
+        sources = Set.of();
+        dynamic = List.of();
+        replicas = Map.of();
+        MULTI_KIND.clear();
+        SubstanceGroups.clear();
+    }
+
     public static void build(MinecraftServer server) {
         Map<ResourceLocation, List<Edge>> collected = new TreeMap<>();
         var deferred = new ArrayList<DynamicRecipe>();

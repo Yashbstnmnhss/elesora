@@ -41,9 +41,9 @@ public final class CraftingWitnessOutput {
                 .anyMatch(stack->uncertain(materialEvidence,BuiltInRegistries.ITEM.getKey(stack.getItem())));
         boolean modeled=modeled(materialEvidence,id) || input.items().stream().filter(stack->!stack.isEmpty())
                 .anyMatch(stack->modeled(materialEvidence,BuiltInRegistries.ITEM.getKey(stack.getItem())));
-        if (!uncertain && !modeled && !crafting.isSpecial() && !RecipeGraph.replicas().containsKey(id) && edges.size() <= 1
+        if (!uncertain && !modeled && !DyeAcquisition.applies(input,output,remainders) && !crafting.isSpecial() && !RecipeGraph.replicas().containsKey(id) && edges.size() <= 1
                 && edges.stream().flatMap(edge -> edge.slots().stream()).noneMatch(slot -> slot.candidates().size() > 1)
-                && input.items().stream().noneMatch(stack -> stack.has(ElesoraComponents.CRAFTING_WITNESS.get()))) {
+                && input.items().stream().noneMatch(stack -> stack.has(ElesoraComponents.CRAFTING_WITNESS.get()) || stack.has(ElesoraComponents.BIOLOGICAL_ACQUISITION.get()))) {
             return output;
         }
         var sources = new ArrayList<CraftingWitness.Reference>();
@@ -68,6 +68,7 @@ public final class CraftingWitnessOutput {
             var inferred = CraftingWitness.unanimousTraits(recipeType == null ? "" : recipeType.toString(),
                     sources, returned, TraitRules.all());
             var observed=new ArrayList<>(observations(output));
+            observed.addAll(DyeAcquisition.observations(input,output,remainders));
             if(uncertain(materialEvidence,id) || modeled(materialEvidence,id)) observed.add(new CraftingWitness.Observation("material_support",supportName(materialEvidence,id)));
             var witness = new CraftingWitness(fingerprint, recipe.id(), id, output.getCount(), sources, returned, inferred, observed);
             var result = output.copy();
@@ -111,6 +112,17 @@ public final class CraftingWitnessOutput {
                                                          Map<ResourceLocation,MaterialEvidenceAudit.Evidence> materialEvidence) {
         var id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         var observations = new ArrayList<>(observations(stack));
+        var acquisition=stack.get(ElesoraComponents.BIOLOGICAL_ACQUISITION.get());
+        if(acquisition!=null)observations.add(new CraftingWitness.Observation(acquisition.worldIdentity()==fingerprint?"biological_acquisition":"historical_biological_acquisition",acquisition.observation()));
+        var prior=stack.get(ElesoraComponents.CRAFTING_WITNESS.get());
+        if(prior!=null && prior.output().equals(id)) {
+            var earlierDye=prior.outputObservations().stream().filter(o->o.key().equals("native_dye_input_count") || o.key().equals("historical_dye_input_count") || o.key().equals("native_dye_wash") || o.key().equals("dye_history_incomplete")).limit(16).toList();
+            for(var o:earlierDye)if(observations.size()<47)observations.add(new CraftingWitness.Observation("upstream_"+o.key(),o.value()));
+            var inherited=prior.inputs().stream().flatMap(ref->ref.observations().stream()).filter(o->o.key().equals("biological_acquisition") || o.key().equals("upstream_biological_acquisition") || o.key().equals("historical_biological_acquisition")).distinct().limit(17).toList();
+            int allowance=Math.min(16,Math.max(0,63-observations.size()));
+            inherited.stream().limit(allowance).map(o->new CraftingWitness.Observation(prior.worldIdentity()==fingerprint && !o.key().equals("historical_biological_acquisition")?"upstream_biological_acquisition":"historical_biological_acquisition",o.value())).distinct().forEach(observations::add);
+            if(inherited.size()>allowance && observations.size()<64)observations.add(new CraftingWitness.Observation("upstream_acquisition_truncated","true"));
+        }
         var composition = stack.get(ElesoraComponents.COMPOSITION.get());
         if ((composition==null || composition.empty()) && uncertain(materialEvidence,id)) {
             observations.add(new CraftingWitness.Observation("material_support",supportName(materialEvidence,id)));
@@ -133,7 +145,10 @@ public final class CraftingWitnessOutput {
         var traits = new TreeMap<>(old.traits().values());
         var witness = stack.get(ElesoraComponents.CRAFTING_WITNESS.get());
         if (witness != null && witness.worldIdentity() == fingerprint && witness.output().equals(id)) {
-            witness.inferredTraits().values().forEach(traits::putIfAbsent);
+            witness.inferredTraits().values().forEach((key,value)->{
+                if(key.equals(ResourceLocation.parse("elesora:color")) && stack.is(net.minecraft.tags.ItemTags.DYEABLE) && !stack.has(DataComponents.DYED_COLOR))return;
+                traits.putIfAbsent(key,value);
+            });
         }
         var color = stack.get(DataComponents.DYED_COLOR);
         if (color != null) {

@@ -47,5 +47,6 @@
     "minecraft:stripped_bamboo_block"
   ],
   "method": "axe",
-  "kind": "physical"
+  "kind": "physical",
+  "unit_preserving": true
 }
